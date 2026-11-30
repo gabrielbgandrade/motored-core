@@ -18,6 +18,7 @@ Part B limits the Mercado Pago Checkout Pro payment to the chosen plan (installm
 | `woocommerce_single_product_summary` (11), `woocommerce_after_shop_loop_item_title` (11) | frontend/ajax | line + link | unverified (#73) |
 | `woocommerce_available_variation` | frontend/ajax | variation plans in `motored_plans` | unverified (#74) |
 | `woocommerce_checkout_update_order_review`, `woocommerce_update_order_review_fragments`, `woocommerce_review_order_before_payment` | frontend/ajax | selector, session | unverified (#75) |
+| `woocommerce_proceed_to_checkout` (5), `motored_checkout_summary_plans` (theme action, contract 1.14) | frontend/ajax | cart plans block in the cart and the checkout summary | verified |
 | `woocommerce_checkout_posted_data` | ajax (place order) | read the plan on submit | unverified (#76) |
 | `woocommerce_cart_calculate_fees`, `woocommerce_checkout_create_order` | frontend/ajax | fee, order meta | unverified (#76) |
 | `woocommerce_admin_field_motored_payment_plans_table`, `woocommerce_update_options_motored_payment_plans` | admin | plans table | unverified (#79) |

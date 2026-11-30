@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **1.13** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **1.14** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -78,6 +78,9 @@ specificity), so a theme value always wins.
 - **WhatsApp button (1.13):** `a.motored-wa` (`--right` / `--left`) fixed at the bottom of every page when enabled
   (not on cart / checkout by default) > `__icon` (WhatsApp glyph, currentColor) + `__label` (hidden under 550px).
   Optional tokens `--motored-wa-color` (background, fallback WhatsApp green) and `--motored-on-wa-color` (icon/text).
+- **Checkout summary plans (1.14):** the theme may fire `do_action( 'motored_checkout_summary_plans' )` inside its
+  classic checkout order review template (so it is refreshed with the review fragment); the plugin prints the same
+  `.motored-plans.motored-plans--cart` block there for the cart amount. Nothing prints when the module is off.
 - **Cart and checkout payments (1.12):** the classic cart prints `.motored-plans.motored-plans--cart` (same children
   as the product page block: `.motored-plans-line`, `__amount`, `.motored-plans-cash*`, `.motored-plans-link`) above
   "Proceed to checkout" for the cart amount. The checkout plan selector `.motored-plan-selector` has `__title` and

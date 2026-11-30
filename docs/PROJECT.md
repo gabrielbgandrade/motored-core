@@ -751,3 +751,7 @@ compatibility tab, hubs and sitemap). `pageUrl` stays in the REST profile; the g
 
 - Floating WhatsApp button: a plain `https://wa.me/<digits>?text=` link printed on `wp_footer` (no script, no external request). General message, and on product pages a message with `{product}` / `{url}`. Off by default; WooCommerce > Settings > Motored > WhatsApp button (number, messages, label, position, hide on cart/checkout). Structural CSS `assets/css/whatsapp-button.css` only where the button prints. Rules in `Config` (`phone_digits()`, `message()`, `link()`, `WhatsappButtonConfigTest`).
 
+### 2026-11-30 — Checkout summary plans (contract 1.14)
+
+- New theme action `motored_checkout_summary_plans`: PaymentPlans prints the cart plans block (`.motored-plans--cart`) where the theme fires it inside the checkout order review (motocard-style "o N cuotas" band under the total). `PlanHooks::CHECKOUT_SUMMARY_ACTION`.
+

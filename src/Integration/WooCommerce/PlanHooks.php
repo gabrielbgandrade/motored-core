@@ -42,12 +42,20 @@ final class PlanHooks {
 	}
 
 	/**
-	 * Classic cart: the plans block above "Proceed to checkout" (priority 5; the button is 20).
+	 * Theme action (contract 1.14) fired inside the classic checkout order summary, after the totals.
+	 */
+	public const CHECKOUT_SUMMARY_ACTION = 'motored_checkout_summary_plans';
+
+	/**
+	 * Classic cart: the plans block above "Proceed to checkout" (priority 5; the button is 20), and the same block in
+	 * the checkout summary where the theme fires `motored_checkout_summary_plans` (contract 1.14; refreshed with the
+	 * order review fragment).
 	 *
 	 * @param callable $callback Prints the block.
 	 */
 	public static function register_cart( callable $callback ): void {
 		add_action( 'woocommerce_proceed_to_checkout', $callback, 5 );
+		add_action( self::CHECKOUT_SUMMARY_ACTION, $callback );
 	}
 
 	/**
