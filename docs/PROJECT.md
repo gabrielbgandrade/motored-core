@@ -747,3 +747,7 @@ compatibility tab, hubs and sitemap). `pageUrl` stays in the REST profile; the g
 - Checkout: the selector prints one card per plan from `Presenter::option()` (name, main amount, detail, "X% OFF" badge; surcharges still never show a percentage); no inline styles; `checkout-plans.css` (structural, tokens) only on the checkout (`CheckoutPlans::enqueue_styles()`).
 - Default plan names: the +10% / +20% plans are "9 cuotas fijas" / "12 cuotas fijas" (they are not interest-free). Stores that already saved the plans keep their names: rename them in Motored > Planes de pago.
 
+### 2026-11-30 — New module WhatsappButton (contract 1.13)
+
+- Floating WhatsApp button: a plain `https://wa.me/<digits>?text=` link printed on `wp_footer` (no script, no external request). General message, and on product pages a message with `{product}` / `{url}`. Off by default; WooCommerce > Settings > Motored > WhatsApp button (number, messages, label, position, hide on cart/checkout). Structural CSS `assets/css/whatsapp-button.css` only where the button prints. Rules in `Config` (`phone_digits()`, `message()`, `link()`, `WhatsappButtonConfigTest`).
+

@@ -85,6 +85,7 @@ final class PluginTest extends TestCase {
 				\Motored\Core\Modules\Seo\SeoModule::class,
 				\Motored\Core\Modules\BikePages\BikePagesModule::class,
 				\Motored\Core\Modules\ProductBanner\ProductBannerModule::class,
+				\Motored\Core\Modules\WhatsappButton\WhatsappButtonModule::class,
 			),
 			Plugin::MODULES
 		);

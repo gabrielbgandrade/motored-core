@@ -1,0 +1,50 @@
+/* WhatsApp button (WhatsappButton module, docs/THEME-CONTRACT.md 1.13). Structural only; visual values through tokens. */
+.motored-wa {
+	position: fixed;
+	bottom: 1rem;
+	z-index: 990;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 3.5rem;
+	min-height: 3.5rem;
+	padding: 0 0.875rem;
+	border-radius: var(--motored-radius-size, 8px);
+	background: var(--motored-wa-color, #25d366);
+	color: var(--motored-on-wa-color, #fff);
+	text-decoration: none;
+}
+
+.motored-wa--right {
+	right: 1rem;
+}
+
+.motored-wa--left {
+	left: 1rem;
+}
+
+.motored-wa__icon {
+	display: inline-flex;
+}
+
+.motored-wa:focus-visible {
+	outline: 2px solid var(--motored-focus-color, currentColor);
+	outline-offset: 2px;
+}
+
+@media (max-width: 549px) {
+	.motored-wa__label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+}
+
+@media print {
+	.motored-wa {
+		display: none;
+	}
+}

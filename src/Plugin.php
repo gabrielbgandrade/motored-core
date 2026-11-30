@@ -42,6 +42,7 @@ final class Plugin {
 		Modules\Seo\SeoModule::class,
 		Modules\BikePages\BikePagesModule::class,
 		Modules\ProductBanner\ProductBannerModule::class,
+		Modules\WhatsappButton\WhatsappButtonModule::class,
 	);
 
 	/**

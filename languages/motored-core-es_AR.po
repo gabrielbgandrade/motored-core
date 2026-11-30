@@ -6094,3 +6094,67 @@ msgstr "Elegir imagen"
 #: src/Modules/ProductBanner/BannerDisplay.php
 msgid "Ends in"
 msgstr "Termina en"
+
+#: src/Modules/WhatsappButton/WhatsappButtonModule.php
+msgid "WhatsApp button"
+msgstr "Botón de WhatsApp"
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "A floating button that opens a WhatsApp chat with the store. On product pages the message names the product."
+msgstr "Un botón flotante que abre un chat de WhatsApp con la tienda. En las páginas de producto el mensaje nombra el producto."
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "Show the button"
+msgstr "Mostrar el botón"
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "WhatsApp number"
+msgstr "Número de WhatsApp"
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "International format with country and area code, digits only (e.g. 5491112345678 for +54 9 11 1234-5678)."
+msgstr "Formato internacional con código de país y de área, solo números (por ejemplo 5491112345678 para +54 9 11 1234-5678)."
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "Message"
+msgstr "Mensaje"
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "Text the chat starts with on any page."
+msgstr "Texto con el que empieza el chat en cualquier página."
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "Message on product pages"
+msgstr "Mensaje en las páginas de producto"
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "{product} is replaced by the product name and {url} by its link."
+msgstr "{product} se reemplaza por el nombre del producto y {url} por su enlace."
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "Label"
+msgstr "Etiqueta"
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "Short text next to the icon on desktop (empty = icon only)."
+msgstr "Texto corto junto al ícono en computadora (vacío = solo el ícono)."
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "Bottom right"
+msgstr "Abajo a la derecha"
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "Bottom left"
+msgstr "Abajo a la izquierda"
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "Hide on cart and checkout"
+msgstr "Ocultar en el carrito y el checkout"
+
+#: src/Modules/WhatsappButton/Config.php
+msgid "Keep the purchase steps free of distractions."
+msgstr "Así los pasos de compra quedan sin distracciones."
+
+#: src/Modules/WhatsappButton/ButtonDisplay.php
+msgid "Write to us on WhatsApp"
+msgstr "Escribinos por WhatsApp"
