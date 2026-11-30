@@ -1406,6 +1406,7 @@ button.motored-compat-badge__link {
 	width: min(32rem, calc(100vw - 2rem));
 	max-width: 100%;
 	max-height: calc(100dvh - 2rem);
+	overflow-x: hidden;
 	overflow-y: auto;
 	padding: 1.5rem;
 	border: 1px solid var(--motored-border);
@@ -1452,6 +1453,47 @@ button.motored-compat-badge__link {
 
 .motored-plans-dialog .motored-plans-dialog__close {
 	margin: 0;
+}
+
+/* 1.15: corner close button, plan tag and amount parts. */
+.motored-plans-dialog__dismiss {
+	position: absolute;
+	top: 0.75rem;
+	right: 0.75rem;
+	margin: 0;
+}
+
+.motored-plans-dialog .motored-plans-dialog__x {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.25rem;
+	height: 2.25rem;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+
+.motored-plans-dialog__tag {
+	display: inline-block;
+	padding: 0.1rem 0.4rem;
+	background: var(--motored-soft);
+	color: var(--motored-muted);
+	font-size: 0.75em;
+	white-space: nowrap;
+	vertical-align: 0.1em;
+}
+
+.motored-plans-dialog__row--free .motored-plans-dialog__tag {
+	color: var(--motored-ok);
+}
+
+.motored-plans-dialog__detail {
+	color: var(--motored-muted);
 }
 
 /* Payment plans on product cards (Storefront::html_for in a loop): list line, cash price, button. Structure only. */

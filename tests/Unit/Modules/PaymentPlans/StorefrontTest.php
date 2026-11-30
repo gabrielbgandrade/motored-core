@@ -64,16 +64,24 @@ final class StorefrontTest extends TestCase {
 
 		$cash = $rows['Transferencia, dinero en cuenta o efectivo'];
 		$this->assertStringContainsString( '54.000,00', $cash[1] );
-		$this->assertStringContainsString( '(10% OFF)', $cash[1] );
+		$this->assertSame( '10% OFF', $cash[2] );
+		$this->assertSame( array( 'cash', '', '' ), array_slice( $cash, 3 ) );
 
+		// Every installment row reads the same way (contract 1.15): the installment first, the total as detail.
 		$c3 = $rows['3 cuotas sin interés'];
-		$this->assertStringContainsString( '(5% OFF)', $c3[1] );
-		$this->assertStringContainsString( '19.000,00', $c3[2] );
+		$this->assertStringContainsString( '19.000,00', $this->money( $c3[1] ) );
+		$this->assertStringContainsString( '57.000,00', $c3[2] );
+		$this->assertStringContainsString( '5% OFF', $c3[2] );
+		$this->assertSame( array( 'free', '3 installments', 'Interest-free' ), array_slice( $c3, 3 ) );
+
+		$this->assertSame( 'free', $rows['6 cuotas sin interés'][3] );
 
 		foreach ( array( '9 cuotas fijas', '12 cuotas fijas' ) as $name ) {
-			$flat = implode( ' ', $rows[ $name ] );
+			$flat = implode( ' ', array_slice( $rows[ $name ], 0, 3 ) );
 			$this->assertStringNotContainsString( '%', $flat );
 			$this->assertStringNotContainsString( 'OFF', $flat );
+			$this->assertSame( 'fixed', $rows[ $name ][3] );
+			$this->assertSame( 'Fixed installments', $rows[ $name ][5] );
 		}
 		$this->assertStringContainsString( '7.333,33', $this->money( $rows['9 cuotas fijas'][1] ) );
 		$this->assertStringContainsString( '66.000,00', $rows['9 cuotas fijas'][2] );
@@ -142,6 +150,7 @@ final class StorefrontTest extends TestCase {
 		PlanDialog::print_dialog();
 		$html = (string) ob_get_clean();
 		$this->assertStringContainsString( 'class="motored-plans-dialog"', $html );
+		$this->assertStringContainsString( 'class="motored-plans-dialog__x"', $html, 'corner close (contract 1.15)' );
 		$this->assertStringNotContainsString( 'style=', $html );
 	}
 

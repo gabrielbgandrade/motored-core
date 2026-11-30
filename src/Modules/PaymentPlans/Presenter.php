@@ -50,37 +50,41 @@ final class Presenter {
 	}
 
 	/**
-	 * Row for the dialog and the checkout list: name, main amount, detail.
+	 * Row of the payment methods dialog (contract 1.15): name, main amount, detail, kind, short name and tag.
+	 * Every plan in installments reads the same way (the installment first, the total under it); a one-payment
+	 * plan shows its total and, when it discounts, "X% OFF" as the detail. Kind: `cash` (one payment), `free`
+	 * (installments without surcharge) or `fixed` (installments with surcharge). The short name ("3 cuotas") and
+	 * the tag ("Sin interés" / "Cuotas fijas") are empty for one-payment plans.
 	 *
 	 * @param Quote $quote Quote.
-	 * @return array{0:string,1:string,2:string}
+	 * @return array{0:string,1:string,2:string,3:string,4:string,5:string}
 	 */
 	public static function row( Quote $quote ): array {
 		$total        = self::money( $quote->total );
 		$installments = self::installments_text( $quote );
-
-		if ( $quote->plan->pct < 0 ) {
-			return array(
-				$quote->plan->name,
-				sprintf(
-					/* translators: 1: total price, 2: discount percentage */
-					__( '%1$s (%2$s%% OFF)', 'motored-core' ),
-					$total,
-					self::percent( $quote->plan->pct )
-				),
-				$installments,
-			);
-		}
+		/* translators: %s: discount percentage. */
+		$off = $quote->plan->pct < 0 ? sprintf( __( '%s%% OFF', 'motored-core' ), self::percent( $quote->plan->pct ) ) : '';
 
 		if ( '' === $installments ) {
-			return array( $quote->plan->name, $total, '' );
+			return array( $quote->plan->name, $total, $off, 'cash', '', '' );
 		}
+
+		/* translators: %s: total price */
+		$detail = sprintf( __( 'Total %s', 'motored-core' ), $total );
+		if ( '' !== $off ) {
+			/* translators: 1: "Total $X", 2: "5% OFF" */
+			$detail = sprintf( __( '%1$s · %2$s', 'motored-core' ), $detail, $off );
+		}
+		$free = $quote->plan->pct <= 0;
 
 		return array(
 			$quote->plan->name,
 			$installments,
-			/* translators: %s: total price */
-			sprintf( __( 'Total %s', 'motored-core' ), $total ),
+			$detail,
+			$free ? 'free' : 'fixed',
+			/* translators: %d: number of installments */
+			sprintf( _n( '%d installment', '%d installments', $quote->installments, 'motored-core' ), $quote->installments ),
+			$free ? __( 'Interest-free', 'motored-core' ) : __( 'Fixed installments', 'motored-core' ),
 		);
 	}
 

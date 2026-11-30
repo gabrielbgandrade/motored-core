@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **1.14** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **1.15** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -75,6 +75,18 @@ specificity), so a theme value always wins.
   product cards: list line, transfer price, "See payment methods" button; 1.8: the product page `.motored-plans`
   also prints `.motored-plans-line__amount` and `.motored-plans-cash` after the line, kept in sync on variations), `.motored-suggest__*`, `.motored-trending__*`. Renaming one
   is a breaking change.
+- **Payment methods dialog rows (1.15):** `.motored-plans-dialog` starts with `form.__dismiss` > `button.__x`
+  (corner close, `aria-label` "Cerrar") and each row is `tr.__row.__row--cash|free|fixed` (one payment /
+  installments without surcharge / with surcharge) > `th.__name` + `td.__amount` > `span.__main`, `br`,
+  `small.__detail`. Installment rows name the plan by its count ("3 cuotas") + `span.__tag` ("Sin interés" /
+  "Cuotas fijas") and read the same way: the installment first, "Total $X" (with " · 5% OFF" when it discounts) as
+  the detail. The one-payment row shows the plan name, its total and "10% OFF" as the detail.
+- **Payment methods dialog rows (1.15):** `.motored-plans-dialog` starts with `form.__dismiss` > `button.__x`
+  (corner close, `aria-label` "Cerrar") and each row is `tr.__row.__row--cash|free|fixed` (one payment /
+  installments without surcharge / with surcharge) > `th.__name` + `td.__amount` > `span.__main`, `br`,
+  `small.__detail`. Installment rows name the plan by its count ("3 cuotas") + `span.__tag` ("Sin interés" /
+  "Cuotas fijas") and read the same way: the installment first, "Total $X" (with " · 5% OFF" when it discounts) as
+  the detail. The one-payment row shows the plan name, its total and "10% OFF" as the detail.
 - **WhatsApp button (1.13):** `a.motored-wa` (`--right` / `--left`) fixed at the bottom of every page when enabled
   (not on cart / checkout by default) > `__icon` (WhatsApp glyph, currentColor) + `__label` (hidden under 550px).
   Optional tokens `--motored-wa-color` (background, fallback WhatsApp green) and `--motored-on-wa-color` (icon/text).

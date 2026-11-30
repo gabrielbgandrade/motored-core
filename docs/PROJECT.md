@@ -755,3 +755,7 @@ compatibility tab, hubs and sitemap). `pageUrl` stays in the REST profile; the g
 
 - New theme action `motored_checkout_summary_plans`: PaymentPlans prints the cart plans block (`.motored-plans--cart`) where the theme fires it inside the checkout order review (motocard-style "o N cuotas" band under the total). `PlanHooks::CHECKOUT_SUMMARY_ACTION`.
 
+### 2026-11-30 — Payment methods dialog rows (contract 1.15)
+
+- `Presenter::row()` returns `[name, main, detail, kind, short name, tag]` (kind `cash|free|fixed`); every installment row reads "N cuotas de $X" / "Total $Y" (the 3-cuotas discount row no longer leads with the total) and the one-payment row puts "X% OFF" in the detail. `payment-plans.js` builds `tr.__row--{kind}`, `th.__name` + `span.__tag`, `td.__amount` > `span.__main` + `small.__detail`; `PlanDialog` adds a corner close `form.__dismiss` > `button.__x`. Structural CSS in `compat.css` (tokens only, `overflow-x:hidden` on the dialog), `-compat20` / `-plans3` cache bust. es_AR: "%d cuota(s)", "Sin interés", "Cuotas fijas", "%1$s · %2$s" (.mo recompiled). `composer check` could not run here (no PHP CLI); rows checked with `studio wp eval` and in the browser (desktop + 375px).
+

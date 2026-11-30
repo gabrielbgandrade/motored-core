@@ -6,23 +6,37 @@
 
 	function dlg() { return M || (M = document.getElementById('motored-plans-dialog')); }
 
+	function el(tag, cls, text) {
+		var e = document.createElement(tag);
+		e.className = cls;
+		e.textContent = text;
+		return e;
+	}
+
+	// Row (contract 1.15): [name, main, detail, kind, short name, tag]; kind = cash | free | fixed.
 	function fill(v) {
-		var b = dlg().querySelector('tbody'), i, r, tr, th, td, s;
+		var b = dlg().querySelector('tbody'), i, r, tr, th, td, k = 'motored-plans-dialog__';
 		b.textContent = '';
 		for (i = 0; i < v.r.length; i++) {
 			r = v.r[i];
 			tr = b.insertRow();
+			tr.className = k + 'row' + (r[3] ? ' ' + k + 'row--' + r[3] : '');
 			th = document.createElement('th');
 			th.scope = 'row';
-			th.textContent = r[0];
+			th.className = k + 'name';
+			if (r[4]) {
+				th.appendChild(document.createTextNode(r[4] + ' '));
+				if (r[5]) { th.appendChild(el('span', k + 'tag', r[5])); }
+			} else {
+				th.textContent = r[0];
+			}
 			tr.appendChild(th);
 			td = tr.insertCell();
-			td.textContent = r[1];
+			td.className = k + 'amount';
+			td.appendChild(el('span', k + 'main', r[1]));
 			if (r[2]) {
-				s = document.createElement('small');
-				s.textContent = r[2];
 				td.appendChild(document.createElement('br'));
-				td.appendChild(s);
+				td.appendChild(el('small', k + 'detail', r[2]));
 			}
 		}
 	}

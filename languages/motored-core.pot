@@ -6170,3 +6170,25 @@ msgstr ""
 #: src/Modules/WhatsappButton/ButtonDisplay.php
 msgid "Write to us on WhatsApp"
 msgstr ""
+
+#. translators: 1: "Total $X", 2: "5% OFF"
+#: src/Modules/PaymentPlans/Presenter.php
+#, php-format
+msgid "%1$s · %2$s"
+msgstr ""
+
+#. translators: %d: number of installments
+#: src/Modules/PaymentPlans/Presenter.php
+#, php-format
+msgid "%d installment"
+msgid_plural "%d installments"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/PaymentPlans/Presenter.php
+msgid "Interest-free"
+msgstr ""
+
+#: src/Modules/PaymentPlans/Presenter.php
+msgid "Fixed installments"
+msgstr ""

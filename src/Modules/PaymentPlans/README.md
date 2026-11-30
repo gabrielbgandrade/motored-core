@@ -40,6 +40,10 @@ WC session key `motored_plan` (plan id). No tables, no cache keys.
 - Storefront: base = `wc_get_price_to_display()` (variable: minimum price). The server formats every text; the link carries it in `data-motored-plans`
   (JSON); the JS only fills the shared `<dialog>` and swaps the data on `found_variation` / `reset_data`. Discounts: "$total (X% OFF)"; surcharges
   never show the percentage. No price / out of stock: nothing.
+- Dialog rows (contract 1.15, `Presenter::row()`): `[name, main, detail, kind, short name, tag]`. Kind `cash` (one payment: total + "X% OFF"),
+  `free` (installments, no surcharge) or `fixed` (surcharge). Installment rows always read "N cuotas de $X" / "Total $Y" (+ " · X% OFF") and
+  are named "N cuotas" + tag "Sin interés" / "Cuotas fijas"; the JS builds `tr.__row--{kind}` > `th.__name` (+ `span.__tag`) + `td.__amount`
+  (`span.__main`, `small.__detail`). The dialog has a corner close (`form.__dismiss` > `button.__x`) besides "Cerrar".
 - Checkout (classic): `update_order_review` stores the validated plan in the session only when the posted gateway is `woo-mercado-pago-basic`
   (default `c6`); other gateway clears it. `woocommerce_cart_calculate_fees` adds the untaxed fee (base = product lines after coupons + taxes, no shipping,
   no fees); the plan is re-validated on every calculation. `woocommerce_checkout_create_order` saves the plan meta (or clears stale meta).
