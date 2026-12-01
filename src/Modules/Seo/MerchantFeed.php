@@ -22,7 +22,7 @@ final class MerchantFeed {
 	public const REWRITE_VER_OPT = 'motored_seo_feed_rewrite_ver';
 	private const REWRITE_VER    = '1';
 	private const CACHE_TTL      = 1800;
-	private const MAX_PRODUCTS   = 500;
+	private const BATCH_SIZE     = 100;
 
 	/**
 	 * Registers the WordPress feed endpoint (safe on init; zero DB queries here).
@@ -66,7 +66,7 @@ final class MerchantFeed {
 	 * Invalidates the cached XML feed (called on product save/stock change/settings update).
 	 */
 	public static function invalidate_cache(): void {
-		if ( function_exists( 'wp_using_ext_object_cache' ) ) {
+		if ( Cache::is_persistent() ) {
 			Cache::bump( self::CACHE_BUCKET );
 		}
 	}
@@ -97,7 +97,7 @@ final class MerchantFeed {
 
 		$producer = fn(): string => $this->generate_xml();
 		if ( function_exists( 'wp_using_ext_object_cache' ) && Cache::is_persistent() ) {
-			$xml = Cache::remember( 'xml:v1', $producer, self::CACHE_TTL, self::CACHE_BUCKET );
+			$xml = Cache::remember( 'xml:v2', $producer, self::CACHE_TTL, self::CACHE_BUCKET );
 			$xml = is_string( $xml ) ? $xml : $producer();
 		} else {
 			$xml = $producer();
@@ -115,12 +115,13 @@ final class MerchantFeed {
 	/**
 	 * Builds the RSS 2.0 + Google Merchant XML string from normalized item arrays (pure, unit-testable).
 	 *
-	 * @param list<array<string,mixed>> $items     Normalized product feed entries.
-	 * @param string                    $site_name Store name.
-	 * @param string                    $site_url  Store home URL.
-	 * @param string                    $site_desc Store description.
+	 * @param iterable $items     Normalized product feed entries.
+	 * @param string   $site_name Store name.
+	 * @param string   $site_url  Store home URL.
+	 * @param string   $site_desc Store description.
+	 * @phpstan-param iterable<array<string,mixed>> $items
 	 */
-	public static function build_xml( array $items, string $site_name, string $site_url, string $site_desc = '' ): string {
+	public static function build_xml( iterable $items, string $site_name, string $site_url, string $site_desc = '' ): string {
 		$out   = array();
 		$out[] = '<?xml version="1.0" encoding="UTF-8"?>';
 		$out[] = '<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">';
@@ -210,31 +211,28 @@ final class MerchantFeed {
 			$site_desc = trim( (string) get_bloginfo( 'description' ) );
 		}
 
-		if ( ! function_exists( 'wc_get_products' ) ) {
-			return self::build_xml( array(), $site_name, $site_url, $site_desc );
-		}
-
 		$currency  = function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : 'ARS';
 		$country   = Config::org_country();
 		$gcat      = Config::merchant_google_category();
 		$ship_cost = Config::shipping_cost();
 		$ship_str  = '' !== $ship_cost ? number_format( (float) $ship_cost, 2, '.', '' ) . ' ' . $currency : '';
 
-		$products = wc_get_products(
-			array(
-				'status'  => 'publish',
-				'limit'   => self::MAX_PRODUCTS,
-				'orderby' => 'ID',
-				'order'   => 'DESC',
-			)
-		);
+		return self::build_xml( $this->generate_items( $site_name, $currency, $country, $gcat, $ship_str ), $site_name, $site_url, $site_desc );
+	}
 
-		$items = array();
-		foreach ( is_array( $products ) ? $products : array() as $product ) {
-			if ( ! $product instanceof \WC_Product ) {
-				continue;
-			}
-			if ( method_exists( $product, 'get_catalog_visibility' ) && 'hidden' === (string) $product->get_catalog_visibility() ) {
+	/**
+	 * Reads WooCommerce products in bounded batches and yields eligible offers.
+	 *
+	 * @param string $site_name Fallback brand name.
+	 * @param string $currency  ISO currency code.
+	 * @param string $country   ISO-2 country code.
+	 * @param string $gcat      Google product category ID/name.
+	 * @param string $ship_str  Formatted shipping price or empty string.
+	 * @return \Generator<int,array<string,mixed>>
+	 */
+	private function generate_items( string $site_name, string $currency, string $country, string $gcat, string $ship_str ): \Generator {
+		foreach ( self::published_products() as $product ) {
+			if ( 'hidden' === $product->get_catalog_visibility() ) {
 				continue;
 			}
 			$robots = (string) get_post_meta( (int) $product->get_id(), HeadRenderer::META_ROBOTS, true );
@@ -242,8 +240,8 @@ final class MerchantFeed {
 				continue;
 			}
 
-			if ( $product->is_type( 'variable' ) && method_exists( $product, 'get_children' ) ) {
-				$parent_data = $this->shared_product_meta( $product, $site_name );
+			$parent_data = $this->shared_product_meta( $product, $site_name );
+			if ( $product->is_type( 'variable' ) ) {
 				foreach ( (array) $product->get_children() as $child_id ) {
 					$var = wc_get_product( (int) $child_id );
 					if ( ! $var instanceof \WC_Product || 'publish' !== $var->get_status() ) {
@@ -251,20 +249,50 @@ final class MerchantFeed {
 					}
 					$entry = $this->product_to_item( $var, $currency, $country, $gcat, $ship_str, $parent_data, (int) $product->get_id() );
 					if ( null !== $entry ) {
-						$items[] = $entry;
+						yield $entry;
 					}
 				}
 				continue;
 			}
 
-			$parent_data = $this->shared_product_meta( $product, $site_name );
-			$entry       = $this->product_to_item( $product, $currency, $country, $gcat, $ship_str, $parent_data, 0 );
+			$entry = $this->product_to_item( $product, $currency, $country, $gcat, $ship_str, $parent_data, 0 );
 			if ( null !== $entry ) {
-				$items[] = $entry;
+				yield $entry;
 			}
 		}
+	}
 
-		return self::build_xml( $items, $site_name, $site_url, $site_desc );
+	/**
+	 * Iterates the published parent products in stable ID order.
+	 *
+	 * @return \Generator<int,\WC_Product>
+	 */
+	private static function published_products(): \Generator {
+		if ( ! function_exists( 'wc_get_products' ) ) {
+			return;
+		}
+		for ( $page = 1; ; ++$page ) {
+			$products = wc_get_products(
+				array(
+					'status'  => 'publish',
+					'limit'   => self::BATCH_SIZE,
+					'page'    => $page,
+					'orderby' => 'ID',
+					'order'   => 'ASC',
+				)
+			);
+			if ( ! is_array( $products ) ) {
+				return;
+			}
+			foreach ( $products as $product ) {
+				if ( $product instanceof \WC_Product ) {
+					yield $product;
+				}
+			}
+			if ( count( $products ) < self::BATCH_SIZE ) {
+				return;
+			}
+		}
 	}
 
 	/**
@@ -347,7 +375,7 @@ final class MerchantFeed {
 			return null; // Google Merchant requires a product image.
 		}
 
-		$stock_status = method_exists( $product, 'get_stock_status' ) ? (string) $product->get_stock_status() : ( $product->is_in_stock() ? 'instock' : 'outofstock' );
+		$stock_status = $product->get_stock_status();
 		if ( 'onbackorder' === $stock_status ) {
 			$avail = 'backorder';
 		} elseif ( 'instock' === $stock_status || $product->is_in_stock() ) {
@@ -356,7 +384,7 @@ final class MerchantFeed {
 			$avail = 'out_of_stock';
 		}
 
-		$link = (string) get_permalink( (int) $product->get_id() );
+		$link = $product->get_permalink();
 		if ( '' === $link ) {
 			return null;
 		}

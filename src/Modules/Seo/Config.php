@@ -208,8 +208,9 @@ final class Config {
 		if ( '' === trim( $raw ) ) {
 			return array();
 		}
-		$urls = array();
-		foreach ( preg_split( '/[\r\n,]+/', $raw ) ?: array() as $line ) {
+		$urls  = array();
+		$lines = preg_split( '/[\r\n,]+/', $raw );
+		foreach ( is_array( $lines ) ? $lines : array() as $line ) {
 			$clean = esc_url_raw( trim( $line ) );
 			if ( '' !== $clean && preg_match( '#^https?://#i', $clean ) ) {
 				$urls[ $clean ] = $clean;
@@ -219,7 +220,7 @@ final class Config {
 	}
 
 	/**
-	 * Whether virtual robots.txt crawl-budget rules and sitemap declaration are appended.
+	 * Whether virtual robots.txt blocks cart actions.
 	 */
 	public static function robots_txt_enabled(): bool {
 		return self::enabled() && 'yes' === (string) Options::get( self::OPTION_KEY, 'robots_txt_enabled', 'yes' );

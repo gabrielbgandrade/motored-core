@@ -29,6 +29,7 @@ final class SitemapFilters {
 		add_filter( 'wp_sitemaps_add_provider', array( $this, 'filter_provider' ), 10, 2 );
 		add_filter( 'wp_sitemaps_posts_query_args', array( $this, 'filter_posts_query_args' ), 10, 2 );
 		add_filter( 'wp_sitemaps_posts_entry', array( $this, 'filter_posts_entry' ), 10, 2 );
+		add_filter( 'wp_sitemaps_taxonomies', array( $this, 'filter_taxonomies' ) );
 		add_filter( 'wp_sitemaps_taxonomies_query_args', array( $this, 'filter_taxonomies_query_args' ), 10, 2 );
 		add_filter( 'robots_txt', array( $this, 'filter_robots_txt' ), 20, 2 );
 	}
@@ -120,7 +121,7 @@ final class SitemapFilters {
 			return $entry;
 		}
 		$raw = (string) $post->post_modified_gmt;
-		if ( '' === $raw || '0000-00-00 00:00:00' === $raw ) {
+		if ( '0000-00-00 00:00:00' === $raw ) {
 			return $entry;
 		}
 		$ts = strtotime( $raw . ' GMT' );
@@ -128,6 +129,19 @@ final class SitemapFilters {
 			$entry['lastmod'] = gmdate( 'c', $ts );
 		}
 		return $entry;
+	}
+
+	/**
+	 * Removes navigation archives for WordPress post formats from the core sitemap.
+	 *
+	 * @param array<string,\WP_Taxonomy> $taxonomies Sitemap taxonomies.
+	 * @return array<string,\WP_Taxonomy>
+	 */
+	public function filter_taxonomies( array $taxonomies ): array {
+		if ( Config::site_wide() ) {
+			unset( $taxonomies['post_format'] );
+		}
+		return $taxonomies;
 	}
 
 	/**
@@ -161,58 +175,27 @@ final class SitemapFilters {
 	}
 
 	/**
-	 * Appends e-commerce crawl-budget protections and XML sitemap URL to virtual `robots.txt`.
+	 * Blocks cart actions while leaving noindex pages accessible to crawlers.
 	 *
 	 * @param mixed $output Existing robots.txt body.
-	 * @param mixed $public Site visibility (`blog_public`).
+	 * @param mixed $site_public Site visibility (`blog_public`).
 	 */
-	public function filter_robots_txt( $output, $public ): string {
+	public function filter_robots_txt( $output, $site_public ): string {
 		$text = is_string( $output ) ? $output : '';
-		if ( ! $public || ! Config::robots_txt_enabled() ) {
+		if ( ! $site_public || ! Config::robots_txt_enabled() ) {
 			return $text;
 		}
 
-		$rules = array(
-			'Disallow: /*?add-to-cart=*',
-			'Disallow: /*?orderby=*',
-			'Disallow: /*?filter_*',
-			'Disallow: /*?min_price=*',
-			'Disallow: /*?max_price=*',
-			'Disallow: /*?s=*',
-		);
-
-		foreach ( self::excluded_page_ids() as $pid ) {
-			if ( function_exists( 'get_permalink' ) ) {
-				$url  = get_permalink( $pid );
-				$path = is_string( $url ) ? (string) wp_parse_url( $url, PHP_URL_PATH ) : '';
-				if ( '' !== $path && '/' !== $path ) {
-					$rules[] = 'Disallow: ' . trailingslashit( $path );
-				}
-			}
-		}
-
-		$rules   = array_values( array_unique( $rules ) );
-		$sitemap = 'Sitemap: ' . esc_url_raw( home_url( '/wp-sitemap.xml' ) );
-
-		$append = array();
-		foreach ( $rules as $rule ) {
-			if ( ! str_contains( $text, $rule ) ) {
-				$append[] = $rule;
-			}
-		}
-		$has_sitemap = (bool) preg_match( '/^Sitemap:/mi', $text );
-
-		if ( array() !== $append ) {
-			$text = rtrim( $text ) . "\n" . implode( "\n", $append ) . "\n";
-		}
-		if ( ! $has_sitemap ) {
-			$text = rtrim( $text ) . "\n\n" . $sitemap . "\n";
+		// WooCommerce already adds this rule when active. Preserve sitemap declarations from their providers.
+		$cart_action_rule = 'Disallow: /*?*add-to-cart=';
+		if ( ! str_contains( $text, $cart_action_rule ) ) {
+			$text = rtrim( $text ) . "\n" . $cart_action_rule . "\n";
 		}
 		return $text;
 	}
 
 	/**
-	 * Page IDs that must stay out of XML sitemaps and robots crawling (Cart, Checkout, My Account, Mi Garage).
+	 * Page IDs that must stay out of XML sitemaps (Cart, Checkout, My Account, Mi Garage).
 	 *
 	 * @return list<int>
 	 */
@@ -236,7 +219,7 @@ final class SitemapFilters {
 	/**
 	 * Meta query clause excluding posts explicitly marked noindex in Motored SEO.
 	 *
-	 * @return array<string,mixed>
+	 * @return array<int|string,mixed>
 	 */
 	private static function not_noindexed_meta_clause(): array {
 		return array(

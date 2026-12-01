@@ -27,8 +27,8 @@ final class SnapshotInvalidatorTest extends TestCase {
 		Functions\when( 'get_post_type' )->justReturn( 'product' );
 		$inv = new SnapshotInvalidator();
 
-		// Unrelated taxonomy (product_tag) and unchanged pa_ancho tt_ids do NOT mark dirty.
-		$inv->on_set_object_terms( 10, array(), array( 1 ), 'product_tag', false, array() );
+		// An unrelated taxonomy and unchanged pa_ancho tt_ids do NOT mark dirty.
+		$inv->on_set_object_terms( 10, array(), array( 1 ), 'category', false, array() );
 		$inv->on_set_object_terms( 10, array(), array( 5, 6 ), 'pa_ancho', false, array( 6, 5 ) );
 		$this->assertFalse( SnapshotInvalidator::should_rebuild_now() );
 
@@ -46,6 +46,12 @@ final class SnapshotInvalidatorTest extends TestCase {
 		SnapshotInvalidator::reset();
 		$inv->on_stock_status_change( 11, 'instock' );
 		$this->assertFalse( SnapshotInvalidator::should_rebuild_now() );
+	}
+
+	public function test_product_tags_invalidate_search_documents(): void {
+		Functions\when( 'get_post_type' )->justReturn( 'product' );
+		( new SnapshotInvalidator() )->on_set_object_terms( 10, array(), array( 1 ), 'product_tag', false, array() );
+		$this->assertTrue( SnapshotInvalidator::should_rebuild_now() );
 	}
 
 	public function test_facet_engine_serves_previous_snapshot_during_cooldown_and_lock_without_blocking(): void {

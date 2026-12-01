@@ -1,6 +1,6 @@
 <?php
 /**
- * Storefront home search shortcode [motored_buscador layout="tabs|split"].
+ * Storefront home search shortcode [motored_buscador layout="tabs|split" smart="no|yes"].
  *
  * @package Motored\Core
  */
@@ -26,7 +26,7 @@ final class SearchShortcode {
 	}
 
 	/**
-	 * Shortcode callback for [motored_buscador layout="tabs|split"].
+	 * Shortcode callback for [motored_buscador layout="tabs|split" smart="no|yes"].
 	 *
 	 * @param mixed $atts Shortcode attributes.
 	 */
@@ -37,12 +37,15 @@ final class SearchShortcode {
 		$atts = shortcode_atts(
 			array(
 				'layout' => Config::default_layout(),
+				'smart'  => 'no',
 			),
 			is_array( $atts ) ? $atts : array(),
 			self::SHORTCODE
 		);
 
+		// Contract 1.16: the "tabs" / "split" layouts show only "by motorcycle" and "by size" unless smart="yes".
 		$layout        = in_array( $atts['layout'], array( 'split', 'smart' ), true ) ? (string) $atts['layout'] : 'tabs';
+		$with_smart    = in_array( strtolower( (string) $atts['smart'] ), array( 'yes', 'true', '1' ), true );
 		$compat_active = \Motored\Core\Modules\Compatibility\Config::enabled();
 		$shop_url      = Config::shop_url();
 		$uid           = 'motored-busc-' . wp_unique_id();
@@ -91,9 +94,11 @@ final class SearchShortcode {
 					<button type="button" role="tab" class="motored-search__tab<?php echo $compat_active ? '' : ' is-active'; ?>" id="<?php echo esc_attr( $uid ); ?>-t-size" aria-selected="<?php echo $compat_active ? 'false' : 'true'; ?>" aria-controls="<?php echo esc_attr( $uid ); ?>-p-size" data-tab="size">
 						<?php esc_html_e( 'By tire size', 'motored-core' ); ?>
 					</button>
-					<button type="button" role="tab" class="motored-search__tab" id="<?php echo esc_attr( $uid ); ?>-t-smart" aria-selected="false" aria-controls="<?php echo esc_attr( $uid ); ?>-p-smart" data-tab="smart">
-						<?php esc_html_e( 'Smart search', 'motored-core' ); ?>
-					</button>
+					<?php if ( $with_smart ) : ?>
+						<button type="button" role="tab" class="motored-search__tab" id="<?php echo esc_attr( $uid ); ?>-t-smart" aria-selected="false" aria-controls="<?php echo esc_attr( $uid ); ?>-p-smart" data-tab="smart">
+							<?php esc_html_e( 'Smart search', 'motored-core' ); ?>
+						</button>
+					<?php endif; ?>
 				</div>
 			<?php endif; ?>
 
@@ -166,6 +171,7 @@ final class SearchShortcode {
 					</div>
 				<?php endif; ?>
 
+				<?php if ( $with_smart ) : ?>
 				<div class="motored-search__panel motored-search__panel--smart<?php echo 'split' === $layout ? ' is-active' : ''; ?>" id="<?php echo esc_attr( $uid ); ?>-p-smart" role="tabpanel" data-panel="smart"<?php echo 'tabs' === $layout ? ' hidden' : ''; ?>>
 					<h3 class="motored-search__title"><?php esc_html_e( 'Smart tire search', 'motored-core' ); ?></h3>
 					<form class="motored-search__form motored-search__form--smart" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>" data-role="smart-form">
@@ -181,6 +187,7 @@ final class SearchShortcode {
 						</button>
 					</form>
 				</div>
+				<?php endif; ?>
 			</div>
 		</section>
 		<?php

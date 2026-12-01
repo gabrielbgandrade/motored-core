@@ -7,6 +7,8 @@
 
 namespace Motored\Core\Modules\Compatibility;
 
+use Motored\Core\Integration\WooCommerce\AttributeHooks;
+use Motored\Core\Modules\CatalogFilters\SnapshotInvalidator;
 use Motored\Core\Support\Db;
 
 defined( 'ABSPATH' ) || exit;
@@ -149,11 +151,19 @@ final class CompatibilityMigration {
 	 * (repairs stores where attributes/terms were initially created with English labels).
 	 */
 	public static function up_2026112601(): bool {
-		if ( \Motored\Core\Integration\WooCommerce\AttributeHooks::attribute_id_by_slug( TireSpecs::ATTR_POSITION ) > 0 ) {
-			AttributeInstaller::install_attributes();
-			AttributeInstaller::seed_fixed_terms();
-			\Motored\Core\Modules\CatalogFilters\SnapshotInvalidator::invalidate_now();
+		if ( AttributeHooks::attribute_id_by_slug( TireSpecs::ATTR_POSITION ) <= 0 ) {
+			return true;
 		}
+
+		$attributes = AttributeInstaller::install_attributes();
+		if ( array() !== $attributes['errors'] ) {
+			return false;
+		}
+		$terms = AttributeInstaller::seed_fixed_terms();
+		if ( 0 !== $terms['skipped'] ) {
+			return false;
+		}
+		SnapshotInvalidator::invalidate_now();
 		return true;
 	}
 

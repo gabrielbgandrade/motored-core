@@ -15,6 +15,8 @@ offer saving a motorcycle through the existing browser integration.
 - Data: `_motored_garage` user meta. The existing Compatibility settings remain
   the configuration source for enablement and capacity.
 - Browser storage: guest selections and account session caches use distinct keys.
+  When a guest import fails, the garage reports the failure and offers a retry.
+  The browser keeps the guest selection until an account response confirms the import.
   The legacy shared key could contain account data and is never uploaded or
   restored into the new browser cache. Server-saved motorcycles are retained.
 - Uninstall: follows the plugin's existing opt-in metadata deletion policy.

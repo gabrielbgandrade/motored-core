@@ -3,7 +3,7 @@
 Theme-agnostic motorcycle tire search, faceted sidebar filters and smart suggestions for **Motored Neumáticos**, cleanly integrated with `Motored\Core\Modules\Compatibility`.
 
 ## Features
-- **Home Search `[motored_buscador layout="tabs|split"]`** (default `tabs`):
+- **Home Search `[motored_buscador layout="tabs|split" smart="no|yes"]`** (default `tabs`; the smart search tab / panel only with `smart="yes"`, contract 1.16):
   - **By motorcycle:** reuses Compatibility REST endpoints (`/compat/brands`, `/compat/brands/{id}/models`, `/compat/models/{id}/years`, `/compat/bike/{slug}`), shows loading/empty/error states inline, and saves to `Mi Garage`.
   - **By tire size:** any-order `Width` / `Aspect ratio` / `Rim` cascade 100% client-side using `GET /motored/v1/filters/sizes` with HTTP caching and one load per page (the versioned route remains available); imperial widths (`4.10-18`) disable `Aspect ratio` (`— no profile`); rim-only search supported.
   - **Smart search:** 250 ms debounced autocomplete (`GET /motored/v1/filters/suggest?q=`, min 2 chars, max 8 items) over cached arrays (sizes via `SizeParser`, `"rodado 17"`/`"r17"`, motorcycles + aliases, brands); zero DB `LIKE` queries; pressing Enter opens a unique exact match or submits native WooCommerce search (`/?s=...&post_type=product`).

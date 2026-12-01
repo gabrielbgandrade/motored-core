@@ -7,6 +7,8 @@
 
 namespace Motored\Core\Modules\Seo;
 
+use Motored\Core\Modules\CatalogFilters\FilterState;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -32,10 +34,6 @@ final class SiteContextBuilder {
 		'min_price',
 		'max_price',
 		'rating_filter',
-		'oferta',
-		'moto',
-		'kit_medida',
-		'product_brand',
 		'add-to-cart',
 	);
 
@@ -51,7 +49,7 @@ final class SiteContextBuilder {
 	 * module already populated SeoContext.
 	 */
 	public function populate(): void {
-		if ( ! Config::site_wide() || HeadRenderer::external_seo_plugin() ) {
+		if ( ! Config::site_wide() ) {
 			return;
 		}
 		if ( ! empty( SeoContext::get() ) ) {
@@ -69,6 +67,13 @@ final class SiteContextBuilder {
 
 		if ( function_exists( 'is_404' ) && is_404() ) {
 			SeoContext::set( array( 'robots' => 'noindex,follow' ) );
+			return;
+		}
+
+		if ( HeadRenderer::external_seo_plugin() ) {
+			if ( self::is_catalog_archive() && self::has_catalog_modifiers() ) {
+				SeoContext::set( array( 'robots' => 'noindex,follow' ) );
+			}
 			return;
 		}
 
@@ -159,7 +164,7 @@ final class SiteContextBuilder {
 		if ( function_exists( 'is_account_page' ) && is_account_page() ) {
 			return true;
 		}
-		if ( function_exists( 'is_page' ) ) {
+		if ( function_exists( 'is_page' ) && is_page() ) {
 			$garage_id = (int) get_option( 'motored_mi_garage_page_id', 0 );
 			if ( $garage_id > 0 && is_page( $garage_id ) ) {
 				return true;
@@ -186,7 +191,8 @@ final class SiteContextBuilder {
 	 */
 	public static function has_catalog_modifiers(): bool {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only public query string inspection.
-		foreach ( array_keys( $_GET ) as $raw_key ) {
+		$query = $_GET;
+		foreach ( array_keys( $query ) as $raw_key ) {
 			if ( ! is_string( $raw_key ) ) {
 				continue;
 			}
@@ -200,7 +206,7 @@ final class SiteContextBuilder {
 				}
 			}
 		}
-		return false;
+		return array() !== $query && FilterState::from_query( $query )->has_any_filter();
 	}
 
 	/**
@@ -302,7 +308,7 @@ final class SiteContextBuilder {
 			$desc = self::trim_text( sprintf( __( 'Buy %1$s at %2$s. Check motorcycle compatibility, specs and payment options.', 'motored-core' ), $name, $site_name ), 155 );
 		}
 
-		$hidden = method_exists( $product, 'get_catalog_visibility' ) && 'hidden' === (string) $product->get_catalog_visibility();
+		$hidden = 'hidden' === $product->get_catalog_visibility();
 		$image  = self::post_image_url( $pid );
 		$price  = $product->get_price();
 		$curr   = function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : 'ARS';

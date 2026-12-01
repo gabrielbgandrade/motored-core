@@ -319,7 +319,7 @@ final class SeoAdmin {
 			),
 			array(
 				'title'    => __( 'Optimize virtual robots.txt', 'motored-core' ),
-				'desc'     => __( 'Disallow cart/checkout/account/filter/sort query parameters and declare the XML sitemap URL.', 'motored-core' ),
+				'desc'     => __( 'Block add-to-cart actions while allowing crawlers to read page-level indexing directives.', 'motored-core' ),
 				'id'       => 'motored_seo[robots_txt_enabled]',
 				'type'     => 'checkbox',
 				'default'  => Config::DEFAULTS['robots_txt_enabled'],
@@ -658,10 +658,10 @@ final class SeoAdmin {
 	 */
 	public function enqueue_assets(): void {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( ! is_object( $screen ) || 'post' !== (string) ( $screen->base ?? '' ) ) {
+		if ( ! $screen instanceof \WP_Screen || 'post' !== $screen->base ) {
 			return;
 		}
-		if ( ! in_array( (string) ( $screen->id ?? '' ), HeadRenderer::MANAGED_POST_TYPES, true ) ) {
+		if ( ! in_array( $screen->id, HeadRenderer::MANAGED_POST_TYPES, true ) ) {
 			return;
 		}
 		$ver = MOTORED_CORE_VERSION;

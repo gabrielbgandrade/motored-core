@@ -12,8 +12,8 @@ they meet only at `docs/THEME-CONTRACT.md`. A change to that surface updates bot
 Infra: own VPS, Redis object cache, WAHA, Mercado Pago Checkout Pro. `Requires PHP 8.1`; stay 8.3-compatible.
 
 ## Paired package: the store theme (always check it)
-The skin lives in `../../themes/flatsome` (Flatsome build "Motored"; its rules: `../../themes/flatsome/AGENTS.md`,
-its side of the contract: `../../themes/flatsome/docs/MOTORED-CONTRACT.md`). Before finishing ANY task here, ask:
+The skin checkout lives in `../../themes/motored-theme` (use `../../themes/flatsome` when installed under the
+Flatsome slug). Read the theme's `AGENTS.md` and `docs/MOTORED-CONTRACT.md`. Before finishing any task here, ask:
 does it change markup, a BEM class, a storefront style, a token, a shortcode, `Api`, `window.Motored` or a
 `motored:*` event? If yes, update the theme in the same task (its tokens/CSS/JS/templates and its contract file),
 bump `Api::CONTRACT` when the surface changes, and verify the storefront with both active. A visual request
@@ -64,7 +64,15 @@ Namespace `Motored\Core\`, PSR-4, one class per file; `motored`/`MOTORED` prefix
 - `docs/VERIFY.md` unverified assumptions · `docs/TESTING.md` · `docs/STAGING-CHECKLIST.md`
 - `.claude/skills/`: `motored-core-overview`, `motored-add-module`, `motored-review`
 
+## Agent workflow
+Start the client in this repository. Codex invokes `$team` and reads roles from `.codex/agents/`.
+OpenCode invokes `/team` and reads roles from `.opencode/agents/`. Both discover the shared skills in
+`.agents/skills/` and use the active session model unless the client is configured to choose another.
+Clients without skill discovery can read [the team skill](.agents/skills/team/SKILL.md) and
+the [role guide](docs/AGENT-ROLES.md) directly.
+Claude Code uses `/team` and the profiles and skills in `.claude/`.
+
 ## Modules
-New/changed module: follow `motored-add-module`. Every module MUST have its own `README.md` and
-`.claude/skills/motored-module-<name>/SKILL.md`, or it is not done. After any change run
+New/changed module: follow `motored-add-module`. Each module needs a `README.md`, a skill in `.claude/skills/`,
+and a matching discovery entry under `.agents/skills/`. After any change run
 `composer check`, then `motored-review` and log findings in `docs/PROJECT.md`.

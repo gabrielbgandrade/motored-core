@@ -439,7 +439,7 @@ final class GalleryDisplay {
 	 * Batch-loads approved review comments in ONE query so the split-view lightbox can show the review text,
 	 * author and date immediately on click without extra AJAX calls (no PII such as email/IP is ever read).
 	 *
-	 * @param list<int> $comment_ids Unique comment IDs referenced by review photos.
+	 * @param int[] $comment_ids Unique comment IDs referenced by review photos.
 	 * @return array<int,array{author:string,date:string,text:string,verified:bool}>
 	 */
 	private static function load_reviews( array $comment_ids ): array {
@@ -458,15 +458,13 @@ final class GalleryDisplay {
 		$date_format = function_exists( 'get_option' ) ? (string) get_option( 'date_format', 'j M Y' ) : 'j M Y';
 		$map         = array();
 		foreach ( $comments as $comment ) {
-			if ( ! is_object( $comment ) || ! isset( $comment->comment_ID ) ) {
+			if ( ! is_object( $comment ) ) {
 				continue;
 			}
 			$cid      = (int) $comment->comment_ID;
-			$author   = isset( $comment->comment_author ) ? self::plain( (string) $comment->comment_author ) : '';
-			$has_gmt  = isset( $comment->comment_date_gmt ) && '' !== (string) $comment->comment_date_gmt && '0000-00-00 00:00:00' !== (string) $comment->comment_date_gmt;
-			$raw_date = $has_gmt
-				? (string) $comment->comment_date_gmt
-				: ( isset( $comment->comment_date ) ? (string) $comment->comment_date : '' );
+			$author   = self::plain( $comment->comment_author );
+			$has_gmt  = '' !== $comment->comment_date_gmt && '0000-00-00 00:00:00' !== $comment->comment_date_gmt;
+			$raw_date = $has_gmt ? $comment->comment_date_gmt : $comment->comment_date;
 			$date     = '';
 			if ( '' !== $raw_date ) {
 				$ts = strtotime( $has_gmt ? $raw_date . ' GMT' : $raw_date );
@@ -476,7 +474,7 @@ final class GalleryDisplay {
 					$date = (string) mysql2date( $date_format, $raw_date, true );
 				}
 			}
-			$content  = isset( $comment->comment_content ) ? self::review_text( (string) $comment->comment_content ) : '';
+			$content  = self::review_text( $comment->comment_content );
 			$verified = function_exists( 'wc_review_is_from_verified_owner' ) && (bool) wc_review_is_from_verified_owner( $cid );
 
 			$map[ $cid ] = array(
@@ -510,8 +508,8 @@ final class GalleryDisplay {
 	 * One link of the strip.
 	 *
 	 * @param array{id:int,url:string,thumb:string,cap:string,alt:string,rv:string,src:string,rating:int,author:string,date:string,text:string,verified:bool} $row  Item.
-	 * @param string                                                                                                                                         $mode thumb|chip|hidden.
-	 * @param int                                                                                                                                            $more Number of the chip.
+	 * @param string                                                                                                                                          $mode thumb|chip|hidden.
+	 * @param int                                                                                                                                             $more Number of the chip.
 	 */
 	private function anchor( array $row, string $mode, int $more ): string {
 		$classes = 'motored-ig__item no-lightbox' . ( 'chip' === $mode ? ' motored-ig__item--chip' : '' );

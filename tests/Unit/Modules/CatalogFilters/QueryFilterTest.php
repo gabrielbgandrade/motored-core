@@ -27,7 +27,7 @@ final class QueryFilterTest extends TestCase {
 
 	public function test_oferta_intersects_existing_moto_post_in_and_sets_zero_on_empty(): void {
 		if ( ! class_exists( 'WP_Query' ) ) {
-			eval( 'class WP_Query { public array $vars = array(); public function get($k, $d = "") { return $this->vars[$k] ?? $d; } public function set($k, $v) { $this->vars[$k] = $v; } }' );
+			eval( 'class WP_Query { public array $vars = array(); public function get($k, $d = "") { return $this->vars[$k] ?? $d; } public function set($k, $v) { $this->vars[$k] = $v; } public function is_search() { return false; } }' );
 		}
 
 		$_GET['oferta'] = '1';

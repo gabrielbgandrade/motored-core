@@ -72,7 +72,7 @@ final class Presenter {
 		/* translators: %s: total price */
 		$detail = sprintf( __( 'Total %s', 'motored-core' ), $total );
 		if ( '' !== $off ) {
-			/* translators: 1: "Total $X", 2: "5% OFF" */
+			/* translators: 1: Total amount. 2: Discount percentage. */
 			$detail = sprintf( __( '%1$s · %2$s', 'motored-core' ), $detail, $off );
 		}
 		$free = $quote->plan->pct <= 0;
@@ -108,7 +108,12 @@ final class Presenter {
 			);
 		}
 		if ( '' === $installments ) {
-			return array( 'name' => $quote->plan->name, 'main' => $total, 'detail' => '', 'badge' => '' );
+			return array(
+				'name'   => $quote->plan->name,
+				'main'   => $total,
+				'detail' => '',
+				'badge'  => '',
+			);
 		}
 		return array(
 			'name'   => $quote->plan->name,

@@ -46,7 +46,7 @@ final class GarageAssets {
 			self::HANDLE,
 			MOTORED_CORE_URL . 'assets/js/compat-garage.js',
 			$deps,
-			MOTORED_CORE_VERSION . '-garage13',
+			MOTORED_CORE_VERSION . '-garage14',
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,
@@ -195,6 +195,7 @@ final class GarageAssets {
 			'undo'            => __( 'Undo', 'motored-core' ),
 			'sessionExpired'  => __( 'Your session expired. Reload the page to save your changes.', 'motored-core' ),
 			'actionFailed'    => __( 'Action could not be completed.', 'motored-core' ),
+			'retry'           => __( 'Try again', 'motored-core' ),
 		);
 	}
 

@@ -61,20 +61,20 @@ final class ProductSchemaEnhancer {
 
 		// Enrich Offers with NewCondition, seller Organization reference, ReturnPolicy and ShippingDetails.
 		if ( ! empty( $markup['offers'] ) && is_array( $markup['offers'] ) ) {
-			$seller   = array(
+			$seller           = array(
 				'@type' => 'Organization',
 				'@id'   => trailingslashit( home_url( '/' ) ) . '#organization',
 				'name'  => Config::org_name(),
 			);
-			$policy   = self::return_policy_node();
-			$shipping = self::shipping_details_node();
+			$policy           = self::return_policy_node();
+			$shipping         = self::shipping_details_node();
 			$markup['offers'] = self::enrich_offers( $markup['offers'], $seller, $policy, $shipping );
 		}
 
 		// Technical tire attributes as schema.org PropertyValue entries.
 		$props = self::tire_properties( $product );
 		if ( array() !== $props ) {
-			$existing = isset( $markup['additionalProperty'] ) && is_array( $markup['additionalProperty'] )
+			$existing                     = isset( $markup['additionalProperty'] ) && is_array( $markup['additionalProperty'] )
 				? $markup['additionalProperty']
 				: array();
 			$markup['additionalProperty'] = array_merge( $existing, $props );
@@ -107,13 +107,7 @@ final class ProductSchemaEnhancer {
 				}
 			}
 		}
-		if ( method_exists( $product, 'get_attribute' ) ) {
-			$attr = trim( (string) $product->get_attribute( 'pa_marca' ) );
-			if ( '' !== $attr ) {
-				return $attr;
-			}
-		}
-		return '';
+		return trim( (string) $product->get_attribute( 'pa_marca' ) );
 	}
 
 	/**
@@ -131,12 +125,10 @@ final class ProductSchemaEnhancer {
 		if ( $main > 0 ) {
 			$ids[] = $main;
 		}
-		if ( method_exists( $product, 'get_gallery_image_ids' ) ) {
-			foreach ( array_slice( (array) $product->get_gallery_image_ids(), 0, 5 ) as $gid ) {
-				$gid = (int) $gid;
-				if ( $gid > 0 && ! in_array( $gid, $ids, true ) ) {
-					$ids[] = $gid;
-				}
+		foreach ( array_slice( $product->get_gallery_image_ids(), 0, 5 ) as $gid ) {
+			$gid = (int) $gid;
+			if ( $gid > 0 && ! in_array( $gid, $ids, true ) ) {
+				$ids[] = $gid;
 			}
 		}
 		$urls = array();
@@ -212,10 +204,10 @@ final class ProductSchemaEnhancer {
 	/**
 	 * Adds `itemCondition`, `seller`, `hasMerchantReturnPolicy` and `shippingDetails` to single or list Offer nodes.
 	 *
-	 * @param array<int|string,mixed>   $offers   Offers payload.
-	 * @param array<string,string>      $seller   Organization seller node.
-	 * @param array<string,mixed>|null  $policy   MerchantReturnPolicy node or null.
-	 * @param array<string,mixed>|null  $shipping OfferShippingDetails node or null.
+	 * @param array<int|string,mixed>  $offers   Offers payload.
+	 * @param array<string,string>     $seller   Organization seller node.
+	 * @param array<string,mixed>|null $policy   MerchantReturnPolicy node or null.
+	 * @param array<string,mixed>|null $shipping OfferShippingDetails node or null.
 	 * @return array<int|string,mixed>
 	 */
 	private static function enrich_offers( array $offers, array $seller, ?array $policy, ?array $shipping ): array {
@@ -251,9 +243,6 @@ final class ProductSchemaEnhancer {
 	 * @return list<array<string,string>>
 	 */
 	private static function tire_properties( \WC_Product $product ): array {
-		if ( ! method_exists( $product, 'get_attributes' ) || ! method_exists( $product, 'get_attribute' ) ) {
-			return array();
-		}
 		$props = array();
 		foreach ( (array) $product->get_attributes() as $slug => $attribute ) {
 			if ( ! is_object( $attribute ) || ( method_exists( $attribute, 'get_visible' ) && ! $attribute->get_visible() ) ) {

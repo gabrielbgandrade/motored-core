@@ -77,6 +77,7 @@ final class HeadRenderer {
 		add_filter( 'pre_get_document_title', array( $this, 'filter_document_title' ), 20 );
 		add_filter( 'get_canonical_url', array( $this, 'filter_canonical_url' ), 20, 2 );
 		add_filter( 'wp_robots', array( $this, 'filter_robots' ), 25 );
+		add_action( 'template_redirect', array( $this, 'send_external_robots' ), 20 );
 		add_action( 'wp_head', array( $this, 'render_head' ), 2 );
 	}
 
@@ -129,43 +130,59 @@ final class HeadRenderer {
 	 */
 	public function filter_robots( $robots ): array {
 		$robots = is_array( $robots ) ? $robots : array();
+		if ( ! Config::enabled() ) {
+			return $robots;
+		}
 
 		$ctx        = $this->resolved_context();
 		$ctx_robots = strtolower( trim( (string) ( $ctx['robots'] ?? '' ) ) );
+		$public     = (bool) get_option( 'blog_public', true );
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public pagination query arg.
-		$paged_get = isset( $_GET['paged'] ) ? absint( wp_unslash( $_GET['paged'] ) ) : 0;
+		$paged_get = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? absint( wp_unslash( $_GET['paged'] ) ) : 0;
 		$paged_qv  = function_exists( 'get_query_var' ) ? absint( get_query_var( 'paged', 0 ) ) : 0;
 		$is_paged  = ( function_exists( 'is_paged' ) && is_paged() ) || $paged_get > 1 || $paged_qv > 1;
 		$is_search = function_exists( 'is_search' ) && is_search();
-		if ( ( '' === $ctx_robots && ! $is_paged && ! $is_search ) || ! Config::enabled() ) {
-			return $robots;
-		}
-		$no_index  = ( Config::noindex_search() && $is_search )
-			|| ( Config::noindex_paged() && $is_paged )
+		$none      = ! $public || ! empty( $robots['none'] );
+		$no_index  = $none
+			|| ! empty( $robots['noindex'] )
+			|| ( $is_search && Config::noindex_search() )
+			|| ( $is_paged && Config::noindex_paged() )
 			|| str_contains( $ctx_robots, 'noindex' );
-		$no_follow = str_contains( $ctx_robots, 'nofollow' );
+		$no_follow = $none || ! empty( $robots['nofollow'] ) || str_contains( $ctx_robots, 'nofollow' );
 
 		if ( $no_index ) {
 			unset( $robots['index'] );
 			$robots['noindex'] = true;
-			if ( $no_follow ) {
-				unset( $robots['follow'] );
-				$robots['nofollow'] = true;
-			} else {
-				$robots['nofollow'] = false;
-				$robots['follow']   = true;
-			}
+			$robots['follow']  = true;
 		} elseif ( str_contains( $ctx_robots, 'index' ) ) {
-			unset( $robots['noindex'], $robots['nofollow'] );
-			$robots['index']             = true;
-			$robots['follow']            = true;
-			$robots['max-image-preview'] = 'large';
-			$robots['max-snippet']       = '-1';
-			$robots['max-video-preview'] = '-1';
+			$robots['index']               = true;
+			$robots['follow']              = true;
+			$robots['max-image-preview'] ??= 'large';
+			$robots['max-snippet']       ??= '-1';
+			$robots['max-video-preview'] ??= '-1';
+		}
+
+		if ( $no_follow ) {
+			unset( $robots['follow'] );
+			$robots['nofollow'] = true;
 		}
 
 		return $robots;
+	}
+
+	/**
+	 * Preserves indexing restrictions when an external SEO plugin replaces the native robots meta output.
+	 */
+	public function send_external_robots(): void {
+		if ( ! Config::enabled() || ! self::external_seo_plugin() || headers_sent() ) {
+			return;
+		}
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Native robots policy when another plugin owns the head.
+		$robots = apply_filters( 'wp_robots', array() );
+		if ( ! empty( $robots['noindex'] ) ) {
+			header( 'X-Robots-Tag: noindex' . ( ! empty( $robots['nofollow'] ) ? ', nofollow' : '' ), false );
+		}
 	}
 
 	/**

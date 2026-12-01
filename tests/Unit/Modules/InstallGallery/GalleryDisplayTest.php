@@ -63,6 +63,7 @@ final class GalleryDisplayTest extends TestCase {
 			)
 		);
 		$this->render_stubs();
+		Functions\expect( 'get_comments' )->once()->andReturn( array() );
 		Functions\expect( 'wp_enqueue_style' )->once()->with( GalleryDisplay::CSS_HANDLE, \Mockery::type( 'string' ), array(), \Mockery::any() );
 		Functions\expect( 'wp_enqueue_script' )->once()->with( GalleryDisplay::HANDLE, \Mockery::type( 'string' ), array(), \Mockery::any(), \Mockery::type( 'array' ) );
 

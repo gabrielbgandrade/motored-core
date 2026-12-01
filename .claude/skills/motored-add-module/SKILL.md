@@ -6,7 +6,7 @@ description: Step-by-step procedure to add a new functional module (e.g. Waha, N
 # Add a module to motored-core
 
 Read `AGENTS.md` and `docs/ARCHITECTURE.md` first. `<Name>` = PascalCase, `<id>` = lowercase slug.
-Rule: a module ships its own `README.md` AND `.claude/skills/motored-module-<id>/SKILL.md`, or it is not done.
+Rule: a module ships its own `README.md`, `.claude/skills/motored-module-<id>/SKILL.md`, and a portable discovery entry.
 
 ## Steps
 1. Folder `src/Modules/<Name>/`; class `<Name>Module` implements `Contracts\Module`.
@@ -20,7 +20,7 @@ Rule: a module ships its own `README.md` AND `.claude/skills/motored-module-<id>
    classes of `assets/admin/motored-admin.css` via `Admin\Ui`; ad hoc per-module CSS and inline styles are forbidden.
 6b. Storefront UI: structural CSS only, visual values through `--motored-*` tokens (add new tokens to
    `docs/THEME-CONTRACT.md`, bump `Api::CONTRACT` minor), public BEM classes, `motored:*` events instead of theme
-   calls (`ThemeContractTest`). Then give it the Motored look in the theme (`../../themes/flatsome`: tokens in
+   calls (`ThemeContractTest`). Then give it the Motored look in the paired theme checkout (see `AGENTS.md`: tokens in
    `flatsome.css`, placement, UX Builder element in `inc/builder/shortcodes/motored.php`) in the same task.
 7. Tables: add `'YYYYMMDDNN' => \\Closure::fromCallable( array( <Name>Migration::class, 'up' ) )` to `Plugin::migrations()`
    (idempotent `dbDelta`, `Db::table()`); add drops to `uninstall.php`.
@@ -29,5 +29,7 @@ Rule: a module ships its own `README.md` AND `.claude/skills/motored-module-<id>
 10. Tests in `tests/Unit/Modules/<Name>/` (`should_load()` per context, registration, migrations, defaults, masking).
 11. Docs: `docs/VERIFY.md`, `docs/PROJECT.md` (roadmap/decisions), `docs/ARCHITECTURE.md` if flow changes,
     `docs/STAGING-CHECKLIST.md`.
-12. Module skill: frontmatter `name`, `description`; body under 60 lines pointing to the README.
+12. Module skill: frontmatter `name`, `description`; body under 60 lines pointing to the README. Add
+    `.agents/skills/motored-module-<slug>/SKILL.md` with the same description and a link to the Claude skill.
+    Use lowercase hyphens in the portable slug (for example, `mi-garage` for the module ID `mi_garage`).
 13. `composer check`, then `motored-review`.

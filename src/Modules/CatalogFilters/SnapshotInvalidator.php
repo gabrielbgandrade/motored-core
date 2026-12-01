@@ -182,6 +182,21 @@ final class SnapshotInvalidator {
 	}
 
 	/**
+	 * Discards snapshots and changes the REST cache token after a catalog migration.
+	 */
+	public static function invalidate_now(): void {
+		FacetEngine::reset();
+		ProductSearch::reset();
+		$version = bin2hex( random_bytes( 8 ) );
+		if ( Cache::is_persistent() ) {
+			Cache::bump( self::BUCKET );
+			Cache::set( 'sizes_ver', $version, 86400, self::BUCKET );
+		} else {
+			update_option( self::VERSION_OPT, $version, false );
+		}
+	}
+
+	/**
 	 * Whether the cached snapshot is dirty and eligible for rebuild (cooldown elapsed).
 	 *
 	 * @param string $variant Snapshot variant ('catalog'|'search').

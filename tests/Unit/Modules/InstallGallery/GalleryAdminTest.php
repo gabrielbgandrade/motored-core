@@ -111,9 +111,14 @@ final class GalleryAdminTest extends TestCase {
 		Functions\expect( 'wp_enqueue_script' )->once()->with(
 			GalleryAdmin::HANDLE,
 			'https://example.test/wp-content/plugins/motored-core/assets/admin/motored-install-gallery.js',
-			array( 'media-editor' ),
+			array( 'media-editor', 'media-views' ),
 			MOTORED_CORE_VERSION,
 			true
+		);
+		Functions\expect( 'wp_localize_script' )->once()->with(
+			GalleryAdmin::HANDLE,
+			'motoredIG',
+			array( 'postId' => 50, 'max' => \Motored\Core\Modules\InstallGallery\GalleryItems::MAX_INSTALL )
 		);
 
 		$admin = new GalleryAdmin();

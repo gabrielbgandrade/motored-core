@@ -31,7 +31,13 @@ final class GarageEndpoint {
 	 *
 	 * @var bool
 	 */
-	private bool $endpoint_added  = false;
+	private bool $endpoint_added = false;
+
+	/**
+	 * Whether the current page has already printed the shared dialog.
+	 *
+	 * @var bool
+	 */
 	private bool $drawer_rendered = false;
 
 	/**
@@ -284,7 +290,7 @@ final class GarageEndpoint {
 				'motored-compat-garage-page',
 				MOTORED_CORE_URL . 'assets/js/compat-garage-page.js',
 				array( GarageAssets::HANDLE ),
-				MOTORED_CORE_VERSION . '-garage13',
+				MOTORED_CORE_VERSION . '-garage14',
 				array(
 					'strategy'  => 'defer',
 					'in_footer' => true,

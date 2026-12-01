@@ -72,6 +72,8 @@ Format: date — decision — reason. Divergences from the original brief are ma
 
 - 2026-11-27 — Motored is ONE product in two packages: motored-core = engine (data, rules, markup, behavior, structural CSS), the store theme = skin (look and placement). They meet only at `docs/THEME-CONTRACT.md` (contract 1.0: `--motored-*` input tokens, shortcodes, BEM classes, `Motored\Core\Api`, `window.Motored.garage`, `motored:garage` / `motored:filters-updated`, `motored_garage_trigger`). Plugin storefront CSS has no `!important` and color literals only as token fallbacks (`ThemeContractTest`). — Plugin CSS shipped the brand look and the theme overrode it with 153 `!important`; the theme read plugin localStorage keys and options; the plugin called `Flatsome.attach`. Each side kept overwriting the other.
 
+- 2026-12-01 — Keep portable Motored agent skills in `.agents/skills/`, with native role definitions for each client. Existing core skills keep their detailed guidance in `.claude/skills/`. — One workflow can serve several clients without duplicating module instructions.
+
 ## Roadmap
 | Stage | Scope | Status |
 |-------|-------|--------|
@@ -92,7 +94,30 @@ Format: date — decision — reason. Divergences from the original brief are ma
 Each module stage delivers: module README, module skill (`motored-module-<name>`), VERIFY.md rows, tests, es_AR strings.
 
 ## Review log
+
+### 2026-12-01 — Joint theme and plugin audit remediation
+
+- Fixed the pending compatibility migration and covered cache behavior. An isolated copy of the Studio database
+  upgraded from `2026112407` to `2026112602`; rerunning the migrator applied zero changes.
+- Unified filtered catalog indexing, kept restrictive robots directives, adjusted sitemap and WooCommerce aliases,
+  paginated the Merchant feed, and accepted complete tire sizes typed with dashes or spaces.
+- Flatsome restores failed account submissions, offers plain account links, preserves the country selector when a
+  choice exists, and renders an empty-home shop fallback. Mi Garage offers a retry after a failed guest import and
+  preserves the local selection until the account import succeeds.
+- Verified Studio HTML for clean, filtered, paginated and transactional routes, sitemap and feed, login error focus
+  on desktop, and the account registration tab at 375 px. Studio guest checkout stays enabled with its native
+  login reminder. PHPCS, PHPStan and PHPUnit were run through PHP 8.3 because Composer was unavailable in PATH.
+- Public HTTP checks found four product sitemap URLs on `motored.ar` and dynamic Cloudflare responses for home
+  and shop. Catalog changes address demonstrated correctness issues. Production content, DNS/cache, payment and
+  e-mail acceptance checks remain in the theme release checklist. Independent reviewer verdict: APPROVE.
+
 Record each review: date, reviewer, scope, findings, fixes, pending items.
+
+### 2026-12-01 — Portable agent workflow (self-review)
+
+- Scope: repository instructions, skill discovery, and team roles for Codex, OpenCode, and Claude Code. The storefront contract was outside this change.
+- Checked skill links, YAML and TOML metadata, role parity and the OpenCode command template in both repositories. Codex discovered 20 core skills and 2 theme skills. OpenCode listed the three subagents in both repositories. Interactive invocation and delegation remain unverified.
+- `composer check` was blocked because Composer was unavailable. A fallback using Studio PHP reported coding standards findings in existing PHP, PHPStan could not read its configuration, and PHPUnit requires the missing `mbstring` extension.
 
 ### 2026-11-17 — Stage 1 authoring (self-review; needs independent review)
 Run with PHP 8.5.9 (project targets 8.1–8.3; 8.1/8.3 runs pending).
@@ -759,3 +784,7 @@ compatibility tab, hubs and sitemap). `pageUrl` stays in the REST profile; the g
 
 - `Presenter::row()` returns `[name, main, detail, kind, short name, tag]` (kind `cash|free|fixed`); every installment row reads "N cuotas de $X" / "Total $Y" (the 3-cuotas discount row no longer leads with the total) and the one-payment row puts "X% OFF" in the detail. `payment-plans.js` builds `tr.__row--{kind}`, `th.__name` + `span.__tag`, `td.__amount` > `span.__main` + `small.__detail`; `PlanDialog` adds a corner close `form.__dismiss` > `button.__x`. Structural CSS in `compat.css` (tokens only, `overflow-x:hidden` on the dialog), `-compat20` / `-plans3` cache bust. es_AR: "%d cuota(s)", "Sin interés", "Cuotas fijas", "%1$s · %2$s" (.mo recompiled). `composer check` could not run here (no PHP CLI); rows checked with `studio wp eval` and in the browser (desktop + 375px).
 
+
+### 2026-12-01 — Home search without smart search by default (contract 1.16)
+
+- `[motored_buscador]` gains `smart="no|yes"` (default `no`): the `tabs` / `split` layouts show only "Por moto" (brand > model > year) and "Por medida" (width > aspect ratio > rim); `smart="yes"` brings back the smart search tab / panel. `layout="smart"` (the header search) is unchanged. No new strings; `catalog-search.js` already skips a missing smart form. Theme: UX Builder "Smart search" option and the motocard.com look ("Tire search" block of `flatsome.css`). Checked with the Studio PHP: phpunit 771 OK, phpcs and phpstan clean on the changed files; storefront tested on desktop and 375px.

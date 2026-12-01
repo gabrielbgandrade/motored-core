@@ -440,7 +440,7 @@ final class FacetEngine {
 	 *
 	 * @param array{products:list<array<string,mixed>>,labels:array<string,array<string,string>>} $snapshot      Snapshot.
 	 * @param bool                                                                                $only_in_stock Filter to in-stock products.
-	 * @return list<array{w:string,wl:string,p:string|null,pl:string,r:string,rl:string,c:int}>
+	 * @return list<array{w:string,wl:string,p:string|null,pl:string,r:string,rl:string,c:int,d:list<array{l:string,k:string,c:int}>}>
 	 */
 	public static function size_combinations( array $snapshot, bool $only_in_stock = true ): array {
 		$labels = $snapshot['labels'] ?? array();
@@ -511,7 +511,10 @@ final class FacetEngine {
 			$variants = array_values( $combo['d'] );
 			usort(
 				$variants,
-				static fn( array $a, array $b ): int => ( $b['c'] <=> $a['c'] ) ?: strcmp( $a['l'], $b['l'] )
+				static function ( array $a, array $b ): int {
+					$by_count = $b['c'] <=> $a['c'];
+					return 0 !== $by_count ? $by_count : strcmp( $a['l'], $b['l'] );
+				}
 			);
 			$combo['d'] = $variants;
 		}
@@ -629,27 +632,27 @@ final class FacetEngine {
 	/**
 	 * Builds the printed size designation (with construction R / ZR / B / -) for a single product in size_combinations().
 	 *
-	 * @param string $wl         Width label.
-	 * @param string $pl         Aspect ratio label ('' for imperial/alpha).
-	 * @param string $rl         Rim diameter label.
-	 * @param string $const      Normalized construction ('radial'|'diagonal'|'cinturado'|'').
-	 * @param string $speed_code Uppercase speed rating code ('W', '(W)', 'Y', 'ZR', 'H'...).
+	 * @param string $wl           Width label.
+	 * @param string $pl           Aspect ratio label ('' for imperial/alpha).
+	 * @param string $rl           Rim diameter label.
+	 * @param string $construction Normalized construction ('radial'|'diagonal'|'cinturado'|'').
+	 * @param string $speed_code   Uppercase speed rating code ('W', '(W)', 'Y', 'ZR', 'H'...).
 	 */
-	private static function format_combo_designation( string $wl, string $pl, string $rl, string $const, string $speed_code ): string {
+	private static function format_combo_designation( string $wl, string $pl, string $rl, string $construction, string $speed_code ): string {
 		if ( '' !== $pl ) {
 			$sep = '-';
-			if ( in_array( $speed_code, array( 'ZR', '(W)', 'W', 'Y' ), true ) && ( TireSpecs::CONST_RADIAL === $const || 'ZR' === $speed_code ) ) {
+			if ( in_array( $speed_code, array( 'ZR', '(W)', 'W', 'Y' ), true ) && ( TireSpecs::CONST_RADIAL === $construction || 'ZR' === $speed_code ) ) {
 				$sep = 'ZR';
 			} elseif ( 'VR' === $speed_code ) {
 				$sep = 'VR';
-			} elseif ( TireSpecs::CONST_RADIAL === $const ) {
+			} elseif ( TireSpecs::CONST_RADIAL === $construction ) {
 				$sep = 'R';
-			} elseif ( TireSpecs::CONST_BELTED === $const ) {
+			} elseif ( TireSpecs::CONST_BELTED === $construction ) {
 				$sep = 'B';
 			}
 			return $wl . '/' . $pl . $sep . $rl;
 		}
-		$sep = TireSpecs::CONST_BELTED === $const ? 'B' : ( TireSpecs::CONST_RADIAL === $const ? 'R' : '-' );
+		$sep = TireSpecs::CONST_BELTED === $construction ? 'B' : ( TireSpecs::CONST_RADIAL === $construction ? 'R' : '-' );
 		return $wl . $sep . $rl;
 	}
 

@@ -5762,8 +5762,8 @@ msgstr ""
 msgid "Optimize virtual robots.txt"
 msgstr ""
 
-#: src/Modules/Seo/SeoAdmin.php:242
-msgid "Disallow cart/checkout/account/filter/sort query parameters and declare the XML sitemap URL."
+#: src/Modules/Seo/SeoAdmin.php:322
+msgid "Block add-to-cart actions while allowing crawlers to read page-level indexing directives."
 msgstr ""
 
 #: src/Modules/Seo/SeoAdmin.php:249

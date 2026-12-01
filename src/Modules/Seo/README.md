@@ -18,12 +18,13 @@ Full-site, lightweight, Redis-compatible SEO engine (`Modules\Seo`) built direct
 | `wp` (prio 20) | Frontend | `SiteContextBuilder::populate()` builds site-wide context when no specialized module set one | `partial` (VERIFY #124) |
 | `pre_get_document_title` | Frontend | Applies `SeoContext` / per-post title overrides | `partial` (VERIFY #124) |
 | `get_canonical_url` | Frontend | Emits clean base canonical URL (or per-post override) | `partial` (VERIFY #124) |
-| `wp_robots` | Frontend | Enforces `noindex` on search, transactional pages, filtered archives, non-indexable landings; adds `max-image-preview:large` on indexable pages | `partial` (VERIFY #124) |
+| `wp_robots` | Frontend | Enforces `noindex` on search, transactional pages, filtered archives and non-indexable landings. Preserves stricter WordPress and integration directives, including the global search visibility setting | `partial` (VERIFY #124) |
+| `template_redirect` (prio 20) | Frontend with an external SEO plugin | Sends restrictive `X-Robots-Tag` directives even if the other plugin replaces the native robots meta output | Unit-tested policy; verify headers with the external plugin enabled |
 | `wp_head` | Frontend | Outputs `<meta name="description">`, OG/Product/Article/Twitter tags, and `@graph` JSON-LD | `partial` (VERIFY #124) |
 | `woocommerce_structured_data_product` | Frontend | Enriches WooCommerce's native `Product` JSON-LD with brand, SKU/MPN, condition, seller and tire specs | `unverified` |
-| `wp_sitemaps_add_provider`, `wp_sitemaps_posts_query_args`, `wp_sitemaps_posts_entry`, `wp_sitemaps_taxonomies_query_args` | Frontend | Removes `users` sitemap, excludes non-indexable/transactional/hidden items, adds `<lastmod>`, caches brand hub IDs in Redis | `unverified` (VERIFY #125) |
-| `robots_txt` | Frontend | Disallows cart/checkout/account/filter/sort query strings and declares `/wp-sitemap.xml` | `unverified` |
-| `template_redirect` (prio 1) | Frontend | Resolves Redis-cached 301/302 redirects ONLY on `is_404()` | `unverified` (VERIFY #126) |
+| `wp_sitemaps_add_provider`, `wp_sitemaps_posts_query_args`, `wp_sitemaps_posts_entry`, `wp_sitemaps_taxonomies`, `wp_sitemaps_taxonomies_query_args` | Frontend | Removes the users and post-format sitemaps, excludes non-indexable/transactional/hidden items, adds `<lastmod>`, caches brand hub IDs in Redis | `partial` (VERIFY #125) |
+| `robots_txt` | Frontend | Blocks add-to-cart actions and preserves the sitemap declaration from its provider. Search, faceted and transaction pages remain crawlable so crawlers can read `noindex` | Verified on Studio |
+| `template_redirect` (prio 1) | Frontend | Resolves cached 301/302 redirects on 404 GET/HEAD requests. The root WooCommerce aliases `/shop`, `/cart`, `/checkout` and `/my-account` fall back to the corresponding configured published pages after existing rules | `partial` (VERIFY #126) |
 | `post_updated`, `transition_post_status` | Admin / Cron | Auto-creates 301 redirect on slug change; invalidates `seo_sitemap` Redis bucket | `unverified` |
 | `add_meta_boxes`, `save_post`, `admin_enqueue_scripts` | Admin | "Motored SEO" meta box with live Google SERP preview on `product`, `page`, `post`, `motored_bike`, `motored_tire_size` | `unverified` |
 | `admin_post_motored_seo_{add,del}_redirect` | Admin | 301/302 Redirects Manager inside WooCommerce > Settings > Motored > SEO | own |
@@ -33,6 +34,7 @@ Full-site, lightweight, Redis-compatible SEO engine (`Modules\Seo`) built direct
 - Table: `{prefix}motored_seo_redirects` (migration `2026112405`, dropped on uninstall).
 - Post meta: `_motored_seo_title`, `_motored_seo_desc`, `_motored_seo_canonical`, `_motored_seo_robots`, `_motored_indexable`.
 - Redis cache buckets (`Support\Cache`): `seo_redirects` (1800 s TTL, bumped on add/delete) and `seo_sitemap` (3600 s TTL, bumped on post status/meta writes). Cache is never the source of truth; works cleanly with Redis down or flushed.
+- The Merchant feed reads published products in batches of 100 and uses WooCommerce variation URLs for variant offers. Its XML cache uses a 30-minute TTL and invalidates on product and variation updates through WooCommerce.
 
 ## Performance and security notes
 - 0 frontend JS/CSS; 0 extra SQL queries on normal 200 page views; redirect DB lookup runs only on 404 cache misses.

@@ -7,6 +7,7 @@
 
 namespace Motored\Core\Modules\Seo;
 
+use Motored\Core\Modules\CatalogFilters\FilterState;
 use Motored\Core\Support\Cache;
 use Motored\Core\Support\Db;
 
@@ -256,12 +257,16 @@ final class Redirects {
 		if ( ! function_exists( 'is_404' ) || ! is_404() || ! Config::enabled() ) {
 			return;
 		}
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+		if ( ! in_array( $method, array( 'get', 'head' ), true ) ) {
+			return;
+		}
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Normalized by normalize_path().
 		$uri = isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
 		if ( '' === $uri ) {
 			return;
 		}
-		$hit = self::find( $uri );
+		$hit = self::find( $uri ) ?? self::find_store_page_alias( $uri );
 		if ( null === $hit ) {
 			return;
 		}
@@ -269,8 +274,94 @@ final class Redirects {
 		if ( '' === $target ) {
 			return;
 		}
-		wp_safe_redirect( $target, $hit['status_code'] );
-		exit;
+		if ( wp_safe_redirect( $target, $hit['status_code'] ) ) {
+			exit;
+		}
+	}
+
+	/**
+	 * Resolves WooCommerce's default page paths when the store uses localized page slugs.
+	 *
+	 * @param string $uri Request URI.
+	 * @return array{target_url:string,status_code:int}|null
+	 */
+	private static function find_store_page_alias( string $uri ): ?array {
+		if ( ! function_exists( 'wc_get_page_id' ) ) {
+			return null;
+		}
+		$source = self::normalize_path( $uri );
+		$root   = rtrim( self::normalize_path( home_url( '/' ) ), '/' );
+		$pages  = array(
+			$root . '/shop'       => 'shop',
+			$root . '/cart'       => 'cart',
+			$root . '/checkout'   => 'checkout',
+			$root . '/my-account' => 'myaccount',
+		);
+		if ( ! isset( $pages[ $source ] ) ) {
+			return null;
+		}
+		$page_id = wc_get_page_id( $pages[ $source ] );
+		if ( $page_id <= 0 || 'publish' !== get_post_status( $page_id ) ) {
+			return null;
+		}
+		$target = get_permalink( $page_id );
+		if ( ! is_string( $target ) || '' === $target || self::normalize_path( $target ) === $source ) {
+			return null;
+		}
+		return array(
+			'target_url'  => 'shop' === $pages[ $source ] ? self::shop_alias_target( $target ) : $target,
+			'status_code' => 301,
+		);
+	}
+
+	/**
+	 * Carries public catalog and campaign parameters to the configured shop URL.
+	 *
+	 * @param string $target Configured shop URL.
+	 */
+	private static function shop_alias_target( string $target ): string {
+		$allowed  = array_fill_keys(
+			array(
+				'moto',
+				'pos',
+				'kit_medida',
+				'product_brand',
+				'oferta',
+				'stock',
+				'orderby',
+				'min_price',
+				'max_price',
+				'rating_filter',
+				'paged',
+				'product-page',
+				's',
+				'utm_source',
+				'utm_medium',
+				'utm_campaign',
+				'utm_term',
+				'utm_content',
+				'utm_id',
+			),
+			true
+		);
+		$incoming = array_filter(
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only public catalog/attribution keys are read.
+			$_GET,
+			static fn( $value, $key ): bool => is_string( $key ) && is_scalar( $value ) &&
+				( isset( $allowed[ $key ] ) || 1 === preg_match( '/^(?:filter_|query_type_)[a-z0-9_-]+$/D', $key ) ),
+			ARRAY_FILTER_USE_BOTH
+		);
+		$args = FilterState::from_query( $incoming )->to_query_args();
+		foreach ( array( 'paged', 'product-page' ) as $key ) {
+			if ( isset( $incoming[ $key ] ) && ctype_digit( (string) $incoming[ $key ] ) && (int) $incoming[ $key ] > 1 ) {
+				$args[ $key ] = (string) (int) $incoming[ $key ];
+			}
+		}
+		if ( isset( $args['s'] ) ) {
+			$args['post_type'] = 'product';
+		}
+		// add_query_arg() expects the new values to be URL-encoded.
+		return array() === $args ? $target : add_query_arg( array_map( 'rawurlencode', $args ), $target );
 	}
 
 	/**

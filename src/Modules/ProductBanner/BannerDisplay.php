@@ -90,7 +90,7 @@ final class BannerDisplay {
 			'm' => _x( 'm', 'countdown minutes', 'motored-core' ),
 			's' => _x( 's', 'countdown seconds', 'motored-core' ),
 		);
-		$out = '';
+		$out   = '';
 		foreach ( $units as $key => $label ) {
 			$out .= '<span class="motored-promo-banner__unit"><span class="motored-promo-banner__num" data-u="' . esc_attr( $key ) . '">'
 				. esc_html( str_pad( (string) $left[ $key ], 2, '0', STR_PAD_LEFT ) ) . '</span><span class="motored-promo-banner__lbl">' . esc_html( $label ) . '</span></span>';

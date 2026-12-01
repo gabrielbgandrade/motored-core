@@ -191,6 +191,39 @@
 
 	/* ---------- REST sync ---------- */
 
+	var guestSync = '';
+
+	function setGuestSync(state) {
+		guestSync = state;
+		D.dispatchEvent(new Event('motored-garage-sync'));
+	}
+
+	function syncGuest() {
+		if (!base || !c.loggedIn || guestSync === 'pending') {
+			return;
+		}
+		var draft = readState(false, GUEST_KEY);
+		if (!draft.bikes.length) {
+			setGuestSync('');
+			return;
+		}
+		setGuestSync('pending');
+		api('POST', '/garage', { action: 'merge', source: 'guest-v2', bikes: draft.bikes, active: draft.active })
+			.then(function (result) {
+				if (!result || !Array.isArray(result.bikes)) {
+					throw new Error('Invalid garage response');
+				}
+				if (JSON.stringify(readState(false, GUEST_KEY)) === JSON.stringify(draft)) {
+					removeItem(false, GUEST_KEY);
+				}
+				setItem(true, accountKey + '_synced', '1');
+				setGuestSync('');
+			})
+			.catch(function () {
+				setGuestSync('failed');
+			});
+	}
+
 	function api(method, path, body) {
 		if (!c.loggedIn || !base) {
 			return Promise.resolve(null);
@@ -213,7 +246,7 @@
 					D.dispatchEvent(new CustomEvent('motored:garage-error', { detail: 'session' }));
 				}
 				if (!r.ok) {
-					if (method !== 'GET' && r.status !== 401 && r.status !== 403) {
+					if (method !== 'GET' && (!body || body.action !== 'merge') && r.status !== 401 && r.status !== 403) {
 						D.dispatchEvent(new CustomEvent('motored:garage-error', { detail: 'storage' }));
 					}
 					throw new Error('HTTP ' + r.status);
@@ -847,7 +880,10 @@
 	};
 
 	window.motoredGarageActive = activeProfile;
-	window.motoredGarageApi = { rd: read, wr: write, api: api, ev: ev, normalize: normalize, fmt: fmt };
+	window.motoredGarageApi = {
+		rd: read, wr: write, api: api, ev: ev, normalize: normalize, fmt: fmt,
+		syncGuest: syncGuest, guestSync: function () { return guestSync; },
+	};
 	window.motoredGarageSetActive = setActive;
 	window.motoredGarageSave = function (profile) {
 		if (c.loggedIn) {
@@ -896,14 +932,7 @@
 	var guest = readState(false, GUEST_KEY);
 	var syncedKey = accountKey + '_synced';
 	if (base && c.loggedIn && guest.bikes.length) {
-		api('POST', '/garage', { action: 'merge', source: 'guest-v2', bikes: guest.bikes, active: guest.active })
-			.then(function () {
-				if (JSON.stringify(readState(false, GUEST_KEY)) === JSON.stringify(guest)) {
-					removeItem(false, GUEST_KEY);
-				}
-				setItem(true, syncedKey, '1');
-			})
-			.catch(function () {});
+		syncGuest();
 	} else if (base && c.loggedIn && (!getItem(true, syncedKey) || D.querySelector('[data-garage-full-page]'))) {
 		api('GET', '/garage').then(function () {
 			setItem(true, syncedKey, '1');

@@ -2,8 +2,18 @@
 namespace Motored\Core\Tests\Unit\Modules\Compatibility;
 
 use Brain\Monkey\Functions;
+use Motored\Core\Modules\CatalogFilters\FacetEngine;
+use Motored\Core\Modules\CatalogFilters\SnapshotInvalidator;
 use Motored\Core\Modules\Compatibility\CompatibilityMigration;
+use Motored\Core\Modules\Compatibility\TireSpecs;
+use Motored\Core\Modules\InstallGallery\Config as GalleryConfig;
+use Motored\Core\Plugin;
+use Motored\Core\Support\Cache;
+use Motored\Core\Support\Migrations;
 use Motored\Core\Tests\Unit\TestCase;
+use PHPUnit\Framework\Attributes\TestWith;
+
+require_once dirname( __DIR__, 3 ) . '/stubs/object-cache.php';
 
 final class CompatibilityMigrationTest extends TestCase {
 
@@ -59,5 +69,48 @@ final class CompatibilityMigrationTest extends TestCase {
 
 		Functions\when( 'dbDelta' )->justReturn( array() );
 		$this->assertTrue( CompatibilityMigration::up_2026112101() );
+	}
+
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function test_pending_catalog_label_migration_reaches_the_latest_version_once( bool $persistent ): void {
+		$this->fake_storage();
+		$this->fake_logger();
+		$this->options[ Migrations::OPTION ] = '2026112407';
+		$this->options['motored_install_gallery'] = array( 'placement' => GalleryConfig::PLACE_BEFORE_TABS );
+		Functions\when( 'wp_using_ext_object_cache' )->justReturn( $persistent );
+		Functions\when( '__' )->returnArg();
+		Functions\when( 'wc_attribute_taxonomy_id_by_name' )->justReturn( 1 );
+		Functions\when( 'wc_get_attribute' )->justReturn( (object) array( 'name' => 'Old label', 'slug' => 'pa_posicion' ) );
+		Functions\expect( 'wc_update_attribute' )->times( count( TireSpecs::attribute_order_map() ) )->andReturn( 1 );
+		Functions\when( 'is_wp_error' )->alias( static fn( $value ) => $value instanceof \WP_Error );
+		Functions\when( 'taxonomy_exists' )->justReturn( true );
+		Functions\when( 'get_term_by' )->justReturn( false );
+		Functions\when( 'wp_insert_term' )->justReturn( array( 'term_id' => 3 ) );
+		Functions\when( 'update_term_meta' )->justReturn( true );
+
+		$wpdb = \Mockery::mock( 'wpdb_fake' );
+		$wpdb->options = 'wp_options';
+		$wpdb->shouldReceive( 'prepare' )->andReturnArg( 0 );
+		$wpdb->shouldReceive( 'query' )->once()->andReturn( 1 );
+		$GLOBALS['wpdb'] = $wpdb;
+		$before = SnapshotInvalidator::version();
+		if ( $persistent ) {
+			Cache::set( FacetEngine::SNAPSHOT_KEY, array( 'stale' ), 30, SnapshotInvalidator::BUCKET );
+			Cache::set( FacetEngine::SNAPSHOT_SEARCH_KEY, array( 'stale' ), 30, SnapshotInvalidator::BUCKET );
+		}
+
+		$migrations = new Migrations( Plugin::migrations() );
+		$this->assertSame( 2, $migrations->run() );
+		$this->assertSame( '2026112602', $this->options[ Migrations::OPTION ] );
+		$this->assertSame( 0, $migrations->run() );
+		$this->assertSame( GalleryConfig::PLACE_BELOW_GALLERY, $this->options['motored_install_gallery']['placement'] );
+		$this->assertNotSame( $before, SnapshotInvalidator::version() );
+		if ( $persistent ) {
+			$this->assertNull( Cache::get( FacetEngine::SNAPSHOT_KEY, SnapshotInvalidator::BUCKET ) );
+			$this->assertNull( Cache::get( FacetEngine::SNAPSHOT_SEARCH_KEY, SnapshotInvalidator::BUCKET ) );
+		} else {
+			$this->assertFalse( $this->autoload[ SnapshotInvalidator::VERSION_OPT ] );
+		}
 	}
 }

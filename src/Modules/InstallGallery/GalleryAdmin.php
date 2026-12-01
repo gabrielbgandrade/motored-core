@@ -313,16 +313,15 @@ final class GalleryAdmin {
 		if ( ! is_object( $screen ) ) {
 			return;
 		}
-		// Carrega na tela clássica de edição de produto (product/post) e também quando o post sendo
-		// editado é um produto (cobre editor de blocos e outras telas de administração de produto).
+		// Support both the classic product editor and a product opened in the block editor.
 		$is_product_screen = 'product' === $screen->id && 'post' === $screen->base;
-		$post_id           = isset( $_GET['post'] ) && is_scalar( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0;
-		$is_block_product  = $post_id > 0 && 'product' === get_post_type( $post_id );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reads the current editor URL for the media modal context.
+		$post_id          = isset( $_GET['post'] ) && is_scalar( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0;
+		$is_block_product = ! $is_product_screen && $post_id > 0 && 'product' === get_post_type( $post_id );
 		if ( ! $is_product_screen && ! $is_block_product ) {
 			return;
 		}
-		// Carrega o media do WordPress (inclui media-editor, media-views, wp.media) antes do nosso script.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only post id check for media modal attachment context.
+		// Load the WordPress media editor before the gallery script.
 		wp_enqueue_media( $post_id > 0 ? array( 'post' => $post_id ) : array() );
 		$script_ver = MOTORED_CORE_VERSION;
 		if ( defined( 'MOTORED_CORE_PATH' ) ) {
@@ -341,7 +340,7 @@ final class GalleryAdmin {
 			$script_ver,
 			true
 		);
-		// Passa dados para o script de forma confiável (post_id para contexto do media modal).
+		// Pass the current product ID to the media modal.
 		wp_localize_script(
 			self::HANDLE,
 			'motoredIG',

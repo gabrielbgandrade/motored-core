@@ -4,11 +4,13 @@ namespace Motored\Core\Tests\Unit\Modules\Seo;
 use Brain\Monkey\Functions;
 use Motored\Core\Modules\Seo\Config;
 use Motored\Core\Modules\Seo\HeadRenderer;
+use Motored\Core\Modules\Seo\MerchantFeed;
 use Motored\Core\Modules\Seo\Redirects;
 use Motored\Core\Modules\Seo\SeoContext;
 use Motored\Core\Modules\Seo\SeoMigration;
 use Motored\Core\Modules\Seo\SeoModule;
 use Motored\Core\Modules\Seo\SitemapFilters;
+use Motored\Core\Modules\Seo\SiteContextBuilder;
 use Motored\Core\Support\Context;
 use Motored\Core\Support\Options;
 use Motored\Core\Tests\Unit\TestCase;
@@ -30,6 +32,15 @@ final class SeoModuleTest extends TestCase {
 		Functions\when( 'wp_unslash' )->returnArg();
 		Functions\when( 'absint' )->alias( static fn( $v ) => abs( (int) $v ) );
 		Functions\when( 'sanitize_title' )->alias( static fn( $s ) => strtolower( trim( (string) preg_replace( '/[^a-z0-9\-]+/i', '-', trim( (string) $s ) ), '-' ) ) );
+		Functions\when( 'sanitize_key' )->alias( static fn( $s ) => strtolower( $s ) );
+		Functions\when( 'sanitize_text_field' )->returnArg();
+		Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+		Functions\when( 'get_bloginfo' )->justReturn( 'Motored' );
+		Functions\when( 'get_locale' )->justReturn( 'es_AR' );
+		foreach ( array( 'is_singular', 'is_tax', 'is_search', 'is_paged', 'is_cart', 'is_checkout', 'is_page', 'is_404' ) as $condition ) {
+			Functions\when( $condition )->justReturn( false );
+		}
+		Functions\when( 'get_query_var' )->justReturn( 0 );
 		Functions\when( 'home_url' )->alias( static fn( $p = '' ) => 'https://example.test' . $p );
 	}
 
@@ -111,6 +122,27 @@ final class SeoModuleTest extends TestCase {
 		$this->assertStringNotContainsString( 'FAQPage', $head );
 	}
 
+	public function test_robots_keep_more_restrictive_directives(): void {
+		SeoContext::set( array( 'robots' => 'index,follow' ) );
+		$renderer = new HeadRenderer();
+
+		$robots = $renderer->filter_robots( array( 'index' => true, 'noindex' => true, 'nofollow' => true ) );
+		$this->assertSame( array( 'noindex' => true, 'nofollow' => true ), $robots );
+		$robots = $renderer->filter_robots( array( 'none' => true ) );
+		$this->assertTrue( $robots['noindex'] );
+		$this->assertTrue( $robots['nofollow'] );
+		$this->assertArrayNotHasKey( 'index', $robots );
+
+		$robots = $renderer->filter_robots( array( 'max-snippet' => '0', 'max-image-preview' => 'none', 'nofollow' => true ) );
+		$this->assertSame( '0', $robots['max-snippet'] );
+		$this->assertSame( 'none', $robots['max-image-preview'] );
+		$this->assertTrue( $robots['nofollow'] );
+		$this->assertArrayNotHasKey( 'follow', $robots );
+
+		$this->options['blog_public'] = '0';
+		$this->assertSame( array( 'noindex' => true, 'nofollow' => true ), $renderer->filter_robots( array() ) );
+	}
+
 	public function test_head_renderer_steps_back_when_an_seo_plugin_is_active(): void {
 		Functions\when( 'is_singular' )->justReturn( true );
 		Functions\when( 'get_queried_object_id' )->justReturn( 0 );
@@ -180,6 +212,114 @@ final class SeoModuleTest extends TestCase {
 		$this->assertTrue( true );
 	}
 
+	public function test_legacy_shop_alias_redirects_only_safe_methods(): void {
+		Functions\when( 'is_404' )->justReturn( true );
+		Functions\when( 'wp_parse_url' )->alias( static fn( $url, $component ) => parse_url( $url, $component ) );
+		Functions\expect( 'wc_get_page_id' )->once()->with( 'shop' )->andReturn( 42 );
+		Functions\expect( 'get_post_status' )->once()->with( 42 )->andReturn( 'publish' );
+		Functions\expect( 'get_permalink' )->once()->with( 42 )->andReturn( 'https://example.test/tienda/' );
+		Functions\when( 'add_query_arg' )->alias(
+			static fn( $args, $target ) => $target . '?' . implode(
+				'&',
+				array_map( static fn( $key, $value ) => $key . '=' . $value, array_keys( $args ), $args )
+			)
+		);
+		Functions\expect( 'wp_safe_redirect' )->once()->andReturnUsing(
+			function ( string $target, int $status ): bool {
+				$this->assertSame( 'https://example.test/tienda/', strtok( $target, '?' ) );
+				$this->assertSame( 301, $status );
+				parse_str( (string) parse_url( $target, PHP_URL_QUERY ), $args );
+				ksort( $args );
+				$this->assertSame(
+					array(
+						'filter_ancho'     => '120,160',
+						'orderby'          => 'price',
+						'paged'            => '2',
+						'post_type'        => 'product',
+						'query_type_ancho' => 'or',
+						's'                => 'Pirelli & Metzeler',
+						'stock'            => '1',
+						'utm_source'       => 'Search & Maps',
+					),
+					$args
+				);
+				return false;
+			}
+		);
+		$server = $_SERVER;
+		$query  = $_GET;
+		try {
+			$_SERVER['REQUEST_URI']    = '/shop/?orderby=price';
+			$redirects                = new Redirects();
+			$_GET                      = array(
+				'stock'             => 'yes',
+				'orderby'           => 'price',
+				'filter_ancho'      => '120,160',
+				'query_type_ancho'  => 'or',
+				'filter_rodado'     => array( '17' ),
+				'paged'             => '2',
+				's'                 => 'Pirelli & Metzeler',
+				'post_type'         => 'page',
+				'utm_source'        => 'Search & Maps',
+				'utm_campaign'      => array( 'winter' ),
+				'redirect_to'       => 'https://example.test/elsewhere',
+				'add-to-cart'       => '10',
+				'key'               => 'password-token',
+				'_wpnonce'          => 'not-a-public-param',
+			);
+			$_SERVER['REQUEST_METHOD'] = 'POST';
+			$redirects->maybe_redirect();
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			$redirects->maybe_redirect();
+		} finally {
+			$_SERVER = $server;
+			$_GET    = $query;
+		}
+	}
+
+	public function test_transactional_alias_does_not_forward_query_parameters(): void {
+		Functions\when( 'is_404' )->justReturn( true );
+		Functions\when( 'wp_parse_url' )->alias( static fn( $url, $component ) => parse_url( $url, $component ) );
+		Functions\expect( 'wc_get_page_id' )->once()->with( 'myaccount' )->andReturn( 42 );
+		Functions\expect( 'get_post_status' )->once()->with( 42 )->andReturn( 'publish' );
+		Functions\expect( 'get_permalink' )->once()->with( 42 )->andReturn( 'https://example.test/mi-cuenta/' );
+		Functions\expect( 'wp_safe_redirect' )->once()->with( 'https://example.test/mi-cuenta/', 301 )->andReturn( false );
+		$server = $_SERVER;
+		$query  = $_GET;
+		try {
+			$_SERVER['REQUEST_URI']    = '/my-account/?key=password-token&add-to-cart=10&utm_source=campaign';
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			$_GET                      = array( 'key' => 'password-token', 'add-to-cart' => '10', 'utm_source' => 'campaign' );
+			( new Redirects() )->maybe_redirect();
+		} finally {
+			$_SERVER = $server;
+			$_GET    = $query;
+		}
+	}
+
+	public function test_configured_redirect_takes_precedence_over_woocommerce_alias(): void {
+		Functions\when( 'is_404' )->justReturn( true );
+		Functions\when( 'wp_parse_url' )->alias( static fn( $url, $component ) => parse_url( $url, $component ) );
+		Functions\expect( 'wc_get_page_id' )->never();
+		Functions\expect( 'wp_safe_redirect' )->once()->with( 'https://example.test/ofertas/', 302 )->andReturn( false );
+		$wpdb = \Mockery::mock( 'wpdb_fake' );
+		$wpdb->prefix = 'wp_';
+		$wpdb->shouldReceive( 'prepare' )->andReturnArg( 0 );
+		$wpdb->shouldReceive( 'get_row' )->once()->andReturn(
+			array( 'target_url' => 'https://example.test/ofertas/', 'status_code' => 302 )
+		);
+		$GLOBALS['wpdb'] = $wpdb;
+
+		$server = $_SERVER;
+		try {
+			$_SERVER['REQUEST_URI']    = '/shop/';
+			$_SERVER['REQUEST_METHOD'] = 'HEAD';
+			( new Redirects() )->maybe_redirect();
+		} finally {
+			$_SERVER = $server;
+		}
+	}
+
 	public function test_sitemap_disables_users_adds_lastmod_and_optimizes_robots_txt(): void {
 		$sf = new SitemapFilters();
 		$this->assertFalse( $sf->filter_provider( (object) array(), 'users' ) );
@@ -191,10 +331,11 @@ final class SeoModuleTest extends TestCase {
 		);
 		$this->assertSame( '2026-11-26T12:00:00+00:00', $entry['lastmod'] );
 
-		$robots = $sf->filter_robots_txt( "User-agent: *\nDisallow: /wp-admin/\n", true );
-		$this->assertStringContainsString( 'Disallow: /*?add-to-cart=*', $robots );
-		$this->assertStringContainsString( 'Disallow: /*?filter_*', $robots );
-		$this->assertStringContainsString( 'Sitemap: https://example.test/wp-sitemap.xml', $robots );
+		$base   = "User-agent: *\nDisallow: /wp-admin/\nSitemap: https://example.test/sitemap_index.xml\n";
+		$robots = $sf->filter_robots_txt( $base, true );
+		$this->assertSame( $base . "Disallow: /*?*add-to-cart=\n", $robots );
+		$this->assertSame( $robots, $sf->filter_robots_txt( $robots, true ) );
+		$this->assertSame( $base, $sf->filter_robots_txt( $base, false ) );
 	}
 
 	public function test_site_context_builder_populates_home_organization_and_search_action(): void {
@@ -221,10 +362,37 @@ final class SeoModuleTest extends TestCase {
 	}
 
 	public function test_site_context_builder_detects_catalog_filter_modifiers(): void {
-		$_GET['filter_ancho'] = '160';
-		$this->assertTrue( \Motored\Core\Modules\Seo\SiteContextBuilder::has_catalog_modifiers() );
-		unset( $_GET['filter_ancho'] );
-		$this->assertFalse( \Motored\Core\Modules\Seo\SiteContextBuilder::has_catalog_modifiers() );
+		$query = $_GET;
+		try {
+			$_GET = array( 'filter_ancho' => '160' );
+			$this->assertTrue( SiteContextBuilder::has_catalog_modifiers() );
+			$_GET = array( 'stock' => '1' );
+			$this->assertTrue( SiteContextBuilder::has_catalog_modifiers() );
+			$_GET = array( 'stock' => '0', 'paged' => '2', 'utm_source' => 'campaign' );
+			$this->assertFalse( SiteContextBuilder::has_catalog_modifiers() );
+		} finally {
+			$_GET = $query;
+		}
+	}
+
+	public function test_external_seo_keeps_transactional_and_filtered_catalog_restrictions(): void {
+		\Brain\Monkey\Filters\expectApplied( 'motored_seo_external_plugin' )->andReturn( true );
+		Functions\when( 'is_account_page' )->justReturn( true );
+		$builder = new SiteContextBuilder();
+		$builder->populate();
+		$this->assertSame( array( 'robots' => 'noindex,nofollow' ), SeoContext::get() );
+
+		SeoContext::reset();
+		Functions\when( 'is_account_page' )->justReturn( false );
+		Functions\when( 'is_shop' )->justReturn( true );
+		$query = $_GET;
+		try {
+			$_GET = array( 'stock' => '1' );
+			$builder->populate();
+			$this->assertSame( array( 'robots' => 'noindex,follow' ), SeoContext::get() );
+		} finally {
+			$_GET = $query;
+		}
 	}
 
 	public function test_merchant_feed_builds_valid_google_shopping_xml(): void {
@@ -262,6 +430,46 @@ final class SeoModuleTest extends TestCase {
 		$this->assertStringContainsString( '<g:brand>Pirelli</g:brand>', $xml );
 		$this->assertStringContainsString( '<g:mpn>PIR-1606017</g:mpn>', $xml );
 		$this->assertStringContainsString( '<g:country>AR</g:country>', $xml );
+	}
+
+	public function test_merchant_feed_reads_products_beyond_the_old_cap(): void {
+		$hidden = \Mockery::mock( 'WC_Product' )->shouldReceive( 'get_catalog_visibility' )->andReturn( 'hidden' )->getMock();
+		$product = \Mockery::mock( 'WC_Product' );
+		$product->shouldReceive( array(
+			'get_id' => 501,
+			'get_catalog_visibility' => 'visible',
+			'is_type' => false,
+			'get_attribute' => 'Brand',
+			'get_name' => 'Tire',
+			'get_short_description' => 'A tire',
+			'get_image_id' => 99,
+			'get_gallery_image_ids' => array(),
+			'get_price' => '12',
+			'get_regular_price' => '12',
+			'is_on_sale' => false,
+			'get_stock_status' => 'instock',
+			'get_permalink' => 'https://example.test/product/tire/',
+			'get_sku' => 'T-1',
+		) );
+		Functions\when( 'get_post_meta' )->justReturn( '' );
+		Functions\when( 'wp_get_attachment_image_url' )->justReturn( 'https://example.test/tire.jpg' );
+		$pages = array();
+		Functions\when( 'wc_get_products' )->alias(
+			static function ( array $args ) use ( &$pages, $hidden, $product ): array {
+				$pages[] = $args['page'];
+				return $args['page'] <= 5 ? array_fill( 0, $args['limit'], $hidden ) : array( $product );
+			}
+		);
+
+		ob_start();
+		try {
+			( new MerchantFeed() )->render();
+			$xml = (string) ob_get_contents();
+		} finally {
+			ob_end_clean();
+		}
+		$this->assertSame( array( 1, 2, 3, 4, 5, 6 ), $pages );
+		$this->assertStringContainsString( '<g:id>501</g:id>', $xml );
 	}
 
 	public function test_return_policy_and_shipping_details_nodes(): void {

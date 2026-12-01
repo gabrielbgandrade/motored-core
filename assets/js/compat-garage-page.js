@@ -217,6 +217,17 @@
 		var s = G.rd();
 		D.querySelectorAll('.motored-garage-list').forEach(function (wrap) {
 			drawList(wrap, s);
+			var state = G.guestSync ? G.guestSync() : '';
+			if (state) {
+				var status = el('p', '', state === 'pending' ? t.loading : t.actionFailed);
+				if (state === 'failed') {
+					var retry = el('button', 'motored-compat-badge__link', t.retry);
+					retry.type = 'button';
+					retry.addEventListener('click', G.syncGuest);
+					status.append(' ', retry);
+				}
+				wrap.prepend(status);
+			}
 		});
 	}
 
@@ -385,6 +396,7 @@
 	}
 
 	D.addEventListener('motored:garage', draw);
+	D.addEventListener('motored-garage-sync', draw);
 	D.addEventListener('motored:garage-error', function (event) {
 		notice((event.detail === 'session' ? t.sessionExpired : t.actionFailed) || '');
 	});

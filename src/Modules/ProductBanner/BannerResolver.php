@@ -22,9 +22,9 @@ final class BannerResolver {
 	 * - Otherwise the general banner when it is enabled and has an image.
 	 * - A banner whose end date has passed is never shown.
 	 *
-	 * @param array{mode:string,image_id:int,link:string,until:int,countdown:bool}    $own     Product settings.
+	 * @param array{mode:string,image_id:int,link:string,until:int,countdown:bool}  $own     Product settings.
 	 * @param array{enabled:bool,image_id:int,link:string,until:int,countdown:bool} $general General settings.
-	 * @param int                                                                    $now     Current Unix time.
+	 * @param int                                                                   $now     Current Unix time.
 	 * @return array{image_id:int,link:string,until:int,countdown:bool}|null
 	 */
 	public static function resolve( array $own, array $general, int $now ): ?array {

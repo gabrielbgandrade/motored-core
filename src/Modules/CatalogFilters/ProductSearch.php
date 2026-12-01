@@ -311,7 +311,10 @@ final class ProductSearch {
 
 		uasort(
 			$groups,
-			static fn( array $a, array $b ): int => ( $b['count'] <=> $a['count'] ) ?: strcmp( $a['front_desig'], $b['front_desig'] )
+			static function ( array $a, array $b ): int {
+				$by_count = $b['count'] <=> $a['count'];
+				return 0 !== $by_count ? $by_count : strcmp( $a['front_desig'], $b['front_desig'] );
+			}
 		);
 
 		$is_exact_pair = count( $sizes ) >= 2 && empty( $tokens );
@@ -349,12 +352,14 @@ final class ProductSearch {
 	 * @return array{raw:string,norm:string,sizes:list<array<string,mixed>>,partials:list<string>,tokens:list<string>,wants_kit:bool}
 	 */
 	public static function analyze_query( string $raw_q ): array {
-		$norm      = SearchText::normalize( $raw_q );
-		$sizes     = SizeParser::parse_all( $raw_q );
-		$wants_kit = count( $sizes ) >= 2 || str_contains( $raw_q, '+' );
+		// Accept "120-80-18" in search without changing how compatibility data is parsed.
+		$size_query = (string) preg_replace( '/(?<![\w-])(\d{2,3})\s*-\s*(\d{2,3})\s*-\s*(\d{1,2})(?![\d-])/', '$1/$2-$3', $raw_q );
+		$norm       = SearchText::normalize( $raw_q );
+		$sizes      = SizeParser::parse_all( $size_query );
+		$wants_kit  = count( $sizes ) >= 2 || str_contains( $raw_q, '+' );
 
 		// Strip full size tokens from a working copy so we can detect partial 2nd sizes ("+ 120", "+ 120/70") and text words.
-		$rest = strtoupper( trim( $raw_q ) );
+		$rest = strtoupper( trim( $size_query ) );
 		$rest = str_replace( array( ',', '–', '—', '−' ), array( '.', '-', '-', '-' ), $rest );
 		$rest = (string) preg_replace( '/(?<!\d)\d{2,3}\s*(?:\/|\s+)\s*\d{2,3}\s*(?:ZR|VR|VB|R|B|D|-|\s+)\s*\d{1,2}(?!\d)/', ' ', $rest );
 		$rest = (string) preg_replace( '/\bM[HJMNPRSTUV]\d{2}\s*(?:ZR|R|B|D|-)?\s*\d{1,2}(?!\d)/', ' ', $rest );
@@ -396,7 +401,7 @@ final class ProductSearch {
 		$raw_tokens = '' !== $clean_rest ? explode( ' ', $clean_rest ) : array();
 		$tokens     = array();
 		foreach ( $raw_tokens as $tok ) {
-			$tok = trim( $tok, "-_." );
+			$tok = trim( $tok, '-_.' );
 			if ( '' === $tok ) {
 				continue;
 			}
@@ -415,7 +420,7 @@ final class ProductSearch {
 		// Preserve single meaningful stopword when nothing else was typed (e.g. user literally searched "cubiertas").
 		if ( empty( $tokens ) && empty( $sizes ) && empty( $partials ) && ! $wants_kit && ! empty( $raw_tokens ) ) {
 			foreach ( $raw_tokens as $tok ) {
-				$tok = trim( $tok, "-_." );
+				$tok = trim( $tok, '-_.' );
 				if ( strlen( $tok ) >= 2 ) {
 					$tokens[] = $tok;
 				}
@@ -594,7 +599,7 @@ final class ProductSearch {
 				$score += 90;
 			}
 		} elseif ( $wants_kit && empty( $tokens ) ) {
-			// User literally typed "kit", "combo", "par"...
+			// A bare word such as kit or combo favors grouped products.
 			if ( $is_kit ) {
 				$score += 200;
 			} elseif ( self::token_in_doc( $doc, 'kit' ) ) {
@@ -801,9 +806,9 @@ final class ProductSearch {
 			if ( ! isset( $by_id[ $pid ] ) ) {
 				continue;
 			}
-			$tax  = (string) ( $tr_row['taxonomy'] ?? '' );
-			$slug = (string) ( $tr_row['slug'] ?? '' );
-			$name = (string) ( $tr_row['name'] ?? '' );
+			$tax                      = (string) ( $tr_row['taxonomy'] ?? '' );
+			$slug                     = (string) ( $tr_row['slug'] ?? '' );
+			$name                     = (string) ( $tr_row['name'] ?? '' );
 			$by_id[ $pid ]['terms'][] = $name;
 			if ( str_starts_with( $tax, 'pa_' ) ) {
 				$by_id[ $pid ]['attr_map'][ substr( $tax, 3 ) ][] = array(
@@ -902,17 +907,17 @@ final class ProductSearch {
 			}
 		}
 		if ( '' === $front_desig && '' !== $front_canon ) {
-			$fp    = SizeParser::parse( $front_canon );
-			$f_con = (string) ( $cidx['front_construction'] ?? $cidx['construction'] ?? array_key_first( $const_set ) ?? '' );
-			$f_spd = null !== $cidx && null !== ( $cidx['front_speed_rank'] ?? null )
+			$fp          = SizeParser::parse( $front_canon );
+			$f_con       = (string) ( $cidx['front_construction'] ?? $cidx['construction'] ?? array_key_first( $const_set ) ?? '' );
+			$f_spd       = null !== $cidx && null !== ( $cidx['front_speed_rank'] ?? null )
 				? TireSpecs::speed_code_for_rank( (int) $cidx['front_speed_rank'] )
 				: (string) ( $attrs[ TireSpecs::ATTR_SPEED_RATING ][0]['name'] ?? '' );
 			$front_desig = null !== $fp ? SizeParser::format_full_size( $fp, $f_con, $f_spd ) : $front_canon;
 		}
 		if ( '' === $rear_desig && '' !== $rear_canon ) {
-			$rp    = SizeParser::parse( $rear_canon );
-			$r_con = (string) ( $cidx['rear_construction'] ?? $cidx['construction'] ?? array_key_first( $const_set ) ?? '' );
-			$r_spd = null !== $cidx && null !== ( $cidx['rear_speed_rank'] ?? null )
+			$rp         = SizeParser::parse( $rear_canon );
+			$r_con      = (string) ( $cidx['rear_construction'] ?? $cidx['construction'] ?? array_key_first( $const_set ) ?? '' );
+			$r_spd      = null !== $cidx && null !== ( $cidx['rear_speed_rank'] ?? null )
 				? TireSpecs::speed_code_for_rank( (int) $cidx['rear_speed_rank'] )
 				: (string) ( $attrs[ TireSpecs::ATTR_SPEED_RATING ][0]['name'] ?? '' );
 			$rear_desig = null !== $rp ? SizeParser::format_full_size( $rp, $r_con, $r_spd ) : $rear_canon;

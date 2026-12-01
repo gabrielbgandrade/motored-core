@@ -8,7 +8,6 @@
 namespace Motored\Core\Modules\CatalogFilters;
 
 use Motored\Core\Modules\Compatibility\CatalogRepository;
-use Motored\Core\Modules\Compatibility\SizeParser;
 use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Support\SearchText;
 
@@ -89,7 +88,7 @@ final class RestController {
 	 * Public GET /motored/v1/filters/trending — cached top sizes, brands and best-selling tires
 	 * for the RevZilla-style search focus dropdown (lazy-loaded on first focus, 0 cost on page load).
 	 */
-	public function get_trending(): \WP_REST_Response|\WP_Error {
+	public function get_trending(): \WP_REST_Response {
 		$ver       = SnapshotInvalidator::version();
 		$cache_key = 'motored_search_trending2_' . md5( $ver . '|' . ( Config::only_in_stock() ? '1' : '0' ) );
 		$cached    = get_transient( $cache_key );
@@ -116,7 +115,7 @@ final class RestController {
 					continue;
 				}
 				$fallback_lbl = '' !== $p_lbl ? $w_lbl . '/' . $p_lbl . '-' . $r_lbl : $w_lbl . '-' . $r_lbl;
-				$top_variant  = ! empty( $c['d'][0] ) && is_array( $c['d'][0] ) ? $c['d'][0] : null;
+				$top_variant  = $c['d'][0] ?? null;
 				$label        = null !== $top_variant && ! empty( $top_variant['l'] ) ? (string) $top_variant['l'] : $fallback_lbl;
 				$query        = array(
 					'filter_' . TireSpecs::ATTR_WIDTH => (string) $c['w'],
@@ -154,7 +153,9 @@ final class RestController {
 				);
 			}
 		} catch ( \RuntimeException $exception ) {
-			// Continue so products can still be returned even if snapshot is warming.
+			// Best sellers can still be shown when the snapshot is unavailable.
+			$sizes  = array();
+			$brands = array();
 		}
 
 		$products = array();
@@ -178,7 +179,7 @@ final class RestController {
 				if ( ! $p instanceof \WC_Product ) {
 					continue;
 				}
-				$img_id     = $p->get_image_id();
+				$img_id     = (int) $p->get_image_id();
 				$img        = $img_id ? (string) wp_get_attachment_image_url( $img_id, 'woocommerce_thumbnail' ) : ( function_exists( 'wc_placeholder_img_src' ) ? (string) wc_placeholder_img_src( 'woocommerce_thumbnail' ) : '' );
 				$products[] = array(
 					'title' => $p->get_name(),
@@ -287,8 +288,8 @@ final class RestController {
 		$seen    = array();
 
 		// 1. Exact or parsed tire sizes (supports single "120/70ZR17", "120/70 17" AND kits "160/60 17 + 120/70 17").
-		$parsed_list = SizeParser::parse_all( $raw_q );
 		$pq          = ProductSearch::analyze_query( $raw_q );
+		$parsed_list = $pq['sizes'];
 		$real_kits   = null === $snapshot ? ProductSearch::kit_suggestions( $raw_q, $shop_url, $only_in_stock ) : array();
 
 		// When the shopper clearly searches for a kit/pair (2 sizes, "+ 120", "kit", "combo"), put real matching kits first.
@@ -311,7 +312,7 @@ final class RestController {
 				$kit_labels[0],
 				$kit_labels[1]
 			);
-			$kit_url    = add_query_arg(
+			$kit_url                     = add_query_arg(
 				array(
 					's'         => trim( $raw_q ),
 					'post_type' => 'product',
@@ -465,10 +466,10 @@ final class RestController {
 					}
 					$seen[ $key ] = true;
 					$args         = array(
-						'filter_' . TireSpecs::ATTR_WIDTH     => $c['w'],
+						'filter_' . TireSpecs::ATTR_WIDTH => $c['w'],
 						'query_type_' . TireSpecs::ATTR_WIDTH => 'or',
-						'filter_' . TireSpecs::ATTR_RIM       => $c['r'],
-						'query_type_' . TireSpecs::ATTR_RIM   => 'or',
+						'filter_' . TireSpecs::ATTR_RIM   => $c['r'],
+						'query_type_' . TireSpecs::ATTR_RIM => 'or',
 					);
 					if ( null !== $c['p'] && '' !== $c['p'] ) {
 						$args[ 'filter_' . TireSpecs::ATTR_PROFILE ]     = $c['p'];
@@ -578,9 +579,10 @@ final class RestController {
 				usort(
 					$variants,
 					static function ( array $a, array $b ) use ( $typed_designation, $typed_const ): int {
-						$a_exact = ( '' !== $typed_designation && $a['l'] === $typed_designation ) ? 2 : ( $a['k'] === $typed_const ? 1 : 0 );
-						$b_exact = ( '' !== $typed_designation && $b['l'] === $typed_designation ) ? 2 : ( $b['k'] === $typed_const ? 1 : 0 );
-						return ( $b_exact <=> $a_exact ) ?: ( $b['c'] <=> $a['c'] );
+						$a_exact  = ( '' !== $typed_designation && $a['l'] === $typed_designation ) ? 2 : ( $a['k'] === $typed_const ? 1 : 0 );
+						$b_exact  = ( '' !== $typed_designation && $b['l'] === $typed_designation ) ? 2 : ( $b['k'] === $typed_const ? 1 : 0 );
+						$by_exact = $b_exact <=> $a_exact;
+						return 0 !== $by_exact ? $by_exact : ( $b['c'] <=> $a['c'] );
 					}
 				);
 			}
@@ -592,13 +594,13 @@ final class RestController {
 	/**
 	 * Formats the right-hand meta label for a size suggestion, including the construction when known.
 	 *
-	 * @param string $const Normalized construction ('radial'|'diagonal'|'cinturado'|'').
-	 * @param int    $count Product count.
+	 * @param string $construction Normalized construction ('radial'|'diagonal'|'cinturado'|'').
+	 * @param int    $count        Product count.
 	 */
-	private static function size_suggest_meta( string $const, int $count ): string {
+	private static function size_suggest_meta( string $construction, int $count ): string {
 		$fixed = \Motored\Core\Modules\Compatibility\AttributeInstaller::fixed_term_sets();
-		if ( '' !== $const && isset( $fixed[ TireSpecs::ATTR_CONSTRUCTION ][ $const ] ) ) {
-			return (string) $fixed[ TireSpecs::ATTR_CONSTRUCTION ][ $const ] . ' (' . $count . ')';
+		if ( '' !== $construction && isset( $fixed[ TireSpecs::ATTR_CONSTRUCTION ][ $construction ] ) ) {
+			return (string) $fixed[ TireSpecs::ATTR_CONSTRUCTION ][ $construction ] . ' (' . $count . ')';
 		}
 		/* translators: %d: number of available tires for this size. */
 		return sprintf( __( 'Size (%d)', 'motored-core' ), $count );
@@ -635,7 +637,7 @@ final class RestController {
 			if ( ! $p instanceof \WC_Product ) {
 				continue;
 			}
-			$img_id     = $p->get_image_id();
+			$img_id     = (int) $p->get_image_id();
 			$img        = $img_id ? (string) wp_get_attachment_image_url( $img_id, 'woocommerce_thumbnail' ) : ( function_exists( 'wc_placeholder_img_src' ) ? (string) wc_placeholder_img_src( 'woocommerce_thumbnail' ) : '' );
 			$products[] = array(
 				'id'    => $p->get_id(),

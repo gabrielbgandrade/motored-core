@@ -57,7 +57,7 @@ final class FilterRenderer {
 	 */
 	private static function context(): ?array {
 		static $cache = array();
-		$key = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) ) : '';
+		$key          = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) ) : '';
 		if ( array_key_exists( $key, $cache ) ) {
 			return $cache[ $key ];
 		}

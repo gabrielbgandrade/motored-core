@@ -6,6 +6,7 @@ use Motored\Core\Modules\CatalogFilters\CatalogFiltersModule;
 use Motored\Core\Modules\CatalogFilters\Config;
 use Motored\Core\Modules\CatalogFilters\FacetEngine;
 use Motored\Core\Modules\CatalogFilters\FilterRenderer;
+use Motored\Core\Modules\CatalogFilters\ProductSearch;
 use Motored\Core\Modules\CatalogFilters\QueryFilter;
 use Motored\Core\Modules\CatalogFilters\RestController;
 use Motored\Core\Modules\CatalogFilters\SearchShortcode;
@@ -53,6 +54,14 @@ final class SuggestAndModuleTest extends TestCase {
 		$this->assertNotEmpty( $size_res );
 		$this->assertSame( 'size', $size_res[0]['type'] );
 		$this->assertStringContainsString( 'filter_ancho=120', $size_res[0]['url'] );
+
+		$metric_search = RestController::build_suggestions( '120/70-17', 'https://example.test/tienda/', true, $snapshot, $bikes );
+		foreach ( array( '120 70 17', '120-70-17', '120/70 17' ) as $size_query ) {
+			$this->assertSame( $metric_search, RestController::build_suggestions( $size_query, 'https://example.test/tienda/', true, $snapshot, $bikes ) );
+			$parsed = ProductSearch::analyze_query( $size_query );
+			$this->assertSame( '120/70-17', $parsed['sizes'][0]['canonical'] );
+			$this->assertSame( array(), $parsed['tokens'] );
+		}
 
 		$rim_res = RestController::build_suggestions( 'r17', 'https://example.test/tienda/', true, $snapshot, $bikes );
 		$this->assertSame( 'rim', $rim_res[0]['type'] );
@@ -114,7 +123,7 @@ final class SuggestAndModuleTest extends TestCase {
 		$this->assertSame( '', ( new FilterRenderer() )->shortcode( array() ) );
 
 		if ( ! class_exists( 'WP_Query' ) ) {
-			eval( 'class WP_Query { public array $vars = array(); public function get($k, $d = "") { return $this->vars[$k] ?? $d; } public function set($k, $v) { $this->vars[$k] = $v; } }' );
+			eval( 'class WP_Query { public array $vars = array(); public function get($k, $d = "") { return $this->vars[$k] ?? $d; } public function set($k, $v) { $this->vars[$k] = $v; } public function is_search() { return false; } }' );
 		}
 		$_GET['oferta']        = '1';
 		$_GET['filter_rodado'] = '17';

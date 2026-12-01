@@ -156,7 +156,7 @@ final class Config {
 	}
 
 	/**
-	 * wa.me link ('' without a valid number).
+	 * Builds the wa.me link ('' without a valid number).
 	 *
 	 * @param string $phone   Raw phone.
 	 * @param string $message Message.

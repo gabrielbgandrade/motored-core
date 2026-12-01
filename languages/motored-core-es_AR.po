@@ -5734,9 +5734,9 @@ msgstr "Elimina /wp-sitemap-users-1.xml para no exponer nombres de usuario admin
 msgid "Optimize virtual robots.txt"
 msgstr "Optimizar robots.txt virtual"
 
-#: src/Modules/Seo/SeoAdmin.php:242
-msgid "Disallow cart/checkout/account/filter/sort query parameters and declare the XML sitemap URL."
-msgstr "Bloquea rastreo de carrito, checkout, mi cuenta, filtros/ordenamientos y declara la URL del sitemap XML."
+#: src/Modules/Seo/SeoAdmin.php:322
+msgid "Block add-to-cart actions while allowing crawlers to read page-level indexing directives."
+msgstr "Bloquea las acciones de agregar al carrito y permite que los rastreadores lean las directivas de indexación de cada página."
 
 #: src/Modules/Seo/SeoAdmin.php:249
 msgid "Automatic 301 on slug changes"

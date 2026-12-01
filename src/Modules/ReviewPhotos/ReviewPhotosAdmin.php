@@ -42,6 +42,7 @@ final class ReviewPhotosAdmin {
 			}
 			foreach ( $priorities as $priority => $boxes ) {
 				if ( is_array( $boxes ) && isset( $boxes['commentsdiv'] ) && is_array( $boxes['commentsdiv'] ) ) {
+					// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress has no title setter for an existing meta box. Preserve its registration and order.
 					$wp_meta_boxes['product'][ $context ][ $priority ]['commentsdiv']['title'] = __( 'Reviews', 'motored-core' );
 				}
 			}

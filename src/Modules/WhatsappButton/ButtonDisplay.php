@@ -62,7 +62,7 @@ final class ButtonDisplay {
 	}
 
 	/**
-	 * wp_footer callback.
+	 * Renders the link in the page footer.
 	 */
 	public function render(): void {
 		$link = $this->link();

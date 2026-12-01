@@ -26,12 +26,12 @@ final class SeoModule implements Module {
 	}
 
 	/**
-	 * Loads on frontend, admin and sitemap/cron requests.
+	 * Loads on frontend and in product editing and import contexts.
 	 *
 	 * @param Context $context Request context.
 	 */
 	public function should_load( Context $context ): bool {
-		return $context->is_frontend() || $context->is_admin() || $context->is_cron();
+		return $context->is_frontend() || $context->is_admin() || $context->is_cron() || $context->is_rest() || $context->is_cli();
 	}
 
 	/**
@@ -60,8 +60,12 @@ final class SeoModule implements Module {
 		if ( $context->is_admin() || $context->is_cron() ) {
 			add_action( 'transition_post_status', array( SitemapFilters::class, 'invalidate_cache' ) );
 			add_action( 'transition_post_status', array( MerchantFeed::class, 'invalidate_cache' ) );
-			add_action( 'woocommerce_update_product', array( MerchantFeed::class, 'invalidate_cache' ) );
-			add_action( 'woocommerce_product_set_stock_status', array( MerchantFeed::class, 'invalidate_cache' ) );
 		}
+
+		add_action( 'woocommerce_update_product', array( MerchantFeed::class, 'invalidate_cache' ) );
+		add_action( 'woocommerce_new_product_variation', array( MerchantFeed::class, 'invalidate_cache' ) );
+		add_action( 'woocommerce_update_product_variation', array( MerchantFeed::class, 'invalidate_cache' ) );
+		add_action( 'woocommerce_product_set_stock_status', array( MerchantFeed::class, 'invalidate_cache' ) );
+		add_action( 'woocommerce_variation_set_stock_status', array( MerchantFeed::class, 'invalidate_cache' ) );
 	}
 }

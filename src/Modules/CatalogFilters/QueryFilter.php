@@ -41,7 +41,7 @@ final class QueryFilter {
 			return;
 		}
 		$state      = FilterState::from_query();
-		$raw_search = method_exists( $query, 'is_search' ) && $query->is_search() ? trim( (string) $query->get( 's' ) ) : '';
+		$raw_search = $query->is_search() ? trim( (string) $query->get( 's' ) ) : '';
 		$has_search = strlen( $raw_search ) >= 2;
 		if ( ! $has_search && ! $state->on_sale() && ! $state->in_stock() && '' === $state->kit_size() ) {
 			return;

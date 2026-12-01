@@ -31,8 +31,8 @@ final class TireCard {
 		if ( '' === $size ) {
 			return array();
 		}
-		$fit   = Storefront::fit_for_product( $product->get_id() );
-		$kit   = null !== $fit && TireSpecs::POS_KIT === ( $fit['position'] ?? '' );
+		$fit     = Storefront::fit_for_product( $product->get_id() );
+		$kit     = null !== $fit && TireSpecs::POS_KIT === ( $fit['position'] ?? '' );
 		$parts   = array( $size );
 		$indexes = array(
 			'load'  => array(),
