@@ -1,6 +1,6 @@
 <?php
 /**
- * Storefront home search shortcode [motored_buscador layout="tabs|split" smart="no|yes"].
+ * Storefront home search shortcode [motored_buscador layout="tabs|split" show="both|moto|size" smart="no|yes"].
  *
  * @package Motored\Core
  */
@@ -26,7 +26,7 @@ final class SearchShortcode {
 	}
 
 	/**
-	 * Shortcode callback for [motored_buscador layout="tabs|split" smart="no|yes"].
+	 * Shortcode callback for [motored_buscador layout="tabs|split" show="both|moto|size" smart="no|yes"].
 	 *
 	 * @param mixed $atts Shortcode attributes.
 	 */
@@ -38,6 +38,7 @@ final class SearchShortcode {
 			array(
 				'layout' => Config::default_layout(),
 				'smart'  => 'no',
+				'show'   => 'both',
 			),
 			is_array( $atts ) ? $atts : array(),
 			self::SHORTCODE
@@ -49,6 +50,18 @@ final class SearchShortcode {
 		$compat_active = \Motored\Core\Modules\Compatibility\Config::enabled();
 		$shop_url      = Config::shop_url();
 		$uid           = 'motored-busc-' . wp_unique_id();
+
+		// Contract 1.17: show="moto|size" renders only that search, without tabs (and without the smart search);
+		// "moto" falls back to "size" while the Compatibility module is off.
+		$show = in_array( $atts['show'], array( 'moto', 'size' ), true ) ? (string) $atts['show'] : 'both';
+		if ( 'moto' === $show && ! $compat_active ) {
+			$show = 'size';
+		}
+		$with_moto  = $compat_active && 'size' !== $show;
+		$with_size  = 'moto' !== $show;
+		$with_smart = $with_smart && 'both' === $show;
+		$with_tabs  = 'tabs' === $layout && 'both' === $show;
+		$size_wait  = $with_tabs && $with_moto; // The size panel waits behind its tab.
 
 		if ( 'smart' === $layout ) {
 			StorefrontAssets::enqueue_search_js();
@@ -84,14 +97,14 @@ final class SearchShortcode {
 		ob_start();
 		?>
 		<section class="motored-search motored-search--<?php echo esc_attr( $layout ); ?>" data-motored-search data-layout="<?php echo esc_attr( $layout ); ?>" data-shop-url="<?php echo esc_url( $shop_url ); ?>">
-			<?php if ( 'tabs' === $layout ) : ?>
+			<?php if ( $with_tabs ) : ?>
 				<div class="motored-search__tabs" role="tablist" aria-label="<?php esc_attr_e( 'Search tires', 'motored-core' ); ?>">
-					<?php if ( $compat_active ) : ?>
+					<?php if ( $with_moto ) : ?>
 						<button type="button" role="tab" class="motored-search__tab is-active" id="<?php echo esc_attr( $uid ); ?>-t-moto" aria-selected="true" aria-controls="<?php echo esc_attr( $uid ); ?>-p-moto" data-tab="moto">
 							<?php esc_html_e( 'By motorcycle', 'motored-core' ); ?>
 						</button>
 					<?php endif; ?>
-					<button type="button" role="tab" class="motored-search__tab<?php echo $compat_active ? '' : ' is-active'; ?>" id="<?php echo esc_attr( $uid ); ?>-t-size" aria-selected="<?php echo $compat_active ? 'false' : 'true'; ?>" aria-controls="<?php echo esc_attr( $uid ); ?>-p-size" data-tab="size">
+					<button type="button" role="tab" class="motored-search__tab<?php echo $with_moto ? '' : ' is-active'; ?>" id="<?php echo esc_attr( $uid ); ?>-t-size" aria-selected="<?php echo $with_moto ? 'false' : 'true'; ?>" aria-controls="<?php echo esc_attr( $uid ); ?>-p-size" data-tab="size">
 						<?php esc_html_e( 'By tire size', 'motored-core' ); ?>
 					</button>
 					<?php if ( $with_smart ) : ?>
@@ -103,7 +116,8 @@ final class SearchShortcode {
 			<?php endif; ?>
 
 			<div class="motored-search__grid">
-				<div class="motored-search__panel<?php echo ( 'tabs' === $layout && $compat_active ) ? '' : ' is-active'; ?>" id="<?php echo esc_attr( $uid ); ?>-p-size" role="tabpanel" data-panel="size"<?php echo ( 'tabs' === $layout && $compat_active ) ? ' hidden' : ''; ?>>
+				<?php if ( $with_size ) : ?>
+				<div class="motored-search__panel<?php echo $size_wait ? '' : ' is-active'; ?>" id="<?php echo esc_attr( $uid ); ?>-p-size"<?php echo $with_tabs ? ' role="tabpanel"' : ''; ?> data-panel="size"<?php echo $size_wait ? ' hidden' : ''; ?>>
 					<h3 class="motored-search__title"><?php esc_html_e( 'Search tires by size', 'motored-core' ); ?></h3>
 					<form class="motored-search__form" data-role="size-form">
 						<div class="motored-search__fields">
@@ -132,9 +146,10 @@ final class SearchShortcode {
 						<p class="motored-search__msg" data-role="size-msg" aria-live="polite" hidden></p>
 					</form>
 				</div>
+				<?php endif; ?>
 
-				<?php if ( $compat_active ) : ?>
-					<div class="motored-search__panel is-active" id="<?php echo esc_attr( $uid ); ?>-p-moto" role="tabpanel" data-panel="moto">
+				<?php if ( $with_moto ) : ?>
+					<div class="motored-search__panel is-active" id="<?php echo esc_attr( $uid ); ?>-p-moto"<?php echo $with_tabs ? ' role="tabpanel"' : ''; ?> data-panel="moto">
 						<h3 class="motored-search__title"><?php esc_html_e( 'Search tires by motorcycle', 'motored-core' ); ?></h3>
 						<form class="motored-search__form" data-role="moto-form">
 							<div class="motored-search__fields" data-role="moto-fields">

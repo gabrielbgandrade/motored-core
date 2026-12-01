@@ -788,3 +788,7 @@ compatibility tab, hubs and sitemap). `pageUrl` stays in the REST profile; the g
 ### 2026-12-01 — Home search without smart search by default (contract 1.16)
 
 - `[motored_buscador]` gains `smart="no|yes"` (default `no`): the `tabs` / `split` layouts show only "Por moto" (brand > model > year) and "Por medida" (width > aspect ratio > rim); `smart="yes"` brings back the smart search tab / panel. `layout="smart"` (the header search) is unchanged. No new strings; `catalog-search.js` already skips a missing smart form. Theme: UX Builder "Smart search" option and the motocard.com look ("Tire search" block of `flatsome.css`). Checked with the Studio PHP: phpunit 771 OK, phpcs and phpstan clean on the changed files; storefront tested on desktop and 375px.
+
+### 2026-12-01 — Home search: one filter alone (contract 1.17)
+
+- `[motored_buscador]` gains `show="both|moto|size"` (default `both`, unchanged). `moto` or `size` renders only that search, without the tab list, `role="tabpanel"` or smart search, so each can sit in its own place on a page; `moto` falls back to `size` while Compatibility is off. `catalog-search.js` already skips missing tabs and forms. Theme: UX Builder "Filter" option (Both / Motorcycle / Tire size). Checked: phpunit 771 OK, phpcs and phpstan clean; storefront tested with both, moto-only and size-only.

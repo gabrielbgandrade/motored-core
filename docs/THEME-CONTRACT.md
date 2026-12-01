@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **1.16** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **1.17** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -64,7 +64,7 @@ specificity), so a theme value always wins.
 
 ## 2. Markup (plugin → theme)
 
-- **Shortcodes:** `[motored_buscador]` (`layout="smart|split|…"`; 1.16: `smart="yes"` adds the smart search tab / panel to the `tabs` and `split` layouts, which otherwise show only "by motorcycle" (brand > model > year) and "by size" (width > aspect ratio > rim)), `[motored_filtros]` (`layout="quick"` (1.4): the
+- **Shortcodes:** `[motored_buscador]` (`layout="smart|split|…"`; 1.16: `smart="yes"` adds the smart search tab / panel to the `tabs` and `split` layouts, which otherwise show only "by motorcycle" (brand > model > year) and "by size" (width > aspect ratio > rim); 1.17: `show="moto"` or `show="size"` renders only that search, without tabs or smart search, so each can be placed on its own), `[motored_filtros]` (`layout="quick"` (1.4): the
   bar above the grid with the "In stock" toggle and the quick filters, `.motored-quick*`),
   `[motored_compat_selector]`, `[motored_compat_list]`, `[motored_mi_garage]`, `[motored_moto]`,
   `[motored_medida]`, `[motored_bike_hub]`, `[motored_payment_plans]`, `[motored_install_gallery]`.
