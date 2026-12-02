@@ -291,6 +291,9 @@ final class RestController {
 		$pq          = ProductSearch::analyze_query( $raw_q );
 		$parsed_list = $pq['sizes'];
 		$real_kits   = null === $snapshot ? ProductSearch::kit_suggestions( $raw_q, $shop_url, $only_in_stock ) : array();
+		if ( null === $snapshot && empty( $real_kits ) && $only_in_stock && ! Config::grid_hides_out_of_stock() ) {
+			$real_kits = ProductSearch::kit_suggestions( $raw_q, $shop_url, false );
+		}
 
 		// When the shopper clearly searches for a kit/pair (2 sizes, "+ 120", "kit", "combo"), put real matching kits first.
 		if ( $pq['wants_kit'] ) {
@@ -330,11 +333,15 @@ final class RestController {
 
 		$is_single_size = 1 === count( $parsed_list ) && ! $pq['wants_kit'];
 		foreach ( $parsed_list as $parsed ) {
-			$w_slug        = FilterState::sanitize_term_slug( $parsed['width'] );
-			$p_slug        = null !== $parsed['aspect'] ? (string) $parsed['aspect'] : null;
-			$r_slug        = (string) $parsed['rim'];
-			$typed_desig   = (string) ( $parsed['designation'] ?? $parsed['canonical'] );
-			$typed_const   = (string) ( $parsed['construction'] ?? '' );
+			$w_slug         = FilterState::sanitize_term_slug( $parsed['width'] );
+			$p_slug         = null !== $parsed['aspect'] ? (string) $parsed['aspect'] : null;
+			$r_slug         = (string) $parsed['rim'];
+			$typed_desig    = (string) ( $parsed['designation'] ?? $parsed['canonical'] );
+			$typed_const    = (string) ( $parsed['construction'] ?? '' );
+			$title_only_cnt = null === $snapshot ? ProductSearch::title_only_size_count( (string) $parsed['canonical'], $only_in_stock ) : 0;
+			if ( null === $snapshot && 0 === $title_only_cnt && $only_in_stock && ! Config::grid_hides_out_of_stock() ) {
+				$title_only_cnt = ProductSearch::title_only_size_count( (string) $parsed['canonical'], false );
+			}
 			$matched_combo = false;
 			foreach ( $combos as $c ) {
 				if ( $c['w'] === $w_slug && $c['r'] === $r_slug && ( null === $p_slug || $c['p'] === $p_slug ) ) {
@@ -363,7 +370,8 @@ final class RestController {
 							$seen[ $key ] = true;
 							$results[]    = array(
 								'type'  => 'size',
-								'exact' => $is_single_size && 0 === $idx && ( ! $multi_const || '' !== $typed_const || $label === $typed_desig ),
+								// When title-only (unattributed) products also match this size, keep Enter on ?s= so every match is returned.
+								'exact' => 0 === $title_only_cnt && $is_single_size && 0 === $idx && ( ! $multi_const || '' !== $typed_const || $label === $typed_desig ),
 								'label' => $label,
 								'meta'  => self::size_suggest_meta( $v['k'], $v['c'] ),
 								'url'   => $url,
@@ -372,7 +380,7 @@ final class RestController {
 					}
 				}
 			}
-			// Fallback: if parsed size wasn't in attribute combos (e.g. kit-only size), still offer a direct search suggestion.
+			// Fallback: if parsed size wasn't in attribute combos (e.g. kit-only or title-only size), still offer a direct search suggestion.
 			if ( ! $matched_combo && $is_single_size ) {
 				$key = 'size:' . $typed_desig;
 				if ( ! isset( $seen[ $key ] ) ) {
@@ -380,7 +388,8 @@ final class RestController {
 					$results[]    = array(
 						'type'  => 'size',
 						'label' => $typed_desig,
-						'meta'  => __( 'Search', 'motored-core' ),
+						/* translators: %d: number of available tires for this size. */
+						'meta'  => $title_only_cnt > 0 ? sprintf( __( 'Size (%d)', 'motored-core' ), $title_only_cnt ) : __( 'Search', 'motored-core' ),
 						'url'   => add_query_arg(
 							array(
 								's'         => $typed_desig,
@@ -622,7 +631,7 @@ final class RestController {
 		}
 
 		$ver       = SnapshotInvalidator::version();
-		$cache_key = 'motored_search_prods3_' . md5( $ver . '|' . ( $only_in_stock ? '1' : '0' ) . '|' . $q . '|' . $limit );
+		$cache_key = 'motored_search_prods4_' . md5( $ver . '|' . ( $only_in_stock ? '1' : '0' ) . '|' . $q . '|' . $limit );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
@@ -630,6 +639,9 @@ final class RestController {
 
 		// Unified broad search across titles, SKUs, descriptions, technical attributes, kits and compatible bikes.
 		$ids = ProductSearch::search( $raw_q, $only_in_stock, $limit );
+		if ( empty( $ids ) && $only_in_stock && ! Config::grid_hides_out_of_stock() ) {
+			$ids = ProductSearch::search( $raw_q, false, $limit );
+		}
 
 		$products = array();
 		foreach ( $ids as $pid ) {

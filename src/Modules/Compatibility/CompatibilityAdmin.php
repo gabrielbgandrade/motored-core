@@ -45,6 +45,7 @@ final class CompatibilityAdmin {
 		add_action( 'admin_post_' . self::CRUD_ACTION, array( $this, 'handle_crud_post' ) );
 
 		( new ProductTireAdmin() )->register();
+		( new TireAutofillAdmin() )->register();
 	}
 
 	/**

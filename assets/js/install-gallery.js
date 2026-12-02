@@ -284,10 +284,12 @@
 		var track = gallery.querySelector('[data-ig-track]');
 		var prev = gallery.querySelector('[data-ig-nav="-1"]');
 		var next = gallery.querySelector('[data-ig-nav="1"]');
-		if (!track || !prev || !next) {
+		var bar = track && track.parentElement;
+		if (!track || !prev || !next || !bar) {
 			return;
 		}
-		var overflow = track.scrollWidth > track.clientWidth + 2;
+		// Compare with the full bar, not the space left after the arrows are shown.
+		var overflow = bar.clientWidth > 0 && track.scrollWidth > bar.clientWidth + 2;
 		prev.hidden = !overflow;
 		next.hidden = !overflow;
 		if (overflow) {
@@ -296,11 +298,23 @@
 		}
 	}
 
+	var stripObserver = window.ResizeObserver ? new ResizeObserver(function (entries) {
+		entries.forEach(function (entry) {
+			var gallery = entry.target.closest('.' + ROOT);
+			if (gallery) {
+				updateNav(gallery);
+			}
+		});
+	}) : null;
+
 	function initStrips() {
 		all(D, '.' + ROOT).forEach(function (gallery) {
 			var track = gallery.querySelector('[data-ig-track]');
 			if (track && !track.dataset.igBound) {
 				track.dataset.igBound = '1';
+				if (stripObserver) {
+					stripObserver.observe(track.parentElement);
+				}
 				track.addEventListener(
 					'scroll',
 					function () {

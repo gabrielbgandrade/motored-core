@@ -95,6 +95,22 @@ Each module stage delivers: module README, module skill (`motored-module-<name>`
 
 ## Review log
 
+### 2026-12-02 — Catalog search and tire auto-fill review
+
+- Reviewed the current plugin working-tree changes, including catalog-search fallback, AJAX catalog interactions, and compatibility tire auto-fill. The independent review's reported empty es_AR translation was already present as `Medida (%d)` in `languages/motored-core-es_AR.po`; no change was needed.
+- `node --check` passed for the three changed JavaScript files and `git diff --check` passed. PHPUnit, PHPCS and PHPStan could not run because PHP is unavailable in this environment (Composer is also unavailable); live WooCommerce/Action Scheduler and storefront behavior remain unverified.
+
+### 2026-12-02 — Tire auto-fill audit
+
+- Independent review found and prompted fixes for ambiguous title markers, unsafe kit inheritance, overwriting existing fields, and concurrent or stale batch actions. Suggestions are editable; inferred axle positions require review and existing tire attributes are protected. Cancellation filters the auto-fill hook and group regardless of arguments (VERIFY #138).
+- Production displayed a completed batch of 93 and 357 already-filled products, but retained no batch product IDs or before-values. One product was inspected; this is not a full audit of the applied batch. Existing sheets were not changed by this work and need comparison against authoritative specifications.
+- PHPCS on the five affected production PHP files, PHP/JavaScript syntax and `git diff --check` passed. Parser examples were exercised in isolation. PHPUnit, PHPStan and live Action Scheduler interaction remain unverified because Composer was unavailable and Studio PHP reported configuration/bootstrap files unreadable. Added regression tests require execution in a working environment.
+
+### 2026-12-02 — Product gallery responsiveness audit
+
+- Independent static review approved the theme thumbnail strip and InstallGallery navigation fixes. The strips now recalculate overflow when their available width changes; the staging checklist covers hidden tabs, filters and both ends of the strip.
+- JavaScript syntax, PHP template syntax and `git diff --check` passed. PHPCS passed on 238 files. Composer was unavailable; direct PHPStan and PHPUnit runs could not read their configuration/bootstrap paths with the available Studio PHP runtime. Visual and interaction checks with both packages active remain pending: Studio WP-CLI returned EPERM and the local site did not respond. Production was not modified.
+
 ### 2026-12-01 — Joint theme and plugin audit remediation
 
 - Fixed the pending compatibility migration and covered cache behavior. An isolated copy of the Studio database
@@ -792,3 +808,10 @@ compatibility tab, hubs and sitemap). `pageUrl` stays in the REST profile; the g
 ### 2026-12-01 — Home search: one filter alone (contract 1.17)
 
 - `[motored_buscador]` gains `show="both|moto|size"` (default `both`, unchanged). `moto` or `size` renders only that search, without the tab list, `role="tabpanel"` or smart search, so each can sit in its own place on a page; `moto` falls back to `size` while Compatibility is off. `catalog-search.js` already skips missing tabs and forms. Theme: UX Builder "Filter" option (Both / Motorcycle / Tire size). Checked: phpunit 771 OK, phpcs and phpstan clean; storefront tested with both, moto-only and size-only.
+
+### 2026-12-02 — Catalog AJAX bike bar / tag tiles (contract 1.18), Smart Search size fallback & 2-pass Tire Auto-fill
+
+- **CatalogFilters AJAX (contract 1.18):** motorcycle bar tabs (`TODAS`/`DELANTERAS`/`TRASERAS`/`KITS`), `QUITAR MOTO`, `VER CUBIERTAS`, Mi Garage modal navigation, and `[data-motored-ajax]` theme links (`.mt-tag-tiles` / `data-motored-swap="catalog-tag-tiles"`) now update the catalog via AJAX with the Motored M loader (`catalog-filters.js` `-filters10`, `catalog-filters.css` `-quick2`).
+- **Smart Search title-based size & kit fallback:** `ProductSearch` (`product_search_index_v2`) and `RestController` (`motored_search_prods4_`) extract normalized tire sizes and kit pairs (`120/80-18`, `120/80-18 + 90/90-21`) directly from product titles so products without technical attributes filled in yet still match smart search queries.
+- **Compatibility 2-pass Tire Auto-fill:** added `TireTitleParser` (pure parser supporting metric/imperial/alpha unit tires and `A + B` kits with fitment + width/rim axle ordering and non-tire exclusion), `TireAutofillService` (2-pass Action Scheduler batch runner: unit tires first, then kits inherit load/speed/construction/tube from matching units without touching already filled products, prices, stock, titles, slugs or SEO meta), `TireAutofillAdmin` (Compatibility > Auto-fill sheets tab with preview buckets & selective apply), 1-click "Fill from product title" button in `ProductTireAdmin` (`assets/admin/motored-tire-box.js`), and `wp motored compat autofill`.
+- **Verification (Studio PHP 8.4.27 + Node):** full repo `phpcs` **238/238 clean** (0 errors, 0 warnings); `phpstan analyse` level 6 **`[OK] No errors`**; `phpunit` **777 tests / 4,273 assertions** (0 failures, 33 skipped); `node tests/js/compat-parity.test.js` **17/17 + fmt pass**. Translations updated (`languages/motored-core.pot`, `languages/motored-core-es_AR.po`, compiled `languages/motored-core-es_AR.mo` with 1,444 entries, 0 missing strings, verified via `GNUTranslations`). Runtime zip built via `bin/build-zip.sh`: `build/motored-core.zip` (267 files, 823.5 KB, 0 dev/forbidden entries).

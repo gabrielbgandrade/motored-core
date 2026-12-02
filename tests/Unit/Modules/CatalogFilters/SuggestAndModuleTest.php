@@ -151,4 +151,74 @@ final class SuggestAndModuleTest extends TestCase {
 		$this->assertContains( 'motored/v1/filters/sizes', $routes );
 		$this->assertContains( 'motored/v1/filters/suggest', $routes );
 	}
+
+	public function test_product_search_matches_single_and_kit_sizes_from_title_without_technical_attributes(): void {
+		Functions\when( 'home_url' )->alias( static fn( $path = '/' ) => 'https://example.test' . $path );
+
+		$docs = array(
+			ProductSearch::compile_document(
+				array(
+					'id'       => 101,
+					'title'    => 'Cubierta Pirelli 120/80-18 62S TT MT60',
+					'in_stock' => true,
+				)
+			),
+			ProductSearch::compile_document(
+				array(
+					'id'       => 102,
+					'title'    => 'Kit de Cubiertas Pirelli 120/80-18 + 90/90-21 MT60',
+					'in_stock' => true,
+				)
+			),
+			ProductSearch::compile_document(
+				array(
+					'id'       => 103,
+					'title'    => 'Combo Cubiertas 120-80-18 y 90-90-21',
+					'in_stock' => true,
+					'attr_map' => array(
+						TireSpecs::ATTR_WIDTH   => array( array( 'slug' => '120', 'name' => '120' ) ),
+						TireSpecs::ATTR_PROFILE => array( array( 'slug' => '80', 'name' => '80' ) ),
+						TireSpecs::ATTR_RIM     => array( array( 'slug' => '18', 'name' => '18' ) ),
+					),
+				)
+			),
+		);
+
+		$this->assertTrue( $docs[0]['size_from_title'] );
+		$this->assertSame( array( '120/80-18' ), $docs[0]['sizes'] );
+		$this->assertFalse( $docs[0]['is_kit'] );
+
+		$this->assertTrue( $docs[1]['size_from_title'] );
+		$this->assertSame( array( '120/80-18', '90/90-21' ), $docs[1]['sizes'] );
+		$this->assertTrue( $docs[1]['is_kit'] );
+
+		$this->assertTrue( $docs[2]['size_from_title'] );
+		$this->assertSame( array( '120/80-18', '90/90-21' ), $docs[2]['sizes'] );
+		$this->assertTrue( $docs[2]['is_kit'] );
+
+		// Single size queries rank the unit tire first and also include matching kits.
+		foreach ( array( '120/80-18', '120-80-18', '120/80 18', '120/80x18' ) as $single_q ) {
+			$ids = ProductSearch::search( $single_q, true, 10, $docs, array() );
+			$this->assertSame( 101, $ids[0], 'Single tire ranks first for ' . $single_q );
+			$this->assertContains( 102, $ids );
+			$this->assertContains( 103, $ids );
+		}
+
+		// Dual-size kit queries rank matching kits first regardless of order.
+		foreach ( array( '120/80-18 + 90/90-21', '90/90-21 + 120/80-18', '120/80-18 + 90' ) as $kit_q ) {
+			$ids = ProductSearch::search( $kit_q, true, 10, $docs, array() );
+			$this->assertCount( 3, $ids );
+			$this->assertSame( 101, $ids[2], 'Single tire ranks after matching kits for ' . $kit_q );
+			$this->assertContains( 102, array_slice( $ids, 0, 2 ), 'Kit 102 ranks in top 2 for ' . $kit_q );
+			$this->assertContains( 103, array_slice( $ids, 0, 2 ), 'Kit 103 ranks in top 2 for ' . $kit_q );
+		}
+
+		$kits = ProductSearch::kit_suggestions( '120/80-18 + 90/90-21', 'https://example.test/tienda/', true, $docs );
+		$this->assertCount( 1, $kits );
+		$this->assertSame( 'kit', $kits[0]['type'] );
+		$this->assertTrue( $kits[0]['exact'] );
+		$this->assertStringContainsString( '120/80-18', $kits[0]['label'] );
+		$this->assertStringContainsString( '90/90-21', $kits[0]['label'] );
+		$this->assertSame( 3, ProductSearch::title_only_size_count( '120/80-18', true, $docs ) );
+	}
 }

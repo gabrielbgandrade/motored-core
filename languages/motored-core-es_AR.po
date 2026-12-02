@@ -3153,11 +3153,11 @@ msgstr "Sobrescribe la URL de destino para [motored_buscador] (por defecto usa l
 msgid "On sale"
 msgstr "Oferta"
 
-#: src/Modules/CatalogFilters/FilterRenderer.php:53
+#: src/Modules/CatalogFilters/FilterRenderer.php:40
 #: src/Modules/CatalogFilters/FilterWidget.php:42
 #: src/Modules/CatalogFilters/FilterWidget.php:63
-msgid "Filter results"
-msgstr "Filtrar resultados"
+msgid "Your filters"
+msgstr "Tus filtros"
 
 #: src/Modules/CatalogFilters/FilterRenderer.php:141
 msgid "Active filters"
@@ -5983,9 +5983,9 @@ msgstr "Quitar moto"
 msgid "Your other motorcycles"
 msgstr "Tus otras motos"
 
-#: src/Modules/CatalogFilters/FilterRenderer.php
-msgid "Clear all"
-msgstr "Eliminar todos"
+#: src/Modules/CatalogFilters/FilterRenderer.php:178
+msgid "Clear"
+msgstr "Limpiar"
 
 #: src/Modules/CatalogFilters/FilterRenderer.php
 msgid "Quick filters"
@@ -6180,3 +6180,222 @@ msgstr "Sin interés"
 #: src/Modules/PaymentPlans/Presenter.php
 msgid "Fixed installments"
 msgstr "Cuotas fijas"
+
+#. translators: 1: first tire size, 2: second tire size.
+#: src/Modules/CatalogFilters/ProductSearch.php:325
+#: src/Modules/CatalogFilters/RestController.php:314
+#, php-format
+msgid "Kit %1$s + %2$s"
+msgstr "Kit %1$s + %2$s"
+
+#: src/Modules/CatalogFilters/SearchShortcode.php:79
+msgid "Clear search"
+msgstr "Limpiar búsqueda"
+
+#: src/Modules/Compatibility/ProductTireAdmin.php:123
+msgid "Fill from product title"
+msgstr "Completar desde el título"
+
+#: src/Modules/Compatibility/ProductTireAdmin.php:124
+msgid "Pre-fills the fields below from the title (review before updating the product)."
+msgstr "Precompleta los campos de abajo a partir del título (revisalos antes de actualizar el producto)."
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:42
+msgid "Auto-fill sheets"
+msgstr "Autocompletar fichas"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:58
+msgid "Invalid request."
+msgstr "Solicitud inválida."
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:180
+msgid "Auto-fill technical sheets from product titles"
+msgstr "Autocompletar fichas técnicas desde los títulos"
+
+#. translators: %d: number of high-confidence products ready to auto-fill.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:190
+#, php-format
+msgid "Apply all high-confidence (%d)"
+msgstr "Aplicar todos los de confianza alta (%d)"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:198
+msgid "Analyzes published simple products without existing tire attributes. Review and edit the detected values before applying selected products. Products with existing tire attributes or a kit sheet are never overwritten. Prices, stock, titles, slugs and SEO metadata are not modified."
+msgstr "Analiza productos simples publicados sin atributos de cubierta existentes. Revisá y editá los valores detectados antes de aplicar los productos seleccionados. Los productos con atributos de cubierta o ficha de kit existentes nunca se sobrescriben. No modifica precios, stock, títulos, URLs ni metadatos SEO."
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:203
+msgid "Ready (high confidence)"
+msgstr "Listos (confianza alta)"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:207
+msgid "Needs review"
+msgstr "A revisar"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:211
+msgid "Kits (enriched / partial / title only)"
+msgstr "Kits (completos / parciales / solo título)"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:215
+msgid "Already filled (untouched)"
+msgstr "Ya cargados (sin tocar)"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:219
+msgid "Ignored (non-tires / no size)"
+msgstr "Ignorados (no cubiertas / sin medida)"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:250
+msgid "No products in this view."
+msgstr "No hay productos en esta vista."
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:270
+msgid "Detected specs"
+msgstr "Datos detectados"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:272
+msgid "Confidence / source"
+msgstr "Confianza / origen"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:315
+msgid "Kit (F + R)"
+msgstr "Kit (D + T)"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:319
+msgid "Choose"
+msgstr "Elegir"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:322
+msgid "Both axles"
+msgstr "Ambas posiciones"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:341
+msgid "Apply selected products"
+msgstr "Aplicar seleccionados"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:342
+msgid "Only checked rows with a valid position are scheduled; existing filled sheets are never overwritten."
+msgstr "Solo se encolan las filas marcadas con posición válida; las fichas ya cargadas nunca se sobrescriben."
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:388
+msgid "Auto-fill batch in progress"
+msgstr "Autocompletado en curso"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:389
+msgid "Last auto-fill batch completed"
+msgstr "Último lote de autocompletado finalizado"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:406
+msgid "Cancel batch"
+msgstr "Cancelar lote"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:406
+msgid "Dismiss"
+msgstr "Cerrar"
+
+#. translators: 1: processed, 2: total, 3: applied, 4: skipped, 5: errors.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:413
+#, php-format
+msgid "Processed: %1$d / %2$d — Applied: %3$d, Skipped: %4$d, Errors: %5$d."
+msgstr "Procesados: %1$d / %2$d — Aplicados: %3$d, Omitidos: %4$d, Errores: %5$d."
+
+#. translators: %d: number of queued products.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:437
+#, php-format
+msgid "Auto-fill batch scheduled for %d products (Action Scheduler will process 25 per batch)."
+msgstr "Autocompletado programado para %d productos (Action Scheduler procesa 25 por lote)."
+
+#. translators: %d: number of applied products.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:440
+#, php-format
+msgid "Auto-fill finished for %d products."
+msgstr "Autocompletado finalizado para %d productos."
+
+#. translators: %d: total applied so far.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:443
+#, php-format
+msgid "Batch step executed. Applied so far: %d."
+msgstr "Lote ejecutado. Aplicados hasta ahora: %d."
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:445
+msgid "Auto-fill batch state cleared."
+msgstr "Se limpió el estado del lote de autocompletado."
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:483
+msgid "High"
+msgstr "Alta"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:484
+msgid "Medium"
+msgstr "Media"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:484
+msgid "Low"
+msgstr "Baja"
+
+#. translators: 1: front source unit product ID, 2: rear source unit product ID.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:491
+#, php-format
+msgid "Specs inherited from #%1$d + #%2$d"
+msgstr "Ficha heredada de #%1$d + #%2$d"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:497
+msgid "Partial unit match"
+msgstr "Coincidencia parcial con unitaria"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:500
+msgid "Multiple unit specs (sizes only)"
+msgstr "Varias fichas unitarias (solo medidas)"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:502
+msgid "Sizes from title only"
+msgstr "Medidas solo del título"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:507
+msgid "Used on both axles (verify)"
+msgstr "Se usa en ambos ejes (verificar)"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:510
+msgid "Choose position"
+msgstr "Elegir posición"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:522
+msgid "Has existing tire attributes (untouched)"
+msgstr "Tiene atributos de cubierta existentes (sin tocar)"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:525
+msgid "Non-tire product (ignored)"
+msgstr "No es cubierta (ignorado)"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:527
+msgid "No tire size found in title"
+msgstr "No se encontró medida en el título"
+
+#: src/Modules/ProductBanner/BannerDisplay.php:88
+msgctxt "countdown days"
+msgid "d"
+msgstr "d"
+
+#: src/Modules/ProductBanner/BannerDisplay.php:89
+msgctxt "countdown hours"
+msgid "h"
+msgstr "h"
+
+#: src/Modules/ProductBanner/BannerDisplay.php:90
+msgctxt "countdown minutes"
+msgid "m"
+msgstr "m"
+
+#: src/Modules/ProductBanner/BannerDisplay.php:91
+msgctxt "countdown seconds"
+msgid "s"
+msgstr "s"
+
+#: src/Modules/Seo/SiteContextBuilder.php:576
+msgid "Blog"
+msgstr "Blog"
+
+#: src/Modules/Seo/SiteContextBuilder.php:773
+msgid "Shop"
+msgstr "Tienda"
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php
+msgid "An auto-fill batch is already running or being processed. Try again after it finishes."
+msgstr "Ya hay un lote de autocompletado en ejecución o procesamiento. Volvé a intentarlo cuando termine."

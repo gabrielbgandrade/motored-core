@@ -60,6 +60,7 @@ final class CompatibilityModule implements Module {
 		if ( $context->is_admin() || $context->is_cron() || $context->is_ajax() || $context->is_rest() || $context->is_cli() ) {
 			( new ProductIndexSync() )->register();
 			( new ImportRunner() )->register();
+			( new TireAutofillService() )->register();
 		}
 
 		if ( $context->is_admin() ) {

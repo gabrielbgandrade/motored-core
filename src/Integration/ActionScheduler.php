@@ -76,4 +76,17 @@ final class ActionScheduler {
 			as_unschedule_all_actions( $hook, array(), self::GROUP );
 		}
 	}
+
+	/**
+	 * Unschedules a specific hook in our group regardless of its action arguments.
+	 *
+	 * @param string $hook Non-empty action hook.
+	 */
+	public static function unschedule_hook( string $hook ): void {
+		if ( '' !== $hook && function_exists( 'as_unschedule_all_actions' ) ) {
+			// Null removes the args filter in Action Scheduler's as_unschedule_action (VERIFY #138).
+			// @phpstan-ignore-next-line The Action Scheduler stub documents array but the implementation accepts null.
+			as_unschedule_all_actions( $hook, null, self::GROUP );
+		}
+	}
 }

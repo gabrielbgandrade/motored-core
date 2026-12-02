@@ -43,7 +43,7 @@ final class ProductTireAdmin {
 				'motored-tire-box',
 				MOTORED_CORE_URL . 'assets/admin/motored-tire-box.js',
 				array(),
-				MOTORED_CORE_VERSION,
+				MOTORED_CORE_VERSION . '-af1',
 				array(
 					'in_footer' => true,
 					'strategy'  => 'defer',
@@ -115,6 +115,16 @@ final class ProductTireAdmin {
 		echo '<select id="motored-tire-pos" data-motored-pos="1" name="' . esc_attr( self::FIELD ) . '[position]">' . $pos_opts . '</select></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 
 		echo '<p class="description" ' . $this->cell_attrs( 'none', $pos_cur ) . '>' . esc_html__( 'Choose the position above if this product is a motorcycle tire. The fields to fill in appear right away.', 'motored-core' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in cell_attrs().
+
+		if ( $pid > 0 && '' === $pos_cur ) {
+			$suggestion = TireAutofillService::suggest_for_product( $pid );
+			if ( null !== $suggestion && ! empty( $suggestion['input']['size'] ) ) {
+				echo '<p class="motored-actions" ' . $this->cell_attrs( 'none', $pos_cur ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in cell_attrs().
+				echo '<button type="button" class="button" data-motored-autofill="' . esc_attr( (string) wp_json_encode( $suggestion['input'] ) ) . '">' . esc_html__( 'Fill from product title', 'motored-core' ) . '</button>';
+				echo ' <span class="description">' . esc_html__( 'Pre-fills the fields below from the title (review before updating the product).', 'motored-core' ) . '</span>';
+				echo '</p>';
+			}
+		}
 
 		if ( ! Config::enabled() ) {
 			echo '<div class="notice notice-warning inline" ' . $this->cell_attrs( 'front rear both kit', $pos_cur ) . '><p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in cell_attrs().
@@ -314,13 +324,28 @@ final class ProductTireAdmin {
 		// Optional display override (saved only after validation passes).
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Verified above; sanitized here.
 		$full = isset( $_POST[ Storefront::FULL_SIZE_META ] ) && is_string( $_POST[ Storefront::FULL_SIZE_META ] ) ? sanitize_text_field( wp_unslash( $_POST[ Storefront::FULL_SIZE_META ] ) ) : '';
-		if ( '' === $full ) {
-			$product->delete_meta_data( Storefront::FULL_SIZE_META );
-		} else {
-			$product->update_meta_data( Storefront::FULL_SIZE_META, $full );
-		}
+		self::apply_plan( $product, $plan, $full );
+	}
 
-		$this->apply( $product, $plan['terms'], $plan['extra_terms'] );
+	/**
+	 * Applies a validated TireAttributePlan (terms + kit spec + optional full-size override) to a product.
+	 *
+	 * Shared by the manual product edit box and TireAutofillService so both follow identical rules.
+	 *
+	 * @param \WC_Product         $product       Product.
+	 * @param array<string,mixed> $plan          Plan from TireAttributePlan::build().
+	 * @param string|null         $full_override Optional display override (null = leave existing meta untouched).
+	 * @phpstan-param array{errors:list<string>,terms:array<string,array{name:string,slug:string}|null>,extra_terms:array<string,list<array{name:string,slug:string}>>,spec:array<string,mixed>|null} $plan
+	 */
+	public static function apply_plan( \WC_Product $product, array $plan, ?string $full_override = null ): void {
+		if ( null !== $full_override ) {
+			if ( '' === $full_override ) {
+				$product->delete_meta_data( Storefront::FULL_SIZE_META );
+			} else {
+				$product->update_meta_data( Storefront::FULL_SIZE_META, $full_override );
+			}
+		}
+		self::apply_terms( $product, $plan['terms'], $plan['extra_terms'] );
 		if ( null !== $plan['spec'] ) {
 			$product->update_meta_data( KitSpec::META, $plan['spec'] );
 		} else {
@@ -336,6 +361,17 @@ final class ProductTireAdmin {
 	 * @param array<string,list<array{name:string,slug:string}>> $extra   Additional terms per attribute.
 	 */
 	private function apply( \WC_Product $product, array $terms, array $extra ): void {
+		self::apply_terms( $product, $terms, $extra );
+	}
+
+	/**
+	 * Static helper writing managed attribute terms onto a WC_Product.
+	 *
+	 * @param \WC_Product                                        $product Product.
+	 * @param array<string,array{name:string,slug:string}|null>  $terms   Plan terms.
+	 * @param array<string,list<array{name:string,slug:string}>> $extra   Additional terms per attribute.
+	 */
+	private static function apply_terms( \WC_Product $product, array $terms, array $extra ): void {
 		$attrs  = $product->get_attributes( 'edit' );
 		$attrs  = is_array( $attrs ) ? $attrs : array();
 		$pid    = $product->get_id();

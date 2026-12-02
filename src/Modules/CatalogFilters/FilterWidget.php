@@ -39,7 +39,7 @@ final class FilterWidget extends \WP_Widget {
 		}
 		$title = isset( $instance['title'] ) && is_string( $instance['title'] ) && '' !== trim( $instance['title'] )
 			? $instance['title']
-			: __( 'Filter results', 'motored-core' );
+			: __( 'Your filters', 'motored-core' );
 
 		$html = FilterRenderer::render( $title );
 		if ( '' === $html ) {
@@ -60,7 +60,7 @@ final class FilterWidget extends \WP_Widget {
 		?>
 		<p>
 			<label for="<?php echo esc_attr( $this->get_field_id( 'title' ) ); ?>"><?php esc_html_e( 'Title:', 'motored-core' ); ?></label>
-			<input class="widefat" id="<?php echo esc_attr( $this->get_field_id( 'title' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'title' ) ); ?>" type="text" value="<?php echo esc_attr( $title ); ?>" placeholder="<?php esc_attr_e( 'Filter results', 'motored-core' ); ?>" />
+			<input class="widefat" id="<?php echo esc_attr( $this->get_field_id( 'title' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'title' ) ); ?>" type="text" value="<?php echo esc_attr( $title ); ?>" placeholder="<?php esc_attr_e( 'Your filters', 'motored-core' ); ?>" />
 		</p>
 		<?php
 	}

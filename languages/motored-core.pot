@@ -816,10 +816,10 @@ msgstr ""
 msgid "On sale"
 msgstr ""
 
-#: src/Modules/CatalogFilters/FilterRenderer.php:53
+#: src/Modules/CatalogFilters/FilterRenderer.php:40
 #: src/Modules/CatalogFilters/FilterWidget.php:42
 #: src/Modules/CatalogFilters/FilterWidget.php:63
-msgid "Filter results"
+msgid "Your filters"
 msgstr ""
 
 #. translators: %d: number of matching products.
@@ -5995,8 +5995,8 @@ msgstr ""
 msgid "Your other motorcycles"
 msgstr ""
 
-#: src/Modules/CatalogFilters/FilterRenderer.php
-msgid "Clear all"
+#: src/Modules/CatalogFilters/FilterRenderer.php:178
+msgid "Clear"
 msgstr ""
 
 #: src/Modules/CatalogFilters/FilterRenderer.php
@@ -6191,4 +6191,223 @@ msgstr ""
 
 #: src/Modules/PaymentPlans/Presenter.php
 msgid "Fixed installments"
+msgstr ""
+
+#. translators: 1: first tire size, 2: second tire size.
+#: src/Modules/CatalogFilters/ProductSearch.php:325
+#: src/Modules/CatalogFilters/RestController.php:314
+#, php-format
+msgid "Kit %1$s + %2$s"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchShortcode.php:79
+msgid "Clear search"
+msgstr ""
+
+#: src/Modules/Compatibility/ProductTireAdmin.php:123
+msgid "Fill from product title"
+msgstr ""
+
+#: src/Modules/Compatibility/ProductTireAdmin.php:124
+msgid "Pre-fills the fields below from the title (review before updating the product)."
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:42
+msgid "Auto-fill sheets"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:58
+msgid "Invalid request."
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:180
+msgid "Auto-fill technical sheets from product titles"
+msgstr ""
+
+#. translators: %d: number of high-confidence products ready to auto-fill.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:190
+#, php-format
+msgid "Apply all high-confidence (%d)"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:198
+msgid "Analyzes published simple products without existing tire attributes. Review and edit the detected values before applying selected products. Products with existing tire attributes or a kit sheet are never overwritten. Prices, stock, titles, slugs and SEO metadata are not modified."
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:203
+msgid "Ready (high confidence)"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:207
+msgid "Needs review"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:211
+msgid "Kits (enriched / partial / title only)"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:215
+msgid "Already filled (untouched)"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:219
+msgid "Ignored (non-tires / no size)"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:250
+msgid "No products in this view."
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:270
+msgid "Detected specs"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:272
+msgid "Confidence / source"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:315
+msgid "Kit (F + R)"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:319
+msgid "Choose"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:322
+msgid "Both axles"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:341
+msgid "Apply selected products"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:342
+msgid "Only checked rows with a valid position are scheduled; existing filled sheets are never overwritten."
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:388
+msgid "Auto-fill batch in progress"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:389
+msgid "Last auto-fill batch completed"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:406
+msgid "Cancel batch"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:406
+msgid "Dismiss"
+msgstr ""
+
+#. translators: 1: processed, 2: total, 3: applied, 4: skipped, 5: errors.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:413
+#, php-format
+msgid "Processed: %1$d / %2$d — Applied: %3$d, Skipped: %4$d, Errors: %5$d."
+msgstr ""
+
+#. translators: %d: number of queued products.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:437
+#, php-format
+msgid "Auto-fill batch scheduled for %d products (Action Scheduler will process 25 per batch)."
+msgstr ""
+
+#. translators: %d: number of applied products.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:440
+#, php-format
+msgid "Auto-fill finished for %d products."
+msgstr ""
+
+#. translators: %d: total applied so far.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:443
+#, php-format
+msgid "Batch step executed. Applied so far: %d."
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:445
+msgid "Auto-fill batch state cleared."
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:483
+msgid "High"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:484
+msgid "Medium"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:484
+msgid "Low"
+msgstr ""
+
+#. translators: 1: front source unit product ID, 2: rear source unit product ID.
+#: src/Modules/Compatibility/TireAutofillAdmin.php:491
+#, php-format
+msgid "Specs inherited from #%1$d + #%2$d"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:497
+msgid "Partial unit match"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:500
+msgid "Multiple unit specs (sizes only)"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:502
+msgid "Sizes from title only"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:507
+msgid "Used on both axles (verify)"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:510
+msgid "Choose position"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:522
+msgid "Has existing tire attributes (untouched)"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:525
+msgid "Non-tire product (ignored)"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php:527
+msgid "No tire size found in title"
+msgstr ""
+
+#: src/Modules/ProductBanner/BannerDisplay.php:88
+msgctxt "countdown days"
+msgid "d"
+msgstr ""
+
+#: src/Modules/ProductBanner/BannerDisplay.php:89
+msgctxt "countdown hours"
+msgid "h"
+msgstr ""
+
+#: src/Modules/ProductBanner/BannerDisplay.php:90
+msgctxt "countdown minutes"
+msgid "m"
+msgstr ""
+
+#: src/Modules/ProductBanner/BannerDisplay.php:91
+msgctxt "countdown seconds"
+msgid "s"
+msgstr ""
+
+#: src/Modules/Seo/SiteContextBuilder.php:576
+msgid "Blog"
+msgstr ""
+
+#: src/Modules/Seo/SiteContextBuilder.php:773
+msgid "Shop"
+msgstr ""
+
+#: src/Modules/Compatibility/TireAutofillAdmin.php
+msgid "An auto-fill batch is already running or being processed. Try again after it finishes."
 msgstr ""

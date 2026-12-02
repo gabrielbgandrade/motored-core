@@ -10,7 +10,18 @@
 	var T = C.i18n || {};
 	var DESKTOP_MQ = '(min-width: 850px)';
 	var GRID_SEL = '.shop-container, .mt-catalog__results';
-	var BAR_SEL = '.motored-compat-bar';
+	var BAR_SEL = '.motored-compat-bar, .motored-garage-cta';
+	var AJAX_LINK_SEL = [
+		'[data-motored-quick] a[href]',
+		'.motored-compat-bar__tab[href]',
+		'.motored-compat-bar__clear[href]',
+		'.motored-compat-bar__switch a[href]',
+		'.motored-garage-cta__link[href]',
+		'#motored-garage-drawer .motored-garage-current__primary[href]',
+		'#motored-garage-drawer .motored-garage-card__primary[href]',
+		'[data-motored-ajax] a[href]',
+		'a[data-motored-ajax][href]'
+	].join(', ');
 	var inflight = null;
 
 	function isDesktop() {
@@ -32,7 +43,7 @@
 			grid.classList.toggle('motored-catalog-loading', on);
 			grid.setAttribute('aria-busy', on ? 'true' : 'false');
 		}
-		document.querySelectorAll('[data-motored-filters]').forEach(function (el) {
+		document.querySelectorAll('[data-motored-filters], ' + BAR_SEL).forEach(function (el) {
 			el.classList.toggle('is-loading', on);
 		});
 	}
@@ -88,7 +99,7 @@
 					return;
 				}
 				if (externalBar) {
-					currentBar.replaceWith(nextBar);
+					currentBar.replaceWith(document.importNode(nextBar, true));
 				}
 				currentGrid.innerHTML = nextGrid.innerHTML;
 				currentGrid.className = nextGrid.className;
@@ -297,22 +308,43 @@
 
 	initAll();
 
-	// Quick bar ([motored_filtros layout="quick"]): each link toggles one filter and applies at once.
+	// Quick bar, catalog motorcycle bar (All / Front / Rear / Kits, Remove, Switch, Mi Garage CTA / modal)
+	// and theme catalog links marked [data-motored-ajax] (contract 1.18): apply via AJAX with loading UI.
 	document.addEventListener('click', function (e) {
-		var link = e.target.closest && e.target.closest('[data-motored-quick] a[href]');
+		var link = e.target.closest && e.target.closest(AJAX_LINK_SEL);
 		if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+			return;
+		}
+		if (link.target && link.target !== '_self') {
 			return;
 		}
 		if (!document.querySelector(GRID_SEL)) {
 			return;
 		}
+		var target;
+		try {
+			target = new URL(link.href, location.href);
+		} catch (err) {
+			return;
+		}
+		if (target.origin !== location.origin) {
+			return;
+		}
 		e.preventDefault();
-		track('filter_apply', { changes: 1, mode: 'quick' });
-		applyAjax(link.href, true);
+		if (link.classList.contains('motored-compat-bar__tab') && link.classList.contains('is-active') && link.getAttribute('aria-current') === 'true') {
+			return;
+		}
+		var drawer = link.closest('#motored-garage-drawer');
+		if (drawer && drawer.open && typeof drawer.close === 'function') {
+			drawer.close();
+		}
+		var mode = link.closest('[data-motored-quick]') ? 'quick' : (link.closest(BAR_SEL) || drawer ? 'moto' : 'catalog');
+		track('filter_apply', { changes: 1, mode: mode });
+		applyAjax(target.href, true);
 	});
 
 	window.addEventListener('popstate', function () {
-		if (document.querySelector(GRID_SEL) && document.querySelector('[data-motored-filters]')) {
+		if (document.querySelector(GRID_SEL) && (document.querySelector('[data-motored-filters]') || document.querySelector(BAR_SEL))) {
 			applyAjax(window.location.href, false);
 		}
 	});

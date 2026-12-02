@@ -37,7 +37,7 @@ final class FilterRenderer {
 	public function shortcode( $atts = array() ): string {
 		$atts = shortcode_atts(
 			array(
-				'title'  => __( 'Filter results', 'motored-core' ),
+				'title'  => __( 'Your filters', 'motored-core' ),
 				'layout' => 'sidebar',
 			),
 			is_array( $atts ) ? $atts : array(),
@@ -175,7 +175,7 @@ final class FilterRenderer {
 					</h3>
 				<?php endif; ?>
 				<?php if ( $state->has_any_filter() ) : ?>
-					<a class="motored-filters__clear-all" href="<?php echo esc_url( $state->clear_url( $base_url ) ); ?>"><?php esc_html_e( 'Clear all', 'motored-core' ); ?></a>
+					<a class="motored-filters__clear-all" href="<?php echo esc_url( $state->clear_url( $base_url ) ); ?>"><?php esc_html_e( 'Clear', 'motored-core' ); ?></a>
 				<?php endif; ?>
 				<span class="motored-filters__count">
 					<?php

@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **1.17** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **1.18** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -110,8 +110,8 @@ specificity), so a theme value always wins.
   token: none (the countdown band uses `--motored-soft-color`).
 - **Data attributes:** `[data-motored-garage-open]` on any link opens the garage drawer (its `href` is the
   no-JS fallback); `[data-motored-filters]` marks the filter sidebar; `[data-motored-swap="key"]` (1.4) on any
-  element outside the grid that depends on the active filters (catalog title, sort form, the quick bar): after an
-  AJAX filter change the plugin replaces it with the element of the same key in the new page.
+  element outside the grid that depends on the active filters (catalog title, sort form, tag tiles, the quick bar): after an
+  AJAX filter change the plugin replaces it with the element of the same key in the new page; `[data-motored-ajax]` (1.18) on a catalog link or container opts same-origin links into the plugin's AJAX catalog swap and loading events (`motored:filters-loading` / `motored:filters-updated`), alongside the motorcycle bar tabs/clear/switch and Mi Garage CTA links.
 - **Compatibility slot (1.6):** an element with `[data-motored-fit-slot]` inside a loop product (`.product`) gets
   the compact badge instead of the text line: `.motored-compat-badge--icon` (with `--ok` / `--no`) holding the
   plugin bike icon (`__icon`) and a tooltip (`__tip`) shown on hover, keyboard focus or tap (`.is-open`; tap

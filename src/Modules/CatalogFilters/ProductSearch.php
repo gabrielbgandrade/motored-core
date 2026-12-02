@@ -29,7 +29,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ProductSearch {
 
-	public const CACHE_KEY = 'product_search_index_v1';
+	public const CACHE_KEY = 'product_search_index_v2';
 	public const CACHE_TTL = 600; // 10 minutes; also version-keyed by SnapshotInvalidator::version().
 
 	/**
@@ -352,8 +352,8 @@ final class ProductSearch {
 	 * @return array{raw:string,norm:string,sizes:list<array<string,mixed>>,partials:list<string>,tokens:list<string>,wants_kit:bool}
 	 */
 	public static function analyze_query( string $raw_q ): array {
-		// Accept "120-80-18" in search without changing how compatibility data is parsed.
-		$size_query = (string) preg_replace( '/(?<![\w-])(\d{2,3})\s*-\s*(\d{2,3})\s*-\s*(\d{1,2})(?![\d-])/', '$1/$2-$3', $raw_q );
+		// Accept "120-80-18" and "120/80x18" in search without changing how compatibility data is parsed.
+		$size_query = self::normalize_size_separators( $raw_q );
 		$norm       = SearchText::normalize( $raw_q );
 		$sizes      = SizeParser::parse_all( $size_query );
 		$wants_kit  = count( $sizes ) >= 2 || str_contains( $raw_q, '+' );
@@ -519,15 +519,20 @@ final class ProductSearch {
 			foreach ( $sizes as $sp ) {
 				$canon = (string) $sp['canonical'];
 				$need  = (string) ( $sp['construction'] ?? '' );
+				$hit   = false;
 				foreach ( $doc_sizes as $idx => $ds ) {
 					if ( ! isset( $used[ $idx ] ) && $ds === $canon ) {
 						$used[ $idx ] = true;
 						++$matched_sizes;
+						$hit = true;
 						if ( '' !== $need && in_array( $need, $doc_consts, true ) ) {
 							$const_bonus += 25;
 						}
 						break;
 					}
+				}
+				if ( ! $hit && self::size_matches_haystack( $doc, $canon ) ) {
+					++$matched_sizes;
 				}
 			}
 
@@ -545,6 +550,8 @@ final class ProductSearch {
 			if ( count( $sizes ) >= 2 ) {
 				if ( $is_kit && $matched_sizes >= 2 ) {
 					$score += 320 + $const_bonus;
+				} elseif ( $matched_sizes >= 2 ) {
+					$score += 280 + $const_bonus;
 				} elseif ( $is_kit && 1 === $matched_sizes ) {
 					$score += 110 + $const_bonus;
 				} elseif ( $matched_sizes >= 1 ) {
@@ -655,7 +662,8 @@ final class ProductSearch {
 	private static function score_document_relaxed( array $doc, array $pq ): int {
 		$score = 0;
 		foreach ( $pq['sizes'] as $sp ) {
-			if ( in_array( (string) $sp['canonical'], $doc['sizes'] ?? array(), true ) ) {
+			$canon = (string) $sp['canonical'];
+			if ( in_array( $canon, $doc['sizes'] ?? array(), true ) || self::size_matches_haystack( $doc, $canon ) ) {
 				$score += 100;
 			}
 		}
@@ -838,13 +846,121 @@ final class ProductSearch {
 	}
 
 	/**
+	 * Counts products matching a canonical tire size via title/text fallback (without technical attributes).
+	 *
+	 * @param string                         $canonical     Canonical size (e.g. "120/80-18").
+	 * @param bool                           $only_in_stock Exclude out-of-stock products.
+	 * @param list<array<string,mixed>>|null $docs          Optional preloaded docs (tests).
+	 */
+	public static function title_only_size_count( string $canonical, bool $only_in_stock = true, ?array $docs = null ): int {
+		if ( '' === $canonical ) {
+			return 0;
+		}
+		$all_docs = null !== $docs ? $docs : self::index();
+		$count    = 0;
+		foreach ( $all_docs as $doc ) {
+			if ( empty( $doc['size_from_title'] ) ) {
+				continue;
+			}
+			if ( $only_in_stock && empty( $doc['in_stock'] ) ) {
+				continue;
+			}
+			if ( in_array( $canonical, is_array( $doc['sizes'] ?? null ) ? $doc['sizes'] : array(), true ) ) {
+				++$count;
+			}
+		}
+		return $count;
+	}
+
+	/**
+	 * Normalizes informal tire-size separators ("120-80-18", "120/80x18") before SizeParser::parse_all().
+	 *
+	 * @param string $text Raw query or product text.
+	 */
+	private static function normalize_size_separators( string $text ): string {
+		$text = (string) preg_replace( '/(?<![\w-])(\d{2,3})\s*-\s*(\d{2,3})\s*-\s*(\d{1,2})(?![\d-])/', '$1/$2-$3', $text );
+		return (string) preg_replace( '/(?<![\w-])(\d{2,3})\s*\/\s*(\d{2,3})\s*[xX]\s*(\d{1,2})(?![\d-])/', '$1/$2-$3', $text );
+	}
+
+	/**
+	 * Extracts unique canonical tire sizes from a product title/excerpt when technical attributes are absent.
+	 *
+	 * @param string $text Raw product text.
+	 * @return list<array<string,mixed>>
+	 */
+	private static function extract_sizes_from_text( string $text ): array {
+		$text = trim( $text );
+		if ( '' === $text ) {
+			return array();
+		}
+		$parsed = SizeParser::parse_all( self::normalize_size_separators( $text ) );
+		$unique = array();
+		$seen   = array();
+		foreach ( $parsed as $item ) {
+			$canon = $item['canonical'];
+			if ( '' === $canon || isset( $seen[ $canon ] ) ) {
+				continue;
+			}
+			$seen[ $canon ] = true;
+			$unique[]       = $item;
+		}
+		return $unique;
+	}
+
+	/**
+	 * Checks whether a product title explicitly names a kit/combo/pair.
+	 *
+	 * @param string $title Raw product title.
+	 */
+	private static function title_indicates_kit( string $title ): bool {
+		$norm = SearchText::normalize( $title );
+		if ( '' === $norm ) {
+			return false;
+		}
+		foreach ( explode( ' ', $norm ) as $tok ) {
+			$tok = trim( $tok, '-_.' );
+			if ( isset( self::KIT_WORDS[ $tok ] ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Haystack fallback for canonical tire sizes not present in $doc['sizes'] (e.g. unindexed text).
+	 *
+	 * @param array<string,mixed> $doc   Document.
+	 * @param string              $canon Canonical size (e.g. "120/80-18").
+	 */
+	private static function size_matches_haystack( array $doc, string $canon ): bool {
+		$spaced  = SearchText::normalize( str_replace( array( '/', '-' ), ' ', $canon ) );
+		$compact = SearchText::compact( $canon );
+		if ( '' === $spaced && '' === $compact ) {
+			return false;
+		}
+		foreach ( array( 'title_hay', 'spec_hay' ) as $field ) {
+			$hay = (string) ( $doc[ $field ] ?? '' );
+			if ( '' === $hay ) {
+				continue;
+			}
+			if ( '' !== $spaced && str_contains( $hay, $spaced ) ) {
+				return true;
+			}
+			if ( '' !== $compact && strlen( $compact ) >= 5 && str_contains( $hay, $compact ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Compiles one raw DB product bundle into a compact searchable document.
 	 *
 	 * @param array<string,mixed>                    $raw         Raw product data.
 	 * @param array<string,array<int|string,string>> $fixed_terms Localized fixed terms.
 	 * @return array<string,mixed>
 	 */
-	private static function compile_document( array $raw, array $fixed_terms ): array {
+	public static function compile_document( array $raw, array $fixed_terms = array() ): array {
 		$attrs = is_array( $raw['attr_map'] ?? null ) ? $raw['attr_map'] : array();
 		$cidx  = is_array( $raw['compat_index'] ?? null ) ? $raw['compat_index'] : null;
 		$kspec = is_array( $raw['kit_spec'] ?? null ) ? $raw['kit_spec'] : null;
@@ -855,7 +971,8 @@ final class ProductSearch {
 		} elseif ( ! empty( $attrs[ TireSpecs::ATTR_POSITION ][0] ) ) {
 			$pos = TireSpecs::normalize_position( (string) $attrs[ TireSpecs::ATTR_POSITION ][0]['slug'] );
 		}
-		$is_kit = TireSpecs::POS_KIT === $pos;
+		$is_kit          = TireSpecs::POS_KIT === $pos;
+		$size_from_title = false;
 
 		$front_canon = '';
 		$rear_canon  = '';
@@ -886,6 +1003,58 @@ final class ProductSearch {
 			$r = (string) ( $attrs[ TireSpecs::ATTR_RIM ][0]['name'] ?? '' );
 			if ( '' !== $w && '' !== $r ) {
 				$front_canon = (string) SizeParser::canonical( '' !== $p ? $w . '/' . $p . '-' . $r : $w . '-' . $r );
+			}
+		}
+
+		// Fallback to product title / full_size meta (and short excerpt if still empty) when technical attributes are missing.
+		$title_raw = (string) ( $raw['title'] ?? '' );
+		if ( '' === $front_canon || '' === $rear_canon ) {
+			$parsed_text = self::extract_sizes_from_text( trim( $title_raw . ' ' . (string) ( $raw['full_size'] ?? '' ) ) );
+			if ( empty( $parsed_text ) && '' === $front_canon && '' === $rear_canon ) {
+				$excerpt_plain = function_exists( 'wp_strip_all_tags' ) ? wp_strip_all_tags( (string) ( $raw['excerpt'] ?? '' ) ) : strip_tags( (string) ( $raw['excerpt'] ?? '' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Fallback outside WP.
+				$parsed_text   = self::extract_sizes_from_text( $excerpt_plain );
+			}
+
+			if ( ! empty( $parsed_text ) ) {
+				if ( '' === $front_canon && '' === $rear_canon ) {
+					$first           = $parsed_text[0];
+					$front_canon     = (string) $first['canonical'];
+					$front_desig     = (string) ( $first['designation'] ?? $front_canon );
+					$size_from_title = true;
+					if ( ! empty( $first['construction'] ) ) {
+						$const_set[ (string) $first['construction'] ] = true;
+					}
+					if ( count( $parsed_text ) >= 2 ) {
+						$second     = $parsed_text[1];
+						$rear_canon = (string) $second['canonical'];
+						$rear_desig = (string) ( $second['designation'] ?? $rear_canon );
+						if ( ! empty( $second['construction'] ) ) {
+							$const_set[ (string) $second['construction'] ] = true;
+						}
+						if ( '' === $pos ) {
+							$is_kit = true;
+						}
+					} elseif ( '' === $pos && self::title_indicates_kit( $title_raw ) ) {
+						$is_kit = true;
+					}
+				} elseif ( '' !== $front_canon && '' === $rear_canon && count( $parsed_text ) >= 2 ) {
+					// Half-attributed kit: one size in attributes, second distinct size only in the title.
+					foreach ( $parsed_text as $pt ) {
+						$pt_canon = (string) $pt['canonical'];
+						if ( $pt_canon !== $front_canon ) {
+							$rear_canon      = $pt_canon;
+							$rear_desig      = (string) ( $pt['designation'] ?? $pt_canon );
+							$size_from_title = true;
+							if ( ! empty( $pt['construction'] ) ) {
+								$const_set[ (string) $pt['construction'] ] = true;
+							}
+							if ( '' === $pos ) {
+								$is_kit = true;
+							}
+							break;
+						}
+					}
+				}
 			}
 		}
 
@@ -994,20 +1163,21 @@ final class ProductSearch {
 		}
 
 		return array(
-			'id'            => (int) $raw['id'],
-			'in_stock'      => ! empty( $raw['in_stock'] ),
-			'is_kit'        => $is_kit,
-			'menu_order'    => (int) ( $raw['menu_order'] ?? 0 ),
-			'front'         => $front_canon,
-			'rear'          => $rear_canon,
-			'front_desig'   => $front_desig,
-			'rear_desig'    => $rear_desig,
-			'sizes'         => $sizes,
-			'constructions' => array_keys( $const_set ),
-			'title_hay'     => SearchText::haystack( (string) ( $raw['title'] ?? '' ) ),
-			'sku_hay'       => SearchText::haystack( (string) ( $raw['sku'] ?? '' ) ),
-			'spec_hay'      => SearchText::haystack( implode( ' ', $spec_parts ) ),
-			'desc_hay'      => '' !== $desc_raw ? SearchText::haystack( $desc_raw ) : '',
+			'id'              => (int) $raw['id'],
+			'in_stock'        => ! empty( $raw['in_stock'] ),
+			'is_kit'          => $is_kit,
+			'size_from_title' => $size_from_title,
+			'menu_order'      => (int) ( $raw['menu_order'] ?? 0 ),
+			'front'           => $front_canon,
+			'rear'            => $rear_canon,
+			'front_desig'     => $front_desig,
+			'rear_desig'      => $rear_desig,
+			'sizes'           => $sizes,
+			'constructions'   => array_keys( $const_set ),
+			'title_hay'       => SearchText::haystack( (string) ( $raw['title'] ?? '' ) ),
+			'sku_hay'         => SearchText::haystack( (string) ( $raw['sku'] ?? '' ) ),
+			'spec_hay'        => SearchText::haystack( implode( ' ', $spec_parts ) ),
+			'desc_hay'        => '' !== $desc_raw ? SearchText::haystack( $desc_raw ) : '',
 		);
 	}
 }

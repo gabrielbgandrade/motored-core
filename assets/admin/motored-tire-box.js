@@ -81,4 +81,40 @@
 			});
 		});
 	}
+	// One-click "Fill from product title": populates empty fields for review (never auto-saves).
+	var autoBtn = box.querySelector('[data-motored-autofill]');
+	if (autoBtn) {
+		autoBtn.addEventListener('click', function () {
+			var data = {};
+			try {
+				data = JSON.parse(autoBtn.getAttribute('data-motored-autofill') || '{}');
+			} catch (e) {
+				return;
+			}
+			var map = {
+				position: 'motored-tire-pos',
+				size: 'motored-tire-size',
+				line: 'motored-tire-line',
+				load: 'motored-tire-load',
+				speed: 'motored-tire-speed',
+				construction: 'motored-tire-const',
+				tube: 'motored-tire-tube',
+				rear_size: 'motored-tire-rear',
+				rear_line: 'motored-tire-rear-line',
+				rear_load: 'motored-tire-rear-load',
+				rear_speed: 'motored-tire-rear-speed',
+				rear_construction: 'motored-tire-rear-const',
+				rear_tube: 'motored-tire-rear-tube',
+				usage: 'motored-tire-usage'
+			};
+			Object.keys(map).forEach(function (key) {
+				var el = document.getElementById(map[key]);
+				if (el && !el.value && data[key] !== undefined && data[key] !== '') {
+					el.value = String(data[key]);
+					el.dispatchEvent(new Event('input'));
+				}
+			});
+			sel.dispatchEvent(new Event('change'));
+		});
+	}
 })();

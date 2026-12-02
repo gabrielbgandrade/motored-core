@@ -97,6 +97,7 @@ Tick each item; record failures in `PROJECT.md` (Review log).
 - [ ] Product edit screen: box "Fotos de colocación" in the side column (`media-views` loaded cleanly, no JS console errors on add/upload); add 3 photos, reorder with `←`/`→`, edit captions (motorcycle), remove one, Update: 2 stay in the saved order; Quick Edit price afterwards keeps `_motored_install_photos` intact.
 - [ ] Settings > Motored > Reseñas > Galería de fotos: test placements (`before_tabs` default, `after_tabs`, `tab`, `shortcode`), toggle show/include reviews, confirm `motored_install_gallery` `autoload=no`, and click "Sincronizar ahora" to backfill existing approved review photos into `_motored_review_gallery`.
 - [ ] Product page with photos: ONE gallery in the configured placement with `install-gallery.css` and `install-gallery.js` (`defer`, ~3 KB); filter pills ("Todas", "Colocaciones", "Reseñas") reveal hidden thumbnails lazily; a product without photos renders nothing with 0 extra queries / 0 assets (Query Monitor + Network).
+- [ ] Gallery strip: at desktop and 375 px, test content that fits and overflows; arrows appear only for overflow and disable at each end. Switch filters, reveal a gallery in a previously hidden tab, and resize its container without resizing the window; arrows update and all thumbnails remain reachable.
 - [ ] Dialog lightbox & theme isolation: clicking a strip thumbnail or `+N` opens the native `<dialog>` centered over backdrop (never opening Flatsome Magnific Popup or theme lightbox); image loads `large` (never full original), star rating shows for reviews, arrows / Esc / swipe navigate, "Ver reseña" opens/scrolls to `#reviews` tab, and JS-disabled opens the photo directly.
 - [ ] Review with photos: approve it, its photos join the gallery (with rating) without page-view rebuilds; unapprove/spam/trash/delete: they leave; pending review: hidden.
 - [ ] New review photos: `ImageProcessor::process_upload()` stores stripped WebP (when supported) or JPEG/PNG with only `thumbnail`, `medium`, `large` sub-sizes in uploads.
@@ -164,6 +165,8 @@ Prerequisites: MP plugin 8.10.2, sandbox credentials, Checkout Pro enabled, plug
 - [ ] Recuperación (steps), WhatsApp (tests), Estado: spacing and alignment consistent; the CSS file is requested only on the Motored tab.
 
 ## Compatibility + Mi Garage (Motored > Compatibilidad & Productos > Compatibilidad)
+
+- [ ] Auto-fill: edit each detected field on unit tires and kits, select rows, and confirm the saved sheet matches the edited values. Existing tire attributes and kit sheets must remain untouched, including when a product changes after preview. Check that a running batch cannot be replaced or cancelled during processing and resumes after a retry.
 
 - [ ] With a motorcycle selected, switch between rear and kits from both the compatibility bar and the position facet. Confirm the sidebar opens for the selected position, both controls clear it, and other catalog filters survive. Verify legacy single-position and conflicting links, mobile Apply, browser history, and the native multi-select position filter without a motorcycle.
 
