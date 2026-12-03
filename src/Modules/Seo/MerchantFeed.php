@@ -20,7 +20,6 @@ final class MerchantFeed {
 	public const FEED_SLUG       = 'motored-merchant';
 	public const CACHE_BUCKET    = 'seo_merchant_feed';
 	public const REWRITE_VER_OPT = 'motored_seo_feed_rewrite_ver';
-	private const REWRITE_VER    = '1';
 	private const CACHE_TTL      = 1800;
 	private const BATCH_SIZE     = 100;
 
@@ -44,13 +43,11 @@ final class MerchantFeed {
 	}
 
 	/**
-	 * One-time admin_init rewrite flush so `/feed/motored-merchant/` resolves immediately without manual permalink save.
+	 * Ensures `/feed/motored-merchant/` rewrite rule is registered on every admin_init.
+	 * Falls back to manual permalink save if flush is not available.
 	 */
 	public static function maybe_flush_rewrites(): void {
 		if ( ! Config::merchant_feed_enabled() ) {
-			return;
-		}
-		if ( self::REWRITE_VER === (string) get_option( self::REWRITE_VER_OPT, '' ) ) {
 			return;
 		}
 		if ( function_exists( 'add_feed' ) ) {
@@ -59,7 +56,6 @@ final class MerchantFeed {
 		if ( function_exists( 'flush_rewrite_rules' ) ) {
 			flush_rewrite_rules( false );
 		}
-		update_option( self::REWRITE_VER_OPT, self::REWRITE_VER, false );
 	}
 
 	/**

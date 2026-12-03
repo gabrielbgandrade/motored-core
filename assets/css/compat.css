@@ -1445,16 +1445,6 @@ button.motored-compat-badge__link {
 	white-space: nowrap;
 }
 
-.motored-plans-dialog__actions {
-	display: flex;
-	justify-content: flex-end;
-	margin: 0;
-}
-
-.motored-plans-dialog .motored-plans-dialog__close {
-	margin: 0;
-}
-
 /* 1.15: corner close button, plan tag and amount parts. */
 .motored-plans-dialog__dismiss {
 	position: absolute;

@@ -18,6 +18,12 @@ final class StorefrontAssets {
 	public const HANDLE_UI         = 'motored-ui';
 
 	/**
+	 * The one close icon of every storefront dialog, drawer and floating box (thin X, currentColor), so all of them
+	 * close the same way. Static markup: print it as is.
+	 */
+	public const CLOSE_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+	/**
 	 * Enqueues the shared compat stylesheet (design tokens + Compatibility/Mi Garage components).
 	 */
 	public static function enqueue_compat_css(): void {
@@ -28,7 +34,7 @@ final class StorefrontAssets {
 			self::HANDLE_COMPAT_CSS,
 			MOTORED_CORE_URL . 'assets/css/compat.css',
 			array(),
-			MOTORED_CORE_VERSION . '-compat20'
+			MOTORED_CORE_VERSION . '-compat21'
 		);
 		$accent = (string) sanitize_hex_color( (string) apply_filters( 'motored_storefront_accent', '' ) );
 		if ( '' !== $accent ) {

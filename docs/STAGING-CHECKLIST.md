@@ -220,3 +220,25 @@ Run on a classic theme (Flatsome or a fork) AND a block theme; see `docs/REVIEW-
 - [ ] Publishing/updating/renaming/deleting a motorcycle in `Productos > Compatibilidad` syncs `motored_bike` posts in background via Action Scheduler without wiping manual title/SEO overrides, and registers 301 redirects on slug changes.
 - [ ] Guest `[motored_mi_garage]` shortcode: guests can list, switch active and remove bikes from `localStorage` with a login CTA (`B5`).
 - [ ] Demand capture (`POST /motored/v1/compat/notify`): guest submission stores row in `motored_bike_demand`, appears in `Productos > Compatibilidad > Demanda`, exports CSV safely, and works with Tools > Export/Erase personal data (`VERIFY #129`).
+
+## Shipping (Motored > Envíos, WooCommerce > Ajustes > Envío)
+- [ ] Each zone method modal shows "Plazo de entrega (Motored)", "Beneficio (Motored)" and, on flat rate, "Gratis desde (Motored)"; values persist after saving (VERIFY #139).
+- [ ] Product page: the "Calculá el envío" button appears below Agregar al carrito and opens "Envío y retiro"; 1425 → CABA options; B1900ABC → La Plata zone; 7600 → Buenos Aires; 12 → validation error; a postcode without zone → "Todavía no hacemos envíos…". With a postcode the button shows the best option ("Envío gratis · Te llega hoy") and "Cambiar" inside the dialog asks for another postcode. The green arrival pill touches no other text (desktop and mobile).
+- [ ] A product under the threshold shows the cost and "Gratis comprando desde $150.000"; over it, "Gratis". Cart + product over the threshold counts too.
+- [ ] The postcode is remembered on the next product page and the cart opens with "Enviar a … 1425"; checkout with a full CPA matches the same zone.
+- [ ] Cart/checkout labels show the delivery time, benefit and hint; with "Ocultar envíos pagos cuando hay uno gratis" the paid flat rate disappears when free applies; the order shows "Entrega: …" in admin, e-mail and My Account.
+- [ ] Page cache/CDN does not cache `?wc-ajax=motored_shipping_quote`; pages without the box load no shipping asset.
+- [ ] Header "Enviar a": 1425 in the dialog → header, side menu and product box show "CP 1425 · CABA"; reload keeps it (localStorage); "Quitar código postal" clears it.
+- [ ] "Usar mi ubicación actual" (HTTPS only): the browser asks permission, the postcode is filled from OpenStreetMap; denying shows "No pudimos encontrar tu ubicación".
+- [ ] Method with "Días de entrega" 0 and "Hora de corte" 13:00: before 13 h "Te llega hoy", after 13 h "Te llega mañana", Friday afternoon "Te llega el lunes" (store timezone).
+- [ ] Cards in home, catalog and the product price show "Envío gratis · Te llega …" only when the price reaches the zone's free delivery.
+- [ ] A zone with a benefit shows the floating notice with the configured link; closing it keeps it closed for that postcode.
+- [ ] Cart: choose Flex, go to checkout → still selected (billing postcode follows the quoted one for guests); back to the cart → still selected; "Cambiar código postal" reloads the cart with the new zone. Logged-in customer with a saved billing address keeps theirs.
+- [ ] Checkout loads no shipping asset.
+
+## Share this cart (CartLink)
+- [ ] Build a cart (simple + variable product, a coupon), as guest and as shop manager: "Compartir este carrito" shows below "Finalizar compra" and opens the dialog; changing a quantity updates the link; no cart-link asset loads outside the cart page.
+- [ ] "Copiar" copies the link (HTTPS, also on iPhone/Android); "Enviar por WhatsApp" opens wa.me with "¡Hola! Te comparto este carrito listo para comprar: …".
+- [ ] In a private window the link opens the cart with the same products, quantities, variation and coupon, notice "Tu carrito está listo…", and the URL loses `?carrito=`; reloading does not duplicate lines.
+- [ ] Changing a number in the link → "Este link de carrito no es válido…", cart untouched. An out-of-stock product → notice, the rest is added.
+- [ ] Page cache/CDN never caches `?carrito=` responses.

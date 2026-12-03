@@ -54,14 +54,14 @@ final class PlanDialog {
 	public static function print_dialog(): void {
 		printf(
 			'<dialog id="%1$s" class="motored-plans-dialog" aria-labelledby="%1$s-title">'
-			. '<form method="dialog" class="motored-plans-dialog__dismiss"><button type="submit" class="motored-plans-dialog__x" aria-label="%3$s"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></form>'
+			. '<form method="dialog" class="motored-plans-dialog__dismiss"><button type="submit" class="motored-plans-dialog__x" aria-label="%3$s">%4$s</button></form>'
 			. '<h2 id="%1$s-title" class="motored-plans-dialog__title">%2$s</h2>'
 			. '<table class="motored-plans-dialog__table"><tbody></tbody></table>'
-			. '<form method="dialog" class="motored-plans-dialog__actions"><button type="submit" class="button wp-element-button motored-plans-dialog__close">%3$s</button></form>'
 			. '</dialog>',
 			esc_attr( self::DOM_ID ),
 			esc_html__( 'Payment methods', 'motored-core' ),
-			esc_html__( 'Close', 'motored-core' )
+			esc_html__( 'Close', 'motored-core' ),
+			StorefrontAssets::CLOSE_ICON // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG.
 		);
 	}
 

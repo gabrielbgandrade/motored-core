@@ -1,0 +1,322 @@
+(function () {
+	'use strict';
+	// Shipping (docs/THEME-CONTRACT.md 1.20): the visitor's postcode, remembered in this browser like Mi Garage.
+	// Fills location triggers, the "Free shipping" tags, the floating benefit and the product box. Vanilla,
+	// theme-agnostic: only plugin markup and WooCommerce core form.cart inputs.
+	var cfg = window.motoredShipCfg, KEY = 'motored_ship_v2', t = cfg && cfg.i18n;
+	if (!cfg || !window.fetch || !window.URLSearchParams) { return; }
+	var doc = document, state = load();
+
+	function load() {
+		var s = null;
+		try {
+			s = JSON.parse(localStorage.getItem(KEY) || 'null');
+			if (!s) {
+				var old = JSON.parse(localStorage.getItem('motored_ship_v1') || 'null');
+				s = old && old.postcode ? { postcode: String(old.postcode) } : null;
+			}
+		} catch (e) { /* private mode */ }
+		return s || {};
+	}
+	function save() {
+		try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode */ }
+	}
+	function all(sel, fn) { Array.prototype.forEach.call(doc.querySelectorAll(sel), fn); }
+	function el(tag, cls, text) {
+		var n = doc.createElement(tag);
+		if (cls) { n.className = cls; }
+		if (text) { n.textContent = text; }
+		return n;
+	}
+	function post(url, data) {
+		return fetch(url, { method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin' }).then(function (r) { return r.json(); });
+	}
+	function money(v) {
+		var m = cfg.money, n = Number(v).toFixed(m.decimals).split('.');
+		var s = n[0].replace(/\B(?=(\d{3})+(?!\d))/g, m.thou) + (n[1] ? m.dec + n[1] : '');
+		return { left: m.symbol + s, right: s + m.symbol, left_space: m.symbol + ' ' + s, right_space: s + ' ' + m.symbol }[m.pos] || m.symbol + s;
+	}
+	function where(z) { return t.where.replace('%s', z.postcode) + (z.place ? ' · ' + z.place : ''); }
+	function emit(name, detail) { doc.dispatchEvent(new CustomEvent(name, { detail: detail })); }
+
+	// --- Location -----------------------------------------------------------------------------------------
+	function set(raw, quiet) {
+		var pc = String(raw || '').trim();
+		if (!pc) { return Promise.reject(new Error(t.invalid)); }
+		var before = state.postcode;
+		return post(cfg.zone, { postcode: pc }).then(function (r) {
+			if (!r || !r.success) { throw new Error((r && r.data && r.data.message) || t.error); }
+			var z = r.data;
+			state = { postcode: z.postcode, zone: z, exp: z.expires, dismissed: state.dismissed };
+			save();
+			paint();
+			emit('motored:location', pub());
+			if (cfg.cart && !quiet && before !== z.postcode) { location.reload(); }
+			return z;
+		}, function () { throw new Error(t.error); });
+	}
+	function clear() {
+		state = { dismissed: state.dismissed };
+		save();
+		paint();
+		emit('motored:location', null);
+	}
+	function pub() {
+		var z = state.zone, from = -1;
+		if (!z) { return null; }
+		z.deliveries.forEach(function (d) { if (d.from >= 0 && (from < 0 || d.from < from)) { from = d.from; } });
+		return { postcode: z.postcode, state: z.state, place: z.place, zone: z.zone, freeFrom: from, perk: z.perk || '' };
+	}
+
+	function paint() {
+		var z = state.zone;
+		all('[data-motored-location]', function (n) { n.classList.toggle('is-set', !!z); });
+		all('[data-motored-location-label]', function (n) {
+			n.textContent = z ? where(z) : (n.getAttribute('data-empty') || '');
+		});
+		all('[data-motored-ship-tag]', tag);
+		perk();
+	}
+
+	// "Envío gratis · Te llega mañana" when the price reaches a free delivery of the zone.
+	function tag(n) {
+		var z = state.zone, price = parseFloat(n.getAttribute('data-price')) || 0, best = null;
+		(z ? z.deliveries : []).forEach(function (d) {
+			if (d.from >= 0 && price >= d.from && (!best || d.offset < best.offset)) { best = d; }
+		});
+		n.textContent = '';
+		n.classList.remove('is-today', 'is-tomorrow', 'is-later');
+		if (!best) { n.hidden = true; return; }
+		n.appendChild(el('span', 'motored-ship-tag__free', t.free));
+		if (best.text) {
+			n.appendChild(doc.createTextNode(' '));
+			n.appendChild(el('span', 'motored-ship-tag__when', best.text));
+		}
+		if (best.when) { n.classList.add('is-' + best.when); }
+		n.hidden = false;
+	}
+
+	function perk() {
+		var box = doc.querySelector('[data-motored-ship-perk]'), z = state.zone;
+		if (!box) { return; }
+		var show = !!(cfg.perk && z && z.perk && state.dismissed !== z.postcode);
+		if (show) { box.querySelector('[data-motored-perk-text]').textContent = z.perk; }
+		box.hidden = !show;
+	}
+
+	// --- Dialog: "location" (header trigger) or "product" (product button: every option for that product) ---------
+	var mode = 'location', product = null;
+	function dlg() { return doc.getElementById('motored-loc-dialog'); }
+	function part(cls) { return dlg().querySelector('.motored-loc-dialog__' + cls); }
+	function open(m, root) {
+		var d = dlg();
+		if (!d) { return; }
+		mode = m === 'product' && root ? 'product' : 'location';
+		product = mode === 'product' ? root : null;
+		d.classList.toggle('is-product', mode === 'product');
+		part('title').textContent = mode === 'product' ? t.shipping : t.title;
+		part('done').textContent = mode === 'product' ? t.done : t.more;
+		part('postcode').value = state.postcode || '';
+		msg('');
+		ask(!state.postcode || mode === 'location');
+		result(mode === 'location' ? state.zone || null : null);
+		part('quote').hidden = true;
+		if (d.showModal && !d.open) { d.showModal(); } else { d.setAttribute('open', ''); }
+		if (mode === 'product' && state.postcode) { quote(product, true); }
+		if (!state.postcode) { part('postcode').focus(); }
+	}
+	function ask(show) {
+		part('ask').hidden = !show;
+		if (show && dlg().open) { part('postcode').focus(); }
+	}
+	function close() {
+		var d = dlg();
+		if (d && d.close) { d.close(); } else if (d) { d.removeAttribute('open'); }
+	}
+	function msg(text) {
+		var p = dlg() && part('error');
+		if (p) { p.textContent = text; p.hidden = !text; }
+	}
+	function result(z) {
+		var out = part('result'), acts = part('actions');
+		out.textContent = '';
+		out.hidden = !z || mode === 'product';
+		acts.hidden = !z;
+		part('clear').hidden = mode === 'product';
+		if (!z || mode === 'product') { return; }
+		out.appendChild(el('p', 'motored-loc-dialog__where', where(z)));
+		var ul = el('ul', 'motored-loc-dialog__list');
+		function li(cls, name, detail) {
+			var i = el('li', 'motored-loc-dialog__item ' + cls);
+			i.appendChild(el('span', 'motored-loc-dialog__name', name));
+			if (detail) { i.appendChild(el('span', 'motored-loc-dialog__detail', detail)); }
+			ul.appendChild(i);
+		}
+		z.deliveries.forEach(function (x) {
+			var head = x.from === 0 ? t.free : (x.from > 0 ? t.freeFrom.replace('%s', money(x.from)) : t.paid);
+			li(x.from === 0 ? 'is-free' : 'is-delivery', x.name, head + (x.text ? ' · ' + x.text : ''));
+		});
+		if (z.pickup) { li('is-pickup', z.pickup.name, z.pickup.text); }
+		if (z.perk) { li('is-perk', z.perk, ''); }
+		if (!z.deliveries.length) { out.appendChild(el('p', 'motored-loc-dialog__empty', z.pickup ? t.none : t.noZone)); }
+		if (ul.children.length) { out.appendChild(ul); }
+	}
+	function submit(pc, btn) {
+		var d = dlg();
+		msg('');
+		if (btn) { btn.disabled = true; }
+		d.classList.add('is-loading');
+		return set(pc).then(function (z) {
+			if (mode === 'product') { ask(false); } else { result(z); }
+		}, function (e) { msg(e.message || t.error); }).then(function () {
+			if (btn) { btn.disabled = false; }
+			d.classList.remove('is-loading');
+		});
+	}
+	// Browser location -> postcode through the configured reverse geocoder, only on this click.
+	function geo(btn) {
+		var text = btn.querySelector('.motored-loc-dialog__geo-text'), label = text.textContent;
+		function done(failed) {
+			btn.disabled = false;
+			text.textContent = label;
+			if (failed) { msg(t.geoNo); }
+		}
+		if (!navigator.geolocation || !cfg.geo) { msg(t.geoNo); return; }
+		msg('');
+		btn.disabled = true;
+		text.textContent = t.geoWait;
+		navigator.geolocation.getCurrentPosition(function (p) {
+			var q = new URLSearchParams({ format: 'jsonv2', lat: p.coords.latitude.toFixed(5), lon: p.coords.longitude.toFixed(5), zoom: '18', addressdetails: '1', 'accept-language': 'es' });
+			fetch(cfg.geo + '?' + q, { credentials: 'omit' }).then(function (r) { return r.json(); }).then(function (r) {
+				var pc = r && r.address && r.address.postcode;
+				if (!pc) { throw new Error('none'); }
+				dlg().querySelector('.motored-loc-dialog__postcode').value = pc;
+				done(false);
+				return submit(pc, null);
+			}).then(null, function () { done(true); });
+		}, function () { done(true); }, { timeout: 10000, maximumAge: 600000 });
+	}
+
+	// --- Product button -------------------------------------------------------------------------------------------
+	function cartValue(name) {
+		var f = doc.querySelector('form.cart'), i = f && f.querySelector('input[name="' + name + '"]');
+		return i ? i.value : '';
+	}
+	function label(root, tr) {
+		var l = root.querySelector('.motored-ship__label'), s = root.querySelector('.motored-ship__sub');
+		l.textContent = tr ? tr.label : l.getAttribute('data-empty');
+		s.textContent = tr ? tr.sub : s.getAttribute('data-empty');
+		root.classList.toggle('has-result', !!tr);
+		root.classList.toggle('is-free', !!(tr && tr.free));
+		root.classList.remove('is-today', 'is-tomorrow', 'is-later');
+		if (tr && tr.when) { root.classList.add('is-' + tr.when); }
+	}
+	// Fixed pickup line: the shop's pickup as printed (no postcode), the quoted zone's pickup, or hidden.
+	function pickup(root, pk, quoted) {
+		var line = root.querySelector('[data-motored-ship-pickup]');
+		if (!line) { return; }
+		if (!line._motored) { line._motored = { html: line.innerHTML, hidden: line.hidden }; }
+		if (!quoted) { line.innerHTML = line._motored.html; line.hidden = line._motored.hidden; return; }
+		line.hidden = !pk;
+		if (!pk) { return; }
+		var set = function (cls, text) {
+			var e = line.querySelector('.motored-ship__pickup-' + cls);
+			if (e) { e.textContent = text || ''; e.hidden = !text; }
+		};
+		set('name', pk.name);
+		set('price', pk.price);
+		set('eta', pk.eta);
+		set('detail', pk.benefit);
+	}
+	// Quotes the product; fills its button, and the dialog when it shows this product.
+	function quote(root, inDialog) {
+		var d = dlg(), box = d && part('quote');
+		if (!state.postcode) { label(root, null); pickup(root, null, false); return; }
+		root.classList.add('is-loading');
+		if (inDialog && box) { d.classList.add('is-loading'); }
+		post(cfg.quote, {
+			product_id: root.getAttribute('data-product') || '',
+			variation_id: cartValue('variation_id'),
+			qty: cartValue('quantity') || '1',
+			postcode: state.postcode
+		}).then(function (r) {
+			var data = (r && r.data) || {};
+			label(root, r && r.success ? data.trigger : null);
+			pickup(root, data.pickup || null, !!(r && r.success));
+			if (box && mode === 'product' && product === root && d.open) {
+				box.innerHTML = data.html || '';
+				box.hidden = !data.html;
+				part('actions').hidden = false;
+			}
+			if (r && r.success && data.quote) { emit('motored:shipping', data.quote); }
+		}, function () {
+			if (box && mode === 'product' && product === root) { msg(t.error); }
+		}).then(function () {
+			root.classList.remove('is-loading');
+			if (d) { d.classList.remove('is-loading'); }
+		});
+	}
+	function boxes() {
+		all('[data-motored-ship]', function (root) { quote(root, mode === 'product' && product === root); });
+	}
+
+	// --- Wiring ---------------------------------------------------------------------------------------------------
+	function init() {
+		all('[data-motored-ship]', function (root) { root.hidden = false; });
+		var d = dlg();
+		if (d) {
+			part('form').addEventListener('submit', function (e) {
+				e.preventDefault();
+				submit(this.elements.postcode.value, this.querySelector('button'));
+			});
+			d.addEventListener('click', function (e) {
+				if (e.target === d) { close(); return; } // Backdrop.
+				var b = e.target.closest('button');
+				if (!b) { return; }
+				if (b.hasAttribute('data-motored-location-geo')) { geo(b); }
+				if (b.hasAttribute('data-motored-location-change')) { ask(true); }
+				if (b.hasAttribute('data-motored-location-done')) { close(); }
+				if (b.hasAttribute('data-motored-location-clear')) {
+					clear();
+					result(null);
+					part('postcode').value = '';
+				}
+			});
+		}
+		doc.addEventListener('click', function (e) {
+			if (!e.target.closest) { return; }
+			var p = e.target.closest('[data-motored-ship-open]');
+			if (p && dlg()) { e.preventDefault(); open('product', p.closest('[data-motored-ship]')); return; }
+			var o = e.target.closest('[data-motored-location-open]');
+			if (o && dlg() && !o.closest('#motored-loc-dialog')) { e.preventDefault(); open('location'); }
+			if (e.target.closest('.motored-ship-perk__close')) {
+				state.dismissed = state.postcode;
+				save();
+				perk();
+			}
+		});
+		doc.addEventListener('motored:location', boxes);
+
+		paint();
+		var stale = !!state.postcode && (!state.zone || !state.exp || state.exp * 1000 < Date.now());
+		if (cfg.cart && cfg.session && cfg.session !== state.postcode) {
+			set(cfg.session, true).then(null, function () {}); // Changed with the cart's own shipping calculator.
+		} else if (cfg.cart && state.postcode && !cfg.session) {
+			set(state.postcode, true).then(function () { location.reload(); }, function () {});
+		} else if (stale) {
+			set(state.postcode, true).then(null, function () {});
+		} else {
+			boxes();
+		}
+	}
+
+	window.Motored = window.Motored || {};
+	window.Motored.shipping = {
+		version: 1,
+		get: pub,
+		open: function () { open('location'); },
+		set: function (pc) { return set(pc).then(pub); }
+	};
+
+	if (doc.readyState === 'loading') { doc.addEventListener('DOMContentLoaded', init); } else { init(); }
+})();

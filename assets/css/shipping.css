@@ -1,0 +1,572 @@
+/* Shipping (Shipping module, docs/THEME-CONTRACT.md 1.20). Structural only; visual values through tokens. */
+.motored-ship,
+.motored-ship-tag,
+.motored-loc,
+.motored-loc-dialog,
+.motored-ship-perk {
+	--motored-ship-line: var(--motored-line-color, color-mix(in srgb, currentColor 20%, transparent));
+	--motored-ship-muted: var(--motored-muted-color, color-mix(in srgb, currentColor 72%, transparent));
+	--motored-ship-ok: var(--motored-ok-color, #1b7f4b);
+	--motored-ship-radius: var(--motored-radius-size, 8px);
+	--motored-ship-shadow: var(--motored-shadow-color, rgb(0 0 0 / 14%));
+}
+
+.motored-ship[hidden],
+.motored-ship-tag[hidden],
+.motored-ship-perk[hidden],
+.motored-loc-dialog [hidden] {
+	display: none;
+}
+
+/* Product button + its options (shown in the location dialog) ------------------------------------------ */
+.motored-ship {
+	margin: 0 0 1rem;
+}
+
+.motored-ship__trigger {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0;
+	padding: 0.75rem 0.9rem;
+	border: 1px solid var(--motored-ship-line);
+	border-radius: var(--motored-ship-radius);
+	background: var(--motored-surface-color, transparent);
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.motored-ship__icon,
+.motored-ship__chevron {
+	display: inline-flex;
+	flex: 0 0 auto;
+}
+
+.motored-ship__text {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 0.1rem;
+	min-width: 0;
+}
+
+.motored-ship__label {
+	font-weight: 700;
+}
+
+.motored-ship__sub {
+	overflow: hidden;
+	color: var(--motored-ship-muted);
+	font-size: 0.85em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.motored-ship__more {
+	display: none;
+	flex: 0 0 auto;
+	font-size: 0.85em;
+	text-decoration: underline;
+}
+
+.motored-ship.has-result .motored-ship__more {
+	display: inline;
+}
+
+.motored-ship.has-result .motored-ship__chevron {
+	display: none;
+}
+
+@media (max-width: 549px) {
+	.motored-ship.has-result .motored-ship__more {
+		display: none;
+	}
+
+	.motored-ship.has-result .motored-ship__chevron {
+		display: inline-flex;
+	}
+}
+
+/* Free delivery: the button is tinted with the ok color. */
+.motored-ship.is-free .motored-ship__trigger {
+	border-color: var(--motored-ship-ok);
+	background: color-mix(in srgb, var(--motored-ship-ok) 6%, transparent);
+}
+
+.motored-ship.is-free .motored-ship__icon,
+.motored-ship.is-free .motored-ship__label {
+	color: var(--motored-ship-ok);
+}
+
+/* Fixed pickup line under the button. */
+.motored-ship__pickup {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+	margin: 0.6rem 0 0;
+	padding: 0 0.9rem;
+}
+
+.motored-ship__pickup[hidden],
+.motored-ship__pickup [hidden] {
+	display: none;
+}
+
+.motored-ship__pickup-icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+}
+
+.motored-ship__pickup-text {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	min-width: 0;
+}
+
+.motored-ship__pickup-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem 0.5rem;
+}
+
+.motored-ship__pickup-name {
+	font-weight: 700;
+}
+
+.motored-ship__pickup-price {
+	color: var(--motored-ship-ok);
+	font-weight: 700;
+}
+
+.motored-ship__pickup-detail {
+	color: var(--motored-ship-muted);
+	font-size: 0.85em;
+}
+
+.motored-ship.is-loading .motored-ship__trigger,
+.motored-loc-dialog.is-loading .motored-loc-dialog__quote {
+	opacity: 0.6;
+	cursor: progress;
+}
+
+.motored-ship__where {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.25rem 0.75rem;
+	margin: 0 0 0.25rem;
+	font-size: 0.9em;
+}
+
+.motored-ship__change,
+.motored-loc-dialog__clear {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--motored-link-color, currentColor);
+	font: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.motored-ship__list,
+.motored-loc-dialog__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.motored-ship__option,
+.motored-ship__perk {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+	margin: 0;
+	padding: 0.85rem 0;
+	border-top: 1px solid var(--motored-ship-line);
+}
+
+.motored-ship__body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.4rem;
+	min-width: 0;
+}
+
+.motored-ship__head {
+	display: flex;
+	align-self: stretch;
+	justify-content: space-between;
+	gap: 0.75rem;
+	font-weight: 600;
+}
+
+.motored-ship__price {
+	flex: 0 0 auto;
+	white-space: nowrap;
+}
+
+.motored-ship__option.is-free .motored-ship__price {
+	color: var(--motored-ship-ok);
+}
+
+/* Arrival pill: "Te llega hoy" / "Retiralo hoy". */
+.motored-ship__eta,
+.motored-ship-tag__when {
+	display: inline-block;
+	padding: 5px;
+	border-radius: var(--motored-pill-radius-size, 5px);
+	background: var(--motored-ship-ok);
+	color: var(--motored-on-ok-color, #fff);
+	font-size: 0.8em;
+	font-weight: 600;
+	line-height: 1;
+}
+
+.motored-ship__hint,
+.motored-ship__note,
+.motored-ship__empty,
+.motored-ship__error {
+	color: var(--motored-ship-muted);
+	font-size: 0.8em;
+}
+
+.motored-ship__note,
+.motored-ship__empty {
+	margin: 0.5rem 0 0;
+}
+
+.motored-ship__error {
+	color: var(--motored-danger-color, #b42318);
+}
+
+.motored-ship__perk {
+	padding: 0.85rem;
+	border-top: 0;
+	border-radius: var(--motored-ship-radius);
+	background: var(--motored-soft-color, color-mix(in srgb, currentColor 4%, transparent));
+	color: var(--motored-ship-ok);
+}
+
+.motored-ship__benefit {
+	font-weight: 700;
+}
+
+.motored-ship__perk-link {
+	color: inherit;
+	font-size: 0.85em;
+}
+
+/* "Envío gratis · Te llega mañana" on cards and below the product price ------------------------------- */
+.motored-ship-tag {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0.5rem 0;
+	color: var(--motored-ship-ok);
+	font-size: 0.85em;
+	line-height: 1.3;
+}
+
+.motored-ship-tag__free {
+	font-weight: 700;
+}
+
+/* Location trigger ------------------------------------------------------------------------------------ */
+.motored-loc {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	max-width: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.motored-loc__icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+}
+
+.motored-loc__text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.motored-loc__lead {
+	color: var(--motored-ship-muted);
+}
+
+.motored-loc:not(.is-set) .motored-loc__lead {
+	display: none;
+}
+
+.motored-loc--bar {
+	display: flex;
+	width: 100%;
+	padding: 0.5rem 0.75rem;
+	background: var(--motored-soft-color, color-mix(in srgb, currentColor 4%, transparent));
+	font-size: 0.85em;
+}
+
+/* Location dialog ------------------------------------------------------------------------------------- */
+.motored-loc-dialog__label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+.motored-loc-dialog__row {
+	display: flex;
+	gap: 0.5rem;
+	min-width: 0;
+}
+
+.motored-loc-dialog__postcode {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+}
+
+.motored-loc-dialog__submit {
+	flex: 0 0 auto;
+	margin: 0;
+	cursor: pointer;
+}
+
+.motored-loc-dialog__help {
+	display: inline-block;
+	margin-top: 0.4rem;
+	color: var(--motored-link-color, currentColor);
+	font-size: 0.8em;
+}
+
+.motored-loc-dialog__quote {
+	margin-top: 0.5rem;
+}
+
+.motored-loc-dialog {
+	box-sizing: border-box;
+	width: min(28rem, calc(100vw - 2rem));
+	max-height: calc(100dvh - 2rem);
+	margin: auto;
+	padding: 1.5rem 1.25rem 1.25rem;
+	overflow: auto;
+	border: 0;
+	border-radius: var(--motored-ship-radius);
+	background: var(--motored-raised-color, Canvas);
+	color: var(--motored-ink-color, CanvasText);
+	box-shadow: 0 12px 40px var(--motored-ship-shadow);
+}
+
+.motored-loc-dialog::backdrop {
+	background: var(--motored-backdrop-color, rgb(0 0 0 / 50%));
+}
+
+.motored-loc-dialog__dismiss {
+	position: absolute;
+	top: 0.5rem;
+	right: 0.5rem;
+	margin: 0;
+}
+
+.motored-loc-dialog__x {
+	width: 2rem;
+	height: 2rem;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	color: inherit;
+	font-size: 1.4rem;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.motored-loc-dialog__title {
+	margin: 0 2rem 0.25rem 0;
+	font-size: 1.15em;
+	font-weight: 700;
+}
+
+.motored-loc-dialog__lead {
+	margin: 0 0 1rem;
+	color: var(--motored-ship-muted);
+	font-size: 0.9em;
+}
+
+.motored-loc-dialog__form {
+	margin: 0;
+}
+
+.motored-loc-dialog__error {
+	margin: 0.4rem 0 0;
+	color: var(--motored-danger-color, #b42318);
+	font-size: 0.85em;
+}
+
+.motored-loc-dialog__geo {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin: 0.75rem 0 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--motored-link-color, currentColor);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.motored-loc-dialog__geo:disabled {
+	cursor: progress;
+	opacity: 0.7;
+}
+
+.motored-loc-dialog__geo-icon {
+	display: inline-flex;
+}
+
+.motored-loc-dialog.is-loading .motored-loc-dialog__result {
+	opacity: 0.6;
+}
+
+.motored-loc-dialog__result {
+	margin-top: 1rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--motored-ship-line);
+}
+
+.motored-loc-dialog__where {
+	margin: 0 0 0.5rem;
+	font-weight: 700;
+}
+
+.motored-loc-dialog__item {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0.4rem 0;
+}
+
+.motored-loc-dialog__name {
+	font-weight: 600;
+}
+
+.motored-loc-dialog__detail,
+.motored-loc-dialog__empty {
+	color: var(--motored-ship-muted);
+	font-size: 0.85em;
+}
+
+.motored-loc-dialog__item.is-free .motored-loc-dialog__detail,
+.motored-loc-dialog__item.is-perk .motored-loc-dialog__name {
+	color: var(--motored-ship-ok);
+}
+
+.motored-loc-dialog__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	margin: 1rem 0 0;
+}
+
+.motored-loc-dialog__done {
+	margin: 0;
+	cursor: pointer;
+}
+
+/* Floating benefit ------------------------------------------------------------------------------------ */
+.motored-ship-perk {
+	position: fixed;
+	bottom: 1rem;
+	left: 1rem;
+	z-index: 9990;
+	display: flex;
+	align-items: flex-start;
+	gap: 0.6rem;
+	box-sizing: border-box;
+	max-width: min(22rem, calc(100vw - 2rem));
+	padding: 0.75rem 0.75rem 0.75rem 0.9rem;
+	border-radius: var(--motored-ship-radius);
+	background: var(--motored-raised-color, Canvas);
+	color: var(--motored-ink-color, CanvasText);
+	box-shadow: 0 8px 28px var(--motored-ship-shadow);
+	font-size: 0.85em;
+}
+
+.motored-ship-perk__icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+	color: var(--motored-ship-ok);
+}
+
+.motored-ship-perk__text {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	margin: 0;
+}
+
+.motored-ship-perk__title {
+	color: var(--motored-ship-muted);
+	font-size: 0.85em;
+}
+
+.motored-ship-perk__body {
+	font-weight: 700;
+}
+
+.motored-ship-perk__link {
+	color: var(--motored-link-color, currentColor);
+}
+
+.motored-ship-perk__close {
+	flex: 0 0 auto;
+	width: 1.75rem;
+	height: 1.75rem;
+	margin: -0.25rem -0.25rem 0 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font-size: 1.25rem;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.motored-ship__trigger:focus-visible,
+.motored-ship__change:focus-visible,
+.motored-loc:focus-visible,
+.motored-loc-dialog button:focus-visible,
+.motored-loc-dialog input:focus-visible,
+.motored-ship-perk a:focus-visible,
+.motored-ship-perk button:focus-visible {
+	outline: 2px solid var(--motored-focus-color, currentColor);
+	outline-offset: 2px;
+}

@@ -261,7 +261,8 @@ final class GarageEndpoint {
 		$modal                 = self::modal_layout();
 		echo '<dialog id="motored-garage-drawer" class="motored-garage-drawer' . ( $modal ? ' motored-garage-drawer--modal' : '' ) . '" aria-labelledby="motored-garage-drawer-title">';
 		if ( $modal ) {
-			echo '<button type="button" class="motored-garage-drawer__close" aria-label="' . esc_attr__( 'Close', 'motored-core' ) . '"><span aria-hidden="true">&times;</span></button>';
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG icon.
+			echo '<button type="button" class="motored-garage-drawer__close" aria-label="' . esc_attr__( 'Close', 'motored-core' ) . '">' . StorefrontAssets::CLOSE_ICON . '</button>';
 			echo '<div class="motored-garage-drawer__header">';
 			echo '<h2 id="motored-garage-drawer-title"><span class="motored-garage-drawer__icon" aria-hidden="true"></span>' . esc_html__( 'Add your motorcycle', 'motored-core' ) . '</h2>';
 			echo '<p class="motored-garage-drawer__lead">' . esc_html__( 'Find the tires that fit your motorcycle', 'motored-core' ) . '</p>';
@@ -269,7 +270,8 @@ final class GarageEndpoint {
 		} else {
 			echo '<div class="motored-garage-drawer__header">';
 			echo '<h2 id="motored-garage-drawer-title">' . esc_html__( 'My Garage', 'motored-core' ) . '</h2>';
-			echo '<button type="button" class="motored-garage-drawer__close" aria-label="' . esc_attr__( 'Close', 'motored-core' ) . '"><span aria-hidden="true">&times;</span></button>';
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG icon.
+			echo '<button type="button" class="motored-garage-drawer__close" aria-label="' . esc_attr__( 'Close', 'motored-core' ) . '">' . StorefrontAssets::CLOSE_ICON . '</button>';
 			echo '</div>';
 		}
 		$this->render_garage( true, $modal );

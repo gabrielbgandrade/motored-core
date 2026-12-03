@@ -29,6 +29,8 @@ the real by-reference `$found` signature (Brain Monkey cannot propagate by-ref a
 - Recovery part C: status -> case mapping, per-case delays/texts/default sequences, cart -> order conversion without a second row/sequence, paid attribution,
   skip when paid / `needs_payment()` false, cancelled/trashed fallback decisions, e-mail template choice, scanner step numbers for orders, private order note content, `find_for_order` query.
 
+- `Shipping`: `Postcode` (4 digits, CPA, CABA range, stale CABA fallback), `RateRules` (money formats, "free from", native free shipping requirements, hide paid, sort), `CartRates::packages`, module contexts and hooks.
+
 ## NOT covered (needs a real WordPress — see `STAGING-CHECKLIST.md`)
 - `Admin\SettingsTab` rendering/saving inside WooCommerce (extends `WC_Settings_Page`).
 - Query counts, HTTP requests and assets on public pages.

@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **1.18** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **1.20** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -51,6 +51,7 @@ private short names (`--motored-accent`, `--motored-radius`, `--motored-ig-*` �
 | `--motored-highlight-color` | Hover/focus on the accent (e.g. drawer close) | on-accent |
 | `--motored-rating-color` | Review stars | `currentColor` |
 | `--motored-ok-color` / `--motored-danger-color` | Fits / does not fit, success / error | green / red |
+| `--motored-on-ok-color` | Text on the ok color (arrival pills, 1.20) | `#fff` |
 | `--motored-focus-color` | Keyboard focus outline | accent |
 | `--motored-radius-size` | Corner radius of boxes and fields | `8px` |
 | `--motored-pill-radius-size` | Chips, tabs, badges | `999px` |
@@ -67,7 +68,9 @@ specificity), so a theme value always wins.
 - **Shortcodes:** `[motored_buscador]` (`layout="smart|split|…"`; 1.16: `smart="yes"` adds the smart search tab / panel to the `tabs` and `split` layouts, which otherwise show only "by motorcycle" (brand > model > year) and "by size" (width > aspect ratio > rim); 1.17: `show="moto"` or `show="size"` renders only that search, without tabs or smart search, so each can be placed on its own), `[motored_filtros]` (`layout="quick"` (1.4): the
   bar above the grid with the "In stock" toggle and the quick filters, `.motored-quick*`),
   `[motored_compat_selector]`, `[motored_compat_list]`, `[motored_mi_garage]`, `[motored_moto]`,
-  `[motored_medida]`, `[motored_bike_hub]`, `[motored_payment_plans]`, `[motored_install_gallery]`.
+  `[motored_medida]`, `[motored_bike_hub]`, `[motored_payment_plans]`, `[motored_install_gallery]`,
+  `[motored_envio]` (1.19, optional `product="ID"`: the shipping box anywhere, printed once per page),
+  `[motored_ubicacion]` (1.20, `layout="inline|bar"`: the customer's postcode trigger, see "Customer location").
   The theme exposes them in UX Builder (`inc/builder/shortcodes/motored.php`).
 - **BEM classes are public API.** Block roots: `.motored-search`, `.motored-filters`, `.motored-compat-*`,
   `.motored-garage-*`, `.motored-bike-*`, `.motored-notify-*`, `.motored-plans`, `.motored-plans-dialog`,
@@ -76,17 +79,61 @@ specificity), so a theme value always wins.
   also prints `.motored-plans-line__amount` and `.motored-plans-cash` after the line, kept in sync on variations), `.motored-suggest__*`, `.motored-trending__*`. Renaming one
   is a breaking change.
 - **Payment methods dialog rows (1.15):** `.motored-plans-dialog` starts with `form.__dismiss` > `button.__x`
-  (corner close, `aria-label` "Cerrar") and each row is `tr.__row.__row--cash|free|fixed` (one payment /
+  (corner close, `aria-label` "Cerrar"; 1.20: the only close, the footer `form.__actions` > `button.__close` was
+  removed, and every storefront dialog close (plans, location, share cart, Mi Garage, shipping perk) holds the same
+  thin X svg) and each row is `tr.__row.__row--cash|free|fixed` (one payment /
   installments without surcharge / with surcharge) > `th.__name` + `td.__amount` > `span.__main`, `br`,
   `small.__detail`. Installment rows name the plan by its count ("3 cuotas") + `span.__tag` ("Sin interés" /
   "Cuotas fijas") and read the same way: the installment first, "Total $X" (with " · 5% OFF" when it discounts) as
   the detail. The one-payment row shows the plan name, its total and "10% OFF" as the detail.
-- **Payment methods dialog rows (1.15):** `.motored-plans-dialog` starts with `form.__dismiss` > `button.__x`
-  (corner close, `aria-label` "Cerrar") and each row is `tr.__row.__row--cash|free|fixed` (one payment /
-  installments without surcharge / with surcharge) > `th.__name` + `td.__amount` > `span.__main`, `br`,
-  `small.__detail`. Installment rows name the plan by its count ("3 cuotas") + `span.__tag` ("Sin interés" /
-  "Cuotas fijas") and read the same way: the installment first, "Total $X" (with " · 5% OFF" when it discounts) as
-  the detail. The one-payment row shows the plan name, its total and "10% OFF" as the detail.
+- **Shipping button (1.19, 1.20):** below Add to cart (priority 35, or `[motored_envio]`) the product page prints
+  `.motored-ship[data-motored-ship][data-product]` (starts `[hidden]`, the script shows it; `.is-loading`,
+  `.has-result`, `.is-today|is-tomorrow|is-later`) > `button.__trigger[data-motored-ship-open][aria-haspopup=dialog]` >
+  `__icon` (pin) + `span.__text` > `__label` ("Calculá el envío", then the best option: "Envío gratis · Te llega hoy")
+  + `__sub` ("Ingresá tu código postal", then "CP 1425 · CABA · Retiro en local gratis"), then `span.__more` ("Ver
+  opciones", only `.has-result`) and `span.__chevron`. The click opens the location dialog in product mode
+  (`.motored-loc-dialog.is-product`, title "Envío y retiro"): without a postcode it asks for one; then its
+  `div.__quote` holds `p.motored-ship__where` > `span` ("Para este producto en **CP 1425 · CABA**") +
+  `button.__change[data-motored-location-change]` ("Cambiar", shows the postcode form again), `ul.__list` >
+  `li.__option` (`.is-free`, `.is-pickup`, `.is-today|is-tomorrow|is-later`) > `__icon` (truck / store) + `span.__body`
+  > `span.__head` (`__name` + `__price` "Gratis" or the amount), `span.__eta` (arrival pill "Te llega hoy") and
+  `span.__hint` ("Comprando antes de las 13 h · Gratis desde $150.000"); then `p.__perk` > `__icon` + `__body` >
+  `strong.__benefit` + optional `a.__perk-link`; `p.__note`, or `p.__empty` / `p.__error`. `__eta` and
+  `.motored-ship-tag__when` are pills (ok background, `--motored-on-ok-color` text). With a free delivery the root gets
+  `.is-free` (button tinted ok). Under the button, fixed: `p.__pickup[data-motored-ship-pickup]` > `__pickup-icon`
+  (store) + `__pickup-text` > `__pickup-head` (`__pickup-name` "Retiro en local", `__pickup-price` "Gratis",
+  `span.__eta.__pickup-eta` pill once a postcode is known) + `__pickup-detail` (benefit); the shop's first local pickup
+  before a postcode, the zone's pickup after (hidden when the zone has none). Cart and checkout rate labels (1.20) are
+  `span.motored-ship-rate__head` > `__name` + `__price` (WooCommerce's amount, or `span.motored-ship-rate__free`
+  "Gratis"), then `small.motored-ship-rate` > `span.__eta` (arrival) + `span.__detail` > `__benefit`, `__hint` (joined by
+  " · "); no plugin CSS loads there, so the theme styles them. Tokens: line, muted, ok, on-ok,
+  danger, link, focus, radius, pill-radius, soft.
+- **Customer location (1.20):** `[motored_ubicacion]` (`layout="inline|bar"`) prints
+  `button.motored-loc.motored-loc--{layout}[data-motored-location][data-motored-location-open]` > `__icon` (pin,
+  currentColor) + `__text` > `__lead` ("Enviar a", hidden until a postcode is set) + `__value[data-motored-location-label]`
+  ("CP 1425 · CABA", or its `data-empty` text "Ingresá tu código postal"); the root gets `.is-set`. A theme can instead
+  render its own link with `[data-motored-location-open]` (and optional `[data-motored-location]` /
+  `[data-motored-location-label][data-empty]`) and fire `do_action( 'motored_location_trigger' )`. Either one loads the
+  shipping assets and prints, once, `dialog#motored-loc-dialog.motored-loc-dialog` > `form.__dismiss` > `button.__x`,
+  `p.__title`, `p.__lead`, `form.__form` (`__label`, `span.__row` > `input.__postcode` + `button.__submit` "Usar",
+  `p.__error`), `button.__geo[data-motored-location-geo]` (`__geo-icon`, `__geo-text` "Usar mi ubicación actual"),
+  `a.__help`, `div.__result` (`p.__where`, `ul.__list` > `li.__item.is-free|is-delivery|is-pickup|is-perk` > `__name` +
+  `__detail`, `p.__empty`) and `p.__actions` (`button.__done` "Seguir comprando", `button.__clear` "Quitar código
+  postal"); and `div.motored-ship-perk[data-motored-ship-perk][hidden]` (floating benefit of the zone, bottom left) >
+  `__icon`, `p.__text` > `__title` ("Beneficio en tu zona") + `__body` + optional `a.__link` (link set in the module) and
+  `button.__close`. Nothing on checkout. Tokens: raised, ink, muted, line, ok, link, focus, radius, shadow, backdrop, soft.
+- **Free shipping tag (1.20):** right below the price of product cards (`woocommerce_after_shop_loop_item_title` 10;
+  not on the product page, which shows the shipping button): `p.motored-ship-tag.motored-ship-tag--loop
+  [data-motored-ship-tag][data-price][hidden]`; with a known postcode whose zone has a free delivery at that price the
+  script fills `span.__free` ("Envío gratis") + `span.__when` ("Te llega hoy" / "Te llega mañana") and adds
+  `.is-today|is-tomorrow|is-later`. Token: ok.
+- **Share this cart (1.20, everyone):** below "Finalizar compra" (`woocommerce_proceed_to_checkout` 40, inside the cart
+  totals) `p.motored-cart-link` > `button.__open[data-motored-cart-link-open][aria-controls]` > `__icon` (share,
+  currentColor) + `__text` ("Compartir este carrito"), then `dialog#motored-cart-link-dialog.motored-cart-link-dialog
+  [data-motored-cart-link]` > `form.__dismiss` > `button.__x`, `p.__title`, `p.__lead`, `span.__row` >
+  `input.__url[readonly]` + `button.__copy[data-motored-cart-link-copy][data-done]` (`.is-done` after copying), and
+  `a.__wa` ("Enviar por WhatsApp"). The link `?carrito=ID-QTY.ID-QTY&cupon=…&firma=…` replaces the visitor's cart and
+  redirects to the cart. Tokens: raised, ink, line, muted, ok, link, focus, radius, shadow, backdrop.
 - **WhatsApp button (1.13):** `a.motored-wa` (`--right` / `--left`) fixed at the bottom of every page when enabled
   (not on cart / checkout by default) > `__icon` (WhatsApp glyph, currentColor) + `__label` (hidden under 550px).
   Optional tokens `--motored-wa-color` (background, fallback WhatsApp green) and `--motored-on-wa-color` (icon/text).
@@ -129,6 +176,7 @@ specificity), so a theme value always wins.
 | `\Motored\Core\Api::tire_card( $product )` | Technical card title of a tire (1.5): `size` "160/60R17 69H TL" (kits "120/70ZR17 + 160/60ZR17"), `model` "MT60 RS", `kit`; 1.9: `load` `{code:"69", kg:325}` and `speed` `{code:"H", kmh:210}` (empty arrays for kits or missing data); empty array for non-tires. The product name never changes |
 | `\Motored\Core\Api::active_bike_bar()` | Catalog motorcycle bar (1.7): with `?moto=` the `.motored-compat-bar` (`__actions` with `__change` "Elegir otra moto" opening the garage and `__clear` "Quitar moto", `__title`, `__count`, `__sizes`, `__positions` with `__tab`, `__switch`), otherwise the cache-safe `.motored-garage-cta` mount (`__lead`, `__link`); '' when it does not apply. Printed once per request: a theme that prints it above the catalog takes it from its default place above the grid. AJAX filters replace `.motored-compat-bar` wherever it sits, so do not wrap it in `[data-motored-swap]` |
 | `\Motored\Core\Api::active_filter_labels()` | Values of the active catalog filters for headings (1.4), e.g. `["Michelin", "Rodado 17", "En stock"]` |
+| `do_action( 'motored_location_trigger' )` | The theme fires it where it renders its own `[data-motored-location-open]` link (1.20); the plugin loads the shipping assets and mounts the location dialog once (not on checkout) |
 | `do_action( 'motored_garage_trigger' )` | The theme fires it where it renders a garage link; the plugin mounts the drawer once (not on checkout) |
 | `add_theme_support( 'motored-garage-modal' )` | Theme → plugin (1.3): the garage opens as a centered dialog instead of the side drawer. Same `#motored-garage-drawer` dialog with `.motored-garage-drawer--modal`: close button first, `__header` with `h2 > .motored-garage-drawer__icon` (empty span the theme fills) and `.motored-garage-drawer__lead`; `.motored-garage-page--modal` shows `.motored-garage-current` (`__links`, `__link`, `__sep`, `__remove`, `__name`, `__primary`), `.motored-garage-others` (`__title`, `__list`, `__item`, `__name`, `__use`), `.motored-garage-pick` (the selector, `__cancel`) and `.motored-garage-guest--inline` (`__title`, `__login`) |
 | `MOTORED_CORE_VERSION` | Plugin is active |
@@ -143,6 +191,9 @@ specificity), so a theme value always wins.
 | `document` event `motored:garage` | plugin → theme | The garage changed; read it again through the API |
 | `document` event `motored:filters-loading` | plugin → theme | An AJAX catalog swap started (`detail.url`). `motored:filters-updated` follows, or a full page load to `detail.url` if the request fails. The theme may show a progress indicator (1.2) |
 | `document` event `motored:filters-updated` | plugin → theme | The catalog was replaced by AJAX. `detail.url`, `detail.root` (new grid). The theme re-attaches its behaviors on `root` and closes its off-canvas filter panel |
+| `window.Motored.shipping` | plugin → theme | 1.20, where the shipping assets load: `version` `1`; `get()` `{ postcode, state, place, zone, freeFrom, perk }` or `null` (`freeFrom`: lowest amount with free delivery, 0 = always, -1 = none); `open()` the location dialog; `set( postcode )` Promise of `get()` |
+| `document` event `motored:location` | plugin → theme | The customer's postcode changed (1.20). `detail` = `Motored.shipping.get()` or `null` when removed |
+| `document` event `motored:shipping` | plugin → theme | A shipping quote was shown (1.19). `detail`: `{ postcode, state, zone, free, options: [{ name, free, pickup, eta, benefit }] }` (`free` = a delivery, not pickup, is free). The postcode is remembered in this browser and quoted again on the next product page. The theme may show the benefit elsewhere |
 
 The garage script loads on every page that fires `motored_garage_trigger`, except checkout (performance
 budget). There `window.Motored` is absent and the theme shows its empty state.

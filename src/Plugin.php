@@ -43,6 +43,8 @@ final class Plugin {
 		Modules\BikePages\BikePagesModule::class,
 		Modules\ProductBanner\ProductBannerModule::class,
 		Modules\WhatsappButton\WhatsappButtonModule::class,
+		Modules\Shipping\ShippingModule::class,
+		Modules\CartLink\CartLinkModule::class,
 	);
 
 	/**

@@ -6399,3 +6399,459 @@ msgstr "Tienda"
 #: src/Modules/Compatibility/TireAutofillAdmin.php
 msgid "An auto-fill batch is already running or being processed. Try again after it finishes."
 msgstr "Ya hay un lote de autocompletado en ejecución o procesamiento. Volvé a intentarlo cuando termine."
+
+#: src/Modules/Shipping/CartRates.php
+msgid "Delivery"
+msgstr "Entrega"
+
+#: src/Modules/Shipping/CartRates.php
+msgid "Free"
+msgstr "Gratis"
+
+#: src/Modules/Shipping/CartRates.php
+#, php-format
+msgid "Free on orders from %s"
+msgstr "Gratis comprando desde %s"
+
+#: src/Modules/Shipping/ProductWidget.php
+msgid "We could not calculate shipping right now. Try again in a moment."
+msgstr "No pudimos calcular el envío. Probá de nuevo en un momento."
+
+#: src/Modules/Shipping/QuoteEndpoint.php
+msgid "Enter a valid postcode: 4 numbers, e.g. 1425."
+msgstr "Ingresá un código postal válido: 4 números, por ejemplo 1425."
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "Province"
+msgstr "Provincia"
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "I don't know my postcode"
+msgstr "No sé mi código postal"
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "Shipping and pickup"
+msgstr "Envío y retiro"
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "Postcode"
+msgstr "Código postal"
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "Postcode, e.g. 1425"
+msgstr "Código postal, ej.: 1425"
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "Calculate"
+msgstr "Calcular"
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "Shipping to"
+msgstr "Envíos a"
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "We do not ship to this postcode yet. Check the postcode and province, or write to us and we will find a way."
+msgstr "Todavía no hacemos envíos a ese código postal. Revisá el código y la provincia, o escribinos y lo resolvemos."
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "Estimate for this product plus your cart. It is confirmed at checkout."
+msgstr "Estimado para este producto más lo que tenés en el carrito. Se confirma al finalizar la compra."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Shipping"
+msgstr "Envíos"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Delivery time (Motored)"
+msgstr "Plazo de entrega (Motored)"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Ready today from 4 pm"
+msgstr "Listo hoy desde las 16 h"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Arrives tomorrow"
+msgstr "Te llega mañana"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Shown on the product page, cart and checkout, and saved on the order."
+msgstr "Se muestra en la página del producto, el carrito y el checkout, y queda guardado en el pedido."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Benefit (Motored)"
+msgstr "Beneficio (Motored)"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Free fitting and balancing at our shop"
+msgstr "Colocación y balanceo sin costo en nuestro local"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Optional. Highlighted to customers of this zone."
+msgstr "Opcional. Se destaca a los clientes de esta zona."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Free from (Motored)"
+msgstr "Gratis desde (Motored)"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Optional. Order amount from which this method costs nothing. Empty = always charge the cost."
+msgstr "Opcional. Monto de compra desde el que este método no tiene costo. Vacío = siempre se cobra el costo."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Shipping estimate"
+msgstr "Estimación de envío"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Customers type their postcode on the product page and see each way to get the product: cost or \"Free\", delivery time and benefits. Everything comes from the native shipping zones; each method gets \"Delivery time\", \"Benefit\" and, for flat rate, \"Free from\" in its own settings."
+msgstr "Los clientes escriben su código postal en la página del producto y ven cada forma de recibirlo: costo o \"Gratis\", plazo de entrega y beneficios. Todo sale de las zonas de envío nativas; cada método suma \"Plazo de entrega\", \"Beneficio\" y, en la tarifa fija, \"Gratis desde\" en sus propios ajustes."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Enable"
+msgstr "Activar"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Apply delivery times, benefits and \"Free from\" in cart and checkout."
+msgstr "Aplicar plazos de entrega, beneficios y \"Gratis desde\" en el carrito y el checkout."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Product page box"
+msgstr "Recuadro en la página del producto"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Show \"Shipping and pickup\" with the postcode field below Add to cart."
+msgstr "Mostrar \"Envío y retiro\" con el campo de código postal debajo de Agregar al carrito."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Ask the province"
+msgstr "Pedir la provincia"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Needed when a zone is a whole province. A full CPA (B1900ABC) and 1000-1499 (CABA) set it by themselves."
+msgstr "Hace falta cuando una zona es una provincia entera. Un CPA completo (B1900ABC) y los códigos 1000-1499 (CABA) la completan solos."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Preselected province"
+msgstr "Provincia preseleccionada"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Hide paid shipping when one is free"
+msgstr "Ocultar envíos pagos cuando hay uno gratis"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "When a delivery is free, paid flat rates of the same zone are not offered. Pickup always stays."
+msgstr "Cuando un envío es gratis, no se ofrecen las tarifas fijas pagas de la misma zona. El retiro en local siempre queda."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "\"I don't know my postcode\" link"
+msgstr "Enlace \"No sé mi código postal\""
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Empty hides the link."
+msgstr "Vacío oculta el enlace."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Your zones"
+msgstr "Tus zonas"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+#, php-format
+msgid "Zones are matched top to bottom; the first one that fits the postcode wins. Edit them in %s."
+msgstr "Las zonas se evalúan de arriba hacia abajo; gana la primera que coincide con el código postal. Editalas en %s."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "WooCommerce > Settings > Shipping"
+msgstr "WooCommerce > Ajustes > Envío"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Zone"
+msgstr "Zona"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Applies to"
+msgstr "Aplica a"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Method"
+msgstr "Método"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Delivery time"
+msgstr "Plazo de entrega"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Benefit"
+msgstr "Beneficio"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Free from"
+msgstr "Gratis desde"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Rest of the locations"
+msgstr "Resto de las ubicaciones"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "No methods: customers here see \"We do not ship to this postcode yet\"."
+msgstr "Sin métodos: los clientes de acá ven \"Todavía no hacemos envíos a ese código postal\"."
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "disabled"
+msgstr "desactivado"
+
+#: src/Modules/Shipping
+msgid "Pick it up today"
+msgstr "Retiralo hoy"
+
+#: src/Modules/Shipping
+msgid "Arrives today"
+msgstr "Te llega hoy"
+
+#: src/Modules/Shipping
+msgid "Pick it up tomorrow"
+msgstr "Retiralo mañana"
+
+#: src/Modules/Shipping
+msgid "Pick it up on %s"
+msgstr "Retiralo el %s"
+
+#: src/Modules/Shipping
+msgid "Arrives on %s"
+msgstr "Te llega el %s"
+
+#: src/Modules/Shipping
+msgid "Enter your postcode"
+msgstr "Ingresá tu código postal"
+
+#: src/Modules/Shipping
+msgid "Ship to"
+msgstr "Enviar a"
+
+#: src/Modules/Shipping
+msgid "CP %s"
+msgstr "CP %s"
+
+#: src/Modules/Shipping
+msgid "Free shipping"
+msgstr "Envío gratis"
+
+#: src/Modules/Shipping
+msgid "Free shipping on orders from %s"
+msgstr "Envío gratis desde %s"
+
+#: src/Modules/Shipping
+msgid "Home delivery"
+msgstr "Envío a domicilio"
+
+#: src/Modules/Shipping
+msgid "We do not ship to this postcode yet, but you can pick it up at our shop."
+msgstr "Todavía no hacemos envíos a este código postal, pero podés retirarlo en nuestro local."
+
+#: src/Modules/Shipping
+msgid "We do not ship to this postcode yet. Write to us and we will find a way."
+msgstr "Todavía no hacemos envíos a este código postal. Escribinos y buscamos la forma."
+
+#: src/Modules/Shipping
+msgid "We could not find your location. Type your postcode."
+msgstr "No pudimos encontrar tu ubicación. Escribí tu código postal."
+
+#: src/Modules/Shipping
+msgid "Finding your location…"
+msgstr "Buscando tu ubicación…"
+
+#: src/Modules/Shipping
+msgid "Where do you want to get your order?"
+msgstr "¿Dónde querés recibir tu compra?"
+
+#: src/Modules/Shipping
+msgid "See shipping costs, delivery times and the benefits of your area."
+msgstr "Mirá costos de envío, tiempos de entrega y los beneficios de tu zona."
+
+#: src/Modules/Shipping
+msgid "E.g. 1425"
+msgstr "Ej.: 1425"
+
+#: src/Modules/Shipping
+msgid "Use"
+msgstr "Usar"
+
+#: src/Modules/Shipping
+msgid "Use my current location"
+msgstr "Usar mi ubicación actual"
+
+#: src/Modules/Shipping
+msgid "Continue shopping"
+msgstr "Seguir comprando"
+
+#: src/Modules/Shipping
+msgid "Remove postcode"
+msgstr "Quitar código postal"
+
+#: src/Modules/Shipping
+msgid "Benefit in your area"
+msgstr "Beneficio en tu zona"
+
+#: src/Modules/Shipping
+msgid "See how to get there"
+msgstr "Cómo llegar"
+
+#: src/Modules/Shipping
+msgid "Your postcode, e.g. 1425"
+msgstr "Tu código postal, ej.: 1425"
+
+#: src/Modules/Shipping
+msgid "Change"
+msgstr "Cambiar"
+
+#: src/Modules/Shipping
+msgid "We do not ship to this postcode yet. Check the postcode, or write to us and we will find a way."
+msgstr "Todavía no hacemos envíos a este código postal. Revisalo o escribinos y buscamos la forma."
+
+#: src/Modules/Shipping
+msgid "Delivery days (Motored)"
+msgstr "Días de entrega (Motored)"
+
+#: src/Modules/Shipping
+msgid "Optional. Business days until it arrives (pickup: until it is ready); 0 = the same day. When set, customers see \"Arrives today\", \"Arrives tomorrow\" or the weekday instead of the delivery time text."
+msgstr "Opcional. Días hábiles hasta que llega (retiro: hasta que está listo); 0 = el mismo día. Si lo completás, los clientes ven \"Te llega hoy\", \"Te llega mañana\" o el día de la semana en lugar del texto de plazo de entrega."
+
+#: src/Modules/Shipping
+msgid "Cut-off time (Motored)"
+msgstr "Hora de corte (Motored)"
+
+#: src/Modules/Shipping
+msgid "Optional, with \"Delivery days\". Orders after this time (store timezone) count from the next business day. Business days are Monday to Friday; holidays are not known."
+msgstr "Opcional, con \"Días de entrega\". Las compras después de esta hora (zona horaria de la tienda) cuentan desde el siguiente día hábil. Los días hábiles son de lunes a viernes; no se tienen en cuenta los feriados."
+
+#: src/Modules/Shipping
+msgid "Customers enter their postcode once (header, product page or \"Use my current location\") and see, for their area, each way to get the product: cost or \"Free\", arrival and benefits. Everything comes from the native shipping zones; each method gets \"Delivery time\", \"Delivery days\", \"Cut-off time\", \"Benefit\" and, for flat rate, \"Free from\" in its own settings."
+msgstr "El cliente ingresa su código postal una sola vez (encabezado, página de producto o \"Usar mi ubicación actual\") y ve, para su zona, cada forma de recibir el producto: costo o \"Gratis\", llegada y beneficios. Todo sale de las zonas de envío nativas; cada método suma \"Plazo de entrega\", \"Días de entrega\", \"Hora de corte\", \"Beneficio\" y, en tarifa plana, \"Gratis desde\" en su propia configuración."
+
+#: src/Modules/Shipping
+msgid "Free shipping tags"
+msgstr "Etiquetas de envío gratis"
+
+#: src/Modules/Shipping
+msgid "Once the customer's postcode is known, product cards and the product price show \"Free shipping\" and the arrival day when the price reaches a free delivery of their zone."
+msgstr "Cuando se conoce el código postal del cliente, las tarjetas de producto y el precio del producto muestran \"Envío gratis\" y el día de llegada si el precio alcanza un envío gratis de su zona."
+
+#: src/Modules/Shipping
+msgid "\"Use my current location\""
+msgstr "\"Usar mi ubicación actual\""
+
+#: src/Modules/Shipping
+msgid "The location dialog offers the browser location. The browser asks the customer first and sends the coordinates to OpenStreetMap (Nominatim) to read the postcode; nothing passes through this site."
+msgstr "La ventana de ubicación ofrece la ubicación del navegador. El navegador le pregunta primero al cliente y envía las coordenadas a OpenStreetMap (Nominatim) para leer el código postal; nada pasa por este sitio."
+
+#: src/Modules/Shipping
+msgid "Floating benefit"
+msgstr "Beneficio flotante"
+
+#: src/Modules/Shipping
+msgid "When the customer's zone has a benefit (e.g. free fitting and balancing at the shop), show it in a floating notice until they close it."
+msgstr "Cuando la zona del cliente tiene un beneficio (p. ej. colocación y balanceo sin costo en el local), mostrarlo en un aviso flotante hasta que lo cierre."
+
+#: src/Modules/Shipping
+msgid "Benefit link"
+msgstr "Enlace del beneficio"
+
+#: src/Modules/Shipping
+msgid "Page the notice links to, e.g. your store page with the map. Empty = no link."
+msgstr "Página a la que lleva el aviso, p. ej. la página de tu local con el mapa. Vacío = sin enlace."
+
+#: src/Modules/Shipping
+msgid "Benefit link text"
+msgstr "Texto del enlace del beneficio"
+
+#: src/Modules/Shipping
+msgid "cut-off %s"
+msgstr "corte %s"
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "%d business day"
+msgid_plural "%d business days"
+msgstr[0] "%d día hábil"
+msgstr[1] "%d días hábiles"
+
+#: src/Modules/Shipping
+msgid "Ordering before %s h"
+msgstr "Comprando antes de las %s h"
+
+#: src/Modules/Shipping
+msgid "Done"
+msgstr "Listo"
+
+#: src/Modules/Shipping
+msgid "Calculate shipping"
+msgstr "Calculá el envío"
+
+#: src/Modules/Shipping
+msgid "See options"
+msgstr "Ver opciones"
+
+#: src/Modules/Shipping
+msgid "For this product in"
+msgstr "Para este producto en"
+
+#: src/Modules/Shipping
+msgid "No shipping to this postcode yet"
+msgstr "Todavía no hacemos envíos a este código postal"
+
+#: src/Modules/Shipping
+msgid "Free pickup at our shop"
+msgstr "Retiro en local gratis"
+
+#: src/Modules/Shipping
+msgid "Pickup at our shop"
+msgstr "Retiro en local"
+
+#: src/Modules/Shipping
+msgid "Shipping %s"
+msgstr "Envío %s"
+
+#: src/Modules/CartLink
+msgid "\"%s\" is no longer available and was not added to your cart."
+msgstr "\"%s\" ya no está disponible y no se agregó a tu carrito."
+
+#: src/Modules/CartLink
+msgid "This cart link is not valid. Ask us for a new one."
+msgstr "Este link de carrito no es válido. Pedinos uno nuevo."
+
+#: src/Modules/CartLink
+msgid "Your cart is ready: check it and go to checkout."
+msgstr "Tu carrito está listo: revisalo y finalizá la compra."
+
+#: src/Modules/CartLink
+msgid "Hi! Here is your cart, ready to buy: %s"
+msgstr "¡Hola! Te dejo tu carrito listo para comprar: %s"
+
+#: src/Modules/CartLink
+msgid "Share this cart"
+msgstr "Compartir este carrito"
+
+#: src/Modules/CartLink
+msgid "Only you see this. Send the link to a customer: it opens the store with these products and coupons in their cart."
+msgstr "Solo lo ves vos. Mandale el link a un cliente: abre la tienda con estos productos y cupones en su carrito."
+
+#: src/Modules/CartLink
+msgid "Cart link"
+msgstr "Link del carrito"
+
+#: src/Modules/CartLink
+msgid "Copied"
+msgstr "¡Copiado!"
+
+#: src/Modules/CartLink
+msgid "Copy"
+msgstr "Copiar"
+
+#: src/Modules/CartLink
+msgid "Send by WhatsApp"
+msgstr "Enviar por WhatsApp"
+
+#: src/Modules/CartLink
+msgid "Hi! Here is a cart ready to buy: %s"
+msgstr "¡Hola! Te comparto este carrito listo para comprar: %s"
+
+#: src/Modules/CartLink
+msgid "Send this link: it opens the store with these products and coupons in the cart, ready to buy."
+msgstr "Mandá este link: abre la tienda con estos productos y cupones en el carrito, listo para comprar."
