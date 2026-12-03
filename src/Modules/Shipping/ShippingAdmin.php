@@ -120,7 +120,7 @@ final class ShippingAdmin {
 			),
 			array(
 				'title'    => __( 'Free shipping tags', 'motored-core' ),
-				'desc'     => __( 'Once the customer\'s postcode is known, product cards and the product price show "Free shipping" and the arrival day when the price reaches a free delivery of their zone.', 'motored-core' ),
+				'desc'     => __( 'Once the customer\'s postcode is known, product cards show "Free shipping" and the arrival day when the price reaches a free delivery of their zone.', 'motored-core' ),
 				'id'       => 'motored_shipping[loop_tags]',
 				'type'     => 'checkbox',
 				'default'  => Config::DEFAULTS['loop_tags'],

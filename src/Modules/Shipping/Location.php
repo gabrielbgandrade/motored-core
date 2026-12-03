@@ -23,7 +23,7 @@ final class Location {
 	public const SHORTCODE     = 'motored_ubicacion';
 	public const STYLE_HANDLE  = 'motored-shipping';
 	public const SCRIPT_HANDLE = 'motored-shipping';
-	private const ASSET_VER    = '-ship3';
+	private const ASSET_VER    = '-ship4';
 
 	/**
 	 * Whether the assets and the footer dialog are queued.

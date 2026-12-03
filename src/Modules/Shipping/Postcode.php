@@ -133,9 +133,10 @@ final class Postcode {
 	public static function for_destination( string $postcode, string $state ): array {
 		$clean = strtoupper( (string) preg_replace( '/[^A-Za-z0-9]/', '', $postcode ) );
 		if ( 1 === preg_match( '/^([A-Z])(\d{4})([A-Z]{3})?$/', $clean, $m ) && in_array( $m[1], self::STATES, true ) ) {
+			$cpa_state = self::is_caba( (int) $m[2] ) ? 'C' : $m[1];
 			return array(
 				'postcode' => $m[2],
-				'state'    => '' === $state ? $m[1] : $state,
+				'state'    => '' === $state ? $cpa_state : $state,
 			);
 		}
 		return array(

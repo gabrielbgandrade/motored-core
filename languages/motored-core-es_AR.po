@@ -6731,8 +6731,8 @@ msgid "Free shipping tags"
 msgstr "Etiquetas de envío gratis"
 
 #: src/Modules/Shipping
-msgid "Once the customer's postcode is known, product cards and the product price show \"Free shipping\" and the arrival day when the price reaches a free delivery of their zone."
-msgstr "Cuando se conoce el código postal del cliente, las tarjetas de producto y el precio del producto muestran \"Envío gratis\" y el día de llegada si el precio alcanza un envío gratis de su zona."
+msgid "Once the customer's postcode is known, product cards show \"Free shipping\" and the arrival day when the price reaches a free delivery of their zone."
+msgstr "Cuando se conoce el código postal del cliente, las tarjetas de producto muestran \"Envío gratis\" y el día de llegada si el precio alcanza un envío gratis de su zona."
 
 #: src/Modules/Shipping
 msgid "\"Use my current location\""

@@ -68,8 +68,13 @@ final class QuoteEndpoint {
 		if ( ! Config::enabled() ) {
 			wp_send_json_error( array( 'message' => '' ), 404 );
 		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Public read-only quote (see class doc).
-		$raw    = isset( $_POST['postcode'] ) && is_scalar( $_POST['postcode'] ) ? substr( sanitize_text_field( wp_unslash( (string) $_POST['postcode'] ) ), 0, 16 ) : '';
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Public read-only quote (see class doc).
+		if ( isset( $_POST['clear'] ) && is_scalar( $_POST['clear'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_POST['clear'] ) ) ) {
+			self::forget();
+			wp_send_json_success( array( 'cleared' => true ) );
+		}
+		$raw = isset( $_POST['postcode'] ) && is_scalar( $_POST['postcode'] ) ? substr( sanitize_text_field( wp_unslash( (string) $_POST['postcode'] ) ), 0, 16 ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		$parsed = Postcode::parse( $raw );
 		if ( ! $parsed['valid'] ) {
 			wp_send_json_error( array( 'message' => __( 'Enter a valid postcode: 4 numbers, e.g. 1425.', 'motored-core' ) ) );
@@ -124,6 +129,9 @@ final class QuoteEndpoint {
 		$customer->set_shipping_country( 'AR' );
 		$customer->set_shipping_postcode( $postcode );
 		$customer->set_shipping_state( $state );
+		if ( $previous !== $postcode ) {
+			$customer->set_shipping_city( '' );
+		}
 		// Classic checkout ships to the BILLING address unless "Ship to a different address" is ticked, and its
 		// refresh copies billing over shipping. A billing location the customer never typed (empty, or the one we
 		// set before) must follow, or checkout recalculates for another zone and drops the rate chosen in the cart.
@@ -132,11 +140,37 @@ final class QuoteEndpoint {
 			$customer->set_billing_country( 'AR' );
 			$customer->set_billing_postcode( $postcode );
 			$customer->set_billing_state( $state );
+			if ( $billing !== $postcode ) {
+				$customer->set_billing_city( '' );
+			}
 		}
 		$customer->set_calculated_shipping( true );
 		$customer->save();
 		if ( $wc->session instanceof \WC_Session_Handler && ! $wc->session->has_session() ) {
 			$wc->session->set_customer_session_cookie( true );
 		}
+	}
+
+	/**
+	 * Clears the saved destination from the visitor's WooCommerce session when they click "Remove postcode".
+	 */
+	public static function forget(): void {
+		$wc = function_exists( 'WC' ) ? WC() : null;
+		if ( ! is_object( $wc ) || ! $wc->customer instanceof \WC_Customer ) {
+			return;
+		}
+		$customer = $wc->customer;
+		$previous = (string) $customer->get_shipping_postcode();
+		$customer->set_shipping_postcode( '' );
+		$customer->set_shipping_state( '' );
+		$customer->set_shipping_city( '' );
+		$billing = (string) $customer->get_billing_postcode();
+		if ( '' !== $previous && $billing === $previous ) {
+			$customer->set_billing_postcode( '' );
+			$customer->set_billing_state( '' );
+			$customer->set_billing_city( '' );
+		}
+		$customer->set_calculated_shipping( false );
+		$customer->save();
 	}
 }

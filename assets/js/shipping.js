@@ -56,10 +56,16 @@
 		}, function () { throw new Error(t.error); });
 	}
 	function clear() {
+		var had = !!state.postcode;
 		state = { dismissed: state.dismissed };
 		save();
 		paint();
 		emit('motored:location', null);
+		if (had) {
+			post(cfg.zone, { clear: '1' }).then(function () {
+				if (cfg.cart) { location.reload(); }
+			}, function () {});
+		}
 	}
 	function pub() {
 		var z = state.zone, from = -1;
@@ -296,13 +302,33 @@
 			}
 		});
 		doc.addEventListener('motored:location', boxes);
+		var requoteTimer = null;
+		doc.addEventListener('change', function (e) {
+			var target = e.target;
+			if (!state.postcode || !target || !target.closest || !target.closest('form.cart')) { return; }
+			if (target.name === 'quantity' || target.name === 'variation_id' || (target.tagName === 'SELECT' && target.name && target.name.indexOf('attribute_') === 0)) {
+				if (!doc.querySelector('[data-motored-ship]')) { return; }
+				clearTimeout(requoteTimer);
+				requoteTimer = setTimeout(boxes, 250);
+			}
+		});
 
 		paint();
 		var stale = !!state.postcode && (!state.zone || !state.exp || state.exp * 1000 < Date.now());
+		if (cfg.cart && cfg.session) {
+			try { sessionStorage.removeItem('motored_ship_sync'); } catch (e) { /* private mode */ }
+		}
 		if (cfg.cart && cfg.session && cfg.session !== state.postcode) {
 			set(cfg.session, true).then(null, function () {}); // Changed with the cart's own shipping calculator.
 		} else if (cfg.cart && state.postcode && !cfg.session) {
-			set(state.postcode, true).then(function () { location.reload(); }, function () {});
+			var synced = '';
+			try { synced = sessionStorage.getItem('motored_ship_sync') || ''; } catch (e) { /* private mode */ }
+			if (synced !== state.postcode) {
+				try { sessionStorage.setItem('motored_ship_sync', state.postcode); } catch (e) { /* private mode */ }
+				set(state.postcode, true).then(function () { location.reload(); }, function () {});
+			} else {
+				set(state.postcode, true).then(null, function () {});
+			}
 		} else if (stale) {
 			set(state.postcode, true).then(null, function () {});
 		} else {

@@ -98,13 +98,14 @@ final class CartRates {
 		$method   = (string) $rate->get_method_id();
 		$cost     = (float) $rate->get_cost();
 		$name     = (string) $rate->get_label();
+		$escaped  = esc_html( $name );
 		// WooCommerce prints "Name: $5.000" (price with its tax note): keep its price, drop the colon.
-		$price = 0 === strpos( $label, $name . ':' ) ? trim( substr( $label, strlen( $name ) + 1 ) ) : '';
+		$price = 0 === strpos( $label, $escaped . ':' ) ? trim( substr( $label, strlen( $escaped ) + 1 ) ) : '';
 		if ( '' === $price && $cost <= 0 ) {
 			$price = '<span class="motored-ship-rate__free">' . esc_html__( 'Free', 'motored-core' ) . '</span>';
 		}
-		$head = '' !== $price && 0 === strpos( $label, $name )
-			? '<span class="motored-ship-rate__head"><span class="motored-ship-rate__name">' . esc_html( $name ) . '</span> <span class="motored-ship-rate__price">' . $price . '</span></span>'
+		$head = '' !== $price && 0 === strpos( $label, $escaped )
+			? '<span class="motored-ship-rate__head"><span class="motored-ship-rate__name">' . $escaped . '</span> <span class="motored-ship-rate__price">' . $price . '</span></span>'
 			: $label;
 
 		$eta     = self::eta( $settings, 'local_pickup' === $method );

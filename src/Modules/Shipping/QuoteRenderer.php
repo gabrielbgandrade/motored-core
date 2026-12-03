@@ -1,6 +1,6 @@
 <?php
 /**
- * Markup of the product shipping button and its options (contract 1.21: `.motored-ship*`).
+ * Markup of the product shipping button and its options (contract 1.20: `.motored-ship*`).
  *
  * @package Motored\Core
  */

@@ -6184,7 +6184,7 @@ msgid "Free shipping tags"
 msgstr ""
 
 #: src/Modules/Shipping/ShippingAdmin.php:123
-msgid "Once the customer's postcode is known, product cards and the product price show \"Free shipping\" and the arrival day when the price reaches a free delivery of their zone."
+msgid "Once the customer's postcode is known, product cards show \"Free shipping\" and the arrival day when the price reaches a free delivery of their zone."
 msgstr ""
 
 #: src/Modules/Shipping/ShippingAdmin.php:130

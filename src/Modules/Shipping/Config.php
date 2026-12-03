@@ -56,7 +56,7 @@ final class Config {
 	}
 
 	/**
-	 * Whether product cards and the product price get the "Free shipping" tag once a postcode is known.
+	 * Whether product cards get the "Free shipping" tag once a postcode is known.
 	 */
 	public static function loop_tags(): bool {
 		return self::enabled() && Options::is_enabled( self::OPTION_KEY, 'loop_tags' );

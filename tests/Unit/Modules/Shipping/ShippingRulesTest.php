@@ -62,6 +62,7 @@ final class ShippingRulesTest extends TestCase {
 
 	public function test_destination_reduces_a_cpa_and_keeps_a_chosen_state(): void {
 		$this->assertSame( array( 'postcode' => '1900', 'state' => 'B' ), Postcode::for_destination( 'B1900ABC', '' ) );
+		$this->assertSame( array( 'postcode' => '1425', 'state' => 'C' ), Postcode::for_destination( 'B1425ABC', '' ), '1000-1499 is always CABA' );
 		$this->assertSame( array( 'postcode' => '1900', 'state' => 'B' ), Postcode::for_destination( 'b1900abc', 'B' ) );
 		$this->assertSame( array( 'postcode' => '1425', 'state' => 'C' ), Postcode::for_destination( '1425', 'C' ), 'plain codes unchanged' );
 		$this->assertSame( array( 'postcode' => '', 'state' => '' ), Postcode::for_destination( '', '' ) );

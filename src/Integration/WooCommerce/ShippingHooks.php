@@ -135,11 +135,16 @@ final class ShippingHooks {
 	}
 
 	/**
-	 * Shipping postcode already in the visitor's WooCommerce session ('' when none or not Argentine).
+	 * Shipping postcode explicitly calculated in the visitor's WooCommerce session ('' when none, default base or not Argentine).
 	 */
 	public static function session_postcode(): string {
 		$wc = function_exists( 'WC' ) ? WC() : null;
-		if ( ! is_object( $wc ) || ! $wc->customer instanceof \WC_Customer || 'AR' !== $wc->customer->get_shipping_country() ) {
+		if (
+			! is_object( $wc )
+			|| ! $wc->customer instanceof \WC_Customer
+			|| ! $wc->customer->has_calculated_shipping()
+			|| 'AR' !== $wc->customer->get_shipping_country()
+		) {
 			return '';
 		}
 		return (string) $wc->customer->get_shipping_postcode();
