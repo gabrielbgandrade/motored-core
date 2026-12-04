@@ -21,8 +21,130 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Redirects {
 
-	public const CACHE_BUCKET = 'seo_redirects';
-	private const CACHE_TTL   = 1800;
+	public const CACHE_BUCKET    = 'seo_redirects';
+	public const IMPORT_MAX_ROWS = 5000;
+	private const CACHE_TTL      = 1800;
+
+	/**
+	 * Header cells accepted (and skipped) as the first row of an import file.
+	 */
+	private const HEADER_CELLS = array( 'source', 'source_path', 'origen', 'from', 'desde', 'old', 'url' );
+
+	/**
+	 * Turns a target into a URL on this site. Besides URLs and paths it accepts references that are
+	 * resolved against this store at save time, so a map built elsewhere stays valid after the import:
+	 * `sku:2504000`, `id:349`, `cat:neumaticos` (product category slug or name) and
+	 * `page:shop|cart|checkout|myaccount`. Returns '' when a reference matches nothing published.
+	 *
+	 * @param string $target Target URL, path or reference.
+	 */
+	public static function resolve_target( string $target ): string {
+		$target = trim( $target );
+		if ( 1 !== preg_match( '/^(sku|id|cat|page):(.+)$/Di', $target, $m ) ) {
+			// Only paths and http(s) URLs; anything else ("target", "ftp:…") is not a redirect target.
+			return str_starts_with( $target, '/' ) || 1 === preg_match( '#^https?://#i', $target ) ? $target : '';
+		}
+		$kind = strtolower( $m[1] );
+		$ref  = trim( $m[2] );
+		$url  = '';
+		if ( 'sku' === $kind && function_exists( 'wc_get_product_id_by_sku' ) ) {
+			$url = self::published_permalink( (int) wc_get_product_id_by_sku( $ref ) );
+		} elseif ( 'id' === $kind && ctype_digit( $ref ) ) {
+			$url = self::published_permalink( (int) $ref );
+		} elseif ( 'page' === $kind && function_exists( 'wc_get_page_id' ) && in_array( $ref, array( 'shop', 'cart', 'checkout', 'myaccount' ), true ) ) {
+			$url = self::published_permalink( (int) wc_get_page_id( $ref ) );
+		} elseif ( 'cat' === $kind && function_exists( 'get_term_by' ) ) {
+			$term = get_term_by( 'slug', sanitize_title( $ref ), 'product_cat' );
+			if ( ! is_object( $term ) ) {
+				$term = get_term_by( 'name', $ref, 'product_cat' );
+			}
+			$link = is_object( $term ) ? get_term_link( $term ) : '';
+			$url  = is_string( $link ) ? $link : '';
+		}
+		return $url;
+	}
+
+	/**
+	 * Permalink of a published post, or ''.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	private static function published_permalink( int $post_id ): string {
+		if ( $post_id < 1 || 'publish' !== get_post_status( $post_id ) ) {
+			return '';
+		}
+		$url = get_permalink( $post_id );
+		return is_string( $url ) ? $url : '';
+	}
+
+	/**
+	 * Imports redirect rules from CSV text: `source,target[,status]` per line (`,` or `;`), an optional
+	 * header row, `#` comments. Targets accept the references of resolve_target(). Existing sources are updated.
+	 *
+	 * @param string $csv     CSV contents.
+	 * @param bool   $dry_run Only resolve the targets, save nothing.
+	 * @return array{added:int,failed:list<string>,truncated:bool}
+	 */
+	public static function import_csv( string $csv, bool $dry_run = false ): array {
+		$csv   = (string) preg_replace( '/^\xEF\xBB\xBF/', '', $csv );
+		$lines = preg_split( '/\r\n|\r|\n/', $csv );
+		$lines = is_array( $lines ) ? $lines : array();
+		$out   = array(
+			'added'     => 0,
+			'failed'    => array(),
+			'truncated' => false,
+		);
+		$rows  = 0;
+		foreach ( $lines as $index => $line ) {
+			$line = trim( $line );
+			if ( '' === $line || str_starts_with( $line, '#' ) ) {
+				continue;
+			}
+			$delimiter = substr_count( $line, ';' ) > substr_count( $line, ',' ) ? ';' : ',';
+			$cells     = array_map( 'trim', str_getcsv( $line, $delimiter, '"', '' ) );
+			$source    = (string) ( $cells[0] ?? '' );
+			if ( 0 === $rows++ && in_array( strtolower( $source ), self::HEADER_CELLS, true ) ) {
+				continue;
+			}
+			if ( $out['added'] + count( $out['failed'] ) >= self::IMPORT_MAX_ROWS ) {
+				$out['truncated'] = true;
+				break;
+			}
+			$target = (string) ( $cells[1] ?? '' );
+			$code   = isset( $cells[2] ) && ctype_digit( (string) $cells[2] ) ? (int) $cells[2] : 301;
+			$ok     = '' !== $source && '' !== $target && ( $dry_run ? self::resolves( $source, $target ) : self::add( $source, $target, $code ) );
+			if ( $ok ) {
+				++$out['added'];
+			} else {
+				$out['failed'][] = sprintf( '%d: %s', $index + 1, '' !== $source ? $source : $line );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether a rule would be saved: its target resolves and does not point back to the source.
+	 *
+	 * @param string $source Source path.
+	 * @param string $target Target URL, path or reference.
+	 */
+	private static function resolves( string $source, string $target ): bool {
+		$src = self::normalize_path( $source );
+		$dst = self::resolve_target( $target );
+		return '/' !== $src && '' !== $dst && self::normalize_path( $dst ) !== $src;
+	}
+
+	/**
+	 * Number of stored redirect rules.
+	 */
+	public static function count_rules(): int {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return 0;
+		}
+		$table = self::table();
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+	}
 
 	/**
 	 * Redirects table name.
@@ -55,7 +177,7 @@ final class Redirects {
 	public static function add( string $source_path, string $target_url, int $status_code = 301 ): bool {
 		global $wpdb;
 		$src = self::normalize_path( $source_path );
-		$dst = trim( $target_url );
+		$dst = self::resolve_target( $target_url );
 		if ( str_starts_with( $dst, '/' ) && function_exists( 'home_url' ) ) {
 			$dst = home_url( $dst );
 		}

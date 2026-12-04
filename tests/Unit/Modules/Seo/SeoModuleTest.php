@@ -122,6 +122,11 @@ final class SeoModuleTest extends TestCase {
 		$this->assertStringNotContainsString( 'FAQPage', $head );
 	}
 
+	public function test_woocommerce_breadcrumb_is_dropped_when_ours_is_printed(): void {
+		$this->assertSame( array( 'product', 'order' ), HeadRenderer::drop_woocommerce_breadcrumb( array( 'product', 'breadcrumblist', 'order' ) ) );
+		$this->assertSame( 'x', HeadRenderer::drop_woocommerce_breadcrumb( 'x' ) );
+	}
+
 	public function test_robots_keep_more_restrictive_directives(): void {
 		SeoContext::set( array( 'robots' => 'index,follow' ) );
 		$renderer = new HeadRenderer();
@@ -210,6 +215,67 @@ final class SeoModuleTest extends TestCase {
 		$GLOBALS['wpdb'] = $wpdb;
 		( new Redirects() )->maybe_redirect();
 		$this->assertTrue( true );
+	}
+
+	public function test_resolve_target_reads_store_references(): void {
+		Functions\when( 'wc_get_product_id_by_sku' )->alias( static fn( $sku ) => '2504000' === $sku ? 349 : 0 );
+		Functions\when( 'wc_get_page_id' )->alias( static fn( $page ) => 'shop' === $page ? 7 : -1 );
+		Functions\when( 'get_post_status' )->alias( static fn( $id ) => in_array( $id, array( 7, 349 ), true ) ? 'publish' : 'draft' );
+		Functions\when( 'get_permalink' )->alias( static fn( $id ) => 'https://example.test/p/' . $id . '/' );
+		$term = (object) array( 'term_id' => 3 );
+		Functions\when( 'get_term_by' )->alias( static fn( $field, $value ) => ( 'name' === $field && 'Neumáticos' === $value ) ? $term : false );
+		Functions\when( 'get_term_link' )->justReturn( 'https://example.test/categoria/neumaticos/' );
+
+		$this->assertSame( 'https://example.test/p/349/', Redirects::resolve_target( 'sku:2504000' ) );
+		$this->assertSame( 'https://example.test/p/349/', Redirects::resolve_target( ' SKU:2504000 ' ) );
+		$this->assertSame( '', Redirects::resolve_target( 'sku:missing' ) );
+		$this->assertSame( '', Redirects::resolve_target( 'id:12' ) );
+		$this->assertSame( 'https://example.test/p/7/', Redirects::resolve_target( 'page:shop' ) );
+		$this->assertSame( '', Redirects::resolve_target( 'page:wp-admin' ) );
+		$this->assertSame( 'https://example.test/categoria/neumaticos/', Redirects::resolve_target( 'cat:Neumáticos' ) );
+		$this->assertSame( '/ofertas/', Redirects::resolve_target( '/ofertas/' ) );
+		$this->assertSame( 'https://motored.ar/x/', Redirects::resolve_target( 'https://motored.ar/x/' ) );
+		$this->assertSame( '', Redirects::resolve_target( 'target' ) );
+		$this->assertSame( '', Redirects::resolve_target( 'javascript:alert(1)' ) );
+	}
+
+	public function test_import_csv_saves_rows_and_reports_failures(): void {
+		Functions\when( 'wp_parse_url' )->alias( static fn( $url, $c ) => parse_url( (string) $url, (int) $c ) );
+		Functions\when( 'wc_get_product_id_by_sku' )->alias( static fn( $sku ) => '2504000' === $sku ? 349 : 0 );
+		Functions\when( 'get_post_status' )->justReturn( 'publish' );
+		Functions\when( 'get_permalink' )->justReturn( 'https://example.test/producto/pirelli-mt60rs/' );
+		$saved = array();
+		$wpdb  = \Mockery::mock( 'wpdb_fake' );
+		$wpdb->prefix = 'wp_';
+		$wpdb->shouldReceive( 'prepare' )->andReturnUsing(
+			static function ( $sql, ...$args ) use ( &$saved ) {
+				$saved[] = array_slice( $args, 0, 3 );
+				return $sql;
+			}
+		);
+		$wpdb->shouldReceive( 'query' )->andReturn( 1 );
+		$GLOBALS['wpdb'] = $wpdb;
+
+		$csv    = "\xEF\xBB\xBFsource,target,status\n# comment\n/productos/pirelli-mt60rs-abc/,sku:2504000\r\n"
+			. "https://motored.com.ar/productos/OTRA/;/ofertas/;302\n/productos/sin-match/,sku:000\n/producto/pirelli-mt60rs/,sku:2504000\n";
+		$result = Redirects::import_csv( $csv );
+
+		$this->assertSame( 2, $result['added'] );
+		$this->assertSame( array( '5: /productos/sin-match/', '6: /producto/pirelli-mt60rs/' ), $result['failed'] );
+		$this->assertFalse( $result['truncated'] );
+		$this->assertSame(
+			array(
+				array( '/productos/pirelli-mt60rs-abc', 'https://example.test/producto/pirelli-mt60rs/', 301 ),
+				array( '/productos/otra', 'https://example.test/ofertas/', 302 ),
+			),
+			$saved
+		);
+
+		$saved   = array();
+		$dry_run = Redirects::import_csv( "/productos/pirelli-mt60rs-abc/,sku:2504000\nsource,target\n", true );
+		$this->assertSame( 1, $dry_run['added'] );
+		$this->assertSame( array( '2: source' ), $dry_run['failed'] );
+		$this->assertSame( array(), $saved );
 	}
 
 	public function test_legacy_shop_alias_redirects_only_safe_methods(): void {

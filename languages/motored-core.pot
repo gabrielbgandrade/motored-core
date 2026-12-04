@@ -6863,3 +6863,261 @@ msgstr ""
 #: templates/emails/plain/motored-pending-payment.php:32
 msgid "Complete the payment here:"
 msgstr ""
+
+#: src/Modules/ImageOptimizer/ImageOptimizerAdmin.php
+msgid "Recompress all images again"
+msgstr ""
+
+#: src/Modules/ImageOptimizer/ImageOptimizerAdmin.php
+msgid "After lowering the quality, \"Recompress all images again\" goes through the whole library at the new quality. An image is replaced only when it gets at least 3% smaller, so running it twice does not degrade the photos."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Backups"
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Copies of the site (files + database) made on this server in small background steps, without third-party plugins. \"Full\" restores the whole site anywhere (e.g. XAMPP). \"My content\" leaves out the WordPress core files: use it on a host that already installs a clean WordPress (e.g. the EasyPanel template)."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Backups to keep (per type)"
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "When a backup finishes, older ones of the same type beyond this number are deleted (1-20)."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Also skip"
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "One path per line, relative to the WordPress folder (e.g. wp-content/uploads/2019). Caches, update leftovers, other backup tools, logs, node_modules and .git are always skipped."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Create and download"
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Create full backup"
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Create backup of my content (no WordPress core)"
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Resume backup"
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Refresh status"
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Cancel backup"
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "There are no backups yet."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Size"
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Download"
+msgstr ""
+
+#. translators: %s: server folder of the backups.
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Saved in %s. The folder has a random name and deny files, and archives are only downloaded from this screen. For extra safety, define MOTORED_BACKUP_DIR in wp-config.php with a folder outside the public web folder."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Each archive (.tar.gz) holds database.sql, RESTORE.txt with the steps to restore it, and the files (\"wordpress/\" or \"wp-content/\"). It opens with Windows Explorer, 7-Zip or \"tar -xzf\". The database copy is taken table by table: make backups when the store is quiet."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Backup deleted."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "The backup could not be deleted."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Backup not found."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "None yet"
+msgstr ""
+
+#. translators: 1: date of the last backup, 2: backup type, 3: number of stored backups.
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Last: %1$s (%2$s) · %3$d stored"
+msgstr ""
+
+#. translators: %s: backup type.
+#: src/Modules/Backup/BackupAdmin.php
+msgid "%s backup paused (no progress for 10 minutes). Resume or cancel it."
+msgstr ""
+
+#. translators: 1: backup type, 2: files found, 3: their size.
+#: src/Modules/Backup/BackupAdmin.php
+msgid "%1$s backup: listing files (%2$d found, %3$s)."
+msgstr ""
+
+#. translators: 1: backup type, 2: current table number, 3: tables, 4: rows copied.
+#: src/Modules/Backup/BackupAdmin.php
+msgid "%1$s backup: copying the database (table %2$d of %3$d, %4$d rows)."
+msgstr ""
+
+#. translators: 1: backup type, 2: files archived, 3: total files, 4: bytes archived, 5: total bytes.
+#: src/Modules/Backup/BackupAdmin.php
+msgid "%1$s backup: compressing files (%2$d of %3$d, %4$s of %5$s)."
+msgstr ""
+
+#. translators: 1: backup type, 2: archive size, 3: files skipped.
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Last backup (%1$s) finished: %2$s. Unreadable files skipped: %3$d."
+msgstr ""
+
+#. translators: %s: short error code.
+#: src/Modules/Backup/BackupAdmin.php
+msgid "The last backup failed (%s). See WooCommerce > Status > Logs (source motored-core)."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "The last backup was cancelled."
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "My content"
+msgstr ""
+
+#: src/Modules/Backup/BackupAdmin.php
+msgid "Full"
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "Unknown backup type."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "A backup is already running. Wait for it to finish or cancel it first."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "Could not create the backup folder. Check that wp-content is writable (or the MOTORED_BACKUP_DIR constant)."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "Backup started in the background. This page shows its progress; refresh it to update."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "Action Scheduler is unavailable: ran the first step of the backup. Click Resume to continue."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "There is no backup to resume."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "Backup resumed in the background."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "Ran the next step of the backup."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "There is no backup to cancel."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "Backup cancelled."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "Motored Core backup"
+msgstr ""
+
+#. translators: %s: site URL.
+#: src/Modules/Backup/BackupRunner.php
+msgid "Site: %s"
+msgstr ""
+
+#. translators: %s: database table prefix, e.g. wp_.
+#: src/Modules/Backup/BackupRunner.php
+msgid "Table prefix: %s (use the same $table_prefix in wp-config.php)."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "1. Copy the contents of the \"wordpress\" folder to the web folder (e.g. C:\\xampp\\htdocs\\motored)."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "1. Install a clean WordPress (e.g. the EasyPanel template) and replace its wp-content folder with the \"wp-content\" folder of this backup."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "2. Create an empty database (utf8mb4) and import database.sql (phpMyAdmin, or \"mysql -u USER -p DATABASE < database.sql\" for big files)."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "3. Edit wp-config.php: DB_NAME, DB_USER, DB_PASSWORD and DB_HOST of the new server."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "3. Check that wp-config.php of the new install uses the database you imported and the same table prefix."
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "4. If the address changes, replace the old URL with the new one keeping serialized data valid: wp search-replace \"OLD_URL\" \"NEW_URL\" --all-tables --precise"
+msgstr ""
+
+#: src/Modules/Backup/BackupRunner.php
+msgid "5. Log in, save Settings > Permalinks once and enable the object cache again if the server has Redis."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Import redirects (CSV)"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "One rule per line: old path, target, optional status (301 by default). The target can be a URL, a path, sku:SKU, id:ID, cat:category or page:shop. Existing paths are updated."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Import CSV"
+msgstr ""
+
+#. translators: 1: number of rules shown, 2: total number of rules.
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Showing the latest %1$d of %2$d redirects."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Choose a CSV file (up to 2 MB) to import."
+msgstr ""
+
+#. translators: 1: rules saved, 2: rows that could not be saved.
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Redirects imported: %1$d saved, %2$d not saved."
+msgstr ""
+
+#. translators: %s: comma-separated "line: path" list.
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Check these lines (target not found or loop): %s"
+msgstr ""
+
+#. translators: %d: maximum rows per import.
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Only the first %d rows were read."
+msgstr ""

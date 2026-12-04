@@ -74,6 +74,8 @@ Format: date — decision — reason. Divergences from the original brief are ma
 
 - 2026-12-01 — Keep portable Motored agent skills in `.agents/skills/`, with native role definitions for each client. Existing core skills keep their detailed guidance in `.claude/skills/`. — One workflow can serve several clients without duplicating module instructions.
 
+- 2026-12-04 — Backup module built into motored-core instead of a third-party plugin (owner: keep the app light). Two types: "full" (whole WordPress + `database.sql`, restore anywhere such as XAMPP) and "my content" (`wp-content/` + `database.sql`, for EasyPanel's clean WordPress template). Format: `.tar.gz` written by our own append-only tar writer, one gzip member per Action Scheduler batch, instead of ZipArchive (libzip rewrites the whole archive on every reopen, quadratic on big sites) or PharData (rewrites on every add). Manual for now; storage behind a `Destination` interface (local today, Google Drive later via `motored_backup_completed`), schedule later via `BackupRunner::start( $type, 'schedule' )`. Admin-only (`manage_options`), not `manage_woocommerce`: an archive holds every password hash and `wp-config.php`. — Native PHP only, resumable, zero storefront cost.
+
 ## Roadmap
 | Stage | Scope | Status |
 |-------|-------|--------|
@@ -90,6 +92,7 @@ Format: date — decision — reason. Divergences from the original brief are ma
 | 11 | Compatibility + Mi Garage: size parser, 12 global attributes, 7 tables + ERP-safe index sync, admin CRUD + JSON v1 import/export, `?moto=` + selector, 3 product tabs, Mi Garage (`mi-garage`) & client-side badges | **implemented** (Phases 1–7; VERIFY #93–#103 pending staging; needs independent `motored-review`) |
 | 12 | InstallGallery: second product gallery (installation photos + approved review photos), placement modes, filter pills, native media picker & dialog | **implemented** (fixed & upgraded; VERIFY #112–#114, #117 pending staging) |
 | 13 | ImageOptimizer + shared `Support\ImageProcessor`: native WP upload compression/WebP/EXIF strip + AS ERP-safe bulk optimizer | **implemented** (VERIFY #118–#120 pending staging) |
+| 14 | Backup: full / "my content" `.tar.gz` + `database.sql` in resumable AS batches, protected folder, authenticated download, retention, restore guide | **implemented** (local Studio verified; VERIFY #143 pending production MySQL/nginx; schedule + Google Drive planned) |
 
 Each module stage delivers: module README, module skill (`motored-module-<name>`), VERIFY.md rows, tests, es_AR strings.
 
@@ -865,3 +868,37 @@ compatibility tab, hubs and sitemap). `pageUrl` stays in the REST profile; the g
 - **Skipped on purpose:** hero `<link rel=preload>` (the image is already in the HTML, a preload risks a srcset mismatch); minifying/pruning `flatsome.css` (≈1–2 KB brotli, high risk); splitting BikePages / plans-dialog CSS (used on listings).
 - **Owner actions:** re-export the hero as lossy WebP (≤ 200 KB) and remove the duplicate slide; turn off Flatsome "Preload pages" (the theme already prints core speculation rules); confirm ImageOptimizer `enabled = yes` in production and run a bulk "only unoptimized" after deploy; re-run PageSpeed.
 - Checks: see the session wrap-up (phpunit same 5 pre-existing Action Scheduler errors). Browser (Studio): deferred scripts, inlined CSS, garage dialog styled, SVG icons, card sizes, Quick View variations, banner priorities, no console errors.
+
+### 2026-12-04 — Backup module (authoring + independent `auditor` review)
+
+- **Scope:** new `src/Modules/Backup` (full and "my content" `.tar.gz` + `database.sql`, Action Scheduler batches, protected folder, authenticated download, retention), `uninstall.php` cleanup, tests, docs, skills, 51 es_AR strings. Section capability `manage_options` (an archive holds every user hash and `wp-config.php`).
+- **Auditor verdict FIX, findings and status:**
+  1. Cancel did not stop a running batch; it could still finalize, store, prune and fire `motored_backup_completed` (`BackupRunner.php` loop) — **fixed**: `still_current()` before every step.
+  2. Job read before taking the lock (`BackupRunner::run_batch`) — **fixed**: lock first, then an uncached read.
+  3. A redone last dump batch appended the extras to `files.txt` twice (duplicate tar members) — **fixed**: `list_size` committed at the end of the scan, list truncated before the append; test added.
+  4. 500-row slices could exhaust memory on big rows — **fixed (bounded)**: 200 rows, shrinking to a quarter when a slice passes 4 MB; README no longer claims flat memory.
+  5. Default folder under `wp-content` is reachable by URL on nginx / PHP built-in server (only random names protect it) — **pending, owner decision**: define `MOTORED_BACKUP_DIR` outside the web root on production (README, STAGING-CHECKLIST).
+  6. A batch could recreate work files after a cancel (`open_append` `c+b`) — **fixed**: `work_missing` when the folder is gone; test added.
+  7. Name / work regex `$` accepted a trailing newline (`LocalDestination.php`) — **fixed** (`\z`); test added.
+  8. `(string) deflate_add()` hid a deflate error (`TarWriter.php`) — **fixed**: throws `archive_deflate`.
+  9. Folder names with tab/newline corrupted `files.txt` (`FileScanner.php`) — **fixed**: skipped and counted.
+  10. `kind()` hex-encoded ENUM/SET values containing "binary"/"blob" (`SqlDumper.php`) — **fixed**: anchored to the base type; test added.
+  11. Generated columns / views not importable — **pending (documented)**: WordPress/WooCommerce have none; only prefixed base tables are dumped.
+  12. OFFSET paging on tables without an integer key under writes — **pending (documented)**: run when the store is quiet.
+  13. Retention ordered by mtime — **fixed**: by the timestamp in the name; test added.
+- **Checks:** phpcs clean; phpstan level 6 no errors; phpunit 833 tests (23 Backup), only the 5 pre-existing Action Scheduler errors (TireAutofillSafety ×2, BulkRunner ×2, MismatchPause ×1). Studio (SQLite): "mine" 197 MB / 34,287 files and "full" 229 MB / 37,631 files + `database.sql`, manifest, `RESTORE.txt` via the admin button and real Action Scheduler; GNU tar, Windows tar and Python read them; files byte-identical; SQL imported with 0 errors through the SQLite driver's MySQL parser; download SHA-256 matches; bad nonce / traversal 403. Not verified: import on a real MySQL 8 / MariaDB server, restore on XAMPP / EasyPanel (VERIFY #143).
+
+### 2026-12-04 — SEO: Tiendanube → WooCommerce 301 map, redirect CSV import, one breadcrumb trail
+- **Why:** the old store (Tiendanube, `motored.com.ar`) already forwards every path to `motored.ar` at EasyPanel; the old
+  `/productos/<slug>/` URLs then hit a 404 on WooCommerce.
+- **Map:** `docs/seo/tiendanube-redirects.csv` (413 rules): 398 products matched by SKU (394 direct, 4 by name with a
+  hand-checked SKU), plus listing/category/account paths. Targets are `sku:` / `cat:` / `page:` references, resolved on
+  the importing site, so the same file works on staging and production.
+- **Code:** `Redirects::resolve_target()`, `import_csv()` (dry run), `count_rules()`; SEO admin "Importar CSV";
+  `wp motored seo import-redirects`. Targets must be a path or an http(s) URL now (a header word or `javascript:` is refused).
+  Lookups still run only on 404s (0 queries on 200 pages).
+- **SEO check (Studio):** title, description, canonical, OG, robots (search `noindex, follow`), sitemap with `<lastmod>`
+  and robots.txt OK. Found and fixed: product and shop pages printed two `BreadcrumbList` (ours + WooCommerce's footer
+  one); WooCommerce's is dropped when ours prints (VERIFY #144). Skill text corrected: `paged > 1` noindex is opt-in.
+- **Checks:** phpcs clean; phpstan level 6 no errors; phpunit: SEO 19 tests green; full suite keeps only the 5
+  pre-existing order-dependent Action Scheduler errors (pass in isolation, unchanged without this work).

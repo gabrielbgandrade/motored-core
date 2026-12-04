@@ -242,3 +242,21 @@ Run on a classic theme (Flatsome or a fork) AND a block theme; see `docs/REVIEW-
 - [ ] In a private window the link opens the cart with the same products, quantities, variation and coupon, notice "Tu carrito está listo…", and the URL loses `?carrito=`; reloading does not duplicate lines.
 - [ ] Changing a number in the link → "Este link de carrito no es válido…", cart untouched. An out-of-stock product → notice, the rest is added.
 - [ ] Page cache/CDN never caches `?carrito=` responses.
+
+## Backups (Motored > Backups)
+- [ ] As administrator: the section shows; as shop manager it is not listed and `admin-post.php?action=motored_backup_full` answers 403.
+- [ ] "Create full backup": progress moves (listing files → copying the database → compressing) with the page refreshed and with nobody on the admin (WP-Cron / server cron), and ends with the archive in the list. Same for "my content".
+- [ ] Download it; `tar -tzf` (or 7-Zip / Windows Explorer) lists `database.sql`, `motored-backup.json`, `RESTORE.txt` (in Spanish) and `wordpress/…` or `wp-content/…`; no `cache/`, `upgrade/`, `object-cache.php`, `uploads/wc-logs/`, backup folder.
+- [ ] Import `database.sql` into an empty MySQL 8 / MariaDB database (`mysql -u … < database.sql`): no errors; row counts of `wp_posts`, `wp_postmeta`, `wp_wc_orders`, `wp_options` match production.
+- [ ] Restore the full archive on XAMPP and the "my content" archive on a fresh EasyPanel WordPress (README restore guide, including `wp search-replace`): the store opens, products, orders and logins work.
+- [ ] Opening `https://<site>/wp-content/motored-backups-<token>/<archive>` directly is refused (403 on Apache). On nginx define `MOTORED_BACKUP_DIR` outside the web root and check the archives land there.
+- [ ] Kill PHP during a big backup (or stop the AS runner): after 10 minutes "Resume" continues and the archive still opens; "Cancel" removes `work-*`.
+- [ ] Keep = 2: the third backup of a type deletes the oldest of that type only.
+- [ ] Storefront with Query Monitor: no `Motored\Core\Modules\Backup` class loaded, 0 extra queries.
+
+## Tiendanube → WooCommerce redirects (2026-12-04)
+- [ ] `wp motored seo import-redirects docs/seo/tiendanube-redirects.csv --dry-run` (or WooCommerce > Ajustes > Motored > SEO > Importar CSV): 413 rules, failures only for paths that are already live pages (loops) or categories with another name; fix those lines and import.
+- [ ] `curl -sI https://motored.com.ar/productos/<old-slug>/` → 301 to `https://motored.ar/productos/<old-slug>/` (EasyPanel) → 301 to the WooCommerce product; no third hop, no 404.
+- [ ] `/productos/`, `/neumatico/`, `/combos/`, `/mi-moto/…`, `/cuenta/` land on shop / category / My Account.
+- [ ] Product and shop pages show one `BreadcrumbList` in the Rich Results Test.
+- [ ] Search Console: add `motored.ar`, "Change of address" from `motored.com.ar`, submit `https://motored.ar/wp-sitemap.xml`; keep the EasyPanel redirect and the domain for at least a year.

@@ -375,6 +375,16 @@ final class HeadRenderer {
 	}
 
 	/**
+	 * Removes WooCommerce's BreadcrumbList when this module already printed one (`woocommerce_structured_data_type_for_page`).
+	 *
+	 * @param mixed $types Structured data types WooCommerce will print.
+	 * @return mixed
+	 */
+	public static function drop_woocommerce_breadcrumb( $types ) {
+		return is_array( $types ) ? array_values( array_diff( $types, array( 'breadcrumblist' ) ) ) : $types;
+	}
+
+	/**
 	 * Outputs sanitized JSON-LD graph while enforcing landing-page schema guardrails.
 	 *
 	 * @param array<int|string,mixed> $nodes      Schema nodes.
@@ -403,6 +413,10 @@ final class HeadRenderer {
 				continue;
 			}
 			$clean[] = $node;
+			if ( in_array( 'BreadcrumbList', $types, true ) ) {
+				// WooCommerce prints its own BreadcrumbList in wp_footer: keep one trail per page.
+				add_filter( 'woocommerce_structured_data_type_for_page', array( self::class, 'drop_woocommerce_breadcrumb' ) );
+			}
 		}
 		if ( empty( $clean ) ) {
 			return;

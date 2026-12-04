@@ -23,6 +23,9 @@ final class SeoAdmin {
 	public const NONCE_ACTION      = 'motored_seo_metabox';
 	public const ACTION_ADD_REDIR  = 'motored_seo_add_redirect';
 	public const ACTION_DEL_REDIR  = 'motored_seo_del_redirect';
+	public const ACTION_IMP_REDIR  = 'motored_seo_import_redirects';
+	public const IMPORT_FILE_FIELD = 'motored_seo_redirects_csv';
+	private const IMPORT_MAX_BYTES = 2097152;
 	public const REDIR_NONCE_ACT   = 'motored_seo_redirects';
 	public const REDIR_NONCE_FIELD = 'motored_seo_redir_nonce';
 	public const SCRIPT_HANDLE     = 'motored-seo-admin';
@@ -42,6 +45,7 @@ final class SeoAdmin {
 		add_action( 'woocommerce_admin_field_motored_seo_redirects', array( $this, 'render_redirects_manager' ) );
 		add_action( 'admin_post_' . self::ACTION_ADD_REDIR, array( $this, 'handle_add_redirect' ) );
 		add_action( 'admin_post_' . self::ACTION_DEL_REDIR, array( $this, 'handle_delete_redirect' ) );
+		add_action( 'admin_post_' . self::ACTION_IMP_REDIR, array( $this, 'handle_import_redirects' ) );
 		add_action( 'add_meta_boxes', array( $this, 'add_meta_boxes' ) );
 		add_action( 'save_post', array( $this, 'save_post_meta' ), 10, 2 );
 		foreach ( HeadRenderer::MANAGED_TAXONOMIES as $tax ) {
@@ -397,6 +401,31 @@ final class SeoAdmin {
 			esc_html__( 'Add redirect', 'motored-core' )
 		);
 
+		Ui::field(
+			__( 'Import redirects (CSV)', 'motored-core' ),
+			'motored-redir-csv',
+			'<input id="motored-redir-csv" type="file" name="' . esc_attr( self::IMPORT_FILE_FIELD ) . '" accept=".csv,text/csv" />',
+			__( 'One rule per line: old path, target, optional status (301 by default). The target can be a URL, a path, sku:SKU, id:ID, cat:category or page:shop. Existing paths are updated.', 'motored-core' )
+		);
+		printf(
+			'<p class="motored-actions"><button type="submit" class="button" name="action" value="%1$s" formmethod="post" formenctype="multipart/form-data" formaction="%2$s">%3$s</button></p>',
+			esc_attr( self::ACTION_IMP_REDIR ),
+			esc_url( $post_to ),
+			esc_html__( 'Import CSV', 'motored-core' )
+		);
+
+		if ( array() !== $rules ) {
+			$total = Redirects::count_rules();
+			echo '<p class="description">' . esc_html(
+				sprintf(
+					/* translators: 1: number of rules shown, 2: total number of rules. */
+					__( 'Showing the latest %1$d of %2$d redirects.', 'motored-core' ),
+					count( $rules ),
+					$total
+				)
+			) . '</p>';
+		}
+
 		if ( array() === $rules ) {
 			echo '<p class="description">' . esc_html__( 'No 301/302 redirects recorded yet. Slug changes and manual rules will appear here.', 'motored-core' ) . '</p>';
 		} else {
@@ -456,6 +485,53 @@ final class SeoAdmin {
 				? __( 'Redirect saved.', 'motored-core' )
 				: __( 'Could not save redirect. Check source path and target URL (loops are not allowed).', 'motored-core' )
 		);
+		wp_safe_redirect( admin_url( 'admin.php?page=wc-settings&tab=motored&section=' . self::SECTION ) );
+		exit;
+	}
+
+	/**
+	 * Handles a CSV import of redirect rules (manage_woocommerce + nonce, uploaded file up to 2 MB).
+	 */
+	public function handle_import_redirects(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'motored-core' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( self::REDIR_NONCE_ACT, self::REDIR_NONCE_FIELD );
+
+		$file = isset( $_FILES[ self::IMPORT_FILE_FIELD ] ) && is_array( $_FILES[ self::IMPORT_FILE_FIELD ] ) ? $_FILES[ self::IMPORT_FILE_FIELD ] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only tmp_name/size are read; contents are validated row by row.
+		$tmp  = isset( $file['tmp_name'] ) && is_string( $file['tmp_name'] ) ? $file['tmp_name'] : '';
+		$size = isset( $file['size'] ) && is_numeric( $file['size'] ) ? (int) $file['size'] : 0;
+		$csv  = '';
+		if ( '' !== $tmp && $size > 0 && $size <= self::IMPORT_MAX_BYTES && is_uploaded_file( $tmp ) ) {
+			$csv = (string) file_get_contents( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Uploaded temp file.
+		}
+		if ( '' === trim( $csv ) ) {
+			$this->push_notice( false, __( 'Choose a CSV file (up to 2 MB) to import.', 'motored-core' ) );
+		} else {
+			$result = Redirects::import_csv( $csv );
+			$failed = count( $result['failed'] );
+			$text   = sprintf(
+				/* translators: 1: rules saved, 2: rows that could not be saved. */
+				__( 'Redirects imported: %1$d saved, %2$d not saved.', 'motored-core' ),
+				$result['added'],
+				$failed
+			);
+			if ( $failed > 0 ) {
+				$text .= ' ' . sprintf(
+					/* translators: %s: comma-separated "line: path" list. */
+					__( 'Check these lines (target not found or loop): %s', 'motored-core' ),
+					implode( ', ', array_slice( $result['failed'], 0, 10 ) ) . ( $failed > 10 ? ' …' : '' )
+				);
+			}
+			if ( $result['truncated'] ) {
+				$text .= ' ' . sprintf(
+					/* translators: %d: maximum rows per import. */
+					__( 'Only the first %d rows were read.', 'motored-core' ),
+					Redirects::IMPORT_MAX_ROWS
+				);
+			}
+			$this->push_notice( 0 === $failed && $result['added'] > 0, $text );
+		}
 		wp_safe_redirect( admin_url( 'admin.php?page=wc-settings&tab=motored&section=' . self::SECTION ) );
 		exit;
 	}

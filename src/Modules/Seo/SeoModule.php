@@ -57,6 +57,10 @@ final class SeoModule implements Module {
 			add_action( 'update_option_motored_seo', array( MerchantFeed::class, 'invalidate_cache' ) );
 		}
 
+		if ( $context->is_cli() ) {
+			CliCommands::register();
+		}
+
 		if ( $context->is_admin() || $context->is_cron() ) {
 			add_action( 'transition_post_status', array( SitemapFilters::class, 'invalidate_cache' ) );
 			add_action( 'transition_post_status', array( MerchantFeed::class, 'invalidate_cache' ) );
