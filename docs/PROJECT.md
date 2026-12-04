@@ -932,3 +932,44 @@ compatibility tab, hubs and sitemap). `pageUrl` stays in the REST profile; the g
 - **Fix (tests only):** those 5 tests run with `#[RunInSeparateProcess]`, the pattern already used in
   `TireAutofillSafetyTest`. No production change.
 - **Checks:** full phpunit 871 tests, 0 errors, 0 failures (1 skipped).
+
+### 2026-12-04 — Shop search precision ("trail 3")
+- **Report:** `/?post_type=product&s=trail+3` listed Scorpion Trail 3 first, then Trailmax, Tourance, Karoo, MT60… and
+  the other Scorpion Trail 3 tires near the end (9 pages).
+- **Cause:** `ProductSearch` matched tokens with `str_contains`: `3` hit any SKU digit (140 points, more than a title
+  hit) and `trail` hit `Trailmax` and the `Tipo de uso: Trail` term, so almost the whole catalog matched.
+- **Fix:** word-boundary matching (letters border letters, digits border digits; prefixes score less; short words
+  whole-word only, never in descriptions); precision tiers (model phrase > all words exact > partial), keeping only
+  the best tier in the grid and the facet counts; motorcycle lookup only for words no product explains, with the
+  leftover words required on the fitting tires; `QueryFilter` keeps relevance order when `?moto=` is active. Index
+  cache key `product_search_index_v3`. No contract change.
+- **Checks:** phpcs clean on the changed files (2 pre-existing warnings in `BikeRenderer.php`, not part of this
+  change); phpstan no errors (single process); full phpunit 879 tests OK (1 skipped); new `ProductSearchPrecisionTest`.
+  Not verified on the live catalog: products without a `Modelo` (`pa_linea`) attribute get no phrase tier.
+
+### 2026-12-04 — Motorcycle pages: editable UX Builder layout (contract 1.22)
+- **Report:** `/cubiertas-para/honda-xr300l-tornado/` could not be edited in UX Builder: the whole page was one
+  "Motorcycle page" element and no editable UX Block existed.
+- **Cause:** (1) `[motored_moto]` rendered the whole page as one block; (2) in the UX Builder iframe the content is
+  replaced by the builder's own element, so `ensure_singular_rendered` appended a fixed copy of the whole page
+  below it; (3) the theme only offered an empty Customizer select for a global block.
+- **Fix (plugin):** `[motored_moto part="…" title="…"]` renders one section (hero, sizes, versions, front, rear,
+  kits, pair, legend, trust, faq, links) in its own `.motored-bike-page--part` root; `motored_bike_page_fallback`
+  filter; `motored_bike_page_resolved` once per bike. Whole-page output unchanged. `Api::CONTRACT` 1.22.
+- **Fix (theme):** "Motorcycle page" element gets "Section" and "Title"; fallback off in the builder; default UX
+  Block "Página de moto" (sections/rows/cols, one element per section) created once on `admin_init` and selected in
+  Customizer > Pages (an old block holding only `[motored_moto]` is rebuilt once, revisions keep the old one);
+  admin bar "Edit motorcycle template with UX Builder" previews the block with the bike's real data; clean
+  motocard.com-style CSS (title band with kicker, summary strip, ruled sizes table, FAQ accordion band).
+- **Checks:** phpcs clean on changed plugin files; phpstan no errors; phpunit 880 OK (1 skipped), new part test.
+  Not verified: UX Builder editing and the new look on the live/staging site (needs a logged-in admin).
+- **Follow-up (same day):** opening Blocks > "Página de moto" directly showed grey placeholders and square,
+  unstyled boxes. Plugin: `motored_bike_page_preview` filter + `preview_post_id()` (latest indexable bike) so each part
+  previews real data. Theme: preview on while the builder edits a `blocks` post, `mt-bike-page` body class there so the
+  page CSS applies; design-system radii (`--mt-ds-radius-box/control/tag`), 40px tap targets, sizes next to the
+  legend (stacked under 850px), pair in its own full-width row, sizes table scrolls inside its card. Checked at
+  1280/768/375 px with no horizontal scroll, and in UX Builder with the block opened directly.
+- **Follow-up 2 (theme only):** the tire sliders showed 4 cards on desktop across the full 1540px site width. Now the
+  page (title, bands, whole-page fallback) uses the product page content width (1280px) and the sliders use the
+  product page related-products columns (5 desktop / 3 tablet / 2 phone, Customizer). Measured: 254px cards at
+  1920px (same as related products), 5/3/2 per row at 1280/768/375px, no horizontal scroll.

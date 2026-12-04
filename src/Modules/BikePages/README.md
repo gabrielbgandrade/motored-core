@@ -11,7 +11,7 @@ Generates and maintains automatic, indexable motorcycle landing pages (`motored_
 - `BikePages\Signature`: deterministic SHA-1 fitment signature and year-range grouping per model.
 - `BikePages\BikePageSync`: idempotent Action Scheduler upsert keyed by `_motored_sig`; listens to `motored_compat_catalog_changed` and `motored_compat_product_index_changed`.
 - `BikePages\HubLinks`: cached O(1) lookup via filter `motored_compat_bike_page_url`.
-- `BikePages\BikeRenderer`: `[motored_moto]` shortcode + `pair_block_html()` helper.
+- `BikePages\BikeRenderer`: `[motored_moto]` shortcode + `pair_block_html()` helper. `part="hero|sizes|versions|front|rear|kits|pair|legend|trust|faq|links"` (contract 1.22) renders one section in its own `.motored-bike-page--part` root so a page builder lays the page out section by section; `title=` overrides the heading (`{count}`). `motored_bike_page_fallback` (default true) lets a theme stop the whole-page append while a builder edits the content. `motored_bike_page_preview` (default false) lets a builder preview a part outside a bike page with the latest indexable bike. `motored_bike_page_resolved` fires once per bike per request.
 - `BikePages\SizePages`: `[motored_medida]` shortcode + filter `motored_compat_size_page_url` (when `dimension_pages` enabled).
 - `Integration\BikeDemandHooks`: `motored_bike_demand_created`, `motored_bike_demand_message`, `motored_bike_demand_notified`.
 

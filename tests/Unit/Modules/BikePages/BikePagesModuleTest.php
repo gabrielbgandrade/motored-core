@@ -343,6 +343,35 @@ final class BikePagesModuleTest extends TestCase {
 		$this->assertSame( 10.0, $summary['min_price'] );
 	}
 
+	public function test_page_parts_render_alone_with_their_own_root_and_heading_override(): void {
+		Functions\when( 'esc_html__' )->returnArg();
+		Functions\when( 'esc_attr__' )->returnArg();
+		Functions\when( 'esc_html_e' )->alias( static function ( $t ): void { echo $t; } ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		Functions\when( 'esc_attr_e' )->alias( static function ( $t ): void { echo $t; } ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$data   = array(
+			'slug'        => 'honda-xr300l-tornado',
+			'display'     => 'Honda XR300L Tornado',
+			'profile'     => array(),
+			'siblings'    => array(),
+			'kit_ids'     => array(),
+			'faq'         => array( array( 'q' => '¿Qué medida usa?', 'a' => '90/90-21 y 120/80-18.' ) ),
+			'years_label' => '2025+',
+		);
+		$render = new \ReflectionMethod( BikeRenderer::class, 'render_html' );
+		$r      = new BikeRenderer();
+
+		$faq = (string) $render->invoke( $r, $data, 'faq', 'Preguntas' );
+		$this->assertStringContainsString( 'class="motored-bike-page motored-bike-page--part motored-bike-page--faq"', $faq );
+		$this->assertStringContainsString( 'data-moto="honda-xr300l-tornado"', $faq );
+		$this->assertStringContainsString( '<h2>Preguntas</h2>', $faq );
+		$this->assertStringContainsString( '¿Qué medida usa?', $faq );
+
+		// Parts with nothing to show print nothing at all (no empty root in the builder row).
+		$this->assertSame( '', $render->invoke( $r, $data, 'kits', '' ) );
+		$this->assertSame( '', $render->invoke( $r, $data, 'versions', '' ) );
+		$this->assertSame( 'hero', BikeRenderer::PARTS[0] );
+	}
+
 	public function test_demand_privacy_exports_and_erases_by_email(): void {
 		$wpdb         = \Mockery::mock( 'wpdb_fake' );
 		$wpdb->prefix = 'wp_';

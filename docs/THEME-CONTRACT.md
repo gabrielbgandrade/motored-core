@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **1.20** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **1.22** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -67,7 +67,7 @@ specificity), so a theme value always wins.
 
 - **Shortcodes:** `[motored_buscador]` (`layout="smart|split|…"`; 1.16: `smart="yes"` adds the smart search tab / panel to the `tabs` and `split` layouts, which otherwise show only "by motorcycle" (brand > model > year) and "by size" (width > aspect ratio > rim); 1.17: `show="moto"` or `show="size"` renders only that search, without tabs or smart search, so each can be placed on its own), `[motored_filtros]` (`layout="quick"` (1.4): the
   bar above the grid with the "In stock" toggle and the quick filters, `.motored-quick*`),
-  `[motored_compat_selector]`, `[motored_compat_list]`, `[motored_mi_garage]`, `[motored_moto]`,
+  `[motored_compat_selector]`, `[motored_compat_list]`, `[motored_mi_garage]`, `[motored_moto]` (1.22: `part="hero|sizes|versions|front|rear|kits|pair|legend|trust|faq|links"` renders one section alone in its own `.motored-bike-page.motored-bike-page--part.motored-bike-page--{part}` root, nothing when the section is empty; `title="…"` overrides the heading of sizes, front, rear, kits, legend and faq, `{count}` = number of tires; no `part` = the whole page as before),
   `[motored_medida]`, `[motored_bike_hub]`, `[motored_payment_plans]`, `[motored_install_gallery]`,
   `[motored_envio]` (1.19, optional `product="ID"`: the shipping box anywhere, printed once per page),
   `[motored_ubicacion]` (1.20, `layout="inline|bar"`: the customer's postcode trigger, see "Customer location").
@@ -179,6 +179,9 @@ specificity), so a theme value always wins.
 | `do_action( 'motored_location_trigger' )` | The theme fires it where it renders its own `[data-motored-location-open]` link (1.20); the plugin loads the shipping assets and mounts the location dialog once (not on checkout) |
 | `do_action( 'motored_garage_trigger' )` | The theme fires it where it renders a garage link; the plugin mounts the drawer once (not on checkout) |
 | `add_theme_support( 'motored-garage-modal' )` | Theme → plugin (1.3): the garage opens as a centered dialog instead of the side drawer. Same `#motored-garage-drawer` dialog with `.motored-garage-drawer--modal`: close button first, `__header` with `h2 > .motored-garage-drawer__icon` (empty span the theme fills) and `.motored-garage-drawer__lead`; `.motored-garage-page--modal` shows `.motored-garage-current` (`__links`, `__link`, `__sep`, `__remove`, `__name`, `__primary`), `.motored-garage-others` (`__title`, `__list`, `__item`, `__name`, `__use`), `.motored-garage-pick` (the selector, `__cancel`) and `.motored-garage-guest--inline` (`__title`, `__login`) |
+| `apply_filters( 'motored_bike_product_grid_html', null, $ids, $position )` | Plugin → theme (1.21): lets the theme render the compatible tire list on `motored_bike` pages (e.g. a responsive horizontal slider) from the ordered `$ids` (capped at 24) and `$position` (`front`, `rear`, `kit`). Return `null` to keep the default WooCommerce loop |
+| `apply_filters( 'motored_bike_page_fallback', true, $post_id )` | Plugin → theme (1.22): a singular `motored_bike` page whose content lost `[motored_moto]` gets the whole page appended; return `false` while a page builder edits the content so it shows only its own editable elements |
+| `apply_filters( 'motored_bike_page_preview', false, $part )` | Plugin → theme (1.22): outside a `motored_bike` page, `[motored_moto part="…"]` renders nothing; return `true` (e.g. while a page builder edits the layout block on its own) and it previews the most recently changed indexable motorcycle instead of an empty element |
 | `MOTORED_CORE_VERSION` | Plugin is active |
 
 ## 4. JavaScript (both directions)
