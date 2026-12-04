@@ -433,6 +433,7 @@
 			picker.hidden = !picker.hidden;
 			btn.setAttribute('aria-expanded', picker.hidden ? 'false' : 'true');
 			if (!picker.hidden) {
+				D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'compatibility_open', data: {} } }));
 				renderSaved(picker, read());
 				var form = picker.querySelector('.motored-compat-selector');
 				if (form) {
@@ -609,6 +610,7 @@
 			var link = el('a', 'motored-garage-cta__link', t.ctaLink || '');
 			link.href = urlWithMoto(pf.slug, '');
 			link.addEventListener('click', function () {
+				D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_cta', data: { moto: pf.slug } } }));
 				window.motoredUi && window.motoredUi.track('garage_cta', { moto: pf.slug });
 			});
 			box.appendChild(link);
@@ -667,6 +669,7 @@
 					message.className = 'motored-notify-form__msg is-ok';
 					message.hidden = false;
 					trigger.disabled = true;
+					D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'stock_notification_request', data: { position: pos || 'all' } } }));
 					if (c.events) {
 						window.dataLayer = window.dataLayer || [];
 						window.dataLayer.push({ event: 'notify_submit', moto: moto, pos: pos || 'all' });
@@ -886,10 +889,17 @@
 	};
 	window.motoredGarageSetActive = setActive;
 	window.motoredGarageSave = function (profile) {
+		var before = read();
+		var wasSaved = before.bikes.some(function (bike) { return bike.slug === profile.slug; });
+		function added() {
+			if (!wasSaved) {
+				D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_add', data: { moto: profile.slug } } }));
+			}
+		}
 		if (c.loggedIn) {
-			var before = read();
 			return api('POST', '/garage', { action: 'add', slug: profile.slug }).then(function (result) {
 				var saved = result && result.bikes || [];
+				if (saved.some(function (bike) { return bike.slug === profile.slug; })) { added(); }
 				var removed = before.bikes.find(function (bike) {
 					return !saved.some(function (entry) { return entry.slug === bike.slug; });
 				});
@@ -897,6 +907,7 @@
 			});
 		}
 		var dropped = put(profile, true);
+		if (read().bikes.some(function (bike) { return bike.slug === profile.slug; })) { added(); }
 		return Promise.resolve({ dropped: dropped });
 	};
 

@@ -112,3 +112,13 @@ With a motorcycle selected, the compatibility bar and catalog sidebar use `pos` 
 - **Job:** `BackupRunner` keeps one job in `motored_backup_job` and runs `motored_backup_batch` slices (Cache lock `backup:run_<id>`, time budget = half of `max_execution_time`, 5-20 s): `scan` (`FileScanner`, depth-first, resumable inside a folder) → `dump` (`SqlDumper`, `SHOW CREATE TABLE` + INSERTs of up to 200 rows (shrinking on heavy slices) paged by integer primary key or OFFSET) → `archive` (`TarWriter`, append-only ustar/PAX, one gzip member per batch, big files streamed across batches) → `finalize` (move to the destination, prune, `motored_backup_completed`).
 - **Crash safety:** work files are only appended; their committed sizes travel with the job (or `scan.json`, replaced atomically), and a redone batch truncates back to them first.
 - **Storage:** `Destination` interface; `LocalDestination` = `wp-content/motored-backups-<random>/` with deny files, or `MOTORED_BACKUP_DIR`. Downloads stream through `admin_post_motored_backup_download` (`manage_options` + per-file nonce). Remote destinations and schedules plug in later without touching the job.
+
+## Umami analytics (`Analytics`)
+
+Analytics is disabled by default. Its non-autoloaded option activates the browser bridge and selected observers.
+Browser events use one typed catalog and the official Umami tracker; there is no WordPress pageview store.
+Checkout grants limited, request-based eligibility for later WooCommerce transaction events. Action Scheduler
+workers read order data through WooCommerce CRUD, checkpoint deliveries, and call Umami's public collector.
+The browser cannot submit a server-side event through WordPress. The WooCommerce order is authoritative;
+Umami sends no commercial state back to the store. See [setup and reporting](ANALYTICS.md) and the
+[module contract](../src/Modules/Analytics/README.md).

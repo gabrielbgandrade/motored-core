@@ -30,6 +30,10 @@ the real by-reference `$found` signature (Brain Monkey cannot propagate by-ref a
   skip when paid / `needs_payment()` false, cancelled/trashed fallback decisions, e-mail template choice, scanner step numbers for orders, private order note content, `find_for_order` query.
 
 - `Shipping`: `Postcode` (4 digits, CPA, CABA range, stale CABA fallback), `RateRules` (money formats, "free from", native free shipping requirements, hide paid, sort), `CartRates::packages`, module contexts and hooks.
+- `Analytics`: PHP tests mock WordPress/WooCommerce or Umami HTTP. The public collection request is checked
+  for body shape, destination, redirect handling, acknowledgements and failure classification.
+  `node --test tests/js/analytics.test.js` exercises the browser bridge with a fake tracker and tests
+  privacy gates, URL transformation, the bounded early-event buffer and an unavailable tracker.
 
 ## NOT covered (needs a real WordPress — see `STAGING-CHECKLIST.md`)
 - `Admin\SettingsTab` rendering/saving inside WooCommerce (extends `WC_Settings_Page`).

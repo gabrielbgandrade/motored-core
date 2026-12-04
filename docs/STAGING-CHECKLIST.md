@@ -3,6 +3,29 @@
 Environment: staging clone with WooCommerce, Flatsome fork, Mercado Pago (Checkout Pro), Redis, WAHA.
 Tick each item; record failures in `PROJECT.md` (Review log).
 
+## Analytics / Umami
+
+Use an isolated Website ID and an online-gateway sandbox. Keep the production ID unset in this environment.
+
+- [ ] Check the installed Umami version, JavaScript content type, endpoint, TLS/CORS, acknowledgement,
+  browser before-send behavior and Events/Revenue screens. Exercise unavailable and blocked tracker flows.
+- [ ] Check one pageview per navigation; toggle Commerce and Analytics settings independently. Spot-check home,
+  brand, category, simple/variable/out-of-stock product, search with/without results, cart and checkout. Verify
+  product and BikePage selections, completed AJAX filters, Compatibility, Shipping and available contact.
+- [ ] Exercise guest and authenticated customer sessions, every excluded role, DNT, GPC, manual opt-out,
+  preview, UX Builder and admin. Repeat with warm shared-cache HTML, disabling and re-enabling the module.
+  Check for per-pageview eligibility requests, accidental tracking of excluded users and sensitive payloads.
+- [ ] Exercise add, remove, quantity and coupon success/failure. Check traditional, mini-cart and AJAX flows,
+  search privacy and the checkout storefront paths actually in use.
+- [ ] With HPOS on/off, verify classic checkout and exercise the Store API hooks separately. Create a pending
+  order, confirm payment asynchronously, replay the webhook and refresh confirmation. Test transfer, COD,
+  manual payment, cancellation, multiple line items, and partial and total refunds.
+- [ ] Race workers for the same order and attempt. Simulate explicit 429, timeout, 4xx, invalid acknowledgement,
+  and a process kill during send. Verify sales continue, no ambiguous send is repeated and logs contain only
+  categorical failures.
+- [ ] Measure TTFB, LCP, INP, CLS, SQL, assets, bytes, requests and events/session with Analytics
+  on/off under comparable conditions. Check warm/cold cache, CDN bypass, Redis outage and script optimization.
+
 ## Activation
 - [ ] Activates without notices; `debug.log` clean (WP_DEBUG + WP_DEBUG_LOG on).
 - [ ] Deactivate WooCommerce: admin notice appears in es_AR and nothing else initializes.

@@ -102,6 +102,7 @@ Read [AGENTS.md](AGENTS.md) first for the non-negotiable rules and conventions, 
 - `docs/PROJECT.md` — decisions, roadmap and review log.
 - `docs/FEATURES.md` — module behavior in Portuguese (owner-facing guide).
 - `docs/TESTING.md` — what is covered by automated tests and what needs staging.
+- `docs/ANALYTICS.md` — Umami settings, privacy, cache and reporting.
 - `docs/VERIFY.md` — unverified assumptions.
 - `docs/STAGING-CHECKLIST.md` — manual checks on a real store.
 

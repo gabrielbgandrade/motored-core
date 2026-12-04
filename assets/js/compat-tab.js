@@ -153,6 +153,9 @@
 		if (toggle) {
 			toggle.addEventListener('click', function () {
 				expanded = !expanded;
+				if (expanded) {
+					document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'compatibility_open', data: {} } }));
+				}
 				if (expanded && hasMore) {
 					hydrate().then(apply);
 				}

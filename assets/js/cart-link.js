@@ -12,7 +12,10 @@
 		if (open) {
 			// The cart totals are replaced by WooCommerce's AJAX update: always look the dialog up again.
 			var d = document.getElementById(open.getAttribute('aria-controls'));
-			if (d && typeof d.showModal === 'function') { d.showModal(); }
+			if (d && typeof d.showModal === 'function') {
+				d.showModal();
+				document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'cart_link_open', data: {} } }));
+			}
 			return;
 		}
 		if (e.target.matches && e.target.matches('dialog[data-motored-cart-link]')) {

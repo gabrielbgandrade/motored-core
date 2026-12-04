@@ -10,6 +10,7 @@ use Motored\Core\Modules\Recovery\OrderStepHandler;
 use Motored\Core\Modules\Recovery\OrderSync;
 use Motored\Core\Support\Options;
 use Motored\Core\Tests\Unit\TestCase;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * Regression: an order flagged `_motored_plan_mismatch` gets NO customer notice and NO recovery step.
@@ -97,6 +98,8 @@ final class MismatchPauseTest extends TestCase {
 		);
 	}
 
+	// Earlier tests leave a Brain Monkey as_schedule_single_action() defined; this one needs no Action Scheduler.
+	#[RunInSeparateProcess]
 	public function test_reconciler_sets_the_flag_before_changing_the_status(): void {
 		$order = \Mockery::mock( 'WC_Order' );
 		$order->shouldReceive( 'get_id' )->andReturn( 42 );

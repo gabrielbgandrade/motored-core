@@ -67,7 +67,7 @@ final class PluginTest extends TestCase {
 		$this->assertNotFalse( has_filter( 'woocommerce_get_settings_pages', array( $admin, 'register_settings_page' ) ) );
 	}
 
-	public function test_default_module_list_registers_waha_and_order_notifications(): void {
+	public function test_default_module_list_matches_the_registry(): void {
 		$this->assertSame(
 			array(
 				\Motored\Core\Modules\Waha\WahaModule::class,
@@ -89,6 +89,7 @@ final class PluginTest extends TestCase {
 				\Motored\Core\Modules\Shipping\ShippingModule::class,
 				\Motored\Core\Modules\CartLink\CartLinkModule::class,
 				\Motored\Core\Modules\Backup\BackupModule::class,
+				\Motored\Core\Modules\Analytics\AnalyticsModule::class,
 			),
 			Plugin::MODULES
 		);

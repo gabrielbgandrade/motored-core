@@ -46,6 +46,7 @@ final class Plugin {
 		Modules\Shipping\ShippingModule::class,
 		Modules\CartLink\CartLinkModule::class,
 		Modules\Backup\BackupModule::class,
+		Modules\Analytics\AnalyticsModule::class,
 	);
 
 	/**

@@ -23,6 +23,45 @@
 		'a[data-motored-ajax][href]'
 	].join(', ');
 	var inflight = null;
+	var FACETS = {
+		filter_posicion: 'position', filter_ancho: 'width', filter_perfil: 'profile', filter_rodado: 'rim',
+		'filter_indice-carga': 'load', 'filter_indice-velocidad': 'speed', filter_construccion: 'construction',
+		filter_camara: 'tube', filter_uso: 'usage', product_brand: 'brand', product_tag: 'tag', pos: 'axle',
+		moto: 'motorcycle', oferta: 'sale', stock: 'stock', kit_medida: 'kit_size'
+	};
+
+	function signal(name, data) {
+		document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: name, data: data } }));
+	}
+
+	// Compare only our public facet keys. Values are used for the local diff, never emitted.
+	function describeChange(before, after, mode) {
+		var added = 0, removed = 0, addedFacets = [], removedFacets = [], active = 0;
+		Object.keys(FACETS).forEach(function (key) {
+			var prev = (before.searchParams.get(key) || '').split(',').filter(Boolean);
+			var next = (after.searchParams.get(key) || '').split(',').filter(Boolean);
+			var gains = next.filter(function (term, i) { return next.indexOf(term) === i && prev.indexOf(term) < 0; }).length;
+			var losses = prev.filter(function (term, i) { return prev.indexOf(term) === i && next.indexOf(term) < 0; }).length;
+			if (gains) { added += gains; addedFacets.push(FACETS[key]); }
+			if (losses) { removed += losses; removedFacets.push(FACETS[key]); }
+			if (next.length) { active++; }
+		});
+		function properties(count, keys) {
+			var data = { changes: Math.min(50, count), mode: mode };
+			if (keys.length === 1) { data.facet = keys[0]; }
+			return data;
+		}
+		if (added + removed) {
+			signal('filter_apply', { changes: Math.min(50, added + removed), mode: mode });
+			if (added) { signal('filter_add', properties(added, addedFacets)); }
+			if (removed && mode === 'clear' && !added) {
+				signal('filter_clear', { changes: Math.min(50, removed), mode: mode });
+			} else if (removed) {
+				signal('filter_remove', properties(removed, removedFacets));
+			}
+		}
+		return { facets_count: active, with_motorcycle: !!after.searchParams.get('moto') };
+	}
 
 	function isDesktop() {
 		return window.matchMedia && window.matchMedia(DESKTOP_MQ).matches;
@@ -48,7 +87,8 @@
 		});
 	}
 
-	function applyAjax(targetUrl, pushHistory) {
+	function applyAjax(targetUrl, pushHistory, analytics) {
+		var previousUrl = new URL(location.href);
 		var currentGrid = document.querySelector(GRID_SEL);
 		if (!currentGrid || typeof window.fetch !== 'function' || typeof window.DOMParser !== 'function') {
 			window.location.href = targetUrl;
@@ -80,6 +120,9 @@
 				return res.text();
 			})
 			.then(function (html) {
+				if (controller && controller.signal.aborted) {
+					return;
+				}
 				if (inflight === controller) {
 					inflight = null;
 				}
@@ -156,6 +199,18 @@
 				// Public contract event (docs/THEME-CONTRACT.md): the theme re-attaches its own behaviors on `root`
 				// and closes its off-canvas filter panel. The plugin never calls theme code.
 				document.dispatchEvent(new CustomEvent('motored:filters-updated', { detail: { url: targetUrl, root: currentGrid } }));
+				if (analytics) {
+					var context = describeChange(previousUrl, new URL(targetUrl, location.href), analytics.mode);
+					var count = nextDoc.querySelector('[data-motored-analytics-results]');
+					if (count) {
+						var results = Number(count.dataset.motoredAnalyticsResults);
+						context.results_count = results;
+						signal('result_count', context);
+						if (count.dataset.motoredAnalyticsPosition) {
+							signal('compatibility_search', { results_count: results, position: count.dataset.motoredAnalyticsPosition });
+						}
+					}
+				}
 			})
 			.catch(function (err) {
 				if (err && err.name === 'AbortError') {
@@ -260,7 +315,7 @@
 		if (apply) {
 			apply.addEventListener('click', function () {
 				track('filter_apply', { changes: pendingCount() });
-				applyAjax(buildUrl(), true);
+				applyAjax(buildUrl(), true, { changes: pendingCount(), mode: 'batch' });
 			});
 		}
 
@@ -283,7 +338,7 @@
 
 				if (isDesktop()) {
 					track('filter_apply', { changes: 1, mode: 'instant' });
-					applyAjax(buildUrl(), true);
+					applyAjax(buildUrl(), true, { changes: 1, mode: 'instant' });
 				} else {
 					refreshApply();
 				}
@@ -297,7 +352,7 @@
 					return;
 				}
 				e.preventDefault();
-				applyAjax(link.href, true);
+				applyAjax(link.href, true, { mode: link.matches('.motored-filters__clear, .motored-filters__clear-all') ? 'clear' : 'chip' });
 			});
 		});
 	}
@@ -340,7 +395,7 @@
 		}
 		var mode = link.closest('[data-motored-quick]') ? 'quick' : (link.closest(BAR_SEL) || drawer ? 'moto' : 'catalog');
 		track('filter_apply', { changes: 1, mode: mode });
-		applyAjax(target.href, true);
+		applyAjax(target.href, true, { changes: 1, mode: mode });
 	});
 
 	window.addEventListener('popstate', function () {

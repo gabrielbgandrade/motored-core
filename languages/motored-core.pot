@@ -7121,3 +7121,203 @@ msgstr ""
 #: src/Modules/Seo/SeoAdmin.php
 msgid "Only the first %d rows were read."
 msgstr ""
+
+#: src/Modules/Analytics/AnalyticsModule.php:51 src/Modules/Analytics/Settings.php:124
+msgid "Analytics"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:99
+msgid "Enable Analytics (Umami 2.18 or newer)"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:100
+msgid "Umami website ID"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:101
+msgid "Umami base URL (HTTPS)"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:102
+msgid "Tracker script URL (optional, same Umami origin)"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:103
+msgid "Pageviews"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:104
+msgid "Custom events"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:105
+msgid "Ecommerce events"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:106
+msgid "Revenue events"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:107
+msgid "Search events"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:108
+msgid "Filter events"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:109
+msgid "Contact events"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:110
+msgid "Performance (I confirm Umami 3.2 or newer)"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:111
+msgid "Motored module events"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:112
+msgid "Enable the Analytics configuration check"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:113
+msgid "Respect Do Not Track"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:114
+msgid "Respect Global Privacy Control"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:115
+msgid "Allowed storefront hosts (comma-separated, blank uses the site host)"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:116
+msgid "Allow tracking in non-production WordPress environments"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:117
+msgid "Excluded WordPress roles (comma-separated role IDs)"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:118
+msgid "Keep validated UTM campaign parameters"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:125
+msgid "Use a trusted Umami installation. The plugin does not detect the installed Umami version. Purge any shared storefront page cache after changing these settings."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:157
+msgid "Manual opt-out"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:159
+msgid "Set the host-only cookie motored_analytics_privacy=off to opt out of browser and checkout tracking. Clear both this cookie and the Umami browser opt-out to opt back in."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:179
+msgid "Analytics diagnostic"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:182
+msgid "Enter a valid website ID, HTTPS base URL and, if set, a same-origin tracker script URL."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:184
+msgid "Configuration is valid. The check only requests the tracker script; it does not send analytics data or verify the Umami version."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:185
+msgid "Check tracker script"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:190
+msgid "Tracker script is reachable."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:191
+msgid "Tracker script is not reachable via a safe HTTPS request."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:202
+msgid "Configured tracking groups:"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:208
+msgid "Analytics integrations are available."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:209
+msgid "One or more Analytics integrations are unavailable."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:211
+msgid "The asynchronous worker is available."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:212
+msgid "The asynchronous worker is unavailable."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:216
+msgid "Queue unavailable"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:217
+msgid "Worker storage unavailable"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:218
+msgid "Delivery could not be confirmed"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:219
+msgid "Collector rejected the event"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:220
+msgid "Retry limit reached"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:222
+msgid "Last worker error:"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:106
+msgid "Analytics settings were not saved. Check the website ID, HTTPS base URL and optional same-origin script URL."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:115
+msgid "Analytics settings were not saved. Enter exact storefront hostnames without schemes, ports or wildcards."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:125
+msgid "Analytics settings were not saved. Use an Umami hostname separate from every storefront hostname."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:220
+msgid "Excluded WordPress roles"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:221
+msgid "Clear the selection to allow all roles. Other privacy exclusions still apply."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:265
+msgid "Analytics is enabled."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:266
+msgid "Analytics is not collecting."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:268
+msgid "Analytics status"
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php:274
+msgid "Open Umami dashboard"
+msgstr ""

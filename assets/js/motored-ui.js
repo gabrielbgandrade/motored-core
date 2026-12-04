@@ -2,7 +2,8 @@
  * Motored storefront helpers shared by the Compatibility selector, the home search and the Compatibility tab.
  *
  * - motoredUi.norm() / compact(): accent and spacing insensitive text (mirrors Support\SearchText).
- * - motoredUi.track(): optional anonymous dataLayer events (only when enabled in settings and dataLayer exists).
+ * - motoredUi.track(): optional legacy dataLayer events, independent of Umami.
+ * - motoredUi.trackAnalytics(): private semantic signal for the analytics bridge.
  * - motoredUi.cascade(): brand -> model -> year -> version selects backed by the Compatibility REST API.
  *
  * Vanilla, no dependencies, loaded with `defer`.
@@ -43,6 +44,10 @@
 		return q.split(' ').every(function (tok) {
 			return !tok || haystack.indexOf(tok) > -1 || haystack.indexOf(compact(tok)) > -1;
 		});
+	}
+
+	function trackAnalytics(name, data) {
+		document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: name, data: data || {} } }));
 	}
 
 	function track(name, data) {
@@ -352,6 +357,7 @@
 		compact: compact,
 		matches: matches,
 		track: track,
+		trackAnalytics: trackAnalytics,
 		restUrl: restUrl,
 		getJson: getJson,
 		fillSelect: fillSelect,

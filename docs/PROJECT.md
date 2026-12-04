@@ -93,6 +93,7 @@ Format: date — decision — reason. Divergences from the original brief are ma
 | 12 | InstallGallery: second product gallery (installation photos + approved review photos), placement modes, filter pills, native media picker & dialog | **implemented** (fixed & upgraded; VERIFY #112–#114, #117 pending staging) |
 | 13 | ImageOptimizer + shared `Support\ImageProcessor`: native WP upload compression/WebP/EXIF strip + AS ERP-safe bulk optimizer | **implemented** (VERIFY #118–#120 pending staging) |
 | 14 | Backup: full / "my content" `.tar.gz` + `database.sql` in resumable AS batches, protected folder, authenticated download, retention, restore guide | **implemented** (local Studio verified; VERIFY #143 pending production MySQL/nginx; schedule + Google Drive planned) |
+| 15 | Analytics: opt-in storefront and WooCommerce measurement in self-hosted Umami | See [operational setup and reports](ANALYTICS.md) and VERIFY #145–#147. |
 
 Each module stage delivers: module README, module skill (`motored-module-<name>`), VERIFY.md rows, tests, es_AR strings.
 
@@ -902,3 +903,32 @@ compatibility tab, hubs and sitemap). `pageUrl` stays in the REST profile; the g
   one); WooCommerce's is dropped when ours prints (VERIFY #144). Skill text corrected: `paged > 1` noindex is opt-in.
 - **Checks:** phpcs clean; phpstan level 6 no errors; phpunit: SEO 19 tests green; full suite keeps only the 5
   pre-existing order-dependent Action Scheduler errors (pass in isolation, unchanged without this work).
+
+### 2026-12-04 — Analytics (Umami) verification and completion
+- **Found and fixed:**
+  1. `TransactionData::payload()` returned `null` for `purchase` and `purchase_item`: a purchase settled without
+     `woocommerce_payment_complete` (manual/admin status change) and every `purchase_item` line event were never sent
+     — **fixed**: both events are built there (line found by its ID, never by item name/meta).
+  2. The live purchase path wrote a `purchase_payload_hash` checkpoint and then compared the journal with the stale
+     state, so it always aborted before sending — **fixed**: the unused hash write is gone.
+  3. With a frozen confirmation, line events were queued *before* the purchase was acknowledged and their worker
+     could not rebuild them (lost on any purchase retry) — **fixed**: lines are queued only after the purchase ACK
+     (from the snapshot's line IDs when present) and each `purchase_item` is rebuilt from the snapshot.
+  4. `order_value` was sent with revenue collection off — **fixed**: it is a monetary field, sent only with revenue on.
+  5. A leftover debug `fwrite( STDERR )` in `TransactionsTest` failed the suite (`beStrictAboutOutputDuringTests`) — **removed**.
+  6. Nine admin strings of `Analytics\Settings` were missing from `.pot` / es_AR `.po` / `.mo` — **added** (voseo).
+  7. README promised a bounded retry "after an explicit 429"; the transport treats every 429 as ambiguous (no
+     resend) — **README corrected**.
+- **Tests:** new `test_frozen_confirmation_drives_purchase_and_items_after_later_edits`; Analytics + Umami 35 tests green.
+- **Checks:** phpcs clean; phpstan level 6 no errors on the module (single-process run; the parallel worker hit the
+  Windows page-file limit); full phpunit keeps only the 5 pre-existing order-dependent Action Scheduler errors;
+  `node --test tests/js/*.test.js` green. Not verified: a live Umami server and staging gateways (VERIFY #145–#147).
+
+### 2026-12-04 — Test suite: the 5 order-dependent Action Scheduler errors fixed
+- **Cause:** global functions outlive the test that defined them. Brain Monkey's `as_schedule_single_action()` stub
+  stays defined, so `Integration\ActionScheduler::available()` is true in later tests and calls a dead stub
+  (`BulkRunnerTest` ×2, `MismatchPauseTest` ×1); `tests/stubs/object-cache.php` defines a real `wp_cache_delete()`
+  that Patchwork cannot redefine (`TireAutofillSafetyTest` ×2).
+- **Fix (tests only):** those 5 tests run with `#[RunInSeparateProcess]`, the pattern already used in
+  `TireAutofillSafetyTest`. No production change.
+- **Checks:** full phpunit 871 tests, 0 errors, 0 failures (1 skipped).

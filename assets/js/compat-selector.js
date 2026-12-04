@@ -85,6 +85,7 @@
 						banner.dataset.checked = '1';
 					}
 					ui.track('moto_select', { moto: profile.slug, source: mode || 'shop' });
+					if (ui.trackAnalytics) { ui.trackAnalytics('moto_select', { moto: profile.slug, source: mode || 'shop' }); }
 					var save = window.motoredGarageSave ? window.motoredGarageSave(profile) : Promise.resolve({});
 					return save.then(function (res) {
 						var dropped = res && res.dropped;

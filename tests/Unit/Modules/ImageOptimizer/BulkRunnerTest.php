@@ -6,6 +6,7 @@ use Motored\Core\Modules\ImageOptimizer\BulkRunner;
 use Motored\Core\Modules\ImageOptimizer\Config;
 use Motored\Core\Support\Options;
 use Motored\Core\Tests\Unit\TestCase;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 final class BulkRunnerTest extends TestCase {
 
@@ -64,6 +65,8 @@ final class BulkRunnerTest extends TestCase {
 		$this->assertTrue( BulkRunner::status()['dry_run'] );
 	}
 
+	// Earlier tests leave a Brain Monkey as_schedule_single_action() defined; this one needs no Action Scheduler.
+	#[RunInSeparateProcess]
 	public function test_dry_run_batch_completes_without_modifying_files(): void {
 		$img = $this->tmp_dir . '/tire.jpg';
 		file_put_contents( $img, str_repeat( 'A', 600 ) );
@@ -93,6 +96,8 @@ final class BulkRunnerTest extends TestCase {
 		$this->assertSame( 600, $state['bytes_after'] );
 	}
 
+	// Earlier tests leave a Brain Monkey as_schedule_single_action() defined; this one needs no Action Scheduler.
+	#[RunInSeparateProcess]
 	public function test_live_batch_compresses_in_place_and_records_meta_and_savings(): void {
 		$main = $this->tmp_dir . '/tire-main.jpg';
 		$sub  = $this->tmp_dir . '/tire-main-300x300.jpg';

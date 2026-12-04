@@ -1,0 +1,133 @@
+# Analytics with self-hosted Umami
+
+## Set up
+
+1. In EasyPanel, check the exact image tag/version running Umami. The integration uses the public collector
+   and the official tracker with `data-before-send` (available from **2.18.0**). Test the exact installed
+   version before enabling collection. Native performance metrics require **3.2.0+** for this integration.
+2. In Umami, create a website for the storefront; copy its Website ID. Use a separate Umami website for
+   staging. Do not reuse the production ID in local automated checks. The public Website ID is not a token
+   or credential; no Umami password, API key or `APP_SECRET` belongs in WordPress.
+3. In **WooCommerce → Ajustes → Motored → Analítica**, set the HTTPS collection base URL and Website ID.
+   If your install serves the tracker at a custom path, set the custom script URL on the same origin.
+   Use an HTTPS origin you administer; the official script executes on the storefront. Configure the exact
+   storefront domains. Leave non-production collection and performance disabled until you verify their use.
+4. Enable the collector and the measurement groups you need. Use the manual diagnostic to check that the
+   tracker is served as JavaScript. It does not prove that the Website ID exists, that CORS/proxying allows
+   collection, or that the deployed version honors the configuration. Verify these in the separate staging
+   website by testing a browser pageview and a completed WooCommerce test transaction.
+5. Remove any hardcoded Umami script for the same site from WordPress code snippets, CDN injections or tag
+   managers. No network collector for Umami, GA or GTM was found in the versioned store code before
+   implementation. Compatibility already had optional `window.dataLayer` instrumentation; it is separate
+   from the Umami integration. Check production settings and edge configuration for any other injection.
+
+### Cache and privacy
+
+- Bypass the HTML cache for **all** authenticated WordPress cookies, WC cart/session states and transactional
+  pages, as WooCommerce requires. Do not let authenticated responses populate the guest cache. In particular
+  verify `wordpress_logged_in_*`, `wp_woocommerce_session_*`, `woocommerce_items_in_cart` and
+  `woocommerce_cart_hash`, and exclude Cart, Checkout and My Account, AJAX and Store API from HTML caching.
+- Purge storefront page caches/CDN HTML when the tracker configuration, role rules or consent integration
+  changes. Do not cache request-specific consent/opt-out HTML as a shared guest response. If the CMP makes
+  server-side decisions by cookie, configure that cookie for bypass/variation as appropriate. Do not combine
+  or reorder the local bridge and external tracker with JS optimization. The collector is optional; disabling
+  it must never change the commercial UI or its business decisions.
+- Do not put personal data in public permalink slugs, campaign values, or product/bike catalog fields.
+  Only explicitly selected commercial dimensions are collected. Campaign labels should be short public
+  identifiers. Never use email addresses, phone numbers or customer IDs as campaign labels.
+- Operational server events carry `attribution=unattributed`. They do not submit a buyer IP, user agent, order
+  key, cookie, user ID, or persistent distinct ID. Umami still observes the worker connection and may show a
+  synthetic server visit; exclude `/analytics/transactions` when analyzing human navigation where possible.
+  Browser blockers and privacy controls can also reduce the number of observed events. The absence of a
+  client event is not proof that the commercial action did not occur.
+- WordPress's safe HTTP API, certificate verification and no redirects protect requests to the configured
+  origin. Keep the server-side Umami origin under trusted DNS and deny private-network egress at the
+  infrastructure layer. The read-only diagnostic sends a small script request only when explicitly triggered.
+
+## Reports and dashboards
+
+Use **Websites → your site → Events** to select events and **Properties** to inspect their distribution.
+Use the event-property filters available in your installed version. For traffic use the native pages,
+referrers, device and session views. For traffic acquisition use the UTM insight for campaigns that passed
+the store's privacy policy. Every analysis should use the same time zone and date range.
+
+| Question | Native starting point |
+|---|---|
+| Visits and interest | Overview and Sessions for visitors and navigation. Compare `view_item`, `add_to_cart` and `begin_checkout` in Events. |
+| Confirmed purchases and gross receipts | Count `purchase`; in Revenue select **ARS** (or the actual ISO currency). Compare with WooCommerce, allowing for exclusions, queue latency, and delivery failures. |
+| Ticket médio | Divide Revenue by the count of revenue-bearing `purchase` events for the same currency and period. Exclude zero-value orders when the Revenue report excludes them. Use an export if your UI cannot filter the denominator. |
+| Products, stock, brands and measurements | Compare Properties for `view_item`, `view_out_of_stock`, `add_to_cart` and `purchase_item`: product, SKU, brand and `tire_size`. An event count is not a count of units. Sum `quantity` by SKU in an export for units sold. |
+| Motorcycles and coverage | Compare Compatibility search/result events, BikePages and their properties for demand, position and empty results. Use measurement-level breakdowns where available. Browser interactions do not prove conversions. |
+| Searches and filtering | Compare `search`, `search_no_results` and completed filter events; inspect search type, size and other safe dimensions when present. A redacted value is deliberately absent. |
+| Shipping | Compare quote request/success/empty/error and available selection events. Use coarse region and method properties where available. Do not infer conversion by shipping cost without a valid join. |
+| Sales assistance | Compare `whatsapp_click`, `phone_click` and payment-options events by page/product dimensions when present. These are indications of interest. |
+| Refunds | Use `refund` and `refund_value`, segmented by currency. Join or aggregate exported data as needed. In the current Umami source the Revenue writer requires a positive amount; refunds do not subtract from native Revenue. |
+
+Inspect the installed UI before relying on an analysis. Counts by property value do not automatically yield
+quantity sums, a cross-event join, SKU-level revenue or cohorts. To compute high interest/low conversion by
+SKU, net sales by currency, product-level line value or refund reconciliation, use an authorized export/API
+workflow, or WooCommerce itself. Do not add whole-order `revenue` and item values together.
+
+### Funnels
+
+Go to **Insights → Funnel → Add funnel**, choose **Triggered event** for each step, set a window such as
+60 minutes, and leave strict order off where available. Use the stage names with observed data:
+
+| Funnel | Steps | Interpretation |
+|---|---|---|
+| Main | `view_item` → `add_to_cart` → `begin_checkout` → `purchase` | Use the first three steps; show confirmed purchases separately. |
+| Compatibility | `compatibility_search` → `compatibility_product_select` → `view_item` → `add_to_cart` → `purchase` | Use available visitor-side steps through cart; compare the overall purchase count separately. |
+| BikePage | `bike_page_view` → `bike_page_product_select` → `view_item` → `add_to_cart` → `purchase` | Use available visitor-side steps through cart. |
+| Contact | `view_item` → `whatsapp_click` | Visit-to-contact-intent rate when both steps are recorded. |
+| Shipping | `shipping_quote_request` → `shipping_quote_success` → `shipping_method_select` → `purchase` | Use the available visitor-side steps; report purchases independently. |
+
+Umami funnels expect the same visitor to progress through each step. You can enter the full sequence, but
+the background purchase is not in the buyer's browser session, so a purchase-ending funnel or campaign
+attribution report would misstate conversion. The service's public collection response contains session
+and visit IDs and an internal cache token; it provides no documented durable binding of a browser visit to
+a delayed backend webhook. This integration does not call `identify()` or forward session tokens.
+
+## Versioned references
+
+- [Tracker configuration](https://docs.umami.is/docs/tracker-configuration), [tracker functions and limits](https://docs.umami.is/docs/tracker-functions#event-data-limits),
+  [track events](https://docs.umami.is/docs/track-events), [event data](https://docs.umami.is/docs/event-data).
+- [Sending stats](https://docs.umami.is/docs/api/sending-stats), [server-side events](https://docs.umami.is/docs/guides/send-server-side-events),
+  [Umami 2.18.1 collector source](https://github.com/umami-software/umami/blob/v2.18.1/src/app/api/send/route.ts),
+  [current collector and validation source](https://github.com/umami-software/umami/tree/master/src/app/api/send).
+- [Revenue](https://docs.umami.is/docs/revenue), [current revenue write condition](https://github.com/umami-software/umami/blob/master/src/queries/sql/events/saveEvent.ts),
+  [Funnel](https://docs.umami.is/docs/funnel), [Performance](https://docs.umami.is/docs/performance).
+
+## Implementation and validation
+
+The runtime is in [`src/Modules/Analytics`](../src/Modules/Analytics/README.md),
+[`src/Integration/Umami.php`](../src/Integration/Umami.php) and
+[`assets/js/analytics.js`](../assets/js/analytics.js). `src/Plugin.php` adds the module to the
+existing lifecycle. Existing CatalogFilters, Catalog Search, Compatibility, Mi Garage, PaymentPlans,
+Shipping and CartLink scripts emit the scoped semantic signals. CartLink's PHP restore hook covers
+the successful redirect path. No theme changes or new WordPress analytics tables are required.
+
+Local characterization used WordPress Studio, WooCommerce 11.3.1 and Flatsome with Chromium. A
+request-scoped test override isolated configuration and suppressed external calls; all collector
+traffic was intercepted. On one comparable run at 1440px:
+
+| Page | SQL before → with tracking | JS requests before → with tracking | TTFB, ms | LCP, ms | CLS |
+|---|---:|---:|---:|---:|---:|
+| Home | 84 → 84 | 19 → 21 | 608 → 416 | 1,212 → 600 | 0 → 0 |
+| Shop | 131 → 131 | 30 → 32 | 706 → 659 | 1,020 → 944 | 0.0003 → 0.0039 |
+| Product | 135 → 135 | 29 → 31 | 546 → 784 | 720 → 1,136 | 0.0164 → 0.0164 |
+
+SQL measurements exclude the module option read because the fixture overrides that one option.
+On a cold object cache an absent/persisted non-autoloaded module option can add one read; review
+warm and cold query traces independently. One request for the local bridge and one for the
+external tracker were added; the fixture observed one collection for home and two for shop and product
+when the corresponding event group was enabled. These timings are single-run local observations with
+intercepted external assets, not a field benchmark or proof of a timing improvement/regression.
+No representative INP or production traffic measurements were taken.
+
+Pinned upstream tracker scripts 2.18.1 and 3.2.0 both produced the scrubbed pageview and product
+event in Chromium; 3.2.0 also produced a native performance submission without another pageview.
+DNT/GPC header exclusions, browser opt-out and early queue behavior were checked independently.
+Local integration verified a no-result search, form add to cart, cart and checkout entry, role simulation
+and continued storefront rendering with the tracker blocked at 375px. Validate real authenticated cookies,
+staged operational flows, cache/CDN, gateways, worker concurrency and HPOS variants before relying on the
+deployment. See [staging checklist](STAGING-CHECKLIST.md#analytics--umami).

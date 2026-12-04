@@ -27,6 +27,8 @@ final class TireAutofillSafetyTest extends TestCase {
 		}
 	}
 
+	// An earlier test loads tests/stubs/object-cache.php; its real wp_cache_delete() cannot be redefined.
+	#[RunInSeparateProcess]
 	public function test_obsolete_generation_and_cursor_cannot_run_current_queue(): void {
 		$wpdb = \Mockery::mock( 'wpdb_autofill_generation' );
 		$wpdb->options = 'wp_options';
@@ -64,6 +66,8 @@ final class TireAutofillSafetyTest extends TestCase {
 		}
 	}
 
+	// An earlier test loads tests/stubs/object-cache.php; its real wp_cache_delete() cannot be redefined.
+	#[RunInSeparateProcess]
 	public function test_cancel_removes_every_pending_retry_for_this_hook_and_group(): void {
 		$wpdb = \Mockery::mock( 'wpdb_autofill_cancel' );
 		$wpdb->options = 'wp_options';

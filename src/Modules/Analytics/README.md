@@ -1,0 +1,99 @@
+# Module: Analytics
+
+## Purpose
+
+Use the official self-hosted Umami collector to measure storefront activity and confirmed WooCommerce
+transactions. The module is optional; WooCommerce remains the source of truth for every order and refund.
+
+## Public contracts
+
+Within Motored Core, publish an approved browser event with `Events::publish( $name, $properties )` in
+PHP or a `document` `CustomEvent( 'motored-analytics', { detail: { name, data } } )` in a storefront
+module after its action succeeds. PHP and the browser reject unknown events and properties. WordPress
+integrations may return `false` from `motored_analytics_consent` to opt a request out. This hook cannot
+override other exclusions. The theme has no new analytics dependency.
+
+## Data model
+
+- `motored_analytics`: non-autoloaded settings option. No analytics database table, pageviews or click
+  history in WordPress.
+- A bounded short-lived WooCommerce session buffer can hand successful cart events to the browser;
+  Analytics does not start a new WooCommerce session to observe non-commerce visitors.
+- `motored_analytics_transaction` belongs to the existing `motored-core` Action Scheduler group and
+  carries internal order/line/refund IDs and counters only. Order grants and delivery state use WooCommerce
+  metadata CRUD with `_motored_analytics_` keys. No keys, emails, contacts, session hashes, gateway
+  responses or cookie values are copied into this state.
+- The options table supplies an atomic attempt claim independent of Redis. Operational errors use a single
+  short-lived categorical status; it does not contain the raw HTTP response.
+
+## Configuration keys
+
+See `Settings::DEFAULTS` for runtime defaults and [operations](../../../docs/ANALYTICS.md).
+`enabled` is off by default; `base_url`, `website_id`, `script_url` and `domains` are public tracker
+settings. `pageviews`, `custom_events`, `ecommerce`, `revenue`, `search`, `filters`, `contact`,
+`performance` and `modules` select the signals to collect. `excluded_roles`, `nonproduction`,
+`respect_dnt`, `respect_gpc` and `preserve_utm` control scope/privacy. `diagnostics` enables the manual
+check and exposes safely categorized results. The settings section requires an administrator.
+
+## Main flows
+
+- HTML: WordPress decides which requests can load the bridge. Its official tracker is initialized
+  asynchronously, with bounded preparation of early browser events, one native-format pageview,
+  and the official before-send transformation. There is no background polling.
+- Browser signals are observations: an attempted WhatsApp click does not imply a conversation, and
+  neither a cart click nor an order-confirmation page implies a payment.
+- Checkout captures an eligibility grant only for commerce-origin orders. The worker validates the
+  settings, destination fingerprint and eligibility again. Browser scripts never post purchases to
+  a public WordPress endpoint.
+- A paid order emits one order-level `purchase`. Each distinct WooCommerce line is eligible for a
+  separate `purchase_item`. Use `transaction_ref` to associate these and refunds with the order
+  without exporting an order number. Line events are queued only after the purchase is acknowledged and
+  are rebuilt from the snapshot frozen at `woocommerce_payment_complete` (live order data when an order
+  was settled by a manual status change). Any non-2xx answer other than a 4xx rejection, including every
+  429, is ambiguous and never resent: the API has no documented idempotency key.
+
+## Revenue and refunds
+
+`revenue` is WooCommerce's order total as recognized at delivery, including fees, shipping and taxes,
+after discounts, before later refunds. `order_value` has the same amount and, like every amount, is sent
+only while revenue collection is on; `shipping_value`,
+`discount_value`, and `tax_value` use native WooCommerce subtotals. Line `item_value` is the post-discount
+line total before tax, and `unit_price` divides that line total by quantity. Item events never have
+`revenue`. `refund_value` is the positive size of an individual refund, deduplicated by refund ID
+internally. Umami's native gross Revenue is not adjusted after a refund.
+
+## Hooks and filters used
+
+See `AnalyticsModule::register`, `WooCommerce::register`, `Modules::register` and
+`Transactions::register` for the exact callbacks, priorities and hook argument counts. WordPress
+observes the queried document in `wp`, the tracker uses `wp_enqueue_scripts` and
+`wp_print_footer_scripts`, and the manual status is rendered through the WooCommerce settings API.
+Read [verification status](../../../docs/VERIFY.md) before claiming live coverage.
+
+## Performance and security notes
+
+No sync external HTTP in customer requests, no script or collection when off, no loop SQL for individual
+impressions, no browser request to authorize every pageview, and no pageview cron. Caches must bypass
+logged-in and commerce-session pages and be purged on settings changes. See the [cache contract](../../../docs/ANALYTICS.md#cache-and-privacy).
+The script and collector follow an administrator-configured HTTPS origin; the manual diagnostic
+requires a capability and nonce. WordPress safe HTTP does not follow redirects. Never store or report
+unredacted errors or full query strings. This public collection API is not cryptographic proof of revenue.
+
+## How to test
+
+Run `composer check` and `node --test tests/js/analytics.test.js`. HTTP fixtures must not use a production
+Website ID. See [staging checklist](../../../docs/STAGING-CHECKLIST.md#analytics--umami) for coverage
+outside the unit harness, including gateway status changes, caching, WooCommerce storage modes and
+the installed Umami server.
+
+## Known limitations
+
+No durable buyer-session binding on the supported public Umami API: delayed server transactions are
+unattributed. A valid acknowledgement confirms collection, not external financial truth. Transport
+and gateway state are intentionally fail-closed. Signals blocked at the browser are lost. The existing
+Core-wide Cart and Checkout Blocks compatibility declaration is unchanged.
+
+## Changelog
+
+- Unreleased — Add opt-in Umami integration. Fix: `purchase` without a payment snapshot and every
+  `purchase_item` were never delivered; `order_value` is now monetary-only.

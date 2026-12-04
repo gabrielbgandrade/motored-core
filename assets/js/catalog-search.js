@@ -204,6 +204,9 @@
 				return;
 			}
 			ui.track('size_search', { width: ws.value, profile: ps.value, rim: rs.value });
+			if (ui.trackAnalytics) {
+				ui.trackAnalytics('size_search', { width: ws.value, profile: ps.disabled ? '' : ps.value, rim: rs.value });
+			}
 			location.href = withQuery(shop, q.join('&'));
 		});
 	}
@@ -215,6 +218,7 @@
 			.getJson(B + '/compat/bike/' + encodeURIComponent(slug))
 			.then(function (p) {
 				ui.track('moto_select', { moto: p.slug, source: 'search' });
+				if (ui.trackAnalytics) { ui.trackAnalytics('moto_select', { moto: p.slug, source: 'search' }); }
 				return window.motoredGarageSave ? window.motoredGarageSave(p) : null;
 			})
 			.catch(function () {})
@@ -317,10 +321,20 @@
 
 		function go(item) {
 			ui.track('suggest_click', { type: item.type, label: item.type === 'moto' ? item.slug : item.label });
+			document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'search_suggestion_select', data: { type: item.type } } }));
 			if (item.type === 'moto' && item.slug) {
 				saveAndGo(item.slug, item.url);
 			} else {
 				location.href = item.url;
+			}
+		}
+
+		function productSelected(product, autocomplete) {
+			if (autocomplete) {
+				document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'search_autocomplete_select', data: { type: 'product' } } }));
+			}
+			if (Number.isSafeInteger(product.id) && product.id > 0) {
+				document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'select_item', data: { product_id: product.id } } }));
 			}
 		}
 
@@ -408,7 +422,11 @@
 					a.href = p.url;
 					a.addEventListener('mousedown', function (e) {
 						e.preventDefault();
+						if (e.button === 0) { productSelected(p, true); }
 						location.href = p.url;
+					});
+					a.addEventListener('click', function (e) {
+						if (e.detail === 0) { productSelected(p, true); }
 					});
 					if (p.img) {
 						var img = document.createElement('img');
@@ -571,7 +589,14 @@
 					var a = document.createElement('a');
 					a.className = 'motored-trending__card';
 					a.href = p.url;
-					a.addEventListener('mousedown', function (e) { e.preventDefault(); location.href = p.url; });
+					a.addEventListener('mousedown', function (e) {
+						e.preventDefault();
+						if (e.button === 0) { productSelected(p, false); }
+						location.href = p.url;
+					});
+					a.addEventListener('click', function (e) {
+						if (e.detail === 0) { productSelected(p, false); }
+					});
 					if (p.img) {
 						var img = document.createElement('img');
 						img.src = p.img;

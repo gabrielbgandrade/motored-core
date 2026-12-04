@@ -38,6 +38,11 @@
 	}
 	function where(z) { return t.where.replace('%s', z.postcode) + (z.place ? ' · ' + z.place : ''); }
 	function emit(name, detail) { doc.dispatchEvent(new CustomEvent(name, { detail: detail })); }
+	function region(properties, zone) {
+		// Use the processed province only, never a postcode, name, zone label or address.
+		if (zone && /^[A-HJ-NP-Z]$/.test(zone.state)) { properties.destination_region = 'AR-' + zone.state; }
+		return properties;
+	}
 
 	// --- Location -----------------------------------------------------------------------------------------
 	function set(raw, quiet) {
@@ -51,6 +56,9 @@
 			save();
 			paint();
 			emit('motored:location', pub());
+			if (!quiet && before !== z.postcode) {
+				emit('motored-analytics', { name: 'shipping_location_set', data: region({ has_delivery: z.deliveries.length > 0 }, z) });
+			}
 			if (cfg.cart && !quiet && before !== z.postcode) { location.reload(); }
 			return z;
 		}, function () { throw new Error(t.error); });
@@ -240,6 +248,15 @@
 		if (!state.postcode) { label(root, null); pickup(root, null, false); return; }
 		root.classList.add('is-loading');
 		if (inDialog && box) { d.classList.add('is-loading'); }
+		var productId = Number(root.getAttribute('data-product'));
+		var variationId = Number(cartValue('variation_id'));
+		function outcome(name, zone) {
+			if (!inDialog || !Number.isSafeInteger(productId) || productId < 1) { return; }
+			var properties = { product_id: productId };
+			if (Number.isSafeInteger(variationId) && variationId > 0) { properties.variation_id = variationId; }
+			emit('motored-analytics', { name: name, data: region(properties, zone) });
+		}
+		outcome('shipping_quote_request', state.zone);
 		post(cfg.quote, {
 			product_id: root.getAttribute('data-product') || '',
 			variation_id: cartValue('variation_id'),
@@ -255,8 +272,12 @@
 				part('actions').hidden = false;
 			}
 			if (r && r.success && data.quote) { emit('motored:shipping', data.quote); }
+			outcome(r && r.success && data.quote && Array.isArray(data.quote.options)
+				? (data.quote.options.length ? 'shipping_quote_success' : 'shipping_quote_unavailable')
+				: 'shipping_quote_error', data.quote);
 		}, function () {
 			if (box && mode === 'product' && product === root) { msg(t.error); }
+			outcome('shipping_quote_error');
 		}).then(function () {
 			root.classList.remove('is-loading');
 			if (d) { d.classList.remove('is-loading'); }

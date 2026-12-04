@@ -53,6 +53,7 @@
 		if (!v || !v.r) { return; }
 		fill(v);
 		if (m.showModal) { m.showModal(); } else { m.setAttribute('open', ''); }
+		document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'payment_options_view', data: {} } }));
 	});
 
 	function update(v, reset) {

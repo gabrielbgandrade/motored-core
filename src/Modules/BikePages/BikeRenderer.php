@@ -374,6 +374,7 @@ final class BikeRenderer {
 		$in_stock         = (int) ( $summary['in_stock_count'] ?? 0 );
 		$min_price        = $summary['min_price'] ?? null;
 		$cuotas           = self::installment_label();
+		do_action( 'motored_bike_page_resolved', $slug );
 
 		ob_start();
 		?>

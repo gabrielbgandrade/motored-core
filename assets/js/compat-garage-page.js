@@ -335,6 +335,7 @@
 			picking = false;
 			draw();
 			drawer.showModal();
+			D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_open', data: {} } }));
 			var modalPick = drawer.querySelector('[data-role="garage-pick"]');
 			if (modalPick && !modalPick.hidden) {
 				openPicker(modalPick.closest('[data-shop-url]'));
