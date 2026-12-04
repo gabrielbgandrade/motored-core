@@ -27,6 +27,12 @@ final class BulkRunner {
 	public const TIME_BUDGET   = 20.0;
 
 	/**
+	 * Markers written before 0.3.0 by every upload (mode "upload") even when WordPress stored the original untouched:
+	 * "only unoptimized" runs treat them as not optimized, so those images get their one recompression.
+	 */
+	public const LEGACY_UPLOAD_LIKE = '%s:4:"mode";s:6:"upload";%';
+
+	/**
 	 * Optional test scheduler override: fn( int $ts, string $hook, list<string> $args ): bool.
 	 * Avoids defining global Action Scheduler stubs across PHPUnit processes.
 	 *
@@ -345,13 +351,14 @@ final class BulkRunner {
 							AND p.post_mime_type IN (%s, %s, %s)
 							AND NOT EXISTS (
 								SELECT 1 FROM {$wpdb->postmeta} pm
-								WHERE pm.post_id = p.ID AND pm.meta_key = %s
+								WHERE pm.post_id = p.ID AND pm.meta_key = %s AND pm.meta_value NOT LIKE %s
 							)",
 						$cursor,
 						$mimes[0],
 						$mimes[1],
 						$mimes[2],
-						UploadHooks::META_KEY
+						UploadHooks::META_KEY,
+						self::LEGACY_UPLOAD_LIKE
 					)
 				)
 			);
@@ -399,7 +406,7 @@ final class BulkRunner {
 						AND p.post_mime_type IN (%s, %s, %s)
 						AND NOT EXISTS (
 							SELECT 1 FROM {$wpdb->postmeta} pm
-							WHERE pm.post_id = p.ID AND pm.meta_key = %s
+							WHERE pm.post_id = p.ID AND pm.meta_key = %s AND pm.meta_value NOT LIKE %s
 						)
 					ORDER BY p.ID ASC
 					LIMIT %d",
@@ -408,6 +415,7 @@ final class BulkRunner {
 					$mimes[1],
 					$mimes[2],
 					UploadHooks::META_KEY,
+					self::LEGACY_UPLOAD_LIKE,
 					$limit
 				)
 			);

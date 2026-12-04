@@ -30,6 +30,7 @@ final class ShareBox {
 			return;
 		}
 		wp_enqueue_style( self::HANDLE, MOTORED_CORE_URL . 'assets/css/cart-link.css', array(), MOTORED_CORE_VERSION . self::ASSET_VER );
+		\Motored\Core\Support\StorefrontAssets::inline_when_small( self::HANDLE, 'assets/css/cart-link.css' );
 		wp_enqueue_script(
 			self::HANDLE,
 			MOTORED_CORE_URL . 'assets/js/cart-link.js',

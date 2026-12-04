@@ -60,6 +60,7 @@ final class BannerDisplay {
 		}
 
 		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/product-banner.css', array(), MOTORED_CORE_VERSION . self::ASSET_VER );
+		\Motored\Core\Support\StorefrontAssets::inline_when_small( self::STYLE_HANDLE, 'assets/css/product-banner.css' );
 		$countdown = '';
 		if ( $banner['countdown'] ) {
 			wp_enqueue_script(

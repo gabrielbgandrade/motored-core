@@ -58,6 +58,7 @@ final class ButtonDisplay {
 	public function enqueue(): void {
 		if ( '' !== $this->link() ) {
 			wp_enqueue_style( self::HANDLE, MOTORED_CORE_URL . 'assets/css/whatsapp-button.css', array(), MOTORED_CORE_VERSION . '-wa1' );
+			\Motored\Core\Support\StorefrontAssets::inline_when_small( self::HANDLE, 'assets/css/whatsapp-button.css' );
 		}
 	}
 

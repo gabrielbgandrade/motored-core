@@ -4,7 +4,7 @@
 Compresses, resizes, strips EXIF/IPTC metadata, and optionally emits WebP sub-sizes for newly uploaded images using WordPress core's native image filters, plus an Action Scheduler cursor-batched bulk optimizer with a non-destructive dry-run scan for existing Media Library attachments (preserving original file names and URLs by default so external ERP links stay intact). Built on the shared `Support\ImageProcessor` helper.
 
 ## Public contracts
-- Option key `motored_image_optimizer` (`autoload=false`), Action Scheduler hook `motored_image_opt_batch` (cancelled with the `motored-core` group).
+- Option key `motored_image_optimizer` (`autoload=false`), Action Scheduler hooks `motored_image_opt_batch` and `motored_image_opt_single` (one new upload, unique per attachment, 60 s after upload; both cancelled with the `motored-core` group).
 - Shared helper `Motored\Core\Support\ImageProcessor`: `supports_webp()`, `active_editor_name()`, `target_size()`, `keep_sizes()`, `load_editor()`, `process_upload()`, `optimize_in_place()`.
 - `OptimizerRules` (pure validation, MIME allow-list, size clamping, sub-size filtering, job state normalization).
 - `AttachmentOptimizer::optimize( int $attachment_id, bool $dry_run = false, bool $webp_subsizes = false )` and `BulkRunner::start()`, `resume()`, `cancel()`, `status()`, `library_stats()`.
@@ -17,7 +17,7 @@ Compresses, resizes, strips EXIF/IPTC metadata, and optionally emits WebP sub-si
 | `image_editor_output_format` (filter, prio 20) | non-frontend | Maps JPEG (and optionally PNG) sub-sizes to `image/webp` when supported | partial (core) -> VERIFY #119 |
 | `intermediate_image_sizes_advanced` (filter, prio 20) | non-frontend | Drops unused `1536x1536` and `2048x2048` sizes when enabled | partial (core) -> VERIFY #119 |
 | `image_strip_meta` (filter, prio 20) | non-frontend | Strips EXIF/IPTC metadata when enabled | partial (core) -> VERIFY #119 |
-| `wp_generate_attachment_metadata` (filter, prio 99, 2 args) | non-frontend | Records `_motored_img_opt` marker (`mode => 'upload'`) on newly uploaded attachments | partial (core) -> VERIFY #119 |
+| `wp_generate_attachment_metadata` (filter, prio 99, 2 args) | non-frontend | Marks `_motored_img_opt` (`mode => 'scaled'`) only when WordPress re-encoded the original (scaled down, not a lossless WebP); any other new upload is left unmarked and queued on `motored_image_opt_single` | partial (core) -> VERIFY #119 |
 | `motored_image_opt_batch` (Action Scheduler action) | `admin`, `ajax`, `rest`, `cron`, `cli` | Executes one cursor-based batch and schedules the next | partial (AS) -> VERIFY #120 |
 | `admin_post_motored_img_opt_{dry_run,start,resume,cancel}` | admin | Authenticated (`manage_woocommerce` + nonce) bulk runner tool triggers | own |
 | `motored_status_rows` (filter) | admin | Adds server editor + WebP + active status line under Motored > Status | own |
@@ -26,7 +26,7 @@ Compresses, resizes, strips EXIF/IPTC metadata, and optionally emits WebP sub-si
 - Option `motored_image_optimizer` (`autoload=false`): module settings.
 - Option `motored_image_opt_job` (`autoload=false`): bulk runner state (`status`, `run_id`, `dry_run`, `only_unoptimized`, `total`, `processed`, `optimized`, `skipped`, `errors`, `bytes_before`, `bytes_after`, `cursor`, `updated_ts`, `finished_gmt`).
 - Option `motored_image_opt_saved` (`autoload=false`): cumulative saved bytes across live runs.
-- Attachment post meta `_motored_img_opt`: `{v, mode ('upload'|'bulk'), at, saved}` used to skip already-optimized attachments on incremental runs (`deleted` on full plugin uninstall when enabled). No transients or custom tables; ephemeral admin flash notices and batch lock (`img_opt`) use `Support\Cache`.
+- Attachment post meta `_motored_img_opt`: `{v, mode ('scaled'|'bulk'), at, saved}` (legacy `'upload'` markers, written before 0.3.0 even when the original was stored untouched, are treated as unoptimized by "only unoptimized" bulk runs) used to skip already-optimized attachments on incremental runs (`deleted` on full plugin uninstall when enabled). No transients or custom tables; ephemeral admin flash notices and batch lock (`img_opt`) use `Support\Cache`.
 
 ## Configuration keys
 Edited under WooCommerce > Settings > Motored > Images (section `images`, priority 65, capability `manage_woocommerce`, no secrets):
@@ -62,3 +62,4 @@ Edited under WooCommerce > Settings > Motored > Images (section `images`, priori
 ## Changelog
 - 0.1.0 — 2026-11-20 — Extracted `Support\ImageProcessor` and implemented `ImageOptimizer` (native upload pipeline, ERP-safe in-place compression, Action Scheduler cursor bulk runner with dry-run scan, admin UI, tests, and `es_AR` translations).
 - 0.2.0 — 2026-11-20 — Review fixes: **in-place saves force the requested MIME** (`ImageProcessor::save_with_exif_policy()` neutralizes `image_editor_output_format`; before, with "Convert new JPEG sub-sizes to WebP" on, a bulk run could rename WebP bytes to the original `.jpg` URL) and any output with another MIME/path is discarded (`format_changed`); re-encodes are kept only when resized or at least 3% smaller (`ImageProcessor::worth_keeping()`, avoids generation loss); new setting `bulk_resize` (default **no**): bulk runs only recompress, so wide banners/theme images keep their resolution; `BulkRunner` re-reads the job straight from the DB before saving (a Cancel sent meanwhile is never overwritten), stops a batch after a 20 s time budget and continues in the next one (cursor), lock TTL 300 s; job status shown translated.
+- 0.3.0 — 2026-12-04 — PageSpeed fixes: a new upload is marked optimized only when WordPress really re-encoded the original (`mode => 'scaled'`); an original at or under `max_side` (stored byte for byte by core) gets one background job `motored_image_opt_single` instead of a false "upload" marker, and legacy `upload` markers are reprocessed by "only unoptimized" bulk runs. **Lossless WebP:** WordPress editors keep a lossless WebP lossless whatever the quality (a 1.8 MB hero stayed 1.8 MB); `ImageProcessor::optimize_in_place()` now detects it (`is_lossless_webp()`, `wp_get_webp_info()`) and re-encodes through a temporary PNG into a lossy WebP at the configured quality (44.5 KB → 18.2 KB in a local test). VERIFY #142.

@@ -125,6 +125,7 @@ final class CheckoutPlans {
 	public function enqueue_styles(): void {
 		if ( function_exists( 'is_checkout' ) && is_checkout() && Config::enabled() ) {
 			wp_enqueue_style( 'motored-checkout-plans', MOTORED_CORE_URL . 'assets/css/checkout-plans.css', array(), MOTORED_CORE_VERSION . '-plans1' );
+			\Motored\Core\Support\StorefrontAssets::inline_when_small( 'motored-checkout-plans', 'assets/css/checkout-plans.css' );
 		}
 	}
 

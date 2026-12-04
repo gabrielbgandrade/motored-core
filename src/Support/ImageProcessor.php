@@ -247,6 +247,10 @@ final class ImageProcessor {
 			return self::inplace_result( true, false, false, 0, 0, (int) $before, (int) $before, '' );
 		}
 
+		// WordPress keeps a lossless WebP lossless on every re-encode (WP_Image_Editor_{Imagick,GD}::set_quality()
+		// ignore the quality for it), so a lossless upload stays several times heavier than needed. See save_lossy_webp().
+		$lossless = 'image/webp' === $mime && self::is_lossless_webp( $file_path );
+
 		$editor = self::load_editor( $file_path, false );
 		if ( is_wp_error( $editor ) ) {
 			return self::inplace_result( false, false, false, 0, 0, (int) $before, (int) $before, (string) $editor->get_error_code() );
@@ -274,7 +278,9 @@ final class ImageProcessor {
 		$tmp_name = wp_unique_filename( $dir, 'motored-opt-' . bin2hex( random_bytes( 6 ) ) . '.' . $ext );
 		$tmp_path = trailingslashit( $dir ) . $tmp_name;
 
-		$saved = self::save_with_exif_policy( $editor, $tmp_path, $mime, $strip_exif );
+		$saved = $lossless
+			? self::save_lossy_webp( $editor, $dir, $tmp_path, $quality, $strip_exif )
+			: self::save_with_exif_policy( $editor, $tmp_path, $mime, $strip_exif );
 		if ( is_wp_error( $saved ) || empty( $saved['path'] ) ) {
 			if ( file_exists( $tmp_path ) ) {
 				wp_delete_file( $tmp_path );
@@ -348,6 +354,51 @@ final class ImageProcessor {
 		} finally {
 			remove_filter( 'image_strip_meta', $filter, 99 );
 			remove_filter( 'image_editor_output_format', $no_map, PHP_INT_MAX );
+		}
+	}
+
+	/**
+	 * Whether a file is a lossless (VP8L) WebP, the kind WordPress never re-encodes with a quality.
+	 *
+	 * @param string $path Full path to the image.
+	 */
+	public static function is_lossless_webp( string $path ): bool {
+		if ( ! function_exists( 'wp_get_webp_info' ) || '' === $path || ! is_readable( $path ) ) {
+			return false;
+		}
+		$info = wp_get_webp_info( $path );
+		return is_array( $info ) && isset( $info['type'] ) && 'lossless' === $info['type'];
+	}
+
+	/**
+	 * Saves a lossless WebP as a lossy one at $quality. The editors decide "lossless" from the file they opened, so the
+	 * pixels go through a temporary PNG (lossless, keeps alpha) and a second editor opened on that PNG writes the WebP.
+	 *
+	 * @param \WP_Image_Editor $editor     Editor holding the (possibly resized) lossless image.
+	 * @param string           $dir        Directory for the temporary PNG (same as the target).
+	 * @param string           $dest       Destination path of the lossy WebP.
+	 * @param int              $quality    WebP quality.
+	 * @param bool             $strip_exif Strip metadata.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	private static function save_lossy_webp( \WP_Image_Editor $editor, string $dir, string $dest, int $quality, bool $strip_exif ) {
+		$png      = trailingslashit( $dir ) . wp_unique_filename( $dir, 'motored-opt-' . bin2hex( random_bytes( 6 ) ) . '.png' );
+		$mid      = self::save_with_exif_policy( $editor, $png, 'image/png', $strip_exif );
+		$mid_path = is_array( $mid ) && ! empty( $mid['path'] ) ? (string) $mid['path'] : $png;
+		try {
+			if ( is_wp_error( $mid ) ) {
+				return $mid;
+			}
+			$lossy = self::load_editor( $mid_path, false );
+			if ( is_wp_error( $lossy ) ) {
+				return $lossy;
+			}
+			$lossy->set_quality( $quality );
+			return self::save_with_exif_policy( $lossy, $dest, 'image/webp', $strip_exif );
+		} finally {
+			if ( file_exists( $mid_path ) ) {
+				wp_delete_file( $mid_path );
+			}
 		}
 	}
 

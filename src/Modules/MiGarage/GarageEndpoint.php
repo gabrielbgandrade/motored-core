@@ -239,6 +239,8 @@ final class GarageEndpoint {
 		if ( ( function_exists( 'is_checkout' ) && is_checkout() ) || ! Config::enabled() ) {
 			return;
 		}
+		// Before wp_footer's inline pass (priority 1), so core can print the small stylesheet inline.
+		StorefrontAssets::enqueue_garage_css();
 		add_action( 'wp_footer', array( $this, 'render_drawer' ), 15 );
 	}
 
@@ -285,7 +287,7 @@ final class GarageEndpoint {
 	 * @param bool $modal  Whether the modal surface is the centered dialog (theme support) instead of the drawer.
 	 */
 	private function render_garage( bool $drawer, bool $modal = false ): void {
-		StorefrontAssets::enqueue_compat_css();
+		StorefrontAssets::enqueue_garage_css();
 		GarageAssets::enqueue();
 		if ( ! wp_script_is( 'motored-compat-garage-page', 'enqueued' ) ) {
 			wp_enqueue_script(

@@ -56,6 +56,7 @@ final class StorefrontAssets {
 				array( SharedAssets::HANDLE_COMPAT_CSS ),
 				MOTORED_CORE_VERSION . '-filters11'
 			);
+			SharedAssets::inline_when_small( self::HANDLE_CSS, 'assets/css/catalog-filters.css' );
 		}
 	}
 

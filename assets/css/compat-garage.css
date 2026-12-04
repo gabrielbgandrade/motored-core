@@ -1,0 +1,538 @@
+/*
+ * Mi Garage page + garage dialog/drawer (structure only; tokens come from the shared block of compat.css).
+ * Split out of compat.css so the catalog does not block rendering on it: the drawer prints it late with its own
+ * markup (end of <body>), and the My Account page loads it in <head>. Same contract rules as compat.css.
+ */
+/* My Account -> Mi Garage page */
+.motored-garage-page[data-garage-full-page] {
+	max-width: 58rem;
+	margin: 1.5rem auto;
+	padding-inline: 1rem;
+}
+
+.motored-garage-drawer {
+	position: fixed;
+	inset: 0 0 0 auto;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	width: min(100%, 26rem);
+	max-width: 100%;
+	height: 100%;
+	max-height: 100%;
+	box-sizing: border-box;
+	background: var(--motored-raised);
+	color: var(--motored-ink);
+	box-shadow: -12px 0 36px var(--motored-shadow);
+}
+
+.motored-garage-drawer[open] {
+	display: flex;
+	flex-direction: column;
+	animation: motored-garage-enter 200ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.motored-garage-drawer:not([open]) {
+	display: none;
+}
+
+.motored-garage-drawer::backdrop {
+	background: var(--motored-backdrop-color, rgb(0 0 0 / 60%));
+}
+
+.motored-garage-drawer-open {
+	overflow: hidden;
+}
+
+.motored-garage-drawer__header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 1rem;
+	padding: 0.85rem 1.25rem;
+	background: var(--motored-accent);
+	color: var(--motored-on-accent);
+	flex: none;
+}
+
+.motored-garage-drawer__header h2 {
+	color: inherit;
+	font-size: 1.15rem;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	margin: 0;
+}
+
+.motored-garage-drawer .motored-garage-drawer__close {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 36px;
+	height: 36px;
+	min-height: 36px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: inherit;
+	font-size: 1.7rem;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.motored-garage-drawer .motored-garage-drawer__close:hover {
+	background: color-mix(in srgb, var(--motored-on-accent) 14%, transparent);
+	color: var(--motored-highlight);
+}
+
+.motored-garage-drawer__close:focus-visible {
+	outline: 2px solid var(--motored-highlight);
+	outline-offset: 2px;
+}
+
+.motored-garage-drawer > .motored-garage-page--drawer {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.motored-garage-drawer__body {
+	flex: 1 1 auto;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.motored-garage-guest {
+	background: var(--motored-raised);
+	border: 1px solid var(--motored-border);
+	border-radius: var(--motored-radius);
+	padding: 1rem 1.1rem;
+	margin-bottom: 1rem;
+}
+
+.motored-garage-guest__title {
+	margin: 0 0 0.35rem;
+	font-size: 1rem;
+	font-weight: 800;
+	color: var(--motored-ink);
+	line-height: 1.25;
+}
+
+.motored-garage-guest__cta {
+	margin: 0 0 0.55rem;
+	font-size: 0.88rem;
+	color: var(--motored-muted);
+}
+
+.motored-garage-guest__cta a {
+	color: var(--motored-link);
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.motored-garage-guest__perks {
+	margin: 0;
+	padding-left: 1.1rem;
+	font-size: 0.84rem;
+	color: var(--motored-muted);
+	display: grid;
+	gap: 0.25rem;
+}
+
+.motored-garage-drawer__footer {
+	flex: none;
+	background: var(--motored-raised);
+	border-top: 1px solid var(--motored-border);
+	box-shadow: 0 -4px 16px color-mix(in srgb, var(--motored-shadow) 45%, transparent);
+}
+
+.motored-garage-drawer__footer .motored-garage-add {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+}
+
+.motored-garage-drawer__footer .motored-garage-add summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 1rem 1.25rem;
+	cursor: pointer;
+	font-weight: 800;
+	font-size: 0.95rem;
+	color: var(--motored-ink);
+	list-style: none;
+}
+
+.motored-garage-drawer__footer .motored-garage-add summary::-webkit-details-marker {
+	display: none;
+}
+
+.motored-garage-add__chev {
+	width: 9px;
+	height: 9px;
+	border-right: 2px solid currentColor;
+	border-bottom: 2px solid currentColor;
+	transform: rotate(45deg);
+	transition: transform 150ms ease;
+	margin-top: -3px;
+}
+
+.motored-garage-drawer__footer .motored-garage-add[open] .motored-garage-add__chev {
+	transform: rotate(-135deg);
+	margin-top: 3px;
+}
+
+.motored-garage-add__body {
+	padding: 0 1.25rem 1.15rem;
+	max-height: 50vh;
+	overflow-y: auto;
+}
+
+.motored-garage-drawer .motored-compat-selector__grid {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.motored-garage-card__actions {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	margin-top: 0.85rem;
+}
+
+/* Primary CTA: a native WooCommerce `.button.alt`, so its colors are the theme's button colors. */
+.motored-garage-card .motored-garage-card__primary {
+	width: 100%;
+	margin: 0;
+	text-align: center;
+}
+
+.motored-garage-card__secondary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+}
+
+/* Text buttons: the element + class selector beats generic theme `button` rules without !important. */
+.motored-garage-card button.motored-garage-card__link {
+	background: transparent;
+	border: 0;
+	padding: 0.15rem 0;
+	margin: 0;
+	min-height: 0;
+	font: inherit;
+	font-size: 0.85rem;
+	font-weight: 700;
+	color: var(--motored-muted);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
+	text-transform: none;
+	letter-spacing: 0;
+}
+
+.motored-garage-card button.motored-garage-card__link:hover {
+	color: var(--motored-ink);
+}
+
+.motored-garage-card button.motored-garage-card__remove {
+	margin-left: auto;
+}
+
+.motored-garage-card button.motored-garage-card__remove:hover {
+	color: var(--motored-no);
+}
+
+.motored-garage-page__login {
+	margin: 0.85rem 0 0;
+	font-size: 0.9em;
+}
+
+.motored-garage-page__login a {
+	text-decoration: underline;
+}
+
+/* Centered garage dialog (theme support "motored-garage-modal"): same dialog, no side drawer.
+   Structure only; the theme gives it its look through the tokens and the public classes. */
+.motored-garage-drawer.motored-garage-drawer--modal {
+	inset: 0;
+	margin: auto;
+	width: min(calc(100% - 2rem), 28rem);
+	height: fit-content;
+	max-height: calc(100% - 2rem);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	box-shadow: 0 0 24px var(--motored-shadow);
+}
+
+.motored-garage-drawer.motored-garage-drawer--modal[open] {
+	display: block;
+	animation: motored-garage-pop 160ms ease-out;
+}
+
+.motored-garage-drawer--modal .motored-garage-drawer__close {
+	position: absolute;
+	top: 0;
+	right: 0;
+	z-index: 1;
+	border-radius: 0;
+	background: var(--motored-accent);
+	color: var(--motored-on-accent);
+}
+
+.motored-garage-drawer--modal .motored-garage-drawer__close:hover {
+	background: var(--motored-accent);
+	color: var(--motored-highlight);
+}
+
+.motored-garage-drawer--modal .motored-garage-drawer__header {
+	display: block;
+	padding: 2rem 2rem 0.5rem;
+	background: transparent;
+	color: inherit;
+	text-align: center;
+}
+
+.motored-garage-drawer--modal .motored-garage-drawer__header h2 {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	text-transform: none;
+	letter-spacing: 0;
+}
+
+.motored-garage-drawer__lead {
+	margin: 0.5rem 0 0;
+	color: var(--motored-muted);
+}
+
+.motored-garage-page--modal {
+	padding: 0.5rem 2.5rem 2.5rem;
+}
+
+.motored-garage-page--modal .motored-garage-pick[hidden],
+.motored-garage-page--modal .motored-garage-list[hidden] {
+	display: none;
+}
+
+.motored-garage-page--modal .motored-compat-selector__grid {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.motored-garage-pick__cancel {
+	display: block;
+	margin: 0.75rem auto 0;
+}
+
+.motored-garage-current {
+	text-align: center;
+}
+
+.motored-garage-current__links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	margin: 0.75rem 0 0;
+}
+
+.motored-garage-page--modal button.motored-garage-current__link {
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--motored-link);
+	font: inherit;
+	cursor: pointer;
+}
+
+.motored-garage-current__name {
+	margin: 0.6rem 0 0;
+	color: var(--motored-ink);
+}
+
+.motored-garage-current .motored-garage-current__primary {
+	display: block;
+	width: 100%;
+	margin: 1.25rem 0 0;
+	text-align: center;
+}
+
+.motored-garage-others {
+	margin-top: 1.25rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--motored-border);
+}
+
+.motored-garage-others__title {
+	margin: 0 0 0.5rem;
+	color: var(--motored-muted);
+}
+
+.motored-garage-others__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.motored-garage-others__item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 0.4rem 0;
+}
+
+.motored-garage-guest--inline {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin: 1.5rem 0 0;
+	border: 0;
+	border-radius: 0;
+	background: var(--motored-soft);
+}
+
+.motored-garage-guest--inline .motored-garage-guest__title {
+	margin: 0;
+}
+
+.motored-garage-guest--inline .motored-garage-guest__login {
+	flex: none;
+	margin: 0;
+}
+
+.motored-garage-page--modal .motored-compat-disclaimer {
+	margin-top: 1rem;
+	text-align: center;
+}
+
+@keyframes motored-garage-pop {
+	from { opacity: 0; transform: translateY(12px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.motored-garage-drawer.motored-garage-drawer--modal[open] {
+		animation: none;
+	}
+}
+
+@keyframes motored-garage-enter {
+	from { transform: translateX(100%); }
+	to { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.motored-garage-drawer[open] {
+		animation: none;
+	}
+}
+
+.motored-garage-page__head {
+	margin-bottom: 1.1rem;
+}
+
+.motored-garage-page__head h2 {
+	margin: 0 0 0.35rem;
+}
+
+.motored-garage-page__head p {
+	margin: 0;
+	opacity: 0.85;
+}
+
+.motored-garage-cards {
+	list-style: none;
+	margin: 0 0 1.25rem;
+	padding: 0;
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 0.75rem;
+}
+
+.motored-garage-card {
+	padding: 0.9rem 1rem;
+}
+
+.motored-garage-card__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.motored-garage-card__name {
+	font-size: 1.02em;
+}
+
+.motored-garage-badge {
+	display: inline-block;
+	padding: 0.15rem 0.55rem;
+	border-radius: var(--motored-pill);
+	border: 1px solid color-mix(in srgb, var(--motored-ok) 35%, transparent);
+	background: color-mix(in srgb, var(--motored-ok) 8%, transparent);
+	color: var(--motored-ok);
+	font-size: 0.78em;
+	font-weight: 700;
+}
+
+.motored-garage-card__sizes {
+	margin: 0.35rem 0 0;
+	font-size: 0.9em;
+	opacity: 0.85;
+}
+
+.motored-garage-empty {
+	padding: 1rem;
+	margin-bottom: 1.25rem;
+	border: 1px dashed var(--motored-border);
+	border-radius: var(--motored-radius);
+	background: var(--motored-soft);
+}
+
+.motored-garage-empty__title {
+	margin: 0;
+	font-weight: 600;
+}
+
+.motored-garage-empty__hint {
+	margin: 0.25rem 0 0;
+	font-size: 0.92em;
+	opacity: 0.8;
+}
+
+.motored-garage-add {
+	padding: 1rem;
+	border: 1px solid var(--motored-border);
+	border-radius: var(--motored-radius);
+	background: var(--motored-bg);
+	margin-bottom: 0.85rem;
+}
+
+.motored-garage-add h3 {
+	margin: 0 0 0.75rem;
+}
+
+.motored-compat-disclaimer {
+	margin: 0.5rem 0 0;
+	opacity: 0.78;
+}
+
+.motored-garage-drawer .motored-compat-disclaimer{
+	padding: 0 1rem;
+}
+
