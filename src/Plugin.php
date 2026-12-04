@@ -45,6 +45,7 @@ final class Plugin {
 		Modules\WhatsappButton\WhatsappButtonModule::class,
 		Modules\Shipping\ShippingModule::class,
 		Modules\CartLink\CartLinkModule::class,
+		Modules\Backup\BackupModule::class,
 	);
 
 	/**

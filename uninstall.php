@@ -26,6 +26,20 @@ if ( ! is_array( $motored_general ) || ! isset( $motored_general['delete_data_on
 
 global $wpdb;
 
+// Backup archives (whole database + files) in the default random-named folder. A MOTORED_BACKUP_DIR folder is the
+// owner's and is left alone.
+$motored_backup_token = get_option( 'motored_backup_dir', '' );
+if ( defined( 'WP_CONTENT_DIR' ) && is_string( $motored_backup_token ) && 1 === preg_match( '/^[a-f0-9]{16}$/', $motored_backup_token ) ) {
+	$motored_backup_root = WP_CONTENT_DIR . '/motored-backups-' . $motored_backup_token;
+	foreach ( is_dir( $motored_backup_root ) ? new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $motored_backup_root, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::CHILD_FIRST ) : array() as $motored_backup_entry ) {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- One-off uninstall cleanup of our own folder.
+		$motored_backup_entry->isDir() ? rmdir( $motored_backup_entry->getPathname() ) : wp_delete_file( $motored_backup_entry->getPathname() );
+	}
+	if ( is_dir( $motored_backup_root ) ) {
+		rmdir( $motored_backup_root ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- One-off uninstall cleanup of our own folder.
+	}
+}
+
 // Remove the stored credential even if the general option discovery query fails.
 delete_option( 'motored_waha_secret' );
 

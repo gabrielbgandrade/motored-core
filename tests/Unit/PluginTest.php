@@ -88,6 +88,7 @@ final class PluginTest extends TestCase {
 				\Motored\Core\Modules\WhatsappButton\WhatsappButtonModule::class,
 				\Motored\Core\Modules\Shipping\ShippingModule::class,
 				\Motored\Core\Modules\CartLink\CartLinkModule::class,
+				\Motored\Core\Modules\Backup\BackupModule::class,
 			),
 			Plugin::MODULES
 		);

@@ -14,6 +14,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( ! defined( 'ARRAY_A' ) ) {
 	define( 'ARRAY_A', 'ARRAY_A' );
 }
+if ( ! defined( 'ARRAY_N' ) ) {
+	define( 'ARRAY_N', 'ARRAY_N' );
+}
 
 require_once dirname( __DIR__ ) . '/src/Autoloader.php';
 \Motored\Core\Autoloader::register( dirname( __DIR__ ) . '/src/' );
