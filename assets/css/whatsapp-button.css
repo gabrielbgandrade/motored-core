@@ -10,7 +10,7 @@
 	min-height: 3.5rem;
 	padding: 0 0.875rem;
 	border-radius: var(--motored-radius-size, 8px);
-	background: var(--motored-wa-color, #25d366);
+	background: var(--motored-wa-color, #0a7d5a); /* deep WhatsApp green: white text passes WCAG AA */
 	color: var(--motored-on-wa-color, #fff);
 	text-decoration: none;
 }

@@ -136,7 +136,7 @@ specificity), so a theme value always wins.
   redirects to the cart. Tokens: raised, ink, line, muted, ok, link, focus, radius, shadow, backdrop.
 - **WhatsApp button (1.13):** `a.motored-wa` (`--right` / `--left`) fixed at the bottom of every page when enabled
   (not on cart / checkout by default) > `__icon` (WhatsApp glyph, currentColor) + `__label` (hidden under 550px).
-  Optional tokens `--motored-wa-color` (background, fallback WhatsApp green) and `--motored-on-wa-color` (icon/text).
+  Optional tokens `--motored-wa-color` (background, fallback deep WhatsApp green `#0a7d5a`, AA with white text) and `--motored-on-wa-color` (icon/text).
 - **Checkout summary plans (1.14):** the theme may fire `do_action( 'motored_checkout_summary_plans' )` inside its
   classic checkout order review template (so it is refreshed with the review fragment); the plugin prints the same
   `.motored-plans.motored-plans--cart` block there for the cart amount. Nothing prints when the module is off.
