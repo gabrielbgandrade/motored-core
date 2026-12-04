@@ -47,7 +47,14 @@ final class Tracker {
 		if ( ! self::is_document() || null === Settings::destination( $options ) || ! self::has_browser_tracking( $options ) || headers_sent() ) {
 			return;
 		}
-		header( 'Vary: DNT, Sec-GPC, X-Requested-With', false );
+		$vary = array( 'X-Requested-With' );
+		if ( 'yes' === $options['respect_dnt'] ) {
+			$vary[] = 'DNT';
+		}
+		if ( 'yes' === $options['respect_gpc'] ) {
+			$vary[] = 'Sec-GPC';
+		}
+		header( 'Vary: ' . implode( ', ', $vary ), false );
 		$allowed = Eligibility::allows();
 		if ( self::is_private() || ! $allowed || self::is_fragment() ) {
 			self::private_response();

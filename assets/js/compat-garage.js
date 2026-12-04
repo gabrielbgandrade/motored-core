@@ -418,6 +418,7 @@
 					banner.dataset.checked = '1';
 				}
 				picker.hidden = true;
+				D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_switch', data: { moto: bk.slug, source: 'product' } } }));
 				setActive(bk.slug);
 			});
 			wrap.appendChild(btn);
@@ -465,6 +466,12 @@
 			return;
 		}
 		var r = ev(fit, pf);
+		var checkPid = Number(marker.dataset.productId || (window.motoredAnalyticsConfig && window.motoredAnalyticsConfig.page && window.motoredAnalyticsConfig.page.product));
+		var checkKey = checkPid + ':' + pf.slug + ':' + (r.ok ? '1' : '0');
+		if (Number.isSafeInteger(checkPid) && checkPid > 0 && banner && banner.dataset.analyticsCheck !== checkKey) {
+			banner.dataset.analyticsCheck = checkKey;
+			D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'compatibility_check', data: { product_id: checkPid, moto: pf.slug, fits: !!r.ok } } }));
+		}
 		if (slot) {
 			if (!r.ok && !c.showIncomp) {
 				return;
@@ -557,6 +564,12 @@
 			return;
 		}
 		var r = ev(fit, pf);
+		var checkPid = Number(marker.dataset.productId || (window.motoredAnalyticsConfig && window.motoredAnalyticsConfig.page && window.motoredAnalyticsConfig.page.product));
+		var checkKey = checkPid + ':' + pf.slug + ':' + (r.ok ? '1' : '0');
+		if (Number.isSafeInteger(checkPid) && checkPid > 0 && banner && banner.dataset.analyticsCheck !== checkKey) {
+			banner.dataset.analyticsCheck = checkKey;
+			D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'compatibility_check', data: { product_id: checkPid, moto: pf.slug, fits: !!r.ok } } }));
+		}
 		var actions = el('div', BADGE + '__actions');
 		// From a product page, always send the shopper straight to the filtered catalog (?moto=...) for fast comparison.
 		var catalogUrl = urlWithMoto(pf.slug, '', shopUrl());
@@ -635,6 +648,7 @@
 				var a = el('a', 'motored-compat-banner__chip', bk.label);
 				a.href = urlWithMoto(bk.slug, '');
 				a.addEventListener('click', function () {
+					D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_switch', data: { moto: bk.slug, source: 'catalog_bar' } } }));
 					setActive(bk.slug);
 				});
 				box.appendChild(a);
@@ -669,7 +683,9 @@
 					message.className = 'motored-notify-form__msg is-ok';
 					message.hidden = false;
 					trigger.disabled = true;
-					D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'stock_notification_request', data: { position: pos || 'all' } } }));
+					var notifyData = { position: pos || 'all' };
+					if (moto) { notifyData.moto = moto; }
+					D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'stock_notification_request', data: notifyData } }));
 					if (c.events) {
 						window.dataLayer = window.dataLayer || [];
 						window.dataLayer.push({ event: 'notify_submit', moto: moto, pos: pos || 'all' });

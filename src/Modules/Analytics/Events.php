@@ -107,19 +107,50 @@ final class Events {
 				'update_cart'                  => self::event( 'ecommerce', $line + array( 'previous_quantity' => 'int' ), self::PRODUCT ),
 				'apply_coupon'                 => self::event( 'ecommerce' ),
 				'remove_coupon'                => self::event( 'ecommerce' ),
-				'search'                       => self::event( 'search', $results, array( 'tire_size' => 'string' ) ),
-				'search_no_results'            => self::event( 'search', array(), array( 'tire_size' => 'string' ) ),
+				'search'                       => self::event(
+					'search',
+					$results,
+					array(
+						'tire_size'   => 'string',
+						'search_term' => 'string',
+					)
+				),
+				'search_no_results'            => self::event(
+					'search',
+					array(),
+					array(
+						'tire_size'   => 'string',
+						'search_term' => 'string',
+					)
+				),
 				'size_search'                  => self::event(
 					'search',
 					array(),
 					array(
-						'width'   => 'string',
-						'profile' => 'string',
-						'rim'     => 'string',
+						'width'     => 'string',
+						'profile'   => 'string',
+						'rim'       => 'string',
+						'tire_size' => 'string',
 					)
 				),
-				'search_suggestion_select'     => self::event( 'search', array( 'type' => 'string' ) ),
-				'search_autocomplete_select'   => self::event( 'search', array( 'type' => 'string' ) ),
+				'search_suggestion_select'     => self::event(
+					'search',
+					array( 'type' => 'string' ),
+					array(
+						'value'       => 'string',
+						'source'      => 'string',
+						'search_term' => 'string',
+					)
+				),
+				'search_autocomplete_select'   => self::event(
+					'search',
+					array( 'type' => 'string' ),
+					array(
+						'source'      => 'string',
+						'product_id'  => 'int',
+						'search_term' => 'string',
+					)
+				),
 				'filter_apply'                 => self::event(
 					'filters',
 					array(
@@ -127,8 +158,22 @@ final class Events {
 						'mode'    => 'string',
 					)
 				),
-				'filter_add'                   => self::event( 'filters', $change, array( 'facet' => 'string' ) ),
-				'filter_remove'                => self::event( 'filters', $change, array( 'facet' => 'string' ) ),
+				'filter_add'                   => self::event(
+					'filters',
+					$change,
+					array(
+						'facet' => 'string',
+						'value' => 'string',
+					)
+				),
+				'filter_remove'                => self::event(
+					'filters',
+					$change,
+					array(
+						'facet' => 'string',
+						'value' => 'string',
+					)
+				),
 				'filter_clear'                 => self::event( 'filters', $change ),
 				'catalog_sort'                 => self::event( 'filters', array( 'sort' => 'string' ) ),
 				'catalog_paginate'             => self::event( 'filters', array( 'page' => 'int' ) ),
@@ -138,6 +183,7 @@ final class Events {
 					array(
 						'facets_count'    => 'int',
 						'with_motorcycle' => 'bool',
+						'moto'            => 'string',
 					)
 				),
 				'moto_select'                  => self::event(
@@ -149,13 +195,30 @@ final class Events {
 				),
 				'garage_cta'                   => self::event( 'modules', array( 'moto' => 'string' ) ),
 				'garage_add'                   => self::event( 'modules', array( 'moto' => 'string' ) ),
-				'garage_open'                  => self::event( 'modules' ),
+				'garage_open'                  => self::event( 'modules', array(), array( 'source' => 'string' ) ),
+				'garage_switch'                => self::event(
+					'modules',
+					array(
+						'moto'   => 'string',
+						'source' => 'string',
+					)
+				),
+				'garage_remove'                => self::event( 'modules', array( 'moto' => 'string' ) ),
 				'compatibility_open'           => self::event( 'modules' ),
 				'compatibility_search'         => self::event(
 					'modules',
 					array(
 						'results_count' => 'int',
 						'position'      => 'string',
+					),
+					array( 'moto' => 'string' )
+				),
+				'compatibility_check'          => self::event(
+					'modules',
+					array(
+						'product_id' => 'int',
+						'moto'       => 'string',
+						'fits'       => 'bool',
 					)
 				),
 				'compatibility_product_select' => self::event( 'modules', array( 'product_id' => 'int' ) ),
@@ -168,10 +231,28 @@ final class Events {
 					array( 'moto' => 'string' )
 				),
 				'bike_page_product_select'     => self::event( 'modules', array( 'product_id' => 'int' ) ),
-				'stock_notification_request'   => self::event( 'modules', array( 'position' => 'string' ) ),
-				'shipping_location_set'        => self::event( 'modules', array( 'has_delivery' => 'bool' ), array( 'destination_region' => 'string' ) ),
+				'stock_notification_request'   => self::event( 'modules', array( 'position' => 'string' ), array( 'moto' => 'string' ) ),
+				'shipping_location_set'        => self::event(
+					'modules',
+					array( 'has_delivery' => 'bool' ),
+					array(
+						'destination_region' => 'string',
+						'has_free_shipping'  => 'bool',
+						'has_pickup'         => 'bool',
+						'source'             => 'string',
+					)
+				),
+				'shipping_location_clear'      => self::event( 'modules' ),
 				'shipping_quote_request'       => self::event( 'modules', array( 'product_id' => 'int' ), $quote ),
-				'shipping_quote_success'       => self::event( 'modules', array( 'product_id' => 'int' ), $quote ),
+				'shipping_quote_success'       => self::event(
+					'modules',
+					array( 'product_id' => 'int' ),
+					$quote + array(
+						'options_count'     => 'int',
+						'has_free_shipping' => 'bool',
+						'has_pickup'        => 'bool',
+					)
+				),
 				'shipping_quote_error'         => self::event( 'modules', array( 'product_id' => 'int' ), $quote ),
 				'shipping_quote_unavailable'   => self::event( 'modules', array( 'product_id' => 'int' ), $quote ),
 				'shipping_method_select'       => self::event(

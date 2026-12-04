@@ -118,4 +118,66 @@ final class EventsTest extends TestCase {
 			$_SERVER = $server;
 		}
 	}
+
+	/** Enriched module events accept only allowlisted public catalog and coarse shipping dimensions. */
+	public function test_module_event_schemas_accept_public_dimensions(): void {
+		self::assertSame(
+			array( 'type' => 'trending_size', 'value' => '120/70-17', 'source' => 'header' ),
+			Events::normalize( 'search_suggestion_select', array( 'type' => 'trending_size', 'value' => '120/70-17', 'source' => 'header', 'query' => 'ignored' ) )
+		);
+		self::assertSame(
+			array( 'changes' => 1, 'mode' => 'instant', 'facet' => 'brand', 'value' => 'pirelli' ),
+			Events::normalize( 'filter_add', array( 'changes' => 1, 'mode' => 'instant', 'facet' => 'brand', 'value' => 'pirelli' ) )
+		);
+		self::assertSame(
+			array( 'product_id' => 42, 'moto' => 'honda-cb190r-2022', 'fits' => true ),
+			Events::normalize( 'compatibility_check', array( 'product_id' => 42, 'moto' => 'honda-cb190r-2022', 'fits' => true ) )
+		);
+		self::assertSame(
+			array( 'moto' => 'honda-cb190r-2022', 'source' => 'drawer' ),
+			Events::normalize( 'garage_switch', array( 'moto' => 'honda-cb190r-2022', 'source' => 'drawer' ) )
+		);
+		self::assertSame(
+			array( 'moto' => 'honda-cb190r-2022' ),
+			Events::normalize( 'garage_remove', array( 'moto' => 'honda-cb190r-2022' ) )
+		);
+		self::assertSame(
+			array( 'has_delivery' => true, 'destination_region' => 'AR-C', 'has_free_shipping' => true, 'has_pickup' => true, 'source' => 'header' ),
+			Events::normalize(
+				'shipping_location_set',
+				array( 'has_delivery' => true, 'destination_region' => 'AR-C', 'has_free_shipping' => true, 'has_pickup' => true, 'source' => 'header', 'postcode' => '1425' )
+			)
+		);
+		self::assertSame( array(), Events::normalize( 'shipping_location_clear', array( 'postcode' => '1425' ) ) );
+		self::assertSame(
+			array( 'product_id' => 42, 'destination_region' => 'AR-B', 'options_count' => 2, 'has_free_shipping' => false, 'has_pickup' => true ),
+			Events::normalize(
+				'shipping_quote_success',
+				array( 'product_id' => 42, 'destination_region' => 'AR-B', 'options_count' => 2, 'has_free_shipping' => false, 'has_pickup' => true )
+			)
+		);
+	}
+
+	/** Sanitized search terms allow product/brand/size queries and scrub PII-like inputs. */
+	public function test_search_term_scrubs_pii_and_keeps_catalog_queries(): void {
+		self::assertSame( 'pirelli angel', WooCommerce::search_term( '  Pirelli   Angel ' ) );
+		self::assertSame( '120 70 17', WooCommerce::search_term( '120 70 17' ) );
+		self::assertSame( '120/70-17', WooCommerce::search_term( '120/70-17' ) );
+		self::assertSame( 'honda cb 190 2022', WooCommerce::search_term( 'Honda CB 190 2022' ) );
+		self::assertNull( WooCommerce::search_term( 'a' ) );
+		self::assertNull( WooCommerce::search_term( 'customer@example.test' ) );
+		self::assertNull( WooCommerce::search_term( '+54 11 4567 8910' ) );
+		self::assertNull( WooCommerce::search_term( '30-12345678-9' ) );
+		self::assertNull( WooCommerce::search_term( '54588718' ) );
+		self::assertNull( WooCommerce::search_term( 'https://example.test/p' ) );
+		self::assertNull( WooCommerce::search_term( '=IMPORTXML()' ) );
+		self::assertSame(
+			array( 'results_count' => 4, 'search_term' => 'pirelli angel' ),
+			Events::normalize( 'search', array( 'results_count' => 4, 'search_term' => 'pirelli angel' ) )
+		);
+		self::assertSame(
+			array( 'search_term' => 'cubierta xr 150' ),
+			Events::normalize( 'search_no_results', array( 'search_term' => 'cubierta xr 150' ) )
+		);
+	}
 }

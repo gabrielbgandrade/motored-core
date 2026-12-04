@@ -60,10 +60,14 @@
 		clearTimeout(p.timer);
 		notice('');
 		if (c.loggedIn) {
-			G.api('DELETE', '/garage/' + encodeURIComponent(p.slug)).catch(function (error) {
+			G.api('DELETE', '/garage/' + encodeURIComponent(p.slug)).then(function () {
+				D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_remove', data: { moto: p.slug } } }));
+			}).catch(function (error) {
 				G.wr(p.prev);
 				showNetworkError(error);
 			});
+		} else {
+			D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_remove', data: { moto: p.slug } } }));
 		}
 	}
 
@@ -94,14 +98,19 @@
 	// Sets the active motorcycle (REST for accounts, local store for guests).
 	function setActive(bike, button) {
 		commitPending();
+		var source = button && button.closest && button.closest('#motored-garage-drawer') ? 'drawer' : 'account';
 		if (c.loggedIn) {
 			button.disabled = true;
 			G.api('POST', '/garage', { action: 'set_active', slug: bike.slug })
+				.then(function () {
+					D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_switch', data: { moto: bike.slug, source: source } } }));
+				})
 				.catch(showNetworkError).finally(function () { button.disabled = false; });
 		} else {
 			var next = G.rd();
 			next.active = bike.slug;
 			G.wr(next);
+			D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_switch', data: { moto: bike.slug, source: source } } }));
 		}
 	}
 
@@ -335,7 +344,8 @@
 			picking = false;
 			draw();
 			drawer.showModal();
-			D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_open', data: {} } }));
+			var openSource = link.closest('header, .header') ? 'header' : (link.closest('.motored-compat-banner') ? 'product' : 'page');
+			D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_open', data: { source: openSource } } }));
 			var modalPick = drawer.querySelector('[data-role="garage-pick"]');
 			if (modalPick && !modalPick.hidden) {
 				openPicker(modalPick.closest('[data-shop-url]'));

@@ -45,7 +45,7 @@
 	}
 
 	// --- Location -----------------------------------------------------------------------------------------
-	function set(raw, quiet) {
+	function set(raw, quiet, source) {
 		var pc = String(raw || '').trim();
 		if (!pc) { return Promise.reject(new Error(t.invalid)); }
 		var before = state.postcode;
@@ -57,7 +57,13 @@
 			paint();
 			emit('motored:location', pub());
 			if (!quiet && before !== z.postcode) {
-				emit('motored-analytics', { name: 'shipping_location_set', data: region({ has_delivery: z.deliveries.length > 0 }, z) });
+				var locData = region({
+					has_delivery: z.deliveries.length > 0,
+					has_free_shipping: z.deliveries.some(function (d) { return d.from === 0; }),
+					has_pickup: !!z.pickup
+				}, z);
+				if (source) { locData.source = source; }
+				emit('motored-analytics', { name: 'shipping_location_set', data: locData });
 			}
 			if (cfg.cart && !quiet && before !== z.postcode) { location.reload(); }
 			return z;
@@ -70,6 +76,7 @@
 		paint();
 		emit('motored:location', null);
 		if (had) {
+			emit('motored-analytics', { name: 'shipping_location_clear', data: {} });
 			post(cfg.zone, { clear: '1' }).then(function () {
 				if (cfg.cart) { location.reload(); }
 			}, function () {});
@@ -175,12 +182,12 @@
 		if (!z.deliveries.length) { out.appendChild(el('p', 'motored-loc-dialog__empty', z.pickup ? t.none : t.noZone)); }
 		if (ul.children.length) { out.appendChild(ul); }
 	}
-	function submit(pc, btn) {
+	function submit(pc, btn, source) {
 		var d = dlg();
 		msg('');
 		if (btn) { btn.disabled = true; }
 		d.classList.add('is-loading');
-		return set(pc).then(function (z) {
+		return set(pc, false, source || (mode === 'product' ? 'product' : (cfg.cart ? 'cart' : 'header'))).then(function (z) {
 			if (mode === 'product') { ask(false); } else { result(z); }
 		}, function (e) { msg(e.message || t.error); }).then(function () {
 			if (btn) { btn.disabled = false; }
@@ -206,7 +213,7 @@
 				if (!pc) { throw new Error('none'); }
 				dlg().querySelector('.motored-loc-dialog__postcode').value = pc;
 				done(false);
-				return submit(pc, null);
+				return submit(pc, null, 'geo');
 			}).then(null, function () { done(true); });
 		}, function () { done(true); }, { timeout: 10000, maximumAge: 600000 });
 	}
@@ -243,17 +250,21 @@
 		set('detail', pk.benefit);
 	}
 	// Quotes the product; fills its button, and the dialog when it shows this product.
-	function quote(root, inDialog) {
+	function quote(root, inDialog, explicit) {
 		var d = dlg(), box = d && part('quote');
 		if (!state.postcode) { label(root, null); pickup(root, null, false); return; }
 		root.classList.add('is-loading');
 		if (inDialog && box) { d.classList.add('is-loading'); }
 		var productId = Number(root.getAttribute('data-product'));
 		var variationId = Number(cartValue('variation_id'));
-		function outcome(name, zone) {
-			if (!inDialog || !Number.isSafeInteger(productId) || productId < 1) { return; }
+		var shouldTrack = inDialog || !!explicit;
+		function outcome(name, zone, extra) {
+			if (!shouldTrack || !Number.isSafeInteger(productId) || productId < 1) { return; }
 			var properties = { product_id: productId };
 			if (Number.isSafeInteger(variationId) && variationId > 0) { properties.variation_id = variationId; }
+			if (extra) {
+				for (var k in extra) { if (Object.prototype.hasOwnProperty.call(extra, k)) { properties[k] = extra[k]; } }
+			}
 			emit('motored-analytics', { name: name, data: region(properties, zone) });
 		}
 		outcome('shipping_quote_request', state.zone);
@@ -272,9 +283,20 @@
 				part('actions').hidden = false;
 			}
 			if (r && r.success && data.quote) { emit('motored:shipping', data.quote); }
-			outcome(r && r.success && data.quote && Array.isArray(data.quote.options)
-				? (data.quote.options.length ? 'shipping_quote_success' : 'shipping_quote_unavailable')
-				: 'shipping_quote_error', data.quote);
+			if (r && r.success && data.quote && Array.isArray(data.quote.options)) {
+				var opts = data.quote.options;
+				if (opts.length) {
+					outcome('shipping_quote_success', data.quote, {
+						options_count: opts.length,
+						has_free_shipping: opts.some(function (o) { return o && o.free; }),
+						has_pickup: !!data.pickup
+					});
+				} else {
+					outcome('shipping_quote_unavailable', data.quote);
+				}
+			} else {
+				outcome('shipping_quote_error', data.quote);
+			}
 		}, function () {
 			if (box && mode === 'product' && product === root) { msg(t.error); }
 			outcome('shipping_quote_error');
@@ -283,8 +305,8 @@
 			if (d) { d.classList.remove('is-loading'); }
 		});
 	}
-	function boxes() {
-		all('[data-motored-ship]', function (root) { quote(root, mode === 'product' && product === root); });
+	function boxes(explicit) {
+		all('[data-motored-ship]', function (root) { quote(root, mode === 'product' && product === root, explicit === true); });
 	}
 
 	// --- Wiring ---------------------------------------------------------------------------------------------------
@@ -330,7 +352,7 @@
 			if (target.name === 'quantity' || target.name === 'variation_id' || (target.tagName === 'SELECT' && target.name && target.name.indexOf('attribute_') === 0)) {
 				if (!doc.querySelector('[data-motored-ship]')) { return; }
 				clearTimeout(requoteTimer);
-				requoteTimer = setTimeout(boxes, 250);
+				requoteTimer = setTimeout(function () { boxes(true); }, 250);
 			}
 		});
 
@@ -362,7 +384,7 @@
 		version: 1,
 		get: pub,
 		open: function () { open('location'); },
-		set: function (pc) { return set(pc).then(pub); }
+		set: function (pc) { return set(pc, false, 'api').then(pub); }
 	};
 
 	if (doc.readyState === 'loading') { doc.addEventListener('DOMContentLoaded', init); } else { init(); }

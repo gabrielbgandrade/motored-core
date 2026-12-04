@@ -52,7 +52,7 @@ final class Modules {
 		if ( $context->is_frontend() ) {
 			add_action( 'wp', array( self::class, 'landing' ) );
 			add_action( 'motored_bike_page_resolved', array( self::class, 'bike_page' ) );
-			add_action( 'motored_compat_catalog_resolved', array( self::class, 'compatibility' ) );
+			add_action( 'motored_compat_catalog_resolved', array( self::class, 'compatibility' ), 10, 2 );
 			add_action( 'motored_cart_link_restored', array( self::class, 'cart_link_restored' ) );
 		} elseif ( $context->is_ajax() && ! $context->is_admin() ) {
 			add_action( 'wc_ajax_update_shipping_method', static fn() => self::shipping_request( 'cart' ), 9 );
@@ -65,27 +65,29 @@ final class Modules {
 	}
 
 	/**
-	 * Record a resolved Compatibility catalog query using only its public result count and axle.
+	 * Record a resolved Compatibility catalog query using only its public result count, axle and motorcycle slug.
 	 *
 	 * @param string $position Validated axis from the Compatibility bar, empty for all.
+	 * @param string $moto     Public motorcycle version slug, when resolved.
 	 */
-	public static function compatibility( string $position ): void {
+	public static function compatibility( string $position, string $moto = '' ): void {
 		global $wp_query;
 		if ( ! $wp_query instanceof \WP_Query || ! $wp_query->get( 'motored_prime_fits' ) || ! Events::allows( 'modules' ) ) {
 			return;
 		}
 		$position = '' === $position ? 'all' : $position;
-		WooCommerce::mark_compatibility( $position );
+		WooCommerce::mark_compatibility( $position, $moto );
 		if ( 'XMLHttpRequest' === Eligibility::server( 'HTTP_X_REQUESTED_WITH' ) ) {
 			return;
 		}
-		Events::publish(
-			'compatibility_search',
-			array(
-				'results_count' => max( 0, (int) $wp_query->found_posts ),
-				'position'      => $position,
-			)
+		$data = array(
+			'results_count' => max( 0, (int) $wp_query->found_posts ),
+			'position'      => $position,
 		);
+		if ( '' !== $moto ) {
+			$data['moto'] = $moto;
+		}
+		Events::publish( 'compatibility_search', $data );
 	}
 
 	/**

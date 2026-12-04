@@ -70,13 +70,14 @@ final class Umami {
 	 * @param array<string,mixed> $settings Saved analytics settings.
 	 * @param string              $name     Catalog event name.
 	 * @param array<string,mixed> $data     Normalized scalar event data.
+	 * @param string              $hostname Optional validated storefront host from the checkout grant.
 	 * @return 'sent'|'ambiguous'|'rejected' Safe delivery outcome.
 	 */
-	public static function send( array $settings, string $name, array $data ): string {
+	public static function send( array $settings, string $name, array $data, string $hostname = '' ): string {
 		$base = self::destination( (string) ( $settings['base_url'] ?? '' ) );
 		$id   = (string) ( $settings['website_id'] ?? '' );
-		$host = wp_parse_url( home_url(), PHP_URL_HOST );
-		if ( '' === $base || ! self::website_id( $id ) || ! is_string( $host ) || strlen( $host ) > 100 ) {
+		$host = '' !== $hostname ? strtolower( trim( $hostname ) ) : wp_parse_url( home_url(), PHP_URL_HOST );
+		if ( '' === $base || ! self::website_id( $id ) || ! is_string( $host ) || '' === $host || strlen( $host ) > 100 ) {
 			return 'rejected';
 		}
 

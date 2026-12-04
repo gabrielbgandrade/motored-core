@@ -10,15 +10,24 @@ const bridge = fs.readFileSync(path.join(__dirname, '../../assets/js/analytics.j
 
 function boot(options = {}) {
 	const listeners = new Map();
+	const winListeners = new Map();
 	const scripts = [];
 	const hits = [];
 	const timers = new Map();
+	const sessionStore = new Map(Object.entries(options.session || {}));
 	const window = {
 		location: new URL(options.url || 'https://store.example.com/product/tire/?utm_source=summer&token=private#sensitive'),
 		screen: { width: 1280, height: 720 },
 		localStorage: { getItem: () => options.optOut ? '1' : null },
+		sessionStorage: {
+			getItem: (k) => sessionStore.has(k) ? sessionStore.get(k) : null,
+			setItem: (k, v) => sessionStore.set(k, String(v)),
+			removeItem: (k) => sessionStore.delete(k),
+		},
+		addEventListener: (name, callback) => winListeners.set(name, callback),
 		motoredAnalyticsConfig: {
 			route: { path: '/product/tire/', verified: true },
+			page: { type: 'product', product: 23 },
 			preview: ['ux_builder', 'preview'],
 			cookie: 'motored_analytics_privacy',
 			id: 'motored-analytics-umami-js',
@@ -82,8 +91,11 @@ function boot(options = {}) {
 	}
 
 	return {
-		window, document, scripts, hits, ready,
+		window, document, scripts, hits, ready, sessionStore,
 		emit: (detail) => listeners.get('motored-analytics')?.({ detail }),
+		click: (target) => listeners.get('click')?.({ target }),
+		change: (target) => listeners.get('change')?.({ target }),
+		pagehide: () => winListeners.get('pagehide')?.(),
 		expire: () => [...timers.values()].forEach((fn) => fn()),
 	};
 }
@@ -150,4 +162,85 @@ test('fails closed when the collector script does not support beforeSend', () =>
 	run.emit({ name: 'view_item', data: { product_id: 23 } });
 	run.ready({ beforeSend: false });
 	assert.deepEqual(run.hits, []);
+});
+
+test('hands off queued events across fast navigation via sessionStorage with short TTL', () => {
+	const first = boot({ config: { pageviews: false } });
+	first.emit({ name: 'view_item', data: { product_id: 77, sku: 'MOTO17' } });
+	first.pagehide();
+	const raw = first.sessionStore.get('motored_analytics_handoff');
+	assert.ok(raw);
+
+	const second = boot({ config: { pageviews: false }, session: { motored_analytics_handoff: raw } });
+	assert.equal(second.sessionStore.has('motored_analytics_handoff'), false);
+	second.ready();
+	assert.equal(second.hits.length, 1);
+	assert.deepEqual(second.hits[0].data, { product_id: 77, sku: 'MOTO17' });
+
+	const expired = JSON.stringify([{ name: 'view_item', data: { product_id: 99 }, ts: Date.now() - 30000 }]);
+	const third = boot({ config: { pageviews: false }, session: { motored_analytics_handoff: expired } });
+	third.ready();
+	assert.deepEqual(third.hits, []);
+});
+
+test('delegates WhatsApp, phone, product card and variation events cleanly', () => {
+	const run = boot({
+		config: {
+			pageviews: false,
+			page: { type: 'product', product: 23 },
+			schemas: {
+				whatsapp_click: { required: {}, optional: { page_type: 'string', source: 'string', product_id: 'int' } },
+				phone_click: { required: {}, optional: { page_type: 'string', source: 'string', product_id: 'int' } },
+				select_item: { required: { product_id: 'int' }, optional: {} },
+				compatibility_product_select: { required: { product_id: 'int' }, optional: {} },
+				select_variation: { required: { product_id: 'int', variation_id: 'int' }, optional: { in_stock: 'bool' } },
+			},
+		},
+	});
+	const makeLink = (href, attrs = {}, cls = [], match = {}) => ({
+		href,
+		getAttribute: (k) => (k === 'href' ? href : attrs[k] ?? null),
+		hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrs, k),
+		classList: { contains: (c) => cls.includes(c) },
+		closest: (sel) => {
+			if (sel === 'a[href]') return linkRef;
+			for (const [key, val] of Object.entries(match)) {
+				if (sel.includes(key)) return val;
+			}
+			return null;
+		},
+	});
+	let linkRef;
+	linkRef = makeLink('https://wa.me/5491112345678?text=hola', {}, [], { '.motored-wa': {} });
+	run.click(linkRef);
+	linkRef = makeLink('tel:+5491112345678', {}, [], { 'header': {} });
+	run.click(linkRef);
+	linkRef = makeLink(
+		'https://store.example.com/product/pirelli/',
+		{ 'data-motored-analytics-product': '55', 'data-motored-analytics-compat': '1' }
+	);
+	run.click(linkRef);
+
+	const form = {
+		getAttribute: (k) => (k === 'data-product_id' ? '23' : JSON.stringify([{ variation_id: 230, is_in_stock: true }])),
+	};
+	const varInput = {
+		name: 'variation_id',
+		value: '230',
+		closest: (sel) => (sel === 'form.variations_form' ? form : null),
+	};
+	run.change(varInput);
+	run.change(varInput); // Deduplicated.
+
+	run.ready();
+	assert.deepEqual(
+		run.hits.map((h) => [h.name, h.data]),
+		[
+			['whatsapp_click', { page_type: 'product', source: 'floating', product_id: 23 }],
+			['phone_click', { page_type: 'product', source: 'header', product_id: 23 }],
+			['select_item', { product_id: 55 }],
+			['compatibility_product_select', { product_id: 55 }],
+			['select_variation', { product_id: 23, variation_id: 230, in_stock: true }],
+		]
+	);
 });

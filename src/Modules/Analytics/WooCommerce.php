@@ -66,6 +66,13 @@ final class WooCommerce {
 	private static string $fragment_position = '';
 
 	/**
+	 * Resolved public motorcycle slug for an AJAX Compatibility result.
+	 *
+	 * @var string
+	 */
+	private static string $fragment_moto = '';
+
+	/**
 	 * Whether the Compatibility module resolved an active motorcycle for the current catalog.
 	 *
 	 * @var bool
@@ -167,8 +174,16 @@ final class WooCommerce {
 			return;
 		}
 		if ( $product_search && Events::allows( 'search' ) ) {
-			$size = self::search_size( (string) $wp_query->get( 's' ) );
-			$data = null === $size ? array() : array( 'tire_size' => $size );
+			$raw  = (string) $wp_query->get( 's' );
+			$size = self::search_size( $raw );
+			$term = self::search_term( $raw );
+			$data = array();
+			if ( null !== $size ) {
+				$data['tire_size'] = $size;
+			}
+			if ( null !== $term ) {
+				$data['search_term'] = $term;
+			}
 			Events::publish( 'search', $results + $data );
 			if ( 0 === $results['results_count'] ) {
 				Events::publish( 'search_no_results', $data );
@@ -198,13 +213,14 @@ final class WooCommerce {
 			$count = count( $state->attributes() ) + (int) (bool) $state->brands() + (int) $state->on_sale() + (int) $state->in_stock()
 				+ (int) ( '' !== $state->pos() ) + (int) ( '' !== $state->kit_size() );
 			if ( $count || '' !== $state->moto() ) {
-				Events::publish(
-					'result_count',
-					$results + array(
-						'facets_count'    => $count,
-						'with_motorcycle' => '' !== $state->moto(),
-					)
+				$rc_data = $results + array(
+					'facets_count'    => $count,
+					'with_motorcycle' => '' !== $state->moto(),
 				);
+				if ( '' !== $state->moto() ) {
+					$rc_data['moto'] = $state->moto();
+				}
+				Events::publish( 'result_count', $rc_data );
 			}
 		}
 	}
@@ -260,10 +276,12 @@ final class WooCommerce {
 	 * Called by Modules only after Compatibility resolves the bar's catalog profile.
 	 *
 	 * @param string $position Validated axle.
+	 * @param string $moto     Public motorcycle slug, when available.
 	 */
-	public static function mark_compatibility( string $position ): void {
+	public static function mark_compatibility( string $position, string $moto = '' ): void {
 		self::$compatibility_results = true;
 		self::$fragment_position     = $position;
+		self::$fragment_moto         = $moto;
 	}
 
 	/**
@@ -271,7 +289,12 @@ final class WooCommerce {
 	 */
 	public static function result_marker(): void {
 		if ( null !== self::$fragment_count ) {
-			printf( '<span hidden data-motored-analytics-results="%d" data-motored-analytics-position="%s"></span>', (int) self::$fragment_count, esc_attr( self::$fragment_position ) );
+			printf(
+				'<span hidden data-motored-analytics-results="%d" data-motored-analytics-position="%s" data-motored-analytics-moto="%s"></span>',
+				(int) self::$fragment_count,
+				esc_attr( self::$fragment_position ),
+				esc_attr( self::$fragment_moto )
+			);
 		}
 	}
 
@@ -328,6 +351,26 @@ final class WooCommerce {
 			return null;
 		}
 		return SizeParser::canonical( $query );
+	}
+
+	/**
+	 * Normalize a storefront search term while scrubbing emails, URLs, formulas and phone/ID-like digit sequences.
+	 *
+	 * @param string $query Raw search input.
+	 */
+	public static function search_term( string $query ): ?string {
+		$term = preg_replace( '/\s+/u', ' ', trim( $query ) );
+		if ( ! is_string( $term ) ) {
+			return null;
+		}
+		$length = function_exists( 'mb_strlen' ) ? mb_strlen( $term, 'UTF-8' ) : strlen( $term );
+		if ( $length < 2 || $length > 60 ) {
+			return null;
+		}
+		if ( preg_match( '~[\x00-\x1f\x7f<>@]|://|\bwww\.|\A[=+\-@]|\d{7,}|(?:\d[\s._()+-]*){8,}~iu', $term ) !== 0 ) {
+			return null;
+		}
+		return function_exists( 'mb_strtolower' ) ? mb_strtolower( $term, 'UTF-8' ) : strtolower( $term );
 	}
 
 	/**

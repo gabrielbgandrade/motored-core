@@ -41,6 +41,8 @@
 	if (!boot || excluded() || optedOut() || occupied()) return;
 
 	const metrics = ['ttfb', 'fcp', 'lcp', 'cls', 'inp'];
+	const handoffKey = 'motored_analytics_handoff';
+	const handoffTtl = 15000;
 	let track, pageview = false, expired = false;
 	const queue = (window.motoredAnalyticsEvents || []).slice(0, 32);
 	const encoder = new TextEncoder();
@@ -63,6 +65,43 @@
 		}
 		return cleaned;
 	}
+
+	function restoreHandoff() {
+		try {
+			const raw = window.sessionStorage && window.sessionStorage.getItem(handoffKey);
+			if (!raw) return;
+			window.sessionStorage.removeItem(handoffKey);
+			const saved = JSON.parse(raw);
+			const now = Date.now();
+			if (!Array.isArray(saved)) return;
+			for (const entry of saved.slice(0, 8)) {
+				if (queue.length >= 32) break;
+				if (entry && typeof entry.name === 'string' && Number.isFinite(entry.ts) && now - entry.ts <= handoffTtl) {
+					const clean = normalize(entry.name, entry.data);
+					if (clean) queue.push({ name: entry.name, data: clean });
+				}
+			}
+		} catch (_) { /* Storage can be blocked or unavailable. */ }
+	}
+
+	function persistHandoff() {
+		if (track || expired || !queue.length) return;
+		try {
+			if (!window.sessionStorage) return;
+			const now = Date.now();
+			const out = [];
+			for (const entry of queue) {
+				if (out.length >= 8) break;
+				if (entry && typeof entry.name === 'string') {
+					const clean = normalize(entry.name, entry.data);
+					if (clean) out.push({ name: entry.name, data: clean, ts: now });
+				}
+			}
+			if (out.length) window.sessionStorage.setItem(handoffKey, JSON.stringify(out));
+		} catch (_) { /* Storage can be blocked. */ }
+	}
+
+	restoreHandoff();
 
 	function safeUrl() {
 		const url = new URL(loc.href);
@@ -142,11 +181,164 @@
 		}))).catch(() => {});
 	}
 
+	function enqueue(name, data) {
+		if (expired || typeof name !== 'string') return;
+		if (track) send(name, data);
+		else if (queue.length < 32) queue.push({ name, data });
+	}
+
 	document.addEventListener('motored-analytics', ({ detail }) => {
-		if (expired || !detail || typeof detail.name !== 'string') return;
-		if (track) send(detail.name, detail.data);
-		else if (queue.length < 32) queue.push(detail);
+		if (!detail || typeof detail.name !== 'string') return;
+		enqueue(detail.name, detail.data);
 	});
+
+	if (typeof window.addEventListener === 'function') {
+		window.addEventListener('pagehide', persistHandoff);
+	}
+
+	function contactSource(link) {
+		if (link.closest('.motored-wa')) return 'floating';
+		if (link.closest('header, .header')) return 'header';
+		if (link.closest('footer, .footer-wrapper')) return 'footer';
+		if (link.closest('.product, .summary, .product-info')) return 'product';
+		return 'page';
+	}
+
+	function bindClicks() {
+		const watchContact = own(boot.schemas, 'whatsapp_click') || own(boot.schemas, 'phone_click');
+		const watchSelect = own(boot.schemas, 'select_item') ||
+			own(boot.schemas, 'compatibility_product_select') ||
+			own(boot.schemas, 'bike_page_product_select');
+		if (!watchContact && !watchSelect) return;
+
+		document.addEventListener('click', (event) => {
+			const target = event && event.target;
+			const link = target && typeof target.closest === 'function' ? target.closest('a[href]') : null;
+			if (!link) return;
+			const href = link.getAttribute('href') || '';
+
+			if (watchContact) {
+				if (/^tel:/i.test(href)) {
+					const data = { page_type: (boot.page && boot.page.type) || 'other', source: contactSource(link) };
+					if (boot.page && Number.isSafeInteger(boot.page.product) && boot.page.product > 0) {
+						data.product_id = boot.page.product;
+					}
+					enqueue('phone_click', data);
+					return;
+				}
+				try {
+					const parsed = new URL(link.href, loc.href);
+					if (/^(?:wa\.me|api\.whatsapp\.com|web\.whatsapp\.com|(?:www\.)?whatsapp\.com)$/i.test(parsed.hostname)) {
+						const data = { page_type: (boot.page && boot.page.type) || 'other', source: contactSource(link) };
+						if (boot.page && Number.isSafeInteger(boot.page.product) && boot.page.product > 0) {
+							data.product_id = boot.page.product;
+						}
+						enqueue('whatsapp_click', data);
+						return;
+					}
+				} catch (_) { /* Unparseable link. */ }
+			}
+
+			if (!watchSelect || link.classList.contains('add_to_cart_button') || link.classList.contains('ajax_add_to_cart')) return;
+			let marker = link.hasAttribute('data-motored-analytics-product') ? link : null;
+			if (!marker) {
+				const card = link.closest('li.product, .product-small, .product, .wc-block-grid__product, article');
+				const candidate = card && card.querySelector('[data-motored-analytics-product]');
+				if (candidate) {
+					const expected = candidate.getAttribute('data-motored-analytics-path') || '';
+					try {
+						const dest = new URL(link.href, loc.href);
+						if (dest.origin === loc.origin && (!expected || dest.pathname === expected)) {
+							marker = candidate;
+						}
+					} catch (_) { /* Ignore invalid href. */ }
+				}
+			}
+			if (!marker) return;
+			const productId = Number(marker.getAttribute('data-motored-analytics-product'));
+			if (!Number.isSafeInteger(productId) || productId < 1) return;
+			enqueue('select_item', { product_id: productId });
+			if (marker.getAttribute('data-motored-analytics-compat') === '1') {
+				enqueue('compatibility_product_select', { product_id: productId });
+			}
+			if (boot.page && boot.page.type === 'bike') {
+				enqueue('bike_page_product_select', { product_id: productId });
+			}
+		});
+	}
+
+	function bindVariations() {
+		if (!boot.page || boot.page.type !== 'product' || !own(boot.schemas, 'select_variation')) return;
+		let lastVariation = 0;
+		function emitVariation(productId, variationId, inStock) {
+			if (!Number.isSafeInteger(productId) || productId < 1 || !Number.isSafeInteger(variationId) || variationId < 1) return;
+			if (variationId === lastVariation) return;
+			lastVariation = variationId;
+			const data = { product_id: productId, variation_id: variationId };
+			if (typeof inStock === 'boolean') data.in_stock = inStock;
+			enqueue('select_variation', data);
+		}
+		document.addEventListener('change', (event) => {
+			const input = event && event.target;
+			if (!input || input.name !== 'variation_id' || typeof input.closest !== 'function') return;
+			const form = input.closest('form.variations_form');
+			if (!form) return;
+			const productId = Number(form.getAttribute('data-product_id') || boot.page.product);
+			const variationId = Number(input.value);
+			let inStock;
+			try {
+				const list = JSON.parse(form.getAttribute('data-product_variations') || '[]');
+				const found = Array.isArray(list) && list.find(item => item && Number(item.variation_id) === variationId);
+				if (found && typeof found.is_in_stock === 'boolean') inStock = found.is_in_stock;
+			} catch (_) { /* Ignore unparseable variations. */ }
+			emitVariation(productId, variationId, inStock);
+		});
+		if (window.jQuery) {
+			window.jQuery(document).on('found_variation', (event, variation) => {
+				if (!variation) return;
+				const form = event && event.target && typeof event.target.closest === 'function' ? event.target.closest('form.variations_form') : null;
+				const productId = Number((form && form.getAttribute('data-product_id')) || boot.page.product);
+				const variationId = Number(variation.variation_id);
+				emitVariation(productId, variationId, typeof variation.is_in_stock === 'boolean' ? variation.is_in_stock : undefined);
+			});
+		}
+	}
+
+	function bindAjaxAddToCart() {
+		if (!own(boot.schemas, 'add_to_cart') || !window.jQuery) return;
+		const $ = window.jQuery;
+		$(document).ajaxSend((_, xhr, settings) => {
+			if (!settings || String(settings.type || '').toUpperCase() !== 'POST' || typeof settings.url !== 'string') return;
+			try {
+				const url = new URL(settings.url, loc.href);
+				if (url.origin === loc.origin && url.searchParams.get('wc-ajax') === 'add_to_cart') {
+					xhr.setRequestHeader('X-Motored-Analytics-Add', '1');
+				}
+			} catch (_) { /* Ignore invalid URL. */ }
+		});
+		$(document.body).on('added_to_cart', (_, fragments) => {
+			const html = fragments && fragments['template[data-motored-analytics-add]'];
+			if (typeof html !== 'string' || typeof window.DOMParser !== 'function') return;
+			try {
+				const parsed = new window.DOMParser().parseFromString(html, 'text/html');
+				const tpl = parsed.querySelector('template[data-motored-analytics-add]');
+				const raw = tpl && tpl.getAttribute('data-motored-analytics-add');
+				const items = raw ? JSON.parse(raw) : [];
+				if (Array.isArray(items)) {
+					for (const item of items.slice(0, 8)) enqueue('add_to_cart', item);
+				}
+			} catch (_) { /* Ignore malformed fragment. */ }
+		});
+	}
+
+	function bindDom() {
+		bindClicks();
+		bindVariations();
+		bindAjaxAddToCart();
+	}
+
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindDom, { once: true });
+	else bindDom();
 
 	function load() {
 		const script = document.createElement('script');

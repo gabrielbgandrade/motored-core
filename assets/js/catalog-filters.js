@@ -34,33 +34,50 @@
 		document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: name, data: data } }));
 	}
 
-	// Compare only our public facet keys. Values are used for the local diff, never emitted.
+	// Compare only our public facet keys. Single public catalog slugs are emitted when safe.
 	function describeChange(before, after, mode) {
-		var added = 0, removed = 0, addedFacets = [], removedFacets = [], active = 0;
+		var added = 0, removed = 0, addedFacets = [], removedFacets = [], addedValues = [], removedValues = [], active = 0;
 		Object.keys(FACETS).forEach(function (key) {
 			var prev = (before.searchParams.get(key) || '').split(',').filter(Boolean);
 			var next = (after.searchParams.get(key) || '').split(',').filter(Boolean);
-			var gains = next.filter(function (term, i) { return next.indexOf(term) === i && prev.indexOf(term) < 0; }).length;
-			var losses = prev.filter(function (term, i) { return prev.indexOf(term) === i && next.indexOf(term) < 0; }).length;
-			if (gains) { added += gains; addedFacets.push(FACETS[key]); }
-			if (losses) { removed += losses; removedFacets.push(FACETS[key]); }
+			var gains = next.filter(function (term, i) { return next.indexOf(term) === i && prev.indexOf(term) < 0; });
+			var losses = prev.filter(function (term, i) { return prev.indexOf(term) === i && next.indexOf(term) < 0; });
+			if (gains.length) { added += gains.length; addedFacets.push(FACETS[key]); addedValues = addedValues.concat(gains); }
+			if (losses.length) { removed += losses.length; removedFacets.push(FACETS[key]); removedValues = removedValues.concat(losses); }
 			if (next.length) { active++; }
 		});
-		function properties(count, keys) {
+		function properties(count, keys, values) {
 			var data = { changes: Math.min(50, count), mode: mode };
 			if (keys.length === 1) { data.facet = keys[0]; }
+			if (values.length === 1 && /^[a-z0-9._-]{1,80}$/i.test(values[0])) { data.value = values[0]; }
 			return data;
 		}
 		if (added + removed) {
 			signal('filter_apply', { changes: Math.min(50, added + removed), mode: mode });
-			if (added) { signal('filter_add', properties(added, addedFacets)); }
+			if (added) { signal('filter_add', properties(added, addedFacets, addedValues)); }
 			if (removed && mode === 'clear' && !added) {
 				signal('filter_clear', { changes: Math.min(50, removed), mode: mode });
 			} else if (removed) {
-				signal('filter_remove', properties(removed, removedFacets));
+				signal('filter_remove', properties(removed, removedFacets, removedValues));
 			}
 		}
-		return { facets_count: active, with_motorcycle: !!after.searchParams.get('moto') };
+		var prevSort = before.searchParams.get('orderby') || '';
+		var nextSort = after.searchParams.get('orderby') || '';
+		if (nextSort && nextSort !== prevSort && ['menu_order', 'popularity', 'rating', 'date', 'price', 'price-desc'].indexOf(nextSort) > -1) {
+			signal('catalog_sort', { sort: nextSort });
+		}
+		function pageNum(url) {
+			var m = url.pathname.match(/\/page\/(\d+)\/?$/);
+			return m ? Number(m[1]) : Number(url.searchParams.get('paged') || 1);
+		}
+		var nextPage = pageNum(after);
+		if (Number.isSafeInteger(nextPage) && nextPage > 1 && nextPage !== pageNum(before)) {
+			signal('catalog_paginate', { page: nextPage });
+		}
+		var moto = after.searchParams.get('moto') || '';
+		var out = { facets_count: active, with_motorcycle: !!moto };
+		if (moto) { out.moto = moto; }
+		return out;
 	}
 
 	function isDesktop() {
@@ -207,7 +224,9 @@
 						context.results_count = results;
 						signal('result_count', context);
 						if (count.dataset.motoredAnalyticsPosition) {
-							signal('compatibility_search', { results_count: results, position: count.dataset.motoredAnalyticsPosition });
+							var compatData = { results_count: results, position: count.dataset.motoredAnalyticsPosition };
+							if (count.dataset.motoredAnalyticsMoto) { compatData.moto = count.dataset.motoredAnalyticsMoto; }
+							signal('compatibility_search', compatData);
 						}
 					}
 				}

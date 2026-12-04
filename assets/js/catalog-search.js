@@ -205,7 +205,11 @@
 			}
 			ui.track('size_search', { width: ws.value, profile: ps.value, rim: rs.value });
 			if (ui.trackAnalytics) {
-				ui.trackAnalytics('size_search', { width: ws.value, profile: ps.disabled ? '' : ps.value, rim: rs.value });
+				var sizePayload = { width: ws.value, profile: ps.disabled ? '' : ps.value, rim: rs.value };
+				if (ws.value && rs.value) {
+					sizePayload.tire_size = ws.value + (sizePayload.profile ? '/' + sizePayload.profile : '') + '-' + rs.value;
+				}
+				ui.trackAnalytics('size_search', sizePayload);
 			}
 			location.href = withQuery(shop, q.join('&'));
 		});
@@ -319,9 +323,27 @@
 			}
 		}
 
+		var searchSource = root.dataset.layout === 'smart' ? 'header' : 'home';
+
+		function cleanSearchTerm(raw) {
+			var term = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+			if (term.length < 2 || term.length > 60) {
+				return '';
+			}
+			if (/[\u0000-\u001f\u007f<>@]|:\/\/|\bwww\.|^[=+\-@]|\d{7,}|(?:\d[\s._()+-]*){8,}/i.test(term)) {
+				return '';
+			}
+			return term.toLowerCase();
+		}
+
 		function go(item) {
 			ui.track('suggest_click', { type: item.type, label: item.type === 'moto' ? item.slug : item.label });
-			document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'search_suggestion_select', data: { type: item.type } } }));
+			var suggestData = { type: item.type, source: searchSource };
+			var suggestVal = item.type === 'moto' ? item.slug : item.label;
+			var typed = cleanSearchTerm(input.value);
+			if (suggestVal) { suggestData.value = String(suggestVal); }
+			if (typed) { suggestData.search_term = typed; }
+			document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'search_suggestion_select', data: suggestData } }));
 			if (item.type === 'moto' && item.slug) {
 				saveAndGo(item.slug, item.url);
 			} else {
@@ -330,9 +352,15 @@
 		}
 
 		function productSelected(product, autocomplete) {
-			if (autocomplete) {
-				document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'search_autocomplete_select', data: { type: 'product' } } }));
+			var acData = { type: autocomplete ? 'product' : 'trending_product', source: searchSource };
+			if (Number.isSafeInteger(product.id) && product.id > 0) {
+				acData.product_id = product.id;
 			}
+			if (autocomplete) {
+				var typed = cleanSearchTerm(input.value);
+				if (typed) { acData.search_term = typed; }
+			}
+			document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'search_autocomplete_select', data: acData } }));
 			if (Number.isSafeInteger(product.id) && product.id > 0) {
 				document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'select_item', data: { product_id: product.id } } }));
 			}
@@ -408,6 +436,10 @@
 					allLink.textContent = (T.viewAllResults || 'View all results') + ' ›';
 					allLink.addEventListener('mousedown', function (e) {
 						e.preventDefault();
+						var allData = { type: 'view_all', source: searchSource };
+						var typedAll = cleanSearchTerm(input.value);
+						if (typedAll) { allData.search_term = typedAll; }
+						document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'search_suggestion_select', data: allData } }));
 						location.href = searchUrl;
 					});
 					head.appendChild(allLink);
@@ -549,7 +581,11 @@
 						var a = document.createElement('a');
 						a.href = s.url;
 						a.textContent = s.label;
-						a.addEventListener('mousedown', function (e) { e.preventDefault(); location.href = s.url; });
+						a.addEventListener('mousedown', function (e) {
+							e.preventDefault();
+							document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'search_suggestion_select', data: { type: 'trending_size', value: String(s.label || ''), source: searchSource } } }));
+							location.href = s.url;
+						});
 						li.appendChild(a);
 						ulS.appendChild(li);
 					});
@@ -567,7 +603,11 @@
 						var a = document.createElement('a');
 						a.href = b.url;
 						a.textContent = b.label;
-						a.addEventListener('mousedown', function (e) { e.preventDefault(); location.href = b.url; });
+						a.addEventListener('mousedown', function (e) {
+							e.preventDefault();
+							document.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'search_suggestion_select', data: { type: 'trending_brand', value: String(b.label || ''), source: searchSource } } }));
+							location.href = b.url;
+						});
 						li.appendChild(a);
 						ulB.appendChild(li);
 					});

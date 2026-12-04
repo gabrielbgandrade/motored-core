@@ -455,7 +455,7 @@ final class Storefront {
 				. ' <a class="motored-compat-bar__clear" href="' . esc_url( $clear ) . '">' . esc_html__( 'Clear filter', 'motored-core' ) . '</a></p></div>';
 		}
 		$active_pos = self::requested_position();
-		do_action( 'motored_compat_catalog_resolved', $active_pos );
+		do_action( 'motored_compat_catalog_resolved', $active_pos, (string) $profile['slug'] );
 		// Same partition as the grid below (MatchEngine::matching_ids_by_position()): a tab count always matches its grid.
 		$counts    = MatchEngine::matching_product_counts( (string) $profile['slug'] );
 		$tabs      = array(

@@ -393,12 +393,13 @@ final class Transactions {
 				'due'     => $due,
 			)
 		) ) {
+			delete_option( $lock );
 			self::record( 'storage' );
 			return;
 		}
 
 		try {
-			$result = Umami::send( $settings, $event, $payload );
+			$result = Umami::send( $settings, $event, $payload, is_string( $grant['host'] ?? null ) ? $grant['host'] : '' );
 		} catch ( \Throwable $error ) {
 			$result = 'ambiguous';
 		}
@@ -413,6 +414,7 @@ final class Transactions {
 				'monetary' => 'sent' === $next && isset( $payload['revenue'] ),
 			)
 		) ) {
+			delete_option( $lock );
 			self::record( 'storage' );
 			return;
 		}

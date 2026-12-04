@@ -97,3 +97,8 @@ Core-wide Cart and Checkout Blocks compatibility declaration is unchanged.
 
 - Unreleased — Add opt-in Umami integration. Fix: `purchase` without a payment snapshot and every
   `purchase_item` were never delivered; `order_value` is now monetary-only.
+- Unreleased — Wire missing browser bridge listeners (`select_item`, `compatibility_product_select`,
+  `bike_page_product_select`, `select_variation`, `whatsapp_click`, `phone_click`, and immediate AJAX
+  `add_to_cart` fragments), add bounded `sessionStorage` navigation handoff, emit dynamic `Vary` headers
+  for better full-page cache hit ratio, clean up option locks on write failure, pass validated grant host
+  to Umami, and enrich Mi Garage, Shipping, CatalogFilters, and Header Smart Search instrumentation.

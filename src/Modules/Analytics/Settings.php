@@ -9,6 +9,7 @@ namespace Motored\Core\Modules\Analytics;
 
 use Motored\Core\Admin\Ui;
 use Motored\Core\Integration\Umami;
+use Motored\Core\Support\Cache;
 use Motored\Core\Support\Options;
 
 defined( 'ABSPATH' ) || exit;
@@ -129,6 +130,7 @@ final class Settings {
 		if ( is_array( $roles ) || is_string( $roles ) ) {
 			$proposed['excluded_roles'] = self::role_ids( $roles );
 		}
+		Cache::bump( 'analytics' );
 		return $proposed;
 	}
 
