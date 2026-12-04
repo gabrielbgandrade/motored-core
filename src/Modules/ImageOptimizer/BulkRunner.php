@@ -57,7 +57,8 @@ final class BulkRunner {
 	}
 
 	/**
-	 * Returns Media Library attachment optimization counts (admin settings screen only).
+	 * Returns Media Library attachment optimization counts (admin settings screen only). Legacy `upload` markers
+	 * (written before 0.3.0 even when the original was stored untouched) count as pending, as in count_matching().
 	 *
 	 * @return array{total:int,optimized:int,pending:int,bytes_saved:int}
 	 */
@@ -89,8 +90,10 @@ final class BulkRunner {
 			$wpdb->prepare(
 				"SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
 				INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s
+					AND pm.meta_value NOT LIKE %s
 				WHERE p.post_type = 'attachment' AND p.post_mime_type IN (%s, %s, %s)",
 				UploadHooks::META_KEY,
+				self::LEGACY_UPLOAD_LIKE,
 				$mimes[0],
 				$mimes[1],
 				$mimes[2]

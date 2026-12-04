@@ -21,6 +21,7 @@ final class ImageOptimizerAdmin {
 	public const SECTION       = 'images';
 	public const ACTION_DRY    = 'motored_img_opt_dry_run';
 	public const ACTION_START  = 'motored_img_opt_start';
+	public const ACTION_REDO   = 'motored_img_opt_redo';
 	public const ACTION_RESUME = 'motored_img_opt_resume';
 	public const ACTION_CANCEL = 'motored_img_opt_cancel';
 	public const NONCE_ACTION  = 'motored_img_opt_tools';
@@ -41,6 +42,7 @@ final class ImageOptimizerAdmin {
 		add_action( 'woocommerce_admin_field_motored_image_optimizer_tools', array( $this, 'render_tools' ) );
 		add_action( 'admin_post_' . self::ACTION_DRY, array( $this, 'handle_dry_run' ) );
 		add_action( 'admin_post_' . self::ACTION_START, array( $this, 'handle_start' ) );
+		add_action( 'admin_post_' . self::ACTION_REDO, array( $this, 'handle_redo' ) );
 		add_action( 'admin_post_' . self::ACTION_RESUME, array( $this, 'handle_resume' ) );
 		add_action( 'admin_post_' . self::ACTION_CANCEL, array( $this, 'handle_cancel' ) );
 		add_filter( 'motored_status_rows', array( $this, 'status_rows' ) );
@@ -230,6 +232,12 @@ final class ImageOptimizerAdmin {
 			$post_url, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 			esc_html__( 'Optimize pending images', 'motored-core' )
 		);
+		printf(
+			'<button type="submit" class="button" name="action" value="%1$s" formmethod="post" formaction="%2$s">%3$s</button> ',
+			esc_attr( self::ACTION_REDO ),
+			$post_url, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+			esc_html__( 'Recompress all images again', 'motored-core' )
+		);
 		if ( 'running' === $job['status'] && ( time() - $job['updated_ts'] ) >= BulkRunner::STALE_SECONDS ) {
 			printf(
 				'<button type="submit" class="button" name="action" value="%1$s" formmethod="post" formaction="%2$s">%3$s</button> ',
@@ -248,6 +256,7 @@ final class ImageOptimizerAdmin {
 		}
 		echo '</p>';
 		echo '<p class="description">' . esc_html__( 'Default bulk mode compresses images in place, keeping every filename and URL intact so ERP integrations and cached links stay valid. Runs asynchronously in small batches.', 'motored-core' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'After lowering the quality, "Recompress all images again" goes through the whole library at the new quality. An image is replaced only when it gets at least 3% smaller, so running it twice does not degrade the photos.', 'motored-core' ) . '</p>';
 		echo '</div></td></tr>';
 	}
 
@@ -266,6 +275,15 @@ final class ImageOptimizerAdmin {
 	public function handle_start(): void {
 		$this->guard();
 		$res = BulkRunner::start( false, true );
+		$this->finish( $res['ok'], $res['message'] );
+	}
+
+	/**
+	 * Starts live bulk optimization across every attachment, optimized or not (after lowering the quality).
+	 */
+	public function handle_redo(): void {
+		$this->guard();
+		$res = BulkRunner::start( false, false );
 		$this->finish( $res['ok'], $res['message'] );
 	}
 
