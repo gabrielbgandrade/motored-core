@@ -52,7 +52,8 @@ final class QueryFilter {
 
 		if ( $has_search ) {
 			$matched = ProductSearch::search( $raw_search, Config::grid_hides_out_of_stock(), 200 );
-			self::intersect_post_in( $query, $matched );
+			// Relevance order wins over an earlier ?moto= best-fit order: the shopper typed what they want.
+			self::intersect_post_in( $query, $matched, true );
 			$query->set( 'motored_smart_search', true );
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public catalog sort parameter, read only.
 			$chosen_sort = isset( $_GET['orderby'] ) && is_string( $_GET['orderby'] ) && '' !== $_GET['orderby'];
@@ -105,12 +106,18 @@ final class QueryFilter {
 	/**
 	 * Narrows the query to the given IDs, keeping any restriction already set (e.g. ?moto=).
 	 *
-	 * @param \WP_Query      $query Query.
-	 * @param array<int,int> $ids   Allowed product IDs.
+	 * @param \WP_Query      $query     Query.
+	 * @param array<int,int> $ids       Allowed product IDs.
+	 * @param bool           $ids_order Keep the order of $ids (search relevance) instead of the existing one.
 	 */
-	private static function intersect_post_in( \WP_Query $query, array $ids ): void {
+	private static function intersect_post_in( \WP_Query $query, array $ids, bool $ids_order = false ): void {
 		$existing = $query->get( 'post__in' );
-		$merged   = is_array( $existing ) && $existing ? array_values( array_intersect( $existing, $ids ) ) : $ids;
+		if ( is_array( $existing ) && $existing ) {
+			$existing = array_map( 'intval', $existing );
+			$merged   = $ids_order ? array_values( array_intersect( $ids, $existing ) ) : array_values( array_intersect( $existing, $ids ) );
+		} else {
+			$merged = $ids;
+		}
 		$query->set( 'post__in', empty( $merged ) ? array( 0 ) : $merged );
 	}
 

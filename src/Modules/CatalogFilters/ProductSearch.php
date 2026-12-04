@@ -29,8 +29,28 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ProductSearch {
 
-	public const CACHE_KEY = 'product_search_index_v2';
-	public const CACHE_TTL = 600; // 10 minutes; also version-keyed by SnapshotInvalidator::version().
+	public const CACHE_KEY = 'product_search_index_v3';
+
+	/**
+	 * Points per searchable field: [whole word, word prefix]. Description hits never count as "exact".
+	 *
+	 * @var array<string,array{0:int,1:int}>
+	 */
+	private const FIELD_POINTS = array(
+		'sku_hay'   => array( 140, 90 ),
+		'model_hay' => array( 110, 60 ),
+		'title_hay' => array( 100, 55 ),
+		'spec_hay'  => array( 60, 30 ),
+		'desc_hay'  => array( 20, 10 ),
+	);
+
+	/**
+	 * Precision tiers: the grid keeps only the products of the best tier found (see search()).
+	 */
+	private const TIER_PARTIAL = 1; // Every word found, some only as a word prefix or in the description.
+	private const TIER_EXACT   = 2; // Every word found as a whole word in SKU, model, title or specs (or a matched bike).
+	private const TIER_PHRASE  = 3; // The words, in order, form (part of) the tire model ("trail 3" -> "Scorpion Trail 3").
+	public const CACHE_TTL     = 600; // 10 minutes; also version-keyed by SnapshotInvalidator::version().
 
 	/**
 	 * Common Spanish connectors and generic tire nouns ignored when paired with specific tokens/sizes.
@@ -154,35 +174,33 @@ final class ProductSearch {
 		}
 
 		$parsed_query = self::analyze_query( $raw_q );
-		$full_sizes   = $parsed_query['sizes'];
-		$partials     = $parsed_query['partials'];
 		$tokens       = $parsed_query['tokens'];
-		$wants_kit    = $parsed_query['wants_kit'];
 
-		// Compatible motorcycle lookup when the query contains non-size words (e.g. "Benelli TRK 502", "Tornado Pirelli").
-		$bike_product_ids = array();
-		if ( empty( $full_sizes ) && empty( $partials ) && CompatConfig::enabled() ) {
-			$bike_list = null !== $bikes ? $bikes : CatalogRepository::published_bike_search_index();
-			$matched_b = 0;
-			foreach ( $bike_list as $bk ) {
-				if ( $matched_b >= 5 ) {
-					break;
-				}
-				if ( SearchText::matches( (string) ( $bk['haystack'] ?? '' ), $raw_q ) ) {
-					++$matched_b;
-					foreach ( MatchEngine::matching_product_ids( (string) $bk['slug'] ) as $pid ) {
-						$bike_product_ids[ $pid ] = true;
-					}
-				}
-			}
-		}
-
-		$scored = array();
+		// Pass 1: how each word matches each product; words the catalog explains as a whole word somewhere.
+		$candidates = array();
+		$explained  = array();
 		foreach ( $all_docs as $doc ) {
 			if ( $only_in_stock && empty( $doc['in_stock'] ) ) {
 				continue;
 			}
-			$score = self::score_document( $doc, $parsed_query, $bike_product_ids );
+			$tm = array();
+			foreach ( $tokens as $tok ) {
+				$tm[ $tok ] = self::match_token( $doc, $tok );
+				if ( $tm[ $tok ][1] ) {
+					$explained[ $tok ] = true;
+				}
+			}
+			$candidates[] = array( $doc, $tm );
+		}
+
+		// Words no product explains ("tornado", "klx 300") name a motorcycle: use its compatible tires.
+		$bike_leftovers = self::bike_leftovers( $parsed_query, $explained, $bikes );
+
+		$scored    = array();
+		$best_tier = 0;
+		foreach ( $candidates as $cand ) {
+			list( $doc, $tm )     = $cand;
+			list( $score, $tier ) = self::score_document( $doc, $parsed_query, $tm, $bike_leftovers );
 			if ( $score <= 0 ) {
 				continue;
 			}
@@ -190,16 +208,29 @@ final class ProductSearch {
 			if ( ! empty( $doc['in_stock'] ) ) {
 				$score += 5;
 			}
-			$scored[] = array(
+			$best_tier = max( $best_tier, $tier );
+			$scored[]  = array(
 				'id'         => (int) $doc['id'],
 				'score'      => $score,
+				'tier'       => $tier,
 				'menu_order' => (int) ( $doc['menu_order'] ?? 0 ),
+			);
+		}
+
+		// Precision: when some products match every word exactly (or as the model phrase), drop the looser ones, so
+		// "trail 3" lists Scorpion Trail 3 only, not Trailmax or every tire whose SKU contains a 3.
+		if ( $best_tier >= self::TIER_EXACT ) {
+			$scored = array_values(
+				array_filter(
+					$scored,
+					static fn( array $item ): bool => $item['tier'] >= $best_tier
+				)
 			);
 		}
 
 		// Broad fallback: if strict multi-token matching found nothing and there were 2+ text tokens,
 		// allow matching products that hit at least one full size or a majority of tokens so the shopper is never stuck.
-		if ( empty( $scored ) && ( count( $tokens ) >= 2 || ( ! empty( $full_sizes ) && ! empty( $tokens ) ) ) ) {
+		if ( empty( $scored ) && ( count( $tokens ) >= 2 || ( ! empty( $parsed_query['sizes'] ) && ! empty( $tokens ) ) ) ) {
 			foreach ( $all_docs as $doc ) {
 				if ( $only_in_stock && empty( $doc['in_stock'] ) ) {
 					continue;
@@ -497,11 +528,13 @@ final class ProductSearch {
 	/**
 	 * Strict relevance scorer for one product document.
 	 *
-	 * @param array<string,mixed> $doc              Product search document.
-	 * @param array<string,mixed> $pq               Analyzed query.
-	 * @param array<int,true>     $bike_product_ids Compatible product IDs for matched bikes.
+	 * @param array<string,mixed>               $doc            Product search document.
+	 * @param array<string,mixed>               $pq             Analyzed query.
+	 * @param array<string,array{0:int,1:bool}> $tm             Per-token match_token() results for this document.
+	 * @param array<int,list<string>>           $bike_leftovers Product ID => words left after a matched motorcycle.
+	 * @return array{0:int,1:int} Score and precision tier.
 	 */
-	private static function score_document( array $doc, array $pq, array $bike_product_ids ): int {
+	private static function score_document( array $doc, array $pq, array $tm, array $bike_leftovers ): array {
 		$score      = 0;
 		$is_kit     = ! empty( $doc['is_kit'] );
 		$doc_sizes  = is_array( $doc['sizes'] ?? null ) ? $doc['sizes'] : array();
@@ -557,7 +590,7 @@ final class ProductSearch {
 				} elseif ( $matched_sizes >= 1 ) {
 					$score += 65 + $const_bonus;
 				} else {
-					return 0;
+					return array( 0, 0 );
 				}
 			} elseif ( ! empty( $partials ) ) {
 				// 1 full size + partial 2nd size (e.g. "160 60 17 + 120" or "160/60-17 + 120/70").
@@ -568,12 +601,12 @@ final class ProductSearch {
 				} elseif ( $matched_sizes >= 1 ) {
 					$score += 80 + $const_bonus;
 				} else {
-					return 0;
+					return array( 0, 0 );
 				}
 			} else {
 				// Single full size.
 				if ( $matched_sizes < 1 ) {
-					return 0;
+					return array( 0, 0 );
 				}
 				if ( $is_kit ) {
 					$score += ( $wants_kit ? 260 : 140 ) + $const_bonus;
@@ -599,7 +632,7 @@ final class ProductSearch {
 				}
 			}
 			if ( $hit < count( $partials ) ) {
-				return 0;
+				return array( 0, 0 );
 			}
 			$score += 120 * $hit;
 			if ( $wants_kit && $is_kit ) {
@@ -612,37 +645,57 @@ final class ProductSearch {
 			} elseif ( self::token_in_doc( $doc, 'kit' ) ) {
 				$score += 60;
 			} else {
-				return 0;
+				return array( 0, 0 );
 			}
 		}
 
-		// 2. Text tokens (title, SKU, specs/attributes/brand/model, description/excerpt).
+		// 2. Text tokens (SKU, model, title, specs/attributes/brand, description/excerpt), matched as words.
+		$tier = self::TIER_EXACT; // Size-only and kit-word queries: every scored product is equally precise.
 		if ( ! empty( $tokens ) ) {
 			$all_matched = true;
+			$all_exact   = true;
 			$tok_score   = 0;
 			foreach ( $tokens as $tok ) {
-				$ts = self::score_token( $doc, $tok );
+				list( $ts, $exact ) = $tm[ $tok ] ?? self::match_token( $doc, $tok );
 				if ( $ts <= 0 ) {
 					$all_matched = false;
 					break;
 				}
 				$tok_score += $ts;
+				$all_exact  = $all_exact && $exact;
 			}
 
+			$pid = (int) $doc['id'];
 			if ( $all_matched ) {
 				$score += $tok_score;
-				// Whole-query phrase boost in title or specs (e.g. "mt60 rs" / "mt60rs").
-				$compact_q = SearchText::compact( implode( ' ', $tokens ) );
-				if ( '' !== $compact_q && str_contains( (string) $doc['title_hay'], $compact_q ) ) {
-					$score += 45;
-				} elseif ( '' !== $compact_q && str_contains( (string) $doc['spec_hay'], $compact_q ) ) {
-					$score += 30;
+				$tier   = $all_exact ? self::TIER_EXACT : self::TIER_PARTIAL;
+				// Words typed in order: inside the tire model it is the product asked for ("trail 3", "tourance next",
+				// "mt60 rs"); in the title or specs it is only a boost (titles mix brand, size and model).
+				if ( count( $tokens ) >= 2 ) {
+					if ( self::phrase_in( (string) ( $doc['model_hay'] ?? '' ), $tokens ) ) {
+						$score += 150;
+						if ( $all_exact ) {
+							$tier = self::TIER_PHRASE;
+						}
+					} elseif ( self::phrase_in( (string) $doc['title_hay'], $tokens ) ) {
+						$score += 45;
+					} elseif ( self::phrase_in( (string) $doc['spec_hay'], $tokens ) ) {
+						$score += 30;
+					}
 				}
-			} elseif ( isset( $bike_product_ids[ (int) $doc['id'] ] ) ) {
-				// Matched a compatible motorcycle (e.g. "Honda Tornado", "Benelli TRK 502").
+			} elseif ( isset( $bike_leftovers[ $pid ] ) ) {
+				// Fits a motorcycle named in the query ("Honda Tornado", "klx 300 pirelli"); other words must match too.
 				$score += 110;
+				foreach ( $bike_leftovers[ $pid ] as $tok ) {
+					list( $ts ) = $tm[ $tok ] ?? self::match_token( $doc, $tok );
+					if ( $ts <= 0 ) {
+						return array( 0, 0 );
+					}
+					$score += $ts;
+				}
+				$tier = self::TIER_EXACT;
 			} else {
-				return 0;
+				return array( 0, 0 );
 			}
 		}
 
@@ -650,7 +703,155 @@ final class ProductSearch {
 			$score += 75;
 		}
 
-		return $score;
+		return array( $score, $tier );
+	}
+
+	/**
+	 * Products compatible with the motorcycle(s) named by the words the catalog itself does not explain.
+	 *
+	 * A bike qualifies when it contains every unexplained word; among them, those matching the most query words win
+	 * (max 5 versions). The words a bike does not contain are returned as leftovers the product must still match.
+	 *
+	 * @param array<string,mixed>            $pq        Analyzed query.
+	 * @param array<string,true>             $explained Words found as a whole word in some product.
+	 * @param list<array<string,mixed>>|null $bikes     Optional preloaded bikes index (tests).
+	 * @return array<int,list<string>> Product ID => leftover words.
+	 */
+	private static function bike_leftovers( array $pq, array $explained, ?array $bikes ): array {
+		$tokens = $pq['tokens'];
+		if ( ! empty( $pq['sizes'] ) || ! empty( $pq['partials'] ) || empty( $tokens ) ) {
+			return array();
+		}
+		$unexplained = array_values( array_diff( $tokens, array_keys( $explained ) ) );
+		if ( empty( $unexplained ) || ( null === $bikes && ! CompatConfig::enabled() ) ) {
+			return array();
+		}
+
+		$best   = 0;
+		$picked = array();
+		foreach ( null !== $bikes ? $bikes : CatalogRepository::published_bike_search_index() as $bk ) {
+			$hay = (string) ( $bk['haystack'] ?? '' );
+			$hit = array();
+			foreach ( $tokens as $tok ) {
+				if ( self::word_level_any( $hay, $tok ) >= ( self::exact_only( $tok ) ? 2 : 1 ) ) {
+					$hit[] = $tok;
+				}
+			}
+			if ( array_diff( $unexplained, $hit ) ) {
+				continue;
+			}
+			$n = count( $hit );
+			if ( $n > $best ) {
+				$best   = $n;
+				$picked = array();
+			}
+			if ( $n === $best && count( $picked ) < 5 ) {
+				$picked[] = array(
+					'slug' => (string) ( $bk['slug'] ?? '' ),
+					'ids'  => $bk['ids'] ?? null, // Preloaded compatible IDs (tests); live data asks MatchEngine.
+					'left' => array_values( array_diff( $tokens, $hit ) ),
+				);
+			}
+		}
+
+		$out = array();
+		foreach ( $picked as $bike ) {
+			$ids = isset( $bike['ids'] ) ? (array) $bike['ids'] : MatchEngine::matching_product_ids( $bike['slug'] );
+			foreach ( $ids as $pid ) {
+				if ( ! isset( $out[ (int) $pid ] ) ) {
+					$out[ (int) $pid ] = $bike['left'];
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether the words appear consecutively (spaces, hyphens, slashes or dots optional) as whole words.
+	 *
+	 * @param string            $hay    Haystack.
+	 * @param array<int,string> $tokens Normalized query words.
+	 */
+	private static function phrase_in( string $hay, array $tokens ): bool {
+		if ( '' === $hay || empty( $tokens ) ) {
+			return false;
+		}
+		$parts = array_map( static fn( string $t ): string => preg_quote( $t, '/' ), $tokens );
+		$first = (string) reset( $tokens );
+		$last  = (string) end( $tokens );
+		$re    = '/' . self::boundary_before( $first ) . implode( '[\s\-\/\.]*', $parts ) . self::boundary_after( $last ) . '/';
+		return 1 === preg_match( $re, $hay );
+	}
+
+	/**
+	 * Word match level of a token in a haystack: 2 whole word, 1 word prefix ("trail" in "trailmax"), 0 none.
+	 *
+	 * Letters only border letters and digits only border digits, so "3" never matches inside "130/80" or a SKU
+	 * number, while "rs" still matches "mt60rs" and "300" matches "klx300".
+	 *
+	 * @param string $hay Haystack (normalized).
+	 * @param string $tok Normalized token.
+	 */
+	private static function word_level( string $hay, string $tok ): int {
+		if ( '' === $tok || '' === $hay || ! str_contains( $hay, $tok ) ) {
+			return 0;
+		}
+		$pre = self::boundary_before( $tok );
+		$q   = preg_quote( $tok, '/' );
+		if ( 1 === preg_match( '/' . $pre . $q . self::boundary_after( $tok ) . '/', $hay ) ) {
+			return 2;
+		}
+		return 1 === preg_match( '/' . $pre . $q . '/', $hay ) ? 1 : 0;
+	}
+
+	/**
+	 * Best word_level() of the token and its compact spelling ("mt-60" -> "mt60").
+	 *
+	 * @param string $hay Haystack.
+	 * @param string $tok Normalized token.
+	 */
+	private static function word_level_any( string $hay, string $tok ): int {
+		$level   = self::word_level( $hay, $tok );
+		$compact = SearchText::compact( $tok );
+		if ( $level < 2 && '' !== $compact && $compact !== $tok ) {
+			$level = max( $level, self::word_level( $hay, $compact ) );
+		}
+		return $level;
+	}
+
+	/**
+	 * Lookbehind that stops a token from starting in the middle of a word or number.
+	 *
+	 * @param string $tok Token.
+	 */
+	private static function boundary_before( string $tok ): string {
+		$c = substr( $tok, 0, 1 );
+		if ( ctype_digit( $c ) ) {
+			return '(?<![0-9])';
+		}
+		return ctype_alpha( $c ) ? '(?<![a-z])' : '';
+	}
+
+	/**
+	 * Lookahead that stops a token from ending in the middle of a word or number.
+	 *
+	 * @param string $tok Token.
+	 */
+	private static function boundary_after( string $tok ): string {
+		$c = substr( $tok, -1 );
+		if ( ctype_digit( $c ) ) {
+			return '(?![0-9])';
+		}
+		return ctype_alpha( $c ) ? '(?![a-z])' : '';
+	}
+
+	/**
+	 * Short words and short numbers ("3", "rs", "17") only count as whole words, never as a prefix or in descriptions.
+	 *
+	 * @param string $tok Normalized token.
+	 */
+	private static function exact_only( string $tok ): bool {
+		return strlen( $tok ) <= 2 || ( ctype_digit( $tok ) && strlen( $tok ) <= 3 );
 	}
 
 	/**
@@ -686,34 +887,43 @@ final class ProductSearch {
 	}
 
 	/**
-	 * Scores a single normalized token across SKU, title, technical specs and description.
+	 * Matches one normalized token as a word across SKU, model, title, technical specs and description.
+	 *
+	 * @param array<string,mixed> $doc Document.
+	 * @param string              $tok Normalized token.
+	 * @return array{0:int,1:bool} Best score and whether it is a whole-word hit outside the description.
+	 */
+	private static function match_token( array $doc, string $tok ): array {
+		$exact_only = self::exact_only( $tok );
+		$best       = 0;
+		$exact      = false;
+		foreach ( self::FIELD_POINTS as $field => $points ) {
+			if ( $exact_only && 'desc_hay' === $field ) {
+				continue;
+			}
+			$level = self::word_level_any( (string) ( $doc[ $field ] ?? '' ), $tok );
+			if ( 2 === $level ) {
+				$best  = max( $best, $points[0] );
+				$exact = $exact || 'desc_hay' !== $field;
+			} elseif ( 1 === $level && ! $exact_only ) {
+				$best = max( $best, $points[1] );
+			}
+		}
+		return array( $best, $exact );
+	}
+
+	/**
+	 * Scores a single normalized token (see match_token()).
 	 *
 	 * @param array<string,mixed> $doc Document.
 	 * @param string              $tok Normalized token.
 	 */
 	private static function score_token( array $doc, string $tok ): int {
-		$compact = SearchText::compact( $tok );
-		$sku     = (string) ( $doc['sku_hay'] ?? '' );
-		if ( '' !== $sku && ( str_contains( $sku, $tok ) || ( '' !== $compact && str_contains( $sku, $compact ) ) ) ) {
-			return 140;
-		}
-		$title = (string) ( $doc['title_hay'] ?? '' );
-		if ( str_contains( $title, $tok ) || ( '' !== $compact && str_contains( $title, $compact ) ) ) {
-			return 65;
-		}
-		$spec = (string) ( $doc['spec_hay'] ?? '' );
-		if ( str_contains( $spec, $tok ) || ( '' !== $compact && str_contains( $spec, $compact ) ) ) {
-			return 45;
-		}
-		$desc = (string) ( $doc['desc_hay'] ?? '' );
-		if ( str_contains( $desc, $tok ) || ( '' !== $compact && str_contains( $desc, $compact ) ) ) {
-			return 20;
-		}
-		return 0;
+		return self::match_token( $doc, $tok )[0];
 	}
 
 	/**
-	 * Boolean check whether a token exists anywhere in a document.
+	 * Boolean check whether a token exists as a word anywhere in a document.
 	 *
 	 * @param array<string,mixed> $doc Document.
 	 * @param string              $tok Token.
@@ -1153,6 +1363,18 @@ final class ProductSearch {
 			}
 		}
 
+		// Tire model lines ("Scorpion Trail 3", kits: one line per axle) for exact model phrases.
+		$models = array();
+		foreach ( $attrs[ TireSpecs::ATTR_LINE ] ?? array() as $ln ) {
+			$models[] = (string) $ln['name'];
+		}
+		if ( null !== $kspec ) {
+			foreach ( array( TireSpecs::POS_FRONT, TireSpecs::POS_REAR ) as $ax ) {
+				$models[] = (string) ( $kspec[ $ax ]['line'] ?? '' );
+			}
+		}
+		$models = array_values( array_unique( array_filter( $models ) ) );
+
 		$desc_raw = trim( (string) ( $raw['excerpt'] ?? '' ) . ' ' . (string) ( $raw['content'] ?? '' ) );
 		if ( '' !== $desc_raw ) {
 			if ( function_exists( 'strip_shortcodes' ) ) {
@@ -1176,6 +1398,8 @@ final class ProductSearch {
 			'constructions'   => array_keys( $const_set ),
 			'title_hay'       => SearchText::haystack( (string) ( $raw['title'] ?? '' ) ),
 			'sku_hay'         => SearchText::haystack( (string) ( $raw['sku'] ?? '' ) ),
+			// " | " keeps two kit lines from forming a phrase across each other.
+			'model_hay'       => implode( ' | ', array_map( array( SearchText::class, 'haystack' ), $models ) ),
 			'spec_hay'        => SearchText::haystack( implode( ' ', $spec_parts ) ),
 			'desc_hay'        => '' !== $desc_raw ? SearchText::haystack( $desc_raw ) : '',
 		);
