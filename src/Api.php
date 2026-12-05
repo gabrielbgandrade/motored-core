@@ -22,7 +22,7 @@ final class Api {
 	 * Contract version. Bump the minor for additions, the major for breaking changes
 	 * (and update docs/THEME-CONTRACT.md plus the theme in the same change).
 	 */
-	public const CONTRACT = '1.22';
+	public const CONTRACT = '1.26';
 
 	/**
 	 * Whether the given contract major version is the one this plugin implements.
@@ -72,5 +72,47 @@ final class Api {
 	 */
 	public static function active_bike_bar(): string {
 		return \Motored\Core\Modules\Compatibility\Storefront::active_bike_bar_html();
+	}
+
+	/**
+	 * Public media metadata for a Story (1.25), used by a theme's page builder to render the story's
+	 * photo/video as a live 9:16 background canvas while editing its overlay.
+	 *
+	 * @param int $story_id Story ID.
+	 * @return array{id:int,media_type:string,url:string,poster_url:string,author_name:string,overlay_id:int,overlay_pos:string}|array{}
+	 */
+	public static function story_media( int $story_id ): array {
+		$story = \Motored\Core\Modules\Stories\StoryRepository::find( $story_id );
+		if ( null === $story ) {
+			return array();
+		}
+		return array(
+			'id'          => (int) ( $story['id'] ?? 0 ),
+			'media_type'  => (string) ( $story['media_type'] ?? 'image' ),
+			'url'         => \Motored\Core\Modules\Stories\Storage::resolve_url( (string) ( $story['file_path'] ?? '' ) ),
+			'poster_url'  => \Motored\Core\Modules\Stories\Storage::resolve_url( (string) ( $story['poster_path'] ?? '' ) ),
+			'author_name' => (string) ( $story['author_name'] ?? '' ),
+			'overlay_id'  => (int) ( $story['overlay_id'] ?? 0 ),
+			'overlay_pos' => \Motored\Core\Modules\Stories\StoryRepository::sanitize_pos( (string) ( $story['overlay_pos'] ?? 'bottom' ) ),
+		);
+	}
+
+	/**
+	 * Links a theme/page-builder overlay block ID to a Story (1.25).
+	 *
+	 * @param int $story_id   Story ID.
+	 * @param int $overlay_id Overlay post/block ID.
+	 */
+	public static function story_set_overlay( int $story_id, int $overlay_id ): bool {
+		return \Motored\Core\Modules\Stories\StoryRepository::set_overlay( $story_id, $overlay_id );
+	}
+
+	/**
+	 * Reusable Story audio tracks from the native Media Library (1.26), keyed by attachment ID.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function story_audio_options(): array {
+		return \Motored\Core\Modules\Stories\AudioLibrary::options();
 	}
 }

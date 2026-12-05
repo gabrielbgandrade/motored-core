@@ -7321,3 +7321,455 @@ msgstr ""
 #: src/Modules/Analytics/Settings.php:274
 msgid "Open Umami dashboard"
 msgstr ""
+
+
+#: src/Modules/Stories/Config.php
+msgid "FFmpeg detected on this server: uploaded videos are transcoded in the background via Action Scheduler (720p H.264 faststart)."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "FFmpeg was not detected on this server: videos are validated by format/size and delivered lazily on tap without preloading."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Stories / Reels"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "24-hour Instagram-style stories with automatic file deletion, lazy video playback, and optional moderated customer uploads."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Enable Stories"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Show active stories on the storefront."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Storefront layout"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Choose how shoppers access stories on the store."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Floating button + mobile Instagram bar"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Draggable floating button only"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Mobile Instagram bar only (above header)"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Shortcode [motored_stories] only"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Floating button default side"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Initial corner of the floating button. Shoppers can drag it anywhere on screen."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Floating button label"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Short label shown next to the floating story ring on desktop."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Store author name"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Default name shown on stories published from wp-admin."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Expiration (hours)"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "After this time from publication/approval, the story and its files are permanently deleted from the server."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Image duration (seconds)"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "How long each photo story stays on screen before advancing."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Max video duration (seconds)"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Videos are capped to this duration during playback and FFmpeg optimization."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Max video file size (MB)"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Maximum upload size for MP4/WebM/MOV videos (hard cap 30 MB)."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Max image file size (MB)"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Maximum upload size for JPG/PNG/WebP photos (automatically resized and converted to WebP)."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Optimize videos in background"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Customer story uploads"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Allow logged-in customers to upload stories. Every customer story stays pending until you approve it."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Customer daily upload limit"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Maximum number of stories a logged-in customer can submit within 24 hours."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Keep cart and checkout free of distractions (checkout is always excluded)."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "You do not have permission to manage stories."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Stories are currently disabled on the storefront."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Enable in WooCommerce > Settings > Motored > Stories"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Status & storage"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Technical settings"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Clean expired now"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Active (24h)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Pending approval"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Rejected"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Disk used"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "FFmpeg ready"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "No FFmpeg (lazy MP4)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Publish new Story / Reel"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+#, php-format
+msgid "Published stories stay live for %1$d hours and are then permanently deleted along with their files. Max video: %2$d MB (MP4/WebM/MOV). Max photo: %3$d MB (JPG/PNG/WebP, auto-optimized to WebP)."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Photo or video (9:16 vertical recommended)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Author label"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Duration (seconds, for photos)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Caption (optional)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Short text overlay at the bottom of the story"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Link URL (optional)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Button text (optional)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Publish Story"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Stories"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "No stories in this view yet."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Preview"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Author"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Media"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Store"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Video"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Photo"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "No caption"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Approve (24h)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Reject"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Expired (queued for deletion)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+#, php-format
+msgid "Active (%1$dh %2$dm left)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Story published. It will expire and be deleted automatically after the configured window."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Customer story approved and published."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Story rejected."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Story and its files were permanently deleted."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+#, php-format
+msgid "Cleanup finished: %s expired stories and their files were removed."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The image exceeds the maximum allowed size."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The video exceeds the maximum allowed size."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Unsupported file format. Use JPG, PNG, WebP, MP4, WebM or MOV."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Please select an image or video file."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Could not process the story. Check file type and size limits."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Customer story uploads are currently disabled."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Sign in to upload a story."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Your session expired. Reload the page and try again."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "You reached the daily story upload limit. Try again tomorrow."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Could not save your story. Please try again."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Story received! It will appear on the store for 24 hours once approved."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+#, php-format
+msgid "The photo is too large (max %d MB)."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+#, php-format
+msgid "The video is too large (max %d MB)."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Unsupported file. Upload a photo (JPG, PNG, WebP) or short video (MP4, WebM, MOV)."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Choose a photo or video to upload."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Could not upload your story. Please try again."
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "View more"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Uploading your story..."
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "The selected file exceeds the maximum allowed size."
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Mute"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Unmute"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Pause"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Play"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Stories viewer"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Add your story"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Previous story"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Next story"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Share your story"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Your story will be reviewed before appearing on the store. Once approved, it stays live for 24 hours."
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Choose a photo or short video"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Tell us about your bike or tires..."
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Submit for approval"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Your story"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Open stories"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Just now"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+#, php-format
+msgid "%d min ago"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+#, php-format
+msgid "%d h ago"
+msgstr ""

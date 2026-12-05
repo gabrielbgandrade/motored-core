@@ -47,6 +47,7 @@ final class Plugin {
 		Modules\CartLink\CartLinkModule::class,
 		Modules\Backup\BackupModule::class,
 		Modules\Analytics\AnalyticsModule::class,
+		Modules\Stories\StoriesModule::class,
 	);
 
 	/**
@@ -115,6 +116,7 @@ final class Plugin {
 		Modules\Recovery\Retention::schedule();
 		Modules\Recovery\Scanner::schedule();
 		Modules\BikePages\DemandStore::schedule_purge();
+		Modules\Stories\Purger::schedule();
 		delete_option( Modules\MiGarage\GarageEndpoint::REWRITE_OPT );
 		delete_option( Modules\BikePages\PostType::REWRITE_VER_OPT );
 		delete_option( Modules\BikePages\SizePages::REWRITE_VER_OPT );
@@ -165,6 +167,12 @@ final class Plugin {
 			'2026112601' => \Closure::fromCallable( array( Modules\Compatibility\CompatibilityMigration::class, 'up_2026112601' ) ),
 			// Move InstallGallery default placement directly below the native product gallery.
 			'2026112602' => \Closure::fromCallable( array( Modules\InstallGallery\GalleryStore::class, 'migrate_placement_below_gallery' ) ),
+			// Stories / Reels table.
+			'2026120501' => \Closure::fromCallable( array( Modules\Stories\StoriesMigration::class, 'up' ) ),
+			// Stories product_id and overlay_id columns.
+			'2026120502' => \Closure::fromCallable( array( Modules\Stories\StoriesMigration::class, 'up' ) ),
+			// Stories overlay_pos column (bottom/center/top).
+			'2026120503' => \Closure::fromCallable( array( Modules\Stories\StoriesMigration::class, 'up' ) ),
 		);
 	}
 

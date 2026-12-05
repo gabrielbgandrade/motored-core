@@ -69,6 +69,7 @@ foreach ( array(
 	'motored_compat_product_index',
 	'motored_seo_redirects',
 	'motored_bike_demand',
+	'motored_stories',
 ) as $motored_table ) {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- One-off uninstall cleanup; fixed table names.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}{$motored_table}" );
@@ -79,6 +80,18 @@ if ( function_exists( 'delete_metadata' ) ) {
 	delete_metadata( 'post', 0, '_motored_install_photos', '', true );
 	delete_metadata( 'post', 0, '_motored_review_gallery', '', true );
 	delete_metadata( 'post', 0, '_motored_img_opt', '', true );
+}
+
+if ( function_exists( 'wp_upload_dir' ) ) {
+	$motored_upload_info = wp_upload_dir();
+	$motored_stories_dir = isset( $motored_upload_info['basedir'] ) && is_string( $motored_upload_info['basedir'] ) ? $motored_upload_info['basedir'] . '/motored-stories' : '';
+	if ( '' !== $motored_stories_dir && is_dir( $motored_stories_dir ) ) {
+		foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $motored_stories_dir, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::CHILD_FIRST ) as $motored_story_entry ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- One-off uninstall cleanup of our own folder.
+			$motored_story_entry->isDir() ? rmdir( $motored_story_entry->getPathname() ) : wp_delete_file( $motored_story_entry->getPathname() );
+		}
+		rmdir( $motored_stories_dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- One-off uninstall cleanup of our own folder.
+	}
 }
 
 // Persistent object cache entries expire by TTL. Order meta (_motored_*) is kept on purpose: it is part of the order history.

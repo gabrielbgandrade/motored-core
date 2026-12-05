@@ -973,3 +973,21 @@ compatibility tab, hubs and sitemap). `pageUrl` stays in the REST profile; the g
   page (title, bands, whole-page fallback) uses the product page content width (1280px) and the sliders use the
   product page related-products columns (5 desktop / 3 tablet / 2 phone, Customizer). Measured: 254px cards at
   1920px (same as related products), 5/3/2 per row at 1280/768/375px, no horizontal scroll.
+
+
+### 2026-12-05 — New module Stories / Reels + Security/Perf Review (contracts 1.23–1.26)
+
+- **Module (`src/Modules/Stories/`):** 24-hour Instagram-style Stories / Reels with isolated disk storage (`wp-content/uploads/motored-stories/YYYY/MM/`), automatic complete deletion via Action Scheduler (`Purger`, every 15 min), background FFmpeg video transcoding (`MediaProcessor`), moderated logged-in customer uploads (`CustomerUpload` via `wc-ajax=motored_story_upload`), WP sidebar menu **Stories / Reels** (`StoriesAdmin`), and technical settings in WooCommerce > Settings > Motored > Stories (`Config`, `autoload=false`).
+- **Storefront & Theme (`flatsome`):**
+  - Dual placement: draggable floating bubble (`.motored-stories-fab`) + mobile Instagram strip (`.motored-stories-strip`), plus Customizer > Header Builder element (`stories`) and UX Builder elements (`[motored_stories]`, `[motored_story_music]`).
+  - Smart visibility (`IntersectionObserver`): floating bubble hides whenever any stories strip is visible in the viewport (header or page) and appears automatically on scroll or when no strip is visible.
+  - Live 9:16 UX Builder canvas (`single-blocks.php`): clicking **UX Builder** on a story opens Flatsome's UX Builder directly over the story's live photo/video with configurable vertical alignment (`bottom` default, `center`, `top`), empty-block guard on storefront, and automatic cleanup on `motored_story_deleted`.
+  - Native Media Library audio library (`AudioLibrary`) + admin-only CC0 Freesound API v2 search/import (`Integration\FreesoundClient`, HTTPS allowlist) + visual start-second trimmer with 5s preview (`motored-stories-admin.js`) and UX Builder slider (`[motored_story_music]`), synced strictly to slide duration.
+- **Review & hardening completed:**
+  - PHP hardening (safe delete order, single-query admin counts, pixel-bomb guard, FFmpeg `-nostdin -protocol_whitelist file`, global pending cap, void Action Scheduler job callback).
+  - Storefront JS hardening (`assets/js/stories.js`): client-side expiration filter for full-page-cached HTML with ring/FAB index remapping, visitor-clock relative time (`published` Unix timestamp), image timer started on `load` (skip on `error`), next-image preload, video error skip, center click-to-pause / backdrop click-to-close, `Escape`/`cancel` handling, and auto-pause on `visibilitychange`.
+- **Verification (Studio PHP 8.3.37 + Node):**
+  - `phpcs`: **16/16 clean** (0 errors, 0 warnings) across all Stories, FreesoundClient, Api, Plugin, AdminAssets, and uninstall files.
+  - `phpstan analyse --memory-limit=1G` (level 6): **`[OK] No errors`** (14/14 files).
+  - `phpunit`: **21/21 tests, 537 assertions OK** (`StoriesModuleTest`, `ThemeContractTest`, `SharedAdminUiTest`).
+  - `node --check` clean on `stories.js` and `motored-stories-admin.js`; `motored-core-es_AR.mo` compiled (1,835 entries); `studio wp eval` confirmed migrations `2026120501`–`2026120503` and contract `1.26`.

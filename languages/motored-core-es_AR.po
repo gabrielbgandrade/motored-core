@@ -7313,3 +7313,701 @@ msgstr "Estado de la Analítica"
 #: src/Modules/Analytics/Settings.php:274
 msgid "Open Umami dashboard"
 msgstr "Abrir el panel de Umami"
+
+
+#: src/Modules/Stories/Config.php
+msgid "FFmpeg detected on this server: uploaded videos are transcoded in the background via Action Scheduler (720p H.264 faststart)."
+msgstr "FFmpeg detectado en este servidor: los videos subidos se optimizan en segundo plano mediante Action Scheduler (720p H.264 faststart)."
+
+#: src/Modules/Stories/Config.php
+msgid "FFmpeg was not detected on this server: videos are validated by format/size and delivered lazily on tap without preloading."
+msgstr "No se detectó FFmpeg en este servidor: los videos se validan por formato y tamaño y se cargan solo al tocarlos, sin precarga."
+
+#: src/Modules/Stories/Config.php
+msgid "Stories / Reels"
+msgstr "Stories / Reels"
+
+#: src/Modules/Stories/Config.php
+msgid "24-hour Instagram-style stories with automatic file deletion, lazy video playback, and optional moderated customer uploads."
+msgstr "Historias estilo Instagram de 24 horas con eliminación automática de archivos, carga diferida de videos y subida moderada para clientes."
+
+#: src/Modules/Stories/Config.php
+msgid "Enable Stories"
+msgstr "Activar Stories"
+
+#: src/Modules/Stories/Config.php
+msgid "Show active stories on the storefront."
+msgstr "Mostrar las historias activas en la tienda."
+
+#: src/Modules/Stories/Config.php
+msgid "Storefront layout"
+msgstr "Diseño en la tienda"
+
+#: src/Modules/Stories/Config.php
+msgid "Choose how shoppers access stories on the store."
+msgstr "Elegí cómo ven las historias los clientes en la tienda."
+
+#: src/Modules/Stories/Config.php
+msgid "Floating button + mobile Instagram bar"
+msgstr "Botón flotante + barra estilo Instagram en celular"
+
+#: src/Modules/Stories/Config.php
+msgid "Draggable floating button only"
+msgstr "Solo botón flotante movible"
+
+#: src/Modules/Stories/Config.php
+msgid "Mobile Instagram bar only (above header)"
+msgstr "Solo barra estilo Instagram en celular (arriba del encabezado)"
+
+#: src/Modules/Stories/Config.php
+msgid "Shortcode [motored_stories] only"
+msgstr "Solo shortcode [motored_stories]"
+
+#: src/Modules/Stories/Config.php
+msgid "Floating button default side"
+msgstr "Lado inicial del botón flotante"
+
+#: src/Modules/Stories/Config.php
+msgid "Initial corner of the floating button. Shoppers can drag it anywhere on screen."
+msgstr "Esquina inicial del botón flotante. El cliente puede arrastrarlo a donde prefiera."
+
+#: src/Modules/Stories/Config.php
+msgid "Floating button label"
+msgstr "Etiqueta del botón flotante"
+
+#: src/Modules/Stories/Config.php
+msgid "Short label shown next to the floating story ring on desktop."
+msgstr "Texto corto junto al círculo flotante en escritorio."
+
+#: src/Modules/Stories/Config.php
+msgid "Store author name"
+msgstr "Nombre de la tienda"
+
+#: src/Modules/Stories/Config.php
+msgid "Default name shown on stories published from wp-admin."
+msgstr "Nombre por defecto en las historias publicadas desde el panel."
+
+#: src/Modules/Stories/Config.php
+msgid "Expiration (hours)"
+msgstr "Duración (horas)"
+
+#: src/Modules/Stories/Config.php
+msgid "After this time from publication/approval, the story and its files are permanently deleted from the server."
+msgstr "Pasado este tiempo desde su publicación o aprobación, la historia y sus archivos se borran por completo del servidor."
+
+#: src/Modules/Stories/Config.php
+msgid "Image duration (seconds)"
+msgstr "Duración de fotos (segundos)"
+
+#: src/Modules/Stories/Config.php
+msgid "How long each photo story stays on screen before advancing."
+msgstr "Cuánto tiempo queda cada foto en pantalla antes de pasar a la siguiente."
+
+#: src/Modules/Stories/Config.php
+msgid "Max video duration (seconds)"
+msgstr "Duración máxima de video (segundos)"
+
+#: src/Modules/Stories/Config.php
+msgid "Videos are capped to this duration during playback and FFmpeg optimization."
+msgstr "Los videos se limitan a esta duración al reproducirse y al optimizarse con FFmpeg."
+
+#: src/Modules/Stories/Config.php
+msgid "Max video file size (MB)"
+msgstr "Tamaño máximo de video (MB)"
+
+#: src/Modules/Stories/Config.php
+msgid "Maximum upload size for MP4/WebM/MOV videos (hard cap 30 MB)."
+msgstr "Tamaño máximo de subida para videos MP4/WebM/MOV (tope 30 MB)."
+
+#: src/Modules/Stories/Config.php
+msgid "Max image file size (MB)"
+msgstr "Tamaño máximo de foto (MB)"
+
+#: src/Modules/Stories/Config.php
+msgid "Maximum upload size for JPG/PNG/WebP photos (automatically resized and converted to WebP)."
+msgstr "Tamaño máximo para fotos JPG/PNG/WebP (se redimensionan y convierten a WebP automáticamente)."
+
+#: src/Modules/Stories/Config.php
+msgid "Optimize videos in background"
+msgstr "Optimizar videos en segundo plano"
+
+#: src/Modules/Stories/Config.php
+msgid "Customer story uploads"
+msgstr "Subida de historias por clientes"
+
+#: src/Modules/Stories/Config.php
+msgid "Allow logged-in customers to upload stories. Every customer story stays pending until you approve it."
+msgstr "Permite que clientes con sesión iniciada suban historias. Quedan pendientes hasta que las apruebes."
+
+#: src/Modules/Stories/Config.php
+msgid "Customer daily upload limit"
+msgstr "Límite diario por cliente"
+
+#: src/Modules/Stories/Config.php
+msgid "Maximum number of stories a logged-in customer can submit within 24 hours."
+msgstr "Cantidad máxima de historias que un cliente logueado puede enviar en 24 horas."
+
+#: src/Modules/Stories/Config.php
+msgid "Keep cart and checkout free of distractions (checkout is always excluded)."
+msgstr "Mantiene el carrito y el checkout sin distracciones (el checkout siempre queda excluido)."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "You do not have permission to manage stories."
+msgstr "No tenés permisos para administrar historias."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Stories are currently disabled on the storefront."
+msgstr "Las historias están desactivadas en la tienda."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Enable in WooCommerce > Settings > Motored > Stories"
+msgstr "Activalas en WooCommerce > Ajustes > Motored > Stories"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Status & storage"
+msgstr "Estado y almacenamiento"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Technical settings"
+msgstr "Ajustes técnicos"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Clean expired now"
+msgstr "Limpiar vencidas ahora"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Active (24h)"
+msgstr "Activas (24 h)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Pending approval"
+msgstr "Pendientes de aprobación"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Rejected"
+msgstr "Rechazadas"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Disk used"
+msgstr "Espacio usado"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "FFmpeg ready"
+msgstr "FFmpeg disponible"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "No FFmpeg (lazy MP4)"
+msgstr "Sin FFmpeg (MP4 diferido)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Publish new Story / Reel"
+msgstr "Publicar nueva Historia / Reel"
+
+#: src/Modules/Stories/StoriesAdmin.php
+#, php-format
+msgid "Published stories stay live for %1$d hours and are then permanently deleted along with their files. Max video: %2$d MB (MP4/WebM/MOV). Max photo: %3$d MB (JPG/PNG/WebP, auto-optimized to WebP)."
+msgstr "Las historias publicadas quedan visibles %1$d horas y después se borran por completo junto con sus archivos. Video máx.: %2$d MB (MP4/WebM/MOV). Foto máx.: %3$d MB (JPG/PNG/WebP, se optimiza a WebP)."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Photo or video (9:16 vertical recommended)"
+msgstr "Foto o video (se recomienda vertical 9:16)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Author label"
+msgstr "Nombre del autor"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Duration (seconds, for photos)"
+msgstr "Duración (segundos, para fotos)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Caption (optional)"
+msgstr "Texto (opcional)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Short text overlay at the bottom of the story"
+msgstr "Texto breve sobre la parte inferior de la historia"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Link URL (optional)"
+msgstr "Enlace URL (opcional)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Button text (optional)"
+msgstr "Texto del botón (opcional)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Publish Story"
+msgstr "Publicar historia"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Stories"
+msgstr "Historias"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "No stories in this view yet."
+msgstr "Todavía no hay historias en esta vista."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Preview"
+msgstr "Vista previa"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Author"
+msgstr "Autor"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Media"
+msgstr "Archivo"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Store"
+msgstr "Tienda"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Video"
+msgstr "Video"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Photo"
+msgstr "Foto"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "No caption"
+msgstr "Sin texto"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Approve (24h)"
+msgstr "Aprobar (24 h)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Reject"
+msgstr "Rechazar"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Expired (queued for deletion)"
+msgstr "Vencida (en cola para borrar)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+#, php-format
+msgid "Active (%1$dh %2$dm left)"
+msgstr "Activa (quedan %1$dh %2$dm)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Story published. It will expire and be deleted automatically after the configured window."
+msgstr "Historia publicada. Se va a vencer y eliminar automáticamente al cumplirse el plazo."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Customer story approved and published."
+msgstr "Historia del cliente aprobada y publicada."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Story rejected."
+msgstr "Historia rechazada."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Story and its files were permanently deleted."
+msgstr "La historia y sus archivos se borraron definitivamente."
+
+#: src/Modules/Stories/StoriesAdmin.php
+#, php-format
+msgid "Cleanup finished: %s expired stories and their files were removed."
+msgstr "Limpieza terminada: se eliminaron %s historias vencidas y sus archivos."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The image exceeds the maximum allowed size."
+msgstr "La foto supera el tamaño máximo permitido."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The video exceeds the maximum allowed size."
+msgstr "El video supera el tamaño máximo permitido."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Unsupported file format. Use JPG, PNG, WebP, MP4, WebM or MOV."
+msgstr "Formato no compatible. Usá JPG, PNG, WebP, MP4, WebM o MOV."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Please select an image or video file."
+msgstr "Elegí una foto o un video."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Could not process the story. Check file type and size limits."
+msgstr "No se pudo procesar la historia. Revisá el formato y el tamaño máximo."
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Customer story uploads are currently disabled."
+msgstr "La subida de historias por clientes está desactivada."
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Sign in to upload a story."
+msgstr "Iniciá sesión para subir tu historia."
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Your session expired. Reload the page and try again."
+msgstr "Tu sesión venció. Recargá la página e intentá de nuevo."
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "You reached the daily story upload limit. Try again tomorrow."
+msgstr "Alcanzaste el límite diario de historias. Volvé a intentar mañana."
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Could not save your story. Please try again."
+msgstr "No pudimos guardar tu historia. Intentá de nuevo."
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Story received! It will appear on the store for 24 hours once approved."
+msgstr "¡Recibimos tu historia! Cuando la aprobemos va a quedar visible 24 horas en la tienda."
+
+#: src/Modules/Stories/CustomerUpload.php
+#, php-format
+msgid "The photo is too large (max %d MB)."
+msgstr "La foto es muy pesada (máximo %d MB)."
+
+#: src/Modules/Stories/CustomerUpload.php
+#, php-format
+msgid "The video is too large (max %d MB)."
+msgstr "El video es muy pesado (máximo %d MB)."
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Unsupported file. Upload a photo (JPG, PNG, WebP) or short video (MP4, WebM, MOV)."
+msgstr "Archivo no compatible. Subí una foto (JPG, PNG, WebP) o un video corto (MP4, WebM, MOV)."
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Choose a photo or video to upload."
+msgstr "Elegí una foto o un video para subir."
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "Could not upload your story. Please try again."
+msgstr "No pudimos subir tu historia. Intentá de nuevo."
+
+#: src/Modules/Stories/Storefront.php
+msgid "View more"
+msgstr "Ver más"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Uploading your story..."
+msgstr "Subiendo tu historia..."
+
+#: src/Modules/Stories/Storefront.php
+msgid "The selected file exceeds the maximum allowed size."
+msgstr "El archivo elegido supera el tamaño máximo permitido."
+
+#: src/Modules/Stories/Storefront.php
+msgid "Mute"
+msgstr "Silenciar"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Unmute"
+msgstr "Activar sonido"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Pause"
+msgstr "Pausar"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Play"
+msgstr "Reproducir"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Stories viewer"
+msgstr "Visor de historias"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Add your story"
+msgstr "Subí tu historia"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Previous story"
+msgstr "Historia anterior"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Next story"
+msgstr "Siguiente historia"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Share your story"
+msgstr "Compartí tu historia"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Your story will be reviewed before appearing on the store. Once approved, it stays live for 24 hours."
+msgstr "Tu historia va a ser revisada antes de publicarse. Una vez aprobada, queda visible por 24 horas."
+
+#: src/Modules/Stories/Storefront.php
+msgid "Choose a photo or short video"
+msgstr "Elegí una foto o video corto"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Tell us about your bike or tires..."
+msgstr "Contanos sobre tu moto o tus cubiertas..."
+
+#: src/Modules/Stories/Storefront.php
+msgid "Submit for approval"
+msgstr "Enviar para aprobación"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Your story"
+msgstr "Tu historia"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Open stories"
+msgstr "Ver historias"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Just now"
+msgstr "Recién"
+
+#: src/Modules/Stories/Storefront.php
+#, php-format
+msgid "%d min ago"
+msgstr "hace %d min"
+
+#: src/Modules/Stories/Storefront.php
+#, php-format
+msgid "%d h ago"
+msgstr "hace %d h"
+
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Drafts"
+msgstr "Borradores"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Linked product (optional)"
+msgstr "Producto vinculado (opcional)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Links the story directly to a WooCommerce product when Link URL is empty."
+msgstr "Vincula la historia directamente a un producto de WooCommerce si no cargás una URL manual."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Caption / comment (optional)"
+msgstr "Texto / comentario (opcional)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Visual overlay block (optional)"
+msgstr "Bloque visual superpuesto (opcional)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Optional builder block rendered on top of the story (text, badges, buttons)."
+msgstr "Bloque opcional del constructor que se muestra sobre la historia (textos, insignias, botones)."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Save as draft (edit before publishing)"
+msgstr "Guardar borrador (editar antes de publicar)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Product:"
+msgstr "Producto:"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Overlay:"
+msgstr "Bloque visual:"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Edit"
+msgstr "Editar"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Draft saved. Edit its product link, caption or visual overlay below before publishing."
+msgstr "Borrador guardado. Editá el producto, comentario o bloque visual abajo antes de publicarlo."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Story changes saved."
+msgstr "Cambios guardados en la historia."
+
+#: src/Modules/Stories/StoriesAdmin.php
+#, php-format
+msgid "Edit Story #%d"
+msgstr "Editar historia #%d"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Open media"
+msgstr "Ver archivo"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Edit overlay in builder"
+msgstr "Editar bloque en UX Builder"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Create overlay in builder"
+msgstr "Crear bloque en UX Builder"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Back to list"
+msgstr "Volver al listado"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Design text, badges or buttons in the page builder and attach the block to this story."
+msgstr "Diseñá textos, insignias o botones en el constructor y vinculá el bloque a esta historia."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Save changes"
+msgstr "Guardar cambios"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Save & Publish (24h)"
+msgstr "Guardar y publicar (24 h)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "— None —"
+msgstr "— Ninguno —"
+
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Visual editor"
+msgstr "UX Builder"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Edit visually on image"
+msgstr "Editar con UX Builder"
+
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Visual overlay position"
+msgstr "Posición del contenido (UX Builder)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Aligns builder elements at the bottom (default), center or top of the story."
+msgstr "Alinea los elementos del constructor abajo (predeterminado), en el centro o arriba de la historia."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Bottom (default)"
+msgstr "Abajo (predeterminado)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Center"
+msgstr "Centro"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Top"
+msgstr "Arriba"
+
+
+#: src/Modules/Stories/Config.php
+msgid "Freesound API key (optional)"
+msgstr "Clave API de Freesound (opcional)"
+
+#: src/Modules/Stories/Config.php
+msgid "Free API key from freesound.org/apiv2/apply to search and import CC0 sounds (e.g. motorcycle engines) into your Story audio library. Can also be defined as MOTORED_FREESOUND_API_KEY in wp-config.php."
+msgstr "Clave gratuita de freesound.org/apiv2/apply para buscar e importar sonidos CC0 (ej. motores de moto) a tu biblioteca de audio. También puede definirse como MOTORED_FREESOUND_API_KEY en wp-config.php."
+
+#: src/Modules/Stories/AudioLibrary.php
+msgid "— Select audio —"
+msgstr "— Elegí un audio —"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Pause or play story"
+msgstr "Pausar o reanudar historia"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Audio & Sound Library"
+msgstr "Biblioteca de sonidos y música"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Audio clip added to your Story Audio Library. You can now pick it in UX Builder > Story Music."
+msgstr "Audio agregado a tu biblioteca. Ya podés elegirlo en UX Builder > Story Music."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Freesound CC0 audio imported to your Story Audio Library."
+msgstr "Sonido CC0 de Freesound importado a tu biblioteca de audio."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Audio clip removed from library."
+msgstr "Audio eliminado de la biblioteca."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Upload sound or short music clip"
+msgstr "Subir sonido o clip de música corto"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Clips are stored in the native WordPress Media Library and reused across stories (they are not deleted after 24h). Playback stops automatically when the story ends."
+msgstr "Los clips se guardan en la Biblioteca de Medios nativa de WordPress y se reutilizan en varios stories (no se borran a las 24 h). La reproducción se detiene automáticamente al terminar el story."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Audio file (MP3, M4A, OGG, WAV — max 5 MB)"
+msgstr "Archivo de audio (MP3, M4A, OGG, WAV — máx. 5 MB)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "e.g. Enduro 4T Engine"
+msgstr "ej. Motor Enduro 4T"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Artist / Style (optional)"
+msgstr "Artista / Estilo (opcional)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "e.g. Motored Sound"
+msgstr "ej. Sonido Motored"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Add to library"
+msgstr "Agregar a la biblioteca"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Search Freesound (CC0 public domain)"
+msgstr "Buscar en Freesound (dominio público CC0)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Configure your free Freesound API key in WooCommerce > Settings > Motored > Stories to search and import CC0 motorcycle & adventure sounds directly here."
+msgstr "Configurá tu clave gratuita de Freesound en WooCommerce > Ajustes > Motored > Stories para buscar e importar sonidos CC0 de motos y aventura desde acá."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Open settings"
+msgstr "Abrir ajustes"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Search CC0 sounds (1-30s)"
+msgstr "Buscar sonidos CC0 (1 a 30 s)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "e.g. motorcycle engine, dirt bike, revving, rock loop"
+msgstr "ej. motorcycle engine, dirt bike, revving, rock loop"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Search Freesound"
+msgstr "Buscar en Freesound"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Freesound search failed. Check your API key in Settings."
+msgstr "Falló la búsqueda en Freesound. Revisá tu clave API en Ajustes."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "No CC0 sounds found for that query."
+msgstr "No se encontraron sonidos CC0 para esa búsqueda."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Sound"
+msgstr "Sonido"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Duration"
+msgstr "Duración"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Import to library"
+msgstr "Importar a la biblioteca"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Your Story Audio Library"
+msgstr "Tu biblioteca de audio para Stories"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "No audio clips in your library yet. Upload an MP3 above or import one from Freesound."
+msgstr "Todavía no hay audios en tu biblioteca. Subí un MP3 arriba o importá uno desde Freesound."
+
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Default start second saved for this audio clip."
+msgstr "Segundo inicial guardado para este audio."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Start point"
+msgstr "Punto de inicio"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Test 5s"
+msgstr "Probar 5 s"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Save start"
+msgstr "Guardar inicio"
