@@ -2188,6 +2188,7 @@ final class CompatibilityAdmin {
 		$map = array(
 			'saved'         => array( 'notice-success', __( 'Saved successfully.', 'motored-core' ) ),
 			'bulk_done'     => array( 'notice-success', __( 'Bulk action applied.', 'motored-core' ) ),
+			'sizes_queued'  => array( 'notice-success', __( 'Tire size pages are being generated in the background. They appear in a minute or two.', 'motored-core' ) ),
 			'resumed'       => array( 'notice-success', __( 'Processed the next queued import batch.', 'motored-core' ) ),
 			'cancelled'     => array( 'notice-success', __( 'Active import cancelled and temporary payload cleaned up.', 'motored-core' ) ),
 			'deleted'       => array( 'notice-success', __( 'Deleted successfully.', 'motored-core' ) ),

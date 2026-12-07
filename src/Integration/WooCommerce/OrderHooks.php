@@ -150,7 +150,7 @@ final class OrderHooks {
 				'product_id'   => $item->get_product_id(),
 				'variation_id' => $item->get_variation_id(),
 				'quantity'     => $item->get_quantity(),
-				'variation'    => array(),
+				'variation'    => self::line_attributes( $item ),
 			);
 		}
 		return array(
@@ -166,6 +166,33 @@ final class OrderHooks {
 			'needs_payment' => (bool) $order->needs_payment(),
 			'lines'         => $lines,
 		);
+	}
+
+	/**
+	 * Variation attributes of an order line in cart format ("attribute_pa_size" => "m"), so a recovery link can
+	 * put a variation back in the cart. "Any" attributes are empty on the variation and read from the line meta.
+	 *
+	 * @param \WC_Order_Item_Product $item Order line.
+	 * @return array<string,string>
+	 */
+	private static function line_attributes( \WC_Order_Item_Product $item ): array {
+		$variation_id = (int) $item->get_variation_id();
+		if ( $variation_id <= 0 || ! function_exists( 'wc_get_product_variation_attributes' ) ) {
+			return array();
+		}
+		$attributes = array();
+		foreach ( (array) wc_get_product_variation_attributes( $variation_id ) as $key => $value ) {
+			$key   = (string) $key;
+			$value = is_scalar( $value ) ? (string) $value : '';
+			if ( '' === $value && str_starts_with( $key, 'attribute_' ) ) {
+				$meta  = $item->get_meta( substr( $key, 10 ), true );
+				$value = is_scalar( $meta ) ? (string) $meta : '';
+			}
+			if ( '' !== $value ) {
+				$attributes[ $key ] = $value;
+			}
+		}
+		return $attributes;
 	}
 
 	/**

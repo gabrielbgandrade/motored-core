@@ -22,7 +22,7 @@ final class MediaProcessor {
 
 	public const OPTIMIZE_HOOK   = 'motored_stories_optimize_video';
 	public const IMAGE_MAX_SIDE  = 1080;
-	public const POSTER_MAX_SIDE = 240;
+	public const POSTER_MAX_SIDE = 200;
 	public const IMAGE_QUALITY   = 80;
 	public const POSTER_QUALITY  = 75;
 
@@ -41,6 +41,11 @@ final class MediaProcessor {
 	 * How long the FFmpeg detection result is remembered (seconds).
 	 */
 	public const FFMPEG_CHECK_TTL = 43200;
+
+	/**
+	 * Longest a background FFmpeg transcode may run before it is killed (seconds).
+	 */
+	public const TRANSCODE_TIMEOUT = 300;
 
 	/**
 	 * Allowed image MIME -> canonical extension.
@@ -151,41 +156,18 @@ final class MediaProcessor {
 		$stem       = Storage::random_stem( 'st_opt' );
 		$out_mp4    = trailingslashit( $dir ) . $stem . '.mp4';
 
-		$cmd = array_merge(
-			self::ffmpeg_input_args( $ffmpeg, $source ),
-			array(
-				'-t',
-				(string) Config::max_video_duration(),
-				'-map_metadata',
-				'-1',
-				'-vf',
-				'scale=w=720:h=1280:force_original_aspect_ratio=decrease:force_divisible_by=2',
-				'-r',
-				'30',
-				'-c:v',
-				'libx264',
-				'-preset',
-				'veryfast',
-				'-crf',
-				'28',
-				'-pix_fmt',
-				'yuv420p',
-				'-c:a',
-				'aac',
-				'-b:a',
-				'96k',
-				'-ac',
-				'1',
-				'-movflags',
-				'+faststart',
-				$out_mp4,
-			)
-		);
+		$mute_video = ! empty( $story['mute_video'] );
+		$cmd        = self::ffmpeg_transcode_args( $ffmpeg, $source, $out_mp4, Config::max_video_duration(), $mute_video );
 
-		$ran         = self::run_process( $cmd, 120 );
+		// A 30 MB clip on 2 threads can outlast PHP's default 30 s limit (WP-Cron over HTTP): give the job room.
+		if ( function_exists( 'wc_set_time_limit' ) ) {
+			wc_set_time_limit( self::TRANSCODE_TIMEOUT + 60 );
+		}
+
+		$ran         = self::run_process( $cmd, self::TRANSCODE_TIMEOUT );
 		$orig_size   = (int) filesize( $source );
 		$out_size    = is_file( $out_mp4 ) ? (int) filesize( $out_mp4 ) : 0;
-		$keep_output = $ran && $out_size > 0 && ( $out_size < $orig_size || 'video/mp4' !== $story['mime_type'] );
+		$keep_output = $ran && $out_size > 0 && ( $mute_video || $out_size < $orig_size || 'video/mp4' !== $story['mime_type'] );
 		$new_files   = array();
 
 		$new_rel  = $old_rel;
@@ -202,10 +184,11 @@ final class MediaProcessor {
 			wp_delete_file( $out_mp4 );
 		}
 
-		// Extract a lightweight poster frame if the story has none.
+		// Extract a lightweight square poster frame if the story has none.
 		$new_poster = $old_poster;
 		if ( '' === $new_poster ) {
 			$raw_poster = trailingslashit( $dir ) . Storage::random_stem( 'st_frame' ) . '.jpg';
+			$side       = (string) self::POSTER_MAX_SIDE;
 			$frame_cmd  = array_merge(
 				self::ffmpeg_input_args( $ffmpeg, $playable ),
 				array(
@@ -214,7 +197,7 @@ final class MediaProcessor {
 					'-frames:v',
 					'1',
 					'-vf',
-					'scale=w=240:h=240:force_original_aspect_ratio=increase,crop=240:240',
+					'scale=w=' . $side . ':h=' . $side . ':force_original_aspect_ratio=increase,crop=' . $side . ':' . $side,
 					$raw_poster,
 				)
 			);
@@ -228,6 +211,7 @@ final class MediaProcessor {
 						'max_side'    => self::POSTER_MAX_SIDE,
 						'quality'     => self::POSTER_QUALITY,
 						'prefer_webp' => true,
+						'crop'        => true,
 					)
 				);
 				if ( $thumb['ok'] ) {
@@ -257,6 +241,63 @@ final class MediaProcessor {
 		if ( $new_rel !== $old_rel ) {
 			Storage::delete_files( $old_rel );
 		}
+	}
+
+	/**
+	 * Builds the full FFmpeg argv for mobile-friendly 720p H.264 +faststart transcoding with
+	 * bounded bitrate (VBV cap for smooth 4G playback) and capped CPU threads for VPS safety.
+	 *
+	 * @param string $ffmpeg       FFmpeg binary.
+	 * @param string $source       Absolute source path.
+	 * @param string $out_mp4      Absolute output MP4 path.
+	 * @param int    $max_duration Max video duration in seconds.
+	 * @param bool   $mute_video   Strip audio stream (`-an`) when muted.
+	 * @return list<string>
+	 */
+	public static function ffmpeg_transcode_args( string $ffmpeg, string $source, string $out_mp4, int $max_duration, bool $mute_video ): array {
+		$audio_args = $mute_video
+			? array( '-an' )
+			: array( '-c:a', 'aac', '-b:a', '96k', '-ac', '1' );
+
+		return array_merge(
+			self::ffmpeg_input_args( $ffmpeg, $source ),
+			array(
+				'-threads',
+				'2',
+				'-t',
+				(string) max( 5, $max_duration ),
+				'-map_metadata',
+				'-1',
+				'-vf',
+				'scale=w=720:h=1280:force_original_aspect_ratio=decrease:force_divisible_by=2',
+				'-r',
+				'30',
+				'-g',
+				'60',
+				'-c:v',
+				'libx264',
+				'-profile:v',
+				'main',
+				'-level',
+				'4.0',
+				'-preset',
+				'faster',
+				'-crf',
+				'28',
+				'-maxrate',
+				'1800k',
+				'-bufsize',
+				'3600k',
+				'-pix_fmt',
+				'yuv420p',
+			),
+			$audio_args,
+			array(
+				'-movflags',
+				'+faststart',
+				$out_mp4,
+			)
+		);
 	}
 
 	/**
@@ -370,10 +411,8 @@ final class MediaProcessor {
 		if ( function_exists( 'finfo_open' ) && function_exists( 'finfo_file' ) ) {
 			$finfo = @finfo_open( FILEINFO_MIME_TYPE ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 			if ( false !== $finfo ) {
+				// Since PHP 8.1 finfo is an object freed with its scope; finfo_close() is deprecated in 8.5.
 				$detected = @finfo_file( $finfo, $tmp_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-				if ( function_exists( 'finfo_close' ) ) {
-					@finfo_close( $finfo ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-				}
 				if ( is_string( $detected ) && '' !== $detected ) {
 					return strtolower( trim( $detected ) );
 				}
@@ -426,6 +465,7 @@ final class MediaProcessor {
 				'max_side'    => self::POSTER_MAX_SIDE,
 				'quality'     => self::POSTER_QUALITY,
 				'prefer_webp' => true,
+				'crop'        => true,
 			)
 		);
 
@@ -492,6 +532,7 @@ final class MediaProcessor {
 						'max_side'    => self::POSTER_MAX_SIDE,
 						'quality'     => self::POSTER_QUALITY,
 						'prefer_webp' => true,
+						'crop'        => true,
 					)
 				);
 				if ( $saved_poster['ok'] ) {
@@ -559,15 +600,33 @@ final class MediaProcessor {
 			$status = proc_get_status( $proc );
 		}
 
-		if ( ! empty( $status['running'] ) ) {
+		$timed_out = ! empty( $status['running'] );
+		// Before PHP 8.3 the exit code is reported only by the first proc_get_status() call that sees the
+		// process stopped; proc_close() then returns -1. Keep that code instead of trusting proc_close().
+		$exit_code = $timed_out ? -1 : (int) $status['exitcode'];
+
+		if ( $timed_out ) {
 			proc_terminate( $proc );
 			Logger::warning( 'Stories FFmpeg process timed out.', array( 'timeout' => $timeout ) );
 		}
 
 		fclose( $pipes[1] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 		fclose( $pipes[2] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		$code = proc_close( $proc );
-		return 0 === $code;
+		$closed = proc_close( $proc );
+		if ( ! $timed_out && -1 === $exit_code ) {
+			$exit_code = $closed;
+		}
+		return self::exit_ok( $timed_out, $exit_code );
+	}
+
+	/**
+	 * Whether a finished process counts as a success (pure, unit tested).
+	 *
+	 * @param bool $timed_out Whether the process was killed for exceeding its timeout.
+	 * @param int  $exit_code Exit code (-1 when unknown).
+	 */
+	public static function exit_ok( bool $timed_out, int $exit_code ): bool {
+		return ! $timed_out && 0 === $exit_code;
 	}
 
 	/**

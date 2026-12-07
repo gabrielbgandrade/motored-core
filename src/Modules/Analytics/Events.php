@@ -266,6 +266,49 @@ final class Events {
 				'payment_options_view'         => self::event( 'modules' ),
 				'cart_link_open'               => self::event( 'modules' ),
 				'cart_link_restore'            => self::event( 'modules', array( 'items_count' => 'int' ) ),
+				// Stories / Reels (browser only). Story IDs are internal opaque references; captions,
+				// author names and uploaded files are never sent.
+				'story_open'                   => self::event(
+					'modules',
+					array(
+						'source'        => 'string',
+						'stories_count' => 'int',
+					),
+					array( 'story_id' => 'int' )
+				),
+				'story_view'                   => self::event(
+					'modules',
+					array( 'story_id' => 'int' ),
+					array(
+						'media_type'  => 'string',
+						'author_type' => 'string',
+						'position'    => 'int',
+						'pinned'      => 'bool',
+						'first_view'  => 'bool',
+					)
+				),
+				'story_close'                  => self::event(
+					'modules',
+					array(
+						'viewed_count' => 'int',
+						'completed'    => 'bool',
+					)
+				),
+				'story_cta_click'              => self::event(
+					'modules',
+					array(
+						'story_id'  => 'int',
+						'link_type' => 'string',
+					),
+					array( 'product_id' => 'int' )
+				),
+				'story_upload'                 => self::event(
+					'modules',
+					array(
+						'media_type' => 'string',
+						'success'    => 'bool',
+					)
+				),
 				'whatsapp_click'               => self::event( 'contact', array(), $contact ),
 				'phone_click'                  => self::event( 'contact', array(), $contact ),
 				'order_created'                => self::event( 'ecommerce', $ref, self::ORDER, 'server' ),

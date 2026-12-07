@@ -256,8 +256,37 @@ final class Signature {
 		if ( '' === $owner ) {
 			$owner = (string) $groups[0]['sig_key'];
 		}
+		// Two extra signatures can share year_from and variant (or have no year, so the year slug collapses to the base
+		// slug). WordPress would then hand out "-2" in post-creation order, and the URL could flip between syncs. Decide
+		// here instead: a page already on its year slug keeps it (sticky), any other collision gets a short, stable
+		// suffix from its signature hash.
+		$used = array();
 		foreach ( $groups as $i => $g ) {
-			$groups[ $i ]['post_slug'] = (string) $g['sig_key'] === $owner ? (string) $g['base_slug'] : (string) $g['year_slug'];
+			if ( (string) $g['sig_key'] === $owner ) {
+				$groups[ $i ]['post_slug']        = (string) $g['base_slug'];
+				$used[ (string) $g['base_slug'] ] = true;
+			}
+		}
+		$pending = array();
+		foreach ( $groups as $i => $g ) {
+			if ( (string) $g['sig_key'] === $owner ) {
+				continue;
+			}
+			$year_slug = (string) $g['year_slug'];
+			if ( ! isset( $used[ $year_slug ] ) && ( $current_by_sig[ (string) $g['sig_key'] ] ?? '' ) === $year_slug ) {
+				$groups[ $i ]['post_slug'] = $year_slug;
+				$used[ $year_slug ]        = true;
+			} else {
+				$pending[] = $i;
+			}
+		}
+		foreach ( $pending as $i ) {
+			$slug = (string) $groups[ $i ]['year_slug'];
+			if ( isset( $used[ $slug ] ) ) {
+				$slug = $slug . '-' . substr( (string) ( $groups[ $i ]['sig_hash'] ?? md5( (string) $groups[ $i ]['sig_key'] ) ), 0, 6 );
+			}
+			$groups[ $i ]['post_slug'] = $slug;
+			$used[ $slug ]             = true;
 		}
 		return $groups;
 	}

@@ -23,6 +23,7 @@ final class StoriesAdmin {
 	public const UPLOAD_ACTION      = 'motored_stories_admin_upload';
 	public const EDIT_ACTION        = 'motored_stories_admin_edit';
 	public const MANAGE_ACTION      = 'motored_stories_admin_manage';
+	public const REORDER_ACTION     = 'motored_stories_admin_reorder';
 	public const PURGE_ACTION       = 'motored_stories_admin_purge';
 	public const AUDIO_UP_ACTION    = 'motored_stories_audio_upload';
 	public const AUDIO_START_ACTION = 'motored_stories_audio_start';
@@ -31,6 +32,7 @@ final class StoriesAdmin {
 	public const UPLOAD_NONCE       = 'motored_stories_upload';
 	public const EDIT_NONCE         = 'motored_stories_edit';
 	public const MANAGE_NONCE       = 'motored_stories_manage';
+	public const REORDER_NONCE      = 'motored_stories_reorder';
 	public const PURGE_NONCE        = 'motored_stories_purge';
 	public const AUDIO_NONCE        = 'motored_stories_audio';
 	public const PRODUCT_CHOICES    = 300;
@@ -58,6 +60,7 @@ final class StoriesAdmin {
 		add_action( 'admin_post_' . self::UPLOAD_ACTION, array( $this, 'handle_upload' ) );
 		add_action( 'admin_post_' . self::EDIT_ACTION, array( $this, 'handle_edit' ) );
 		add_action( 'admin_post_' . self::MANAGE_ACTION, array( $this, 'handle_manage' ) );
+		add_action( 'admin_post_' . self::REORDER_ACTION, array( $this, 'handle_reorder' ) );
 		add_action( 'admin_post_' . self::PURGE_ACTION, array( $this, 'handle_purge' ) );
 		add_action( 'admin_post_' . self::AUDIO_UP_ACTION, array( $this, 'handle_audio_upload' ) );
 		add_action( 'admin_post_' . self::AUDIO_START_ACTION, array( $this, 'handle_audio_start' ) );
@@ -98,6 +101,9 @@ final class StoriesAdmin {
 		if ( self::PAGE !== $page ) {
 			return;
 		}
+		if ( function_exists( 'wp_enqueue_media' ) ) {
+			wp_enqueue_media();
+		}
 		$ver  = MOTORED_CORE_VERSION;
 		$path = defined( 'MOTORED_CORE_PATH' ) ? MOTORED_CORE_PATH . 'assets/admin/motored-stories-admin.js' : '';
 		if ( '' !== $path && is_file( $path ) ) {
@@ -124,14 +130,39 @@ final class StoriesAdmin {
 		}
 		check_admin_referer( self::UPLOAD_NONCE );
 
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside MediaProcessor::process_upload().
-		$file = isset( $_FILES['story_media'] ) && is_array( $_FILES['story_media'] ) ? $_FILES['story_media'] : array();
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside MediaProcessor::process_upload().
-		$poster = isset( $_FILES['story_poster'] ) && is_array( $_FILES['story_poster'] ) ? $_FILES['story_poster'] : null;
+		$attachment_id = isset( $_POST['attachment_id'] ) && is_numeric( $_POST['attachment_id'] ) ? absint( $_POST['attachment_id'] ) : 0;
 
-		$processed = MediaProcessor::process_upload( $file, $poster );
-		if ( ! $processed['ok'] ) {
-			$this->redirect_with_notice( 'error', $processed['error'] );
+		if ( $attachment_id > 0 ) {
+			$mime       = (string) get_post_mime_type( $attachment_id );
+			$media_type = 'image';
+			if ( isset( MediaProcessor::IMAGE_MIMES[ $mime ] ) ) {
+				$media_type = 'image';
+			} elseif ( isset( MediaProcessor::VIDEO_MIMES[ $mime ] ) ) {
+				$media_type = 'video';
+			} else {
+				$this->redirect_with_notice( 'error', 'unsupported_format' );
+			}
+			$attached_file = get_attached_file( $attachment_id );
+			$file_size     = is_string( $attached_file ) && is_file( $attached_file ) ? (int) filesize( $attached_file ) : 0;
+			$processed     = array(
+				'ok'          => true,
+				'media_type'  => $media_type,
+				'file_path'   => '',
+				'poster_path' => '',
+				'mime_type'   => $mime,
+				'file_size'   => $file_size,
+				'error'       => '',
+			);
+		} else {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside MediaProcessor::process_upload().
+			$file = isset( $_FILES['story_media'] ) && is_array( $_FILES['story_media'] ) ? $_FILES['story_media'] : array();
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside MediaProcessor::process_upload().
+			$poster = isset( $_FILES['story_poster'] ) && is_array( $_FILES['story_poster'] ) ? $_FILES['story_poster'] : null;
+
+			$processed = MediaProcessor::process_upload( $file, $poster );
+			if ( ! $processed['ok'] ) {
+				$this->redirect_with_notice( 'error', $processed['error'] );
+			}
 		}
 
 		$author_name = isset( $_POST['author_name'] ) && is_string( $_POST['author_name'] )
@@ -141,14 +172,18 @@ final class StoriesAdmin {
 			$author_name = Config::store_label();
 		}
 
-		$caption     = isset( $_POST['caption'] ) && is_string( $_POST['caption'] ) ? sanitize_text_field( wp_unslash( $_POST['caption'] ) ) : '';
-		$product_id  = isset( $_POST['product_id'] ) && is_numeric( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
-		$overlay_id  = isset( $_POST['overlay_id'] ) && is_numeric( $_POST['overlay_id'] ) ? absint( $_POST['overlay_id'] ) : 0;
-		$overlay_pos = isset( $_POST['overlay_pos'] ) && is_string( $_POST['overlay_pos'] ) ? StoryRepository::sanitize_pos( sanitize_key( wp_unslash( $_POST['overlay_pos'] ) ) ) : 'bottom';
-		$link_url    = isset( $_POST['link_url'] ) && is_string( $_POST['link_url'] ) ? esc_url_raw( wp_unslash( $_POST['link_url'] ) ) : '';
-		$link_label  = isset( $_POST['link_label'] ) && is_string( $_POST['link_label'] ) ? sanitize_text_field( wp_unslash( $_POST['link_label'] ) ) : '';
-		$save_mode   = isset( $_POST['save_mode'] ) && is_string( $_POST['save_mode'] ) ? sanitize_key( wp_unslash( $_POST['save_mode'] ) ) : 'publish';
-		$status      = 'draft' === $save_mode ? StoryRepository::STATUS_DRAFT : StoryRepository::STATUS_PUBLISHED;
+		$caption       = isset( $_POST['caption'] ) && is_string( $_POST['caption'] ) ? sanitize_text_field( wp_unslash( $_POST['caption'] ) ) : '';
+		$product_id    = isset( $_POST['product_id'] ) && is_numeric( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
+		$overlay_id    = isset( $_POST['overlay_id'] ) && is_numeric( $_POST['overlay_id'] ) ? absint( $_POST['overlay_id'] ) : 0;
+		$overlay_pos   = isset( $_POST['overlay_pos'] ) && is_string( $_POST['overlay_pos'] ) ? StoryRepository::sanitize_pos( sanitize_key( wp_unslash( $_POST['overlay_pos'] ) ) ) : 'bottom';
+		$link_url      = isset( $_POST['link_url'] ) && is_string( $_POST['link_url'] ) ? esc_url_raw( wp_unslash( $_POST['link_url'] ) ) : '';
+		$link_label    = isset( $_POST['link_label'] ) && is_string( $_POST['link_label'] ) ? sanitize_text_field( wp_unslash( $_POST['link_label'] ) ) : '';
+		$save_mode     = isset( $_POST['save_mode'] ) && is_string( $_POST['save_mode'] ) ? sanitize_key( wp_unslash( $_POST['save_mode'] ) ) : 'publish';
+		$is_pinned     = ! empty( $_POST['is_pinned'] ) ? 1 : 0;
+		$never_expires = ! empty( $_POST['never_expires'] ) ? 1 : 0;
+		$status        = in_array( $save_mode, array( 'draft', 'builder' ), true )
+			? StoryRepository::STATUS_DRAFT
+			: StoryRepository::STATUS_PUBLISHED;
 		// The duration field is for photos; a video plays to its own end (capped by the max video duration).
 		$duration = 'video' === $processed['media_type']
 			? Config::max_video_duration()
@@ -156,32 +191,46 @@ final class StoriesAdmin {
 
 		$story_id = StoryRepository::insert(
 			array(
-				'user_id'      => get_current_user_id(),
-				'author_name'  => $author_name,
-				'author_type'  => 'store',
-				'media_type'   => $processed['media_type'],
-				'file_path'    => $processed['file_path'],
-				'poster_path'  => $processed['poster_path'],
-				'mime_type'    => $processed['mime_type'],
-				'file_size'    => $processed['file_size'],
-				'duration_sec' => $duration,
-				'caption'      => $caption,
-				'product_id'   => $product_id,
-				'overlay_id'   => $overlay_id,
-				'overlay_pos'  => $overlay_pos,
-				'link_url'     => $link_url,
-				'link_label'   => $link_label,
-				'status'       => $status,
+				'user_id'       => get_current_user_id(),
+				'author_name'   => $author_name,
+				'author_type'   => 'store',
+				'media_type'    => $processed['media_type'],
+				'attachment_id' => $attachment_id,
+				'file_path'     => $processed['file_path'],
+				'poster_path'   => $processed['poster_path'],
+				'mime_type'     => $processed['mime_type'],
+				'file_size'     => $processed['file_size'],
+				'duration_sec'  => $duration,
+				'mute_video'    => ! empty( $_POST['mute_video'] ) ? 1 : 0,
+				'is_pinned'     => $is_pinned,
+				'never_expires' => $never_expires,
+				'caption'       => $caption,
+				'product_id'    => $product_id,
+				'overlay_id'    => $overlay_id,
+				'overlay_pos'   => $overlay_pos,
+				'link_url'      => $link_url,
+				'link_label'    => $link_label,
+				'status'        => $status,
 			)
 		);
 
 		if ( $story_id < 1 ) {
-			Storage::delete_files( $processed['file_path'], $processed['poster_path'] );
+			if ( 0 === $attachment_id ) {
+				Storage::delete_files( $processed['file_path'], $processed['poster_path'] );
+			}
 			$this->redirect_with_notice( 'error', 'db_insert_failed' );
 		}
 
-		if ( 'video' === $processed['media_type'] ) {
+		if ( 0 === $attachment_id && 'video' === $processed['media_type'] ) {
 			MediaProcessor::schedule_video_optimization( $story_id );
+		}
+
+		if ( 'builder' === $save_mode ) {
+			$builder_url = (string) apply_filters( 'motored_stories_builder_url', '', $story_id, $overlay_id );
+			if ( '' !== $builder_url ) {
+				wp_safe_redirect( $builder_url );
+				exit;
+			}
 		}
 
 		if ( StoryRepository::STATUS_DRAFT === $status ) {
@@ -235,20 +284,33 @@ final class StoriesAdmin {
 			? absint( $_POST['overlay_id'] )
 			: (int) ( $story['overlay_id'] ?? 0 );
 
+		$new_mute      = ! empty( $_POST['mute_video'] ) ? 1 : 0;
+		$was_mute      = ! empty( $story['mute_video'] ) ? 1 : 0;
+		$is_pinned     = ! empty( $_POST['is_pinned'] ) ? 1 : 0;
+		$never_expires = ! empty( $_POST['never_expires'] ) ? 1 : 0;
+
 		StoryRepository::update_details(
 			$story_id,
 			array(
-				'author_name'  => $author_name,
-				'duration_sec' => $duration,
-				'caption'      => isset( $_POST['caption'] ) && is_string( $_POST['caption'] ) ? sanitize_text_field( wp_unslash( $_POST['caption'] ) ) : '',
-				'product_id'   => isset( $_POST['product_id'] ) && is_numeric( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0,
-				'overlay_id'   => $overlay_id,
-				'overlay_pos'  => isset( $_POST['overlay_pos'] ) && is_string( $_POST['overlay_pos'] ) ? StoryRepository::sanitize_pos( sanitize_key( wp_unslash( $_POST['overlay_pos'] ) ) ) : StoryRepository::sanitize_pos( (string) ( $story['overlay_pos'] ?? 'bottom' ) ),
-				'link_url'     => isset( $_POST['link_url'] ) && is_string( $_POST['link_url'] ) ? esc_url_raw( wp_unslash( $_POST['link_url'] ) ) : '',
-				'link_label'   => isset( $_POST['link_label'] ) && is_string( $_POST['link_label'] ) ? sanitize_text_field( wp_unslash( $_POST['link_label'] ) ) : '',
+				'author_name'   => $author_name,
+				'duration_sec'  => $duration,
+				'mute_video'    => $new_mute,
+				'is_pinned'     => $is_pinned,
+				'never_expires' => $never_expires,
+				'caption'       => isset( $_POST['caption'] ) && is_string( $_POST['caption'] ) ? sanitize_text_field( wp_unslash( $_POST['caption'] ) ) : '',
+				'product_id'    => isset( $_POST['product_id'] ) && is_numeric( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0,
+				'overlay_id'    => $overlay_id,
+				'overlay_pos'   => isset( $_POST['overlay_pos'] ) && is_string( $_POST['overlay_pos'] ) ? StoryRepository::sanitize_pos( sanitize_key( wp_unslash( $_POST['overlay_pos'] ) ) ) : StoryRepository::sanitize_pos( (string) ( $story['overlay_pos'] ?? 'bottom' ) ),
+				'link_url'      => isset( $_POST['link_url'] ) && is_string( $_POST['link_url'] ) ? esc_url_raw( wp_unslash( $_POST['link_url'] ) ) : '',
+				'link_label'    => isset( $_POST['link_label'] ) && is_string( $_POST['link_label'] ) ? sanitize_text_field( wp_unslash( $_POST['link_label'] ) ) : '',
 			),
 			$publish_now
 		);
+
+		// Re-run FFmpeg optimization when muting a direct-uploaded video so the audio stream is stripped on disk.
+		if ( $is_video && 1 === $new_mute && 0 === $was_mute && 0 === (int) ( $story['attachment_id'] ?? 0 ) ) {
+			MediaProcessor::schedule_video_optimization( $story_id );
+		}
 
 		if ( $publish_now ) {
 			$this->redirect_with_notice( 'published', 'ok' );
@@ -283,20 +345,49 @@ final class StoriesAdmin {
 			$this->redirect_with_notice( 'error', 'invalid_story' );
 		}
 
-		if ( 'approve' === $op ) {
-			StoryRepository::approve( $story_id );
-			$this->redirect_with_notice( 'approved', 'ok' );
+		$ops = array(
+			'approve' => array( 'approved', static fn(): bool => StoryRepository::approve( $story_id ) ),
+			'reject'  => array( 'rejected', static fn(): bool => StoryRepository::reject( $story_id ) ),
+			'pin'     => array( 'pinned', static fn(): bool => StoryRepository::set_pinned( $story_id, true ) ),
+			'unpin'   => array( 'unpinned', static fn(): bool => StoryRepository::set_pinned( $story_id, false ) ),
+			'delete'  => array( 'deleted', static fn(): bool => StoryRepository::delete( $story_id ) ),
+		);
+		if ( ! isset( $ops[ $op ] ) ) {
+			$this->redirect_with_notice( 'error', 'unknown_op' );
 		}
-		if ( 'reject' === $op ) {
-			StoryRepository::reject( $story_id );
-			$this->redirect_with_notice( 'rejected', 'ok' );
+		// A story can disappear between the list render and the click (expired and purged meanwhile).
+		if ( null === StoryRepository::find( $story_id ) ) {
+			$this->redirect_with_notice( 'error', 'invalid_story' );
 		}
-		if ( 'delete' === $op ) {
-			StoryRepository::delete( $story_id );
-			$this->redirect_with_notice( 'deleted', 'ok' );
+		$done = ( $ops[ $op ][1] )();
+		$this->redirect_with_notice( $done ? $ops[ $op ][0] : 'error', $done ? 'ok' : 'action_failed' );
+	}
+
+	/**
+	 * Handles story reordering (drag-and-drop or up/down buttons).
+	 */
+	public function handle_reorder(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( esc_html__( 'You do not have permission to manage stories.', 'motored-core' ), 403 );
+		}
+		check_admin_referer( self::REORDER_NONCE );
+
+		$raw = isset( $_POST['order'] ) && is_string( $_POST['order'] ) ? sanitize_text_field( wp_unslash( $_POST['order'] ) ) : '';
+		$ids = array_values( array_filter( array_map( 'absint', explode( ',', $raw ) ) ) );
+		$ok  = array() !== $ids && StoryRepository::reorder( $ids );
+
+		$is_xhr = isset( $_SERVER['HTTP_X_REQUESTED_WITH'] )
+			&& is_string( $_SERVER['HTTP_X_REQUESTED_WITH'] )
+			&& 'xmlhttprequest' === strtolower( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_REQUESTED_WITH'] ) ) );
+
+		if ( $is_xhr ) {
+			if ( $ok ) {
+				wp_send_json_success( array( 'message' => __( 'Order saved.', 'motored-core' ) ) );
+			}
+			wp_send_json_error( array( 'message' => __( 'Could not save order.', 'motored-core' ) ), 400 );
 		}
 
-		$this->redirect_with_notice( 'error', 'unknown_op' );
+		$this->redirect_with_notice( $ok ? 'reordered' : 'error', $ok ? 'ok' : 'invalid_story' );
 	}
 
 	/**
@@ -379,22 +470,24 @@ final class StoriesAdmin {
 		echo '</div></div>';
 
 		echo '<div class="motored-box__stats">';
-		echo '<a class="motored-box__stat" href="' . esc_url( add_query_arg( 'filter', 'active', $page_url ) ) . '"><strong>' . esc_html( (string) $counts['active'] ) . '</strong> ' . esc_html__( 'Active (24h)', 'motored-core' ) . '</a>';
+		echo '<a class="motored-box__stat" href="' . esc_url( add_query_arg( 'filter', 'active', $page_url ) ) . '"><strong>' . esc_html( (string) $counts['active'] ) . '</strong> ' . esc_html__( 'Active', 'motored-core' ) . '</a>';
 		echo '<a class="motored-box__stat" href="' . esc_url( add_query_arg( 'filter', 'draft', $page_url ) ) . '"><strong>' . esc_html( (string) $counts['draft'] ) . '</strong> ' . esc_html__( 'Drafts', 'motored-core' ) . '</a>';
 		echo '<a class="motored-box__stat" href="' . esc_url( add_query_arg( 'filter', 'pending', $page_url ) ) . '"><strong>' . esc_html( (string) $counts['pending'] ) . '</strong> ' . esc_html__( 'Pending approval', 'motored-core' ) . '</a>';
 		echo '<a class="motored-box__stat" href="' . esc_url( add_query_arg( 'filter', 'rejected', $page_url ) ) . '"><strong>' . esc_html( (string) $counts['rejected'] ) . '</strong> ' . esc_html__( 'Rejected', 'motored-core' ) . '</a>';
+		echo '<span class="motored-box__stat" title="' . esc_attr__( 'Each browser counts once per story.', 'motored-core' ) . '"><strong>' . esc_html( number_format_i18n( $counts['views'] ) ) . '</strong> ' . esc_html__( 'Views of active stories', 'motored-core' ) . '</span>';
 		echo '<span class="motored-box__stat"><strong>' . esc_html( size_format( $bytes, 1 ) ) . '</strong> ' . esc_html__( 'Disk used', 'motored-core' ) . '</span>';
 		echo '<span class="motored-box__stat"><strong>' . esc_html( MediaProcessor::has_ffmpeg() ? __( 'FFmpeg ready', 'motored-core' ) : __( 'No FFmpeg (lazy MP4)', 'motored-core' ) ) . '</strong></span>';
 		echo '</div>';
 		Ui::box_close();
 
-		// Upload new story form.
+		// Upload new story form (prioritizing visual builder editing).
+		$has_builder = '' !== (string) apply_filters( 'motored_stories_builder_url', '', 1, 0 );
 		Ui::box_open();
 		echo '<h2 class="motored-box__title">' . esc_html__( 'Publish new Story / Reel', 'motored-core' ) . '</h2>';
 		echo '<p class="motored-box__intro">' . esc_html(
 			sprintf(
 				/* translators: 1: expiration hours, 2: max video MB, 3: max image MB */
-				__( 'Published stories stay live for %1$d hours and are then permanently deleted along with their files. Max video: %2$d MB (MP4/WebM/MOV). Max photo: %3$d MB (JPG/PNG/WebP, auto-optimized to WebP).', 'motored-core' ),
+				__( 'Timed stories stay live for %1$d hours and are then permanently deleted along with their files, canvas and metadata (unless marked as no expiration). Max video: %2$d MB (MP4/WebM/MOV). Max photo: %3$d MB (JPG/PNG/WebP, auto-optimized to WebP).', 'motored-core' ),
 				Config::ttl_hours(),
 				Config::get_int( 'max_video_mb', 2, 30 ),
 				Config::get_int( 'max_image_mb', 1, 15 )
@@ -408,9 +501,16 @@ final class StoriesAdmin {
 		echo '<div class="motored-box__grid">';
 		echo '<div class="motored-box__cell">';
 		Ui::field(
-			__( 'Photo or video (9:16 vertical recommended)', 'motored-core' ),
+			__( 'Photo or video (upload or Media Library)', 'motored-core' ),
 			'motored-story-media',
-			'<input id="motored-story-media" type="file" name="story_media" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" required data-motored-story-file />'
+			'<input id="motored-story-media" type="file" name="story_media" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" data-motored-story-file />'
+			. '<input type="hidden" name="attachment_id" value="0" data-motored-story-attachment-id />'
+			. '<div class="motored-actions">'
+			. '<button type="button" class="button" data-motored-story-media-pick>' . esc_html__( 'Choose from Media Library', 'motored-core' ) . '</button>'
+			. '<button type="button" class="button" data-motored-story-media-clear hidden>' . esc_html__( 'Clear selection', 'motored-core' ) . '</button>'
+			. '</div>'
+			. '<span class="description" data-motored-story-media-name></span>',
+			__( 'Direct video uploads are compressed in the background by FFmpeg and deleted on expiry; Media Library items are reused as-is.', 'motored-core' )
 		);
 		echo '</div>';
 		echo '<div class="motored-box__cell">';
@@ -422,69 +522,85 @@ final class StoriesAdmin {
 		echo '</div>';
 		echo '<div class="motored-box__cell">';
 		Ui::field(
-			__( 'Duration (seconds, for photos)', 'motored-core' ),
-			'motored-story-duration',
-			'<input id="motored-story-duration" type="number" name="duration_sec" min="2" max="60" value="' . esc_attr( (string) Config::image_duration() ) . '" />'
+			__( 'Highlight & expiration', 'motored-core' ),
+			'motored-story-pin',
+			'<label class="motored-field__check"><input id="motored-story-pin" type="checkbox" name="is_pinned" value="1" /> ' . esc_html__( 'Pin story first (highlighted with pin badge)', 'motored-core' ) . '</label><br />'
+			. '<label class="motored-field__check"><input id="motored-story-never-expires" type="checkbox" name="never_expires" value="1" /> ' . esc_html__( 'No expiration (stay live until deleted manually)', 'motored-core' ) . '</label>'
 		);
 		echo '</div>';
 		echo '</div>';
 
-		echo '<div class="motored-box__grid">';
-		echo '<div class="motored-box__cell">';
-		Ui::field(
-			__( 'Linked product (optional)', 'motored-core' ),
-			'motored-story-product',
-			$this->product_select_html( 'motored-story-product', 0 ),
-			__( 'Links the story directly to a WooCommerce product when Link URL is empty.', 'motored-core' )
-		);
-		echo '</div>';
-		echo '<div class="motored-box__cell">';
-		Ui::field(
-			__( 'Link URL (optional)', 'motored-core' ),
-			'motored-story-link-url',
-			'<input id="motored-story-link-url" type="url" name="link_url" maxlength="500" placeholder="https://..." />'
-		);
-		echo '</div>';
-		echo '<div class="motored-box__cell">';
-		Ui::field(
-			__( 'Button text (optional)', 'motored-core' ),
-			'motored-story-link-label',
-			'<input id="motored-story-link-label" type="text" name="link_label" maxlength="60" placeholder="' . esc_attr__( 'View product', 'motored-core' ) . '" />'
-		);
-		echo '</div>';
-		echo '</div>';
+		if ( ! $has_builder ) {
+			echo '<details class="motored-box__details">';
+			echo '<summary>' . esc_html__( 'More options (product link, caption, duration, audio)', 'motored-core' ) . '</summary>';
 
-		echo '<div class="motored-box__grid">';
-		echo '<div class="motored-box__cell">';
-		Ui::field(
-			__( 'Caption / comment (optional)', 'motored-core' ),
-			'motored-story-caption',
-			'<input id="motored-story-caption" type="text" name="caption" maxlength="240" placeholder="' . esc_attr__( 'Short text overlay at the bottom of the story', 'motored-core' ) . '" />'
-		);
-		echo '</div>';
-		$overlay_opts = $this->overlay_options();
-		if ( array() !== $overlay_opts ) {
+			echo '<div class="motored-box__grid">';
 			echo '<div class="motored-box__cell">';
 			Ui::field(
-				__( 'Visual overlay block (optional)', 'motored-core' ),
-				'motored-story-overlay',
-				$this->overlay_select_html( 'motored-story-overlay', 0, $overlay_opts ),
-				__( 'Optional builder block rendered on top of the story (text, badges, buttons).', 'motored-core' )
+				__( 'Linked product (optional)', 'motored-core' ),
+				'motored-story-product',
+				$this->product_select_html( 'motored-story-product', 0 ),
+				__( 'Links the story directly to a WooCommerce product when Link URL is empty.', 'motored-core' )
 			);
 			echo '</div>';
+			echo '<div class="motored-box__cell">';
+			Ui::field(
+				__( 'Link URL (optional)', 'motored-core' ),
+				'motored-story-link-url',
+				'<input id="motored-story-link-url" type="url" name="link_url" maxlength="500" placeholder="https://..." />'
+			);
+			echo '</div>';
+			echo '<div class="motored-box__cell">';
+			Ui::field(
+				__( 'Button text (optional)', 'motored-core' ),
+				'motored-story-link-label',
+				'<input id="motored-story-link-label" type="text" name="link_label" maxlength="60" placeholder="' . esc_attr__( 'View product', 'motored-core' ) . '" />'
+			);
+			echo '</div>';
+			echo '</div>';
+
+			echo '<div class="motored-box__grid">';
+			echo '<div class="motored-box__cell">';
+			Ui::field(
+				__( 'Caption / comment (optional)', 'motored-core' ),
+				'motored-story-caption',
+				'<input id="motored-story-caption" type="text" name="caption" maxlength="240" placeholder="' . esc_attr__( 'Short text overlay at the bottom of the story', 'motored-core' ) . '" />'
+			);
+			echo '</div>';
+			echo '<div class="motored-box__cell">';
+			Ui::field(
+				__( 'Duration (seconds, for photos)', 'motored-core' ),
+				'motored-story-duration',
+				'<input id="motored-story-duration" type="number" name="duration_sec" min="2" max="60" value="' . esc_attr( (string) Config::image_duration() ) . '" />'
+			);
+			echo '</div>';
+			echo '<div class="motored-box__cell">';
+			Ui::field(
+				__( 'Visual overlay position', 'motored-core' ),
+				'motored-story-overlay-pos',
+				$this->overlay_pos_select_html( 'motored-story-overlay-pos', 'bottom' )
+			);
+			echo '</div>';
+			echo '<div class="motored-box__cell">';
+			Ui::field(
+				__( 'Video audio', 'motored-core' ),
+				'motored-story-mute-video',
+				'<label class="motored-field__check"><input id="motored-story-mute-video" type="checkbox" name="mute_video" value="1" /> ' . esc_html__( 'Mute original video sound (ideal when adding Story Music)', 'motored-core' ) . '</label>'
+			);
+			echo '</div>';
+			echo '</div>';
+
+			echo '</details>';
 		}
-		echo '<div class="motored-box__cell">';
-		Ui::field(
-			__( 'Visual overlay position', 'motored-core' ),
-			'motored-story-overlay-pos',
-			$this->overlay_pos_select_html( 'motored-story-overlay-pos', 'bottom' )
-		);
-		echo '</div>';
-		echo '</div>';
 
 		echo '<div class="motored-actions">';
-		echo '<button type="submit" name="save_mode" value="publish" class="button button-primary">' . esc_html__( 'Publish Story', 'motored-core' ) . '</button>';
-		echo '<button type="submit" name="save_mode" value="draft" class="button">' . esc_html__( 'Save as draft (edit before publishing)', 'motored-core' ) . '</button>';
+		if ( $has_builder ) {
+			echo '<button type="submit" name="save_mode" value="builder" class="button button-primary">' . esc_html__( 'Create & edit in visual editor', 'motored-core' ) . '</button>';
+			echo '<button type="submit" name="save_mode" value="publish" class="button">' . esc_html__( 'Publish now', 'motored-core' ) . '</button>';
+		} else {
+			echo '<button type="submit" name="save_mode" value="publish" class="button button-primary">' . esc_html__( 'Publish Story', 'motored-core' ) . '</button>';
+		}
+		echo '<button type="submit" name="save_mode" value="draft" class="button">' . esc_html__( 'Save as draft', 'motored-core' ) . '</button>';
 		echo '</div>';
 		echo '</form>';
 		Ui::box_close();
@@ -510,18 +626,21 @@ final class StoriesAdmin {
 		if ( array() === $stories ) {
 			echo '<p>' . esc_html__( 'No stories in this view yet.', 'motored-core' ) . '</p>';
 		} else {
-			Ui::table_open();
+			echo '<p class="description" data-motored-reorder-status>' . esc_html__( 'Drag rows or use the arrows to reorder stories. Pinned stories always appear first on the storefront.', 'motored-core' ) . '</p>';
+			Ui::table_open( false, true );
 			Ui::table_head(
 				array(
+					__( 'Order', 'motored-core' )   => 'xs',
 					__( 'Preview', 'motored-core' ) => 'xs',
 					__( 'Author', 'motored-core' )  => 'md',
 					__( 'Media', 'motored-core' )   => 'md',
+					__( 'Views', 'motored-core' )   => 'xs',
 					__( 'Details', 'motored-core' ) => 'grow',
 					__( 'Status', 'motored-core' )  => 'md',
 					__( 'Actions', 'motored-core' ) => 'lg',
 				)
 			);
-			echo '<tbody>';
+			echo '<tbody data-motored-story-sortable data-reorder-url="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-reorder-action="' . esc_attr( self::REORDER_ACTION ) . '" data-reorder-nonce="' . esc_attr( wp_create_nonce( self::REORDER_NONCE ) ) . '" data-msg-saving="' . esc_attr__( 'Saving order...', 'motored-core' ) . '" data-msg-saved="' . esc_attr__( 'Order saved.', 'motored-core' ) . '" data-msg-error="' . esc_attr__( 'Could not save order.', 'motored-core' ) . '">';
 			foreach ( $stories as $story ) {
 				$this->render_row( $story );
 			}
@@ -539,21 +658,24 @@ final class StoriesAdmin {
 	 * @param array<string,mixed> $story Story DB row.
 	 */
 	private function render_row( array $story ): void {
-		$id          = (int) ( $story['id'] ?? 0 );
-		$author_name = (string) ( $story['author_name'] ?? '' );
-		$author_type = (string) ( $story['author_type'] ?? 'store' );
-		$media_type  = (string) ( $story['media_type'] ?? 'image' );
-		$file_url    = Storage::resolve_url( (string) ( $story['file_path'] ?? '' ) );
-		$poster_url  = Storage::resolve_url( (string) ( $story['poster_path'] ?? '' ) );
-		$file_size   = (int) ( $story['file_size'] ?? 0 );
-		$duration    = (int) ( $story['duration_sec'] ?? 5 );
-		$caption     = (string) ( $story['caption'] ?? '' );
-		$product_id  = (int) ( $story['product_id'] ?? 0 );
-		$overlay_id  = (int) ( $story['overlay_id'] ?? 0 );
-		$link_url    = (string) ( $story['link_url'] ?? '' );
-		$status      = (string) ( $story['status'] ?? '' );
-		$expires_at  = isset( $story['expires_at'] ) && is_string( $story['expires_at'] ) ? $story['expires_at'] : '';
-		$edit_url    = add_query_arg(
+		$id            = (int) ( $story['id'] ?? 0 );
+		$author_name   = (string) ( $story['author_name'] ?? '' );
+		$author_type   = (string) ( $story['author_type'] ?? 'store' );
+		$media_type    = (string) ( $story['media_type'] ?? 'image' );
+		$urls          = Storage::media_urls( $story );
+		$file_url      = $urls['file_url'];
+		$poster_url    = $urls['poster_url'];
+		$file_size     = (int) ( $story['file_size'] ?? 0 );
+		$duration      = (int) ( $story['duration_sec'] ?? 5 );
+		$is_pinned     = ! empty( $story['is_pinned'] );
+		$never_expires = ! empty( $story['never_expires'] );
+		$caption       = (string) ( $story['caption'] ?? '' );
+		$product_id    = (int) ( $story['product_id'] ?? 0 );
+		$overlay_id    = (int) ( $story['overlay_id'] ?? 0 );
+		$link_url      = (string) ( $story['link_url'] ?? '' );
+		$status        = (string) ( $story['status'] ?? '' );
+		$expires_at    = isset( $story['expires_at'] ) && is_string( $story['expires_at'] ) ? $story['expires_at'] : '';
+		$edit_url      = add_query_arg(
 			array(
 				'page' => self::PAGE,
 				'edit' => $id,
@@ -561,7 +683,14 @@ final class StoriesAdmin {
 			admin_url( 'admin.php' )
 		);
 
-		echo '<tr>';
+		echo '<tr draggable="true" data-motored-story-row="' . esc_attr( (string) $id ) . '">';
+
+		// Order column (drag handle + up/down buttons).
+		echo '<td class="motored-cell-center"><div class="motored-table__order">';
+		echo '<span class="motored-table__handle" title="' . esc_attr__( 'Drag to reorder', 'motored-core' ) . '" aria-hidden="true">&#8942;&#8942;</span>';
+		echo '<button type="button" class="button button-small" data-motored-move="up" aria-label="' . esc_attr__( 'Move up', 'motored-core' ) . '">&#8593;</button>';
+		echo '<button type="button" class="button button-small" data-motored-move="down" aria-label="' . esc_attr__( 'Move down', 'motored-core' ) . '">&#8595;</button>';
+		echo '</div></td>';
 
 		// Preview column.
 		echo '<td class="motored-cell-center">';
@@ -578,6 +707,9 @@ final class StoriesAdmin {
 		echo '<td>';
 		echo '<strong>' . esc_html( '' !== $author_name ? $author_name : Config::store_label() ) . '</strong><br />';
 		echo '<span class="description">' . esc_html( 'customer' === $author_type ? __( 'Customer', 'motored-core' ) : __( 'Store', 'motored-core' ) ) . '</span>';
+		if ( $is_pinned ) {
+			echo '<br /><span class="motored-table__badge">' . esc_html__( 'Pinned', 'motored-core' ) . '</span>';
+		}
 		echo '</td>';
 
 		// Media column.
@@ -585,6 +717,15 @@ final class StoriesAdmin {
 		echo esc_html( 'video' === $media_type ? __( 'Video', 'motored-core' ) : __( 'Photo', 'motored-core' ) );
 		echo ' · ' . esc_html( size_format( $file_size, 1 ) ) . '<br />';
 		echo '<span class="description">' . esc_html( sprintf( '%ds', $duration ) ) . '</span>';
+		echo '</td>';
+
+		// Views column: unique viewers (one count per browser), only meaningful once published.
+		echo '<td class="motored-cell-center">';
+		if ( StoryRepository::STATUS_PUBLISHED === (string) ( $story['status'] ?? '' ) ) {
+			echo '<strong>' . esc_html( number_format_i18n( (int) ( $story['views_count'] ?? 0 ) ) ) . '</strong>';
+		} else {
+			echo '<span class="description">&mdash;</span>';
+		}
 		echo '</td>';
 
 		// Details column.
@@ -601,30 +742,46 @@ final class StoriesAdmin {
 			echo '<br /><span class="description">' . esc_html( __( 'Product:', 'motored-core' ) . ' ' . ( '' !== $prod_title ? $prod_title : '#' . $product_id ) ) . '</span>';
 		}
 		if ( $overlay_id > 0 ) {
-			$ov_title = get_the_title( $overlay_id );
-			echo '<br /><span class="description">' . esc_html( __( 'Overlay:', 'motored-core' ) . ' ' . ( '' !== $ov_title ? $ov_title : '#' . $overlay_id ) ) . '</span>';
+			$ov_post = get_post( $overlay_id );
+			if ( $ov_post instanceof \WP_Post && '' !== trim( (string) $ov_post->post_content ) ) {
+				echo '<br /><span class="motored-table__badge">' . esc_html__( 'Visual design active', 'motored-core' ) . '</span>';
+			}
 		}
 		echo '</td>';
 
 		// Status & remaining time.
 		echo '<td>';
-		echo esc_html( $this->status_label( $status, $expires_at ) );
+		echo esc_html( $this->status_label( $status, $expires_at, $never_expires ) );
 		echo '</td>';
 
-		// Actions.
+		// Actions (visual builder prioritized; fallback quick edit only when no visual builder exists).
 		echo '<td><div class="motored-actions">';
-		echo '<a class="button button-small" href="' . esc_url( $edit_url ) . '">' . esc_html__( 'Edit', 'motored-core' ) . '</a>';
 		$builder_url = (string) apply_filters( 'motored_stories_builder_url', '', $id, $overlay_id );
 		if ( '' !== $builder_url ) {
-			echo '<a class="button button-small" href="' . esc_url( $builder_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Visual editor', 'motored-core' ) . '</a>';
+			echo '<a class="button button-primary button-small" href="' . esc_url( $builder_url ) . '">' . esc_html__( 'Visual editor', 'motored-core' ) . '</a>';
+		} else {
+			echo '<a class="button button-small" href="' . esc_url( $edit_url ) . '">' . esc_html__( 'Quick edit', 'motored-core' ) . '</a>';
 		}
+		$this->render_row_action(
+			$id,
+			$is_pinned ? 'unpin' : 'pin',
+			$is_pinned ? __( 'Unpin', 'motored-core' ) : __( 'Pin', 'motored-core' ),
+			'button button-small'
+		);
 		if ( StoryRepository::STATUS_PUBLISHED !== $status ) {
-			$this->render_row_action( $id, 'approve', __( 'Approve (24h)', 'motored-core' ), 'button button-primary button-small' );
+			$approve_label = $never_expires ? __( 'Publish (permanent)', 'motored-core' ) : __( 'Approve (24h)', 'motored-core' );
+			$this->render_row_action( $id, 'approve', $approve_label, 'button button-small' );
 		}
 		if ( StoryRepository::STATUS_PENDING === $status ) {
 			$this->render_row_action( $id, 'reject', __( 'Reject', 'motored-core' ), 'button button-small' );
 		}
-		$this->render_row_action( $id, 'delete', __( 'Delete', 'motored-core' ), 'button button-link-delete button-small' );
+		$this->render_row_action(
+			$id,
+			'delete',
+			__( 'Delete', 'motored-core' ),
+			'button button-link-delete button-small',
+			__( 'Delete this story permanently, with its files? This cannot be undone.', 'motored-core' )
+		);
 		echo '</div></td>';
 
 		echo '</tr>';
@@ -637,9 +794,11 @@ final class StoriesAdmin {
 	 * @param string $op       Operation (approve|reject|delete).
 	 * @param string $label    Button label.
 	 * @param string $classes  CSS classes.
+	 * @param string $confirm  Optional confirmation question (asked by motored-stories-admin.js before submit).
 	 */
-	private function render_row_action( int $story_id, string $op, string $label, string $classes ): void {
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+	private function render_row_action( int $story_id, string $op, string $label, string $classes, string $confirm = '' ): void {
+		$confirm_attr = '' !== $confirm ? ' data-motored-confirm="' . esc_attr( $confirm ) . '"' : '';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"' . $confirm_attr . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $confirm_attr escaped above.
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::MANAGE_ACTION ) . '" />';
 		echo '<input type="hidden" name="story_id" value="' . esc_attr( (string) $story_id ) . '" />';
 		echo '<input type="hidden" name="op" value="' . esc_attr( $op ) . '" />';
@@ -651,10 +810,11 @@ final class StoriesAdmin {
 	/**
 	 * Human-readable status and remaining lifetime label.
 	 *
-	 * @param string $status     Story status.
-	 * @param string $expires_at UTC expiration datetime.
+	 * @param string $status        Story status.
+	 * @param string $expires_at    UTC expiration datetime.
+	 * @param bool   $never_expires Whether the story has no time limit.
 	 */
-	private function status_label( string $status, string $expires_at ): string {
+	private function status_label( string $status, string $expires_at, bool $never_expires = false ): string {
 		if ( StoryRepository::STATUS_DRAFT === $status ) {
 			return __( 'Draft', 'motored-core' );
 		}
@@ -663,6 +823,9 @@ final class StoriesAdmin {
 		}
 		if ( StoryRepository::STATUS_REJECTED === $status ) {
 			return __( 'Rejected', 'motored-core' );
+		}
+		if ( $never_expires ) {
+			return __( 'Active (no expiration)', 'motored-core' );
 		}
 		$exp_ts = '' !== $expires_at ? strtotime( $expires_at . ' UTC' ) : false;
 		if ( false === $exp_ts || $exp_ts <= time() ) {
@@ -697,9 +860,12 @@ final class StoriesAdmin {
 			'audio_imported' => __( 'Freesound CC0 audio imported to your Story Audio Library.', 'motored-core' ),
 			'audio_start'    => __( 'Default start second saved for this audio clip.', 'motored-core' ),
 			'audio_deleted'  => __( 'Audio clip removed from library.', 'motored-core' ),
-			'approved'       => __( 'Customer story approved and published.', 'motored-core' ),
+			'approved'       => __( 'Story approved and published.', 'motored-core' ),
 			'rejected'       => __( 'Story rejected.', 'motored-core' ),
-			'deleted'        => __( 'Story and its files were permanently deleted.', 'motored-core' ),
+			'pinned'         => __( 'Story pinned to the front of the list.', 'motored-core' ),
+			'unpinned'       => __( 'Story unpinned.', 'motored-core' ),
+			'reordered'      => __( 'Story order saved.', 'motored-core' ),
+			'deleted'        => __( 'Story, canvas and files were permanently deleted.', 'motored-core' ),
 			'purged'         => sprintf(
 				/* translators: %s: count of deleted stories */
 				__( 'Cleanup finished: %s expired stories and their files were removed.', 'motored-core' ),
@@ -733,18 +899,18 @@ final class StoriesAdmin {
 		$link_url    = (string) ( $story['link_url'] ?? '' );
 		$link_label  = (string) ( $story['link_label'] ?? '' );
 		$status      = (string) ( $story['status'] ?? '' );
-		$file_url    = Storage::resolve_url( (string) ( $story['file_path'] ?? '' ) );
-		$poster_url  = Storage::resolve_url( (string) ( $story['poster_path'] ?? '' ) );
+		$urls        = Storage::media_urls( $story );
+		$file_url    = $urls['file_url'];
+		$poster_url  = $urls['poster_url'];
 
-		$overlay_opts = $this->overlay_options();
-		$builder_url  = (string) apply_filters( 'motored_stories_builder_url', '', $id, $overlay_id );
+		$builder_url = (string) apply_filters( 'motored_stories_builder_url', '', $id, $overlay_id );
 
 		Ui::box_open();
 		echo '<div class="motored-box__head">';
 		echo '<h2 class="motored-box__title">' . esc_html( sprintf( /* translators: %d: story ID */ __( 'Edit Story #%d', 'motored-core' ), $id ) ) . '</h2>';
 		echo '<div class="motored-actions">';
 		if ( '' !== $builder_url ) {
-			echo '<a class="button button-primary" href="' . esc_url( $builder_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Edit visually on image', 'motored-core' ) . '</a>';
+			echo '<a class="button button-primary" href="' . esc_url( $builder_url ) . '">' . esc_html__( 'Edit in visual editor', 'motored-core' ) . '</a>';
 		}
 		if ( '' !== $file_url ) {
 			echo '<a class="button" href="' . esc_url( $file_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open media', 'motored-core' ) . '</a>';
@@ -812,16 +978,16 @@ final class StoriesAdmin {
 		echo '</div>';
 
 		echo '<div class="motored-box__grid">';
-		if ( array() !== $overlay_opts ) {
-			echo '<div class="motored-box__cell">';
-			Ui::field(
-				__( 'Visual overlay block (optional)', 'motored-core' ),
-				'motored-edit-overlay',
-				$this->overlay_select_html( 'motored-edit-overlay', $overlay_id, $overlay_opts ),
-				__( 'Design text, badges or buttons in the page builder and attach the block to this story.', 'motored-core' )
-			);
-			echo '</div>';
-		}
+		$pin_checked   = ! empty( $story['is_pinned'] ) ? ' checked="checked"' : '';
+		$never_checked = ! empty( $story['never_expires'] ) ? ' checked="checked"' : '';
+		echo '<div class="motored-box__cell">';
+		Ui::field(
+			__( 'Highlight & expiration', 'motored-core' ),
+			'motored-edit-pin',
+			'<label class="motored-field__check"><input id="motored-edit-pin" type="checkbox" name="is_pinned" value="1"' . $pin_checked . ' /> ' . esc_html__( 'Pin story first (highlighted with pin badge)', 'motored-core' ) . '</label><br />'
+			. '<label class="motored-field__check"><input id="motored-edit-never-expires" type="checkbox" name="never_expires" value="1"' . $never_checked . ' /> ' . esc_html__( 'No expiration (stay live until deleted manually)', 'motored-core' ) . '</label>'
+		);
+		echo '</div>';
 		echo '<div class="motored-box__cell">';
 		Ui::field(
 			__( 'Visual overlay position', 'motored-core' ),
@@ -830,12 +996,22 @@ final class StoriesAdmin {
 			__( 'Aligns builder elements at the bottom (default), center or top of the story.', 'motored-core' )
 		);
 		echo '</div>';
+		if ( 'video' === ( $story['media_type'] ?? '' ) ) {
+			$mute_checked = ! empty( $story['mute_video'] ) ? ' checked="checked"' : '';
+			echo '<div class="motored-box__cell">';
+			Ui::field(
+				__( 'Video audio', 'motored-core' ),
+				'motored-edit-mute-video',
+				'<label class="motored-field__check"><input id="motored-edit-mute-video" type="checkbox" name="mute_video" value="1"' . $mute_checked . ' /> ' . esc_html__( 'Mute original video sound (ideal when adding Story Music)', 'motored-core' ) . '</label>'
+			);
+			echo '</div>';
+		}
 		echo '</div>';
 
 		echo '<div class="motored-actions">';
 		echo '<button type="submit" name="save_mode" value="save" class="button button-primary">' . esc_html__( 'Save changes', 'motored-core' ) . '</button>';
 		if ( StoryRepository::STATUS_PUBLISHED !== $status ) {
-			echo '<button type="submit" name="save_mode" value="publish" class="button button-primary">' . esc_html__( 'Save & Publish (24h)', 'motored-core' ) . '</button>';
+			echo '<button type="submit" name="save_mode" value="publish" class="button button-primary">' . esc_html__( 'Save & Publish', 'motored-core' ) . '</button>';
 		}
 		echo '</div>';
 		echo '</form>';
@@ -893,34 +1069,6 @@ final class StoriesAdmin {
 			}
 		}
 		return $this->products;
-	}
-
-	/**
-	 * Fetches available visual overlay blocks from the active theme/builder (contract 1.24).
-	 *
-	 * @return array<int,string> Block ID => title.
-	 */
-	private function overlay_options(): array {
-		$raw = apply_filters( 'motored_stories_overlay_options', array() );
-		return is_array( $raw ) ? $raw : array();
-	}
-
-	/**
-	 * Builds the visual overlay selector HTML.
-	 *
-	 * @param string            $field_id    HTML id.
-	 * @param int               $selected_id Selected overlay ID.
-	 * @param array<int,string> $options    Overlay ID => label.
-	 */
-	private function overlay_select_html( string $field_id, int $selected_id, array $options ): string {
-		$html  = '<select id="' . esc_attr( $field_id ) . '" name="overlay_id">';
-		$html .= '<option value="0">' . esc_html__( '— None —', 'motored-core' ) . '</option>';
-		foreach ( $options as $oid => $label ) {
-			$oid   = (int) $oid;
-			$html .= '<option value="' . esc_attr( (string) $oid ) . '"' . selected( $selected_id, $oid, false ) . '>' . esc_html( (string) $label ) . '</option>';
-		}
-		$html .= '</select>';
-		return $html;
 	}
 
 	/**
@@ -988,8 +1136,8 @@ final class StoriesAdmin {
 
 		$id    = isset( $_POST['audio_id'] ) && is_numeric( $_POST['audio_id'] ) ? absint( $_POST['audio_id'] ) : 0;
 		$start = isset( $_POST['audio_start'] ) && is_numeric( $_POST['audio_start'] ) ? max( 0, (int) $_POST['audio_start'] ) : 0;
-		AudioLibrary::set_start( $id, $start );
-		$this->redirect_audio_notice( 'audio_start', 'ok' );
+		$ok    = AudioLibrary::set_start( $id, $start );
+		$this->redirect_audio_notice( $ok ? 'audio_start' : 'error', $ok ? 'ok' : 'action_failed' );
 	}
 
 	/**
@@ -1002,8 +1150,8 @@ final class StoriesAdmin {
 		check_admin_referer( self::AUDIO_NONCE );
 
 		$id = isset( $_POST['audio_id'] ) && is_numeric( $_POST['audio_id'] ) ? absint( $_POST['audio_id'] ) : 0;
-		AudioLibrary::delete_track( $id );
-		$this->redirect_audio_notice( 'audio_deleted', 'ok' );
+		$ok = AudioLibrary::delete_track( $id );
+		$this->redirect_audio_notice( $ok ? 'audio_deleted' : 'error', $ok ? 'ok' : 'action_failed' );
 	}
 
 	/**
@@ -1148,7 +1296,7 @@ final class StoriesAdmin {
 				echo '<button type="submit" class="button button-primary button-small">' . esc_html__( 'Save start', 'motored-core' ) . '</button>';
 				echo '</form>';
 				echo '</div></td>';
-				echo '<td><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+				echo '<td><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-motored-confirm="' . esc_attr__( 'Delete this audio clip from the Media Library? Stories that use it will play without music.', 'motored-core' ) . '">';
 				echo '<input type="hidden" name="action" value="' . esc_attr( self::AUDIO_DEL_ACTION ) . '" />';
 				echo '<input type="hidden" name="audio_id" value="' . esc_attr( (string) $track['id'] ) . '" />';
 				wp_nonce_field( self::AUDIO_NONCE );
@@ -1168,7 +1316,7 @@ final class StoriesAdmin {
 	 * @param string $notice Notice key.
 	 * @param string $detail Detail code.
 	 */
-	private function redirect_audio_notice( string $notice, string $detail ): void {
+	private function redirect_audio_notice( string $notice, string $detail ): never {
 		wp_safe_redirect(
 			add_query_arg(
 				array(
@@ -1189,11 +1337,26 @@ final class StoriesAdmin {
 	 * @param string $code Error code.
 	 */
 	private function error_message( string $code ): string {
-		$map = array(
-			'image_too_large'    => __( 'The image exceeds the maximum allowed size.', 'motored-core' ),
-			'video_too_large'    => __( 'The video exceeds the maximum allowed size.', 'motored-core' ),
-			'unsupported_format' => __( 'Unsupported file format. Use JPG, PNG, WebP, MP4, WebM or MOV.', 'motored-core' ),
-			'missing_file'       => __( 'Please select an image or video file.', 'motored-core' ),
+		$too_big = __( 'The file exceeds the upload limit of this server.', 'motored-core' );
+		$map     = array(
+			'image_too_large'                      => __( 'The image exceeds the maximum allowed size.', 'motored-core' ),
+			'video_too_large'                      => __( 'The video exceeds the maximum allowed size.', 'motored-core' ),
+			'unsupported_format'                   => __( 'Unsupported file format. Use JPG, PNG, WebP, MP4, WebM or MOV.', 'motored-core' ),
+			'missing_file'                         => __( 'Please select an image or video file.', 'motored-core' ),
+			'upload_error_' . UPLOAD_ERR_INI_SIZE  => $too_big,
+			'upload_error_' . UPLOAD_ERR_FORM_SIZE => $too_big,
+			'upload_dir_unavailable'               => __( 'The uploads folder is not available. Check its permissions.', 'motored-core' ),
+			'mkdir_failed'                         => __( 'The uploads folder is not available. Check its permissions.', 'motored-core' ),
+			'move_failed'                          => __( 'The file could not be saved on the server. Check the uploads folder permissions.', 'motored-core' ),
+			'db_insert_failed'                     => __( 'The story could not be saved in the database. Try again.', 'motored-core' ),
+			'invalid_story'                        => __( 'That story no longer exists (it may have expired).', 'motored-core' ),
+			'action_failed'                        => __( 'The action could not be completed. Try again.', 'motored-core' ),
+			'audio_too_large'                      => __( 'The audio clip exceeds 5 MB.', 'motored-core' ),
+			'unsupported_audio'                    => __( 'Unsupported audio format. Use MP3, M4A, OGG or WAV.', 'motored-core' ),
+			'invalid_url'                          => __( 'Only Freesound preview links can be imported.', 'motored-core' ),
+			'download_failed'                      => __( 'The sound could not be downloaded from Freesound. Try again.', 'motored-core' ),
+			'upload_failed'                        => __( 'The audio clip could not be added to the Media Library.', 'motored-core' ),
+			'sideload_failed'                      => __( 'The audio clip could not be added to the Media Library.', 'motored-core' ),
 		);
 		return $map[ $code ] ?? __( 'Could not process the story. Check file type and size limits.', 'motored-core' );
 	}
@@ -1204,7 +1367,7 @@ final class StoriesAdmin {
 	 * @param string $notice Notice key.
 	 * @param string $detail Optional detail code.
 	 */
-	private function redirect_with_notice( string $notice, string $detail ): void {
+	private function redirect_with_notice( string $notice, string $detail ): never {
 		$url = add_query_arg(
 			array(
 				'page'           => self::PAGE,

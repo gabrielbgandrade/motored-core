@@ -37,6 +37,8 @@ final class Config {
 		'optimize_video'        => 'yes',
 		'allow_customer_upload' => 'yes',
 		'customer_daily_limit'  => 3,
+		'notify_pending'        => 'yes',
+		'notify_email'          => '',
 		'hide_on_cart_checkout' => 'yes',
 		'freesound_api_key'     => '',
 	);
@@ -202,6 +204,22 @@ final class Config {
 					'step' => '1',
 				),
 				'autoload'          => false,
+			),
+			array(
+				'title'    => __( 'E-mail on new customer stories', 'motored-core' ),
+				'desc'     => __( 'Send an e-mail (in the background) when customer stories wait for approval. Pending stories are deleted after 7 days without review.', 'motored-core' ),
+				'id'       => 'motored_stories[notify_pending]',
+				'type'     => 'checkbox',
+				'default'  => self::DEFAULTS['notify_pending'],
+				'autoload' => false,
+			),
+			array(
+				'title'    => __( 'Notification e-mail address', 'motored-core' ),
+				'desc_tip' => __( 'Leave empty to use the site administration e-mail.', 'motored-core' ),
+				'id'       => 'motored_stories[notify_email]',
+				'type'     => 'email',
+				'default'  => '',
+				'autoload' => false,
 			),
 			array(
 				'title'    => __( 'Hide on cart and checkout', 'motored-core' ),

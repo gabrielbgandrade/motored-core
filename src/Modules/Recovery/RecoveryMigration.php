@@ -72,7 +72,8 @@ final class RecoveryMigration {
   KEY status_next_action (status,next_action_gmt),
   KEY user_id (user_id),
   KEY updated_gmt (updated_gmt),
-  KEY order_id (order_id)
+  KEY order_id (order_id),
+  KEY email (email)
 ) {$charset};";
 
 		$log = "CREATE TABLE {$events} (

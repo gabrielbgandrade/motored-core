@@ -145,7 +145,7 @@ final class ImageProcessor {
 	 * @param string              $dest_dir   Destination directory.
 	 * @param string              $base_name  Filename stem (without extension).
 	 * @param string              $source_ext Canonical extension (jpg|jpeg|png|webp).
-	 * @param array<string,mixed> $opts       Options: max_side, quality, prefer_webp, prefer_gd.
+	 * @param array<string,mixed> $opts       Options: max_side, quality, prefer_webp, prefer_gd, crop.
 	 * @return array{ok:bool,path:string,mime:string,ext:string,error:string}
 	 */
 	public static function process_upload( string $tmp_path, string $dest_dir, string $base_name, string $source_ext, array $opts = array() ): array {
@@ -153,6 +153,7 @@ final class ImageProcessor {
 		$quality     = isset( $opts['quality'] ) && is_numeric( $opts['quality'] ) ? max( 1, min( 100, (int) $opts['quality'] ) ) : self::DEFAULT_QUALITY;
 		$prefer_webp = ! empty( $opts['prefer_webp'] );
 		$prefer_gd   = ! array_key_exists( 'prefer_gd', $opts ) || (bool) $opts['prefer_gd'];
+		$crop        = ! empty( $opts['crop'] );
 
 		$source_ext = strtolower( $source_ext );
 		if ( 'jpeg' === $source_ext ) {
@@ -171,10 +172,16 @@ final class ImageProcessor {
 		if ( is_callable( array( $editor, 'maybe_exif_rotate' ) ) ) {
 			$editor->maybe_exif_rotate();
 		}
-		$size   = $editor->get_size();
-		$target = is_array( $size ) ? self::target_size( (int) ( $size['width'] ?? 0 ), (int) ( $size['height'] ?? 0 ), $max_side ) : null;
-		if ( null !== $target && is_wp_error( $editor->resize( $target[0], $target[1], false ) ) ) {
-			return self::upload_error( 'resize_failed' );
+		$size = $editor->get_size();
+		if ( $crop ) {
+			if ( is_wp_error( $editor->resize( $max_side, $max_side, true ) ) ) {
+				return self::upload_error( 'resize_failed' );
+			}
+		} else {
+			$target = is_array( $size ) ? self::target_size( (int) ( $size['width'] ?? 0 ), (int) ( $size['height'] ?? 0 ), $max_side ) : null;
+			if ( null !== $target && is_wp_error( $editor->resize( $target[0], $target[1], false ) ) ) {
+				return self::upload_error( 'resize_failed' );
+			}
 		}
 		$editor->set_quality( $quality );
 
@@ -187,7 +194,10 @@ final class ImageProcessor {
 
 		$filename = wp_unique_filename( $dest_dir, $base_name . '.' . $target_ext );
 		$dest     = trailingslashit( $dest_dir ) . $filename;
-		$saved    = self::save_with_exif_policy( $editor, $dest, $target_mime, true );
+		$lossless = 'image/webp' === $target_mime && 'image/webp' === $source_mime && self::is_lossless_webp( $tmp_path );
+		$saved    = $lossless
+			? self::save_lossy_webp( $editor, $dest_dir, $dest, $quality, true )
+			: self::save_with_exif_policy( $editor, $dest, $target_mime, true );
 
 		// Fallback to original format if WebP save failed cleanly.
 		if ( ( is_wp_error( $saved ) || empty( $saved['path'] ) ) && $target_mime !== $source_mime ) {

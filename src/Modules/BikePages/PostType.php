@@ -191,9 +191,10 @@ final class PostType {
 		if ( ! is_array( $rules ) || array() === $rules ) {
 			return false;
 		}
-		$needle = Config::base_slug();
+		// CPT rules start with "{base}/"; a plain substring would also match an unrelated page or term slug.
+		$needle = Config::base_slug() . '/';
 		foreach ( array_keys( $rules ) as $pattern ) {
-			if ( false !== strpos( (string) $pattern, $needle ) ) {
+			if ( 0 === strpos( ltrim( (string) $pattern, '^' ), $needle ) ) {
 				return false;
 			}
 		}

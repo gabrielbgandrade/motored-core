@@ -14,6 +14,7 @@ use Motored\Core\Modules\Compatibility\MatchEngine;
 use Motored\Core\Modules\Compatibility\ProductIndexRepository;
 use Motored\Core\Modules\Seo\Redirects;
 use Motored\Core\Modules\Seo\SitemapFilters;
+use Motored\Core\Support\Db;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -42,6 +43,9 @@ final class BikePageSync {
 	public const BATCH_SIZE          = 20;
 	public const SYNC_VERSION        = 5;
 	public const SYNC_VER_OPT        = 'motored_bike_pages_sync_ver';
+	public const LOCK_PREFIX         = 'motored_bike_sync_lock_';
+	public const LOCK_TTL            = 300;
+	public const INDEXABILITY_DELAY  = 300;
 
 	/**
 	 * Registers catalog listener and Action Scheduler worker hooks.
@@ -82,7 +86,9 @@ final class BikePageSync {
 		if ( ! Config::enabled() ) {
 			return;
 		}
-		ActionScheduler::schedule( time() + 10, self::INDEXABILITY_HOOK, array( 0 ), true );
+		// Every sale of an indexed tire flips stock: one sweep per 5 minutes covers a whole burst of orders/imports
+		// (the AS unique flag keeps a single pending sweep). Page robots read stock live; only the sitemap flag waits.
+		ActionScheduler::schedule( time() + self::INDEXABILITY_DELAY, self::INDEXABILITY_HOOK, array( 0 ), true );
 	}
 
 	/**
@@ -197,6 +203,35 @@ final class BikePageSync {
 	 * @return array{created:int,updated:int,trashed:int}
 	 */
 	public function sync_model( int $model_id ): array {
+		$stats = array(
+			'created' => 0,
+			'updated' => 0,
+			'trashed' => 0,
+		);
+		if ( $model_id <= 0 ) {
+			return $stats;
+		}
+		// Two runs for the same model (a catalog event job + a full rebuild batch) would both miss the signature post
+		// the other is creating and insert a duplicate page. One run per model; a busy model is retried shortly.
+		$lock = self::LOCK_PREFIX . $model_id;
+		if ( ! Db::acquire_expiring_lock( $lock, self::LOCK_TTL ) ) {
+			ActionScheduler::schedule( time() + 30, self::SYNC_MODEL_HOOK, array( $model_id ), true );
+			return $stats;
+		}
+		try {
+			return $this->sync_model_with_site_locale( $model_id );
+		} finally {
+			delete_option( $lock );
+		}
+	}
+
+	/**
+	 * Runs the sync with the site locale active.
+	 *
+	 * @param int $model_id Model ID.
+	 * @return array{created:int,updated:int,trashed:int}
+	 */
+	private function sync_model_with_site_locale( int $model_id ): array {
 		// Titles/slugs are stored content seen by every visitor: always generate them in the SITE locale (es_AR),
 		// never in the locale of whoever triggered the job (admin user profile, CLI, async runner).
 		$site_locale = function_exists( 'get_locale' ) ? (string) get_locale() : '';
@@ -257,12 +292,31 @@ final class BikePageSync {
 		$brand_term  = self::ensure_brand_term( (string) $model['brand_name'], (string) $model['brand_slug'] );
 		$active_sigs = array();
 		$kept_urls   = array();
-
 		foreach ( $groups as $g ) {
 			$active_sigs[ $g['sig_key'] ] = true;
-			$existing_post                = self::find_post_by_signature( $g['sig_key'] );
-			$g['oem_sizes']               = Signature::oem_designations( $fitments[ (int) $g['primary_version_id'] ] ?? array() );
-			$res                          = $this->upsert_signature_post( $model, $g, $brand_term, $existing_post );
+		}
+
+		// Retire pages whose signature is gone BEFORE creating the new ones: trashing frees their slug (WordPress adds
+		// "__trashed"), so the new signature page keeps the clean URL instead of "-2". Old URLs get a 301 below.
+		$retired_urls = array();
+		foreach ( $existing as $post_id => $row ) {
+			if ( isset( $active_sigs[ $row['sig'] ] ) || 'trash' === $row['post_status'] ) {
+				continue;
+			}
+			$old_url = function_exists( 'get_permalink' ) ? get_permalink( $post_id ) : '';
+			if ( is_string( $old_url ) && '' !== $old_url ) {
+				$retired_urls[] = $old_url;
+			}
+			if ( function_exists( 'wp_trash_post' ) ) {
+				wp_trash_post( $post_id );
+				++$stats['trashed'];
+			}
+		}
+
+		foreach ( $groups as $g ) {
+			$existing_post  = self::find_post_by_signature( $g['sig_key'] );
+			$g['oem_sizes'] = Signature::oem_designations( $fitments[ (int) $g['primary_version_id'] ] ?? array() );
+			$res            = $this->upsert_signature_post( $model, $g, $brand_term, $existing_post );
 			if ( 'created' === $res['op'] ) {
 				++$stats['created'];
 			} elseif ( 'updated' === $res['op'] ) {
@@ -274,20 +328,10 @@ final class BikePageSync {
 		}
 
 		$fallback_url = $kept_urls[0] ?? '';
-		foreach ( $existing as $post_id => $row ) {
-			if ( isset( $active_sigs[ $row['sig'] ] ) ) {
-				continue;
-			}
-			if ( 'trash' !== $row['post_status'] ) {
-				if ( '' !== $fallback_url && function_exists( 'get_permalink' ) ) {
-					$old_url = get_permalink( $post_id );
-					if ( is_string( $old_url ) && '' !== $old_url ) {
-						Redirects::add( $old_url, $fallback_url, 301 );
-					}
-				}
-				if ( function_exists( 'wp_trash_post' ) ) {
-					wp_trash_post( $post_id );
-					++$stats['trashed'];
+		if ( '' !== $fallback_url ) {
+			foreach ( $retired_urls as $old_url ) {
+				if ( $old_url !== $fallback_url ) {
+					Redirects::add( $old_url, $fallback_url, 301 );
 				}
 			}
 		}
@@ -334,8 +378,12 @@ final class BikePageSync {
 					break;
 				}
 			}
-			$indexable = self::is_signature_indexable( $primary_slug, $has_published );
-			update_post_meta( $pid, SitemapFilters::INDEXABLE_META, $indexable ? '1' : '0' );
+			$indexable = self::is_signature_indexable( $primary_slug, $has_published ) ? '1' : '0';
+			// Most sweeps change nothing: skip the write and the cache purge (which would also drop page caches).
+			if ( (string) get_post_meta( $pid, SitemapFilters::INDEXABLE_META, true ) === $indexable ) {
+				continue;
+			}
+			update_post_meta( $pid, SitemapFilters::INDEXABLE_META, $indexable );
 			if ( function_exists( 'clean_post_cache' ) ) {
 				clean_post_cache( $pid );
 			}

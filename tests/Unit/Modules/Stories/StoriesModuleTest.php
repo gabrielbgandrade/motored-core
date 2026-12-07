@@ -5,11 +5,14 @@ use Brain\Monkey\Functions;
 use Motored\Core\Integration\FreesoundClient;
 use Motored\Core\Modules\Stories\Config;
 use Motored\Core\Modules\Stories\MediaProcessor;
+use Motored\Core\Modules\Stories\PendingNotifier;
 use Motored\Core\Modules\Stories\Purger;
 use Motored\Core\Modules\Stories\Storage;
 use Motored\Core\Modules\Stories\StoriesMigration;
 use Motored\Core\Modules\Stories\StoriesModule;
+use Motored\Core\Modules\Stories\StoryPostType;
 use Motored\Core\Modules\Stories\StoryRepository;
+use Motored\Core\Modules\Stories\ViewTracker;
 use Motored\Core\Support\Context;
 use Motored\Core\Support\Options;
 use Motored\Core\Tests\Unit\TestCase;
@@ -90,8 +93,23 @@ final class StoriesModuleTest extends TestCase {
 		$this->assertStringContainsString( 'media_type varchar(16)', $sql );
 		$this->assertStringContainsString( 'file_path varchar(255)', $sql );
 		$this->assertStringContainsString( 'poster_path varchar(255)', $sql );
+		$this->assertStringContainsString( 'is_pinned tinyint(1)', $sql );
+		$this->assertStringContainsString( 'sort_order int(10)', $sql );
+		$this->assertStringContainsString( 'never_expires tinyint(1)', $sql );
 		$this->assertStringContainsString( 'expires_at datetime', $sql );
 		$this->assertStringContainsString( 'KEY idx_status_expires (status,expires_at)', $sql );
+		$this->assertStringContainsString( 'KEY idx_pin_order (is_pinned,sort_order,id)', $sql );
+	}
+
+	public function test_story_post_type_excluded_from_sitemaps(): void {
+		$types = array(
+			'post'                   => (object) array( 'name' => 'post' ),
+			StoryPostType::POST_TYPE => (object) array( 'name' => StoryPostType::POST_TYPE ),
+		);
+		// phpcs:ignore PHPCompatibility.Variables -- Test stub object array.
+		$filtered = StoryPostType::exclude_from_sitemaps( $types );
+		$this->assertArrayHasKey( 'post', $filtered );
+		$this->assertArrayNotHasKey( StoryPostType::POST_TYPE, $filtered );
 	}
 
 	public function test_storage_sanitize_relative_rejects_traversal(): void {
@@ -130,6 +148,23 @@ final class StoriesModuleTest extends TestCase {
 		$this->assertSame( 'file:/uploads/motored-stories/2026/12/st_a.mp4', end( $args ) );
 	}
 
+	public function test_ffmpeg_transcode_args_cap_threads_bitrate_and_audio(): void {
+		$args = MediaProcessor::ffmpeg_transcode_args( '/usr/bin/ffmpeg', '/in.mov', '/out.mp4', 30, false );
+		$this->assertContains( '-threads', $args );
+		$this->assertContains( '2', $args );
+		$this->assertContains( '-profile:v', $args );
+		$this->assertContains( 'main', $args );
+		$this->assertContains( '-maxrate', $args );
+		$this->assertContains( '1800k', $args );
+		$this->assertContains( '+faststart', $args );
+		$this->assertContains( 'aac', $args );
+		$this->assertNotContains( '-an', $args );
+
+		$muted = MediaProcessor::ffmpeg_transcode_args( '/usr/bin/ffmpeg', '/in.mov', '/out.mp4', 15, true );
+		$this->assertContains( '-an', $muted );
+		$this->assertNotContains( 'aac', $muted );
+	}
+
 	public function test_purge_action_callback_returns_nothing(): void {
 		$method = new \ReflectionMethod( Purger::class, 'run_job' );
 		$type   = $method->getReturnType();
@@ -148,6 +183,95 @@ final class StoriesModuleTest extends TestCase {
 		$this->assertSame( 'center', StoryRepository::sanitize_pos( 'center' ) );
 		$this->assertSame( 'top', StoryRepository::sanitize_pos( 'top' ) );
 		$this->assertSame( 'bottom', StoryRepository::sanitize_pos( 'invalid' ) );
+	}
+
+	public function test_process_success_needs_exit_code_zero_and_no_timeout(): void {
+		$this->assertTrue( MediaProcessor::exit_ok( false, 0 ) );
+		// proc_close() returns -1 once proc_get_status() consumed the code (PHP < 8.3): that is not a success.
+		$this->assertFalse( MediaProcessor::exit_ok( false, -1 ) );
+		$this->assertFalse( MediaProcessor::exit_ok( false, 1 ) );
+		$this->assertFalse( MediaProcessor::exit_ok( true, 0 ) );
+	}
+
+	public function test_edit_never_moves_a_story_out_of_moderation(): void {
+		// Page builder saves send "draft" for anything not published: pending/rejected must stay put.
+		$this->assertSame( 'pending', StoryRepository::target_status( 'pending', 'draft', false ) );
+		$this->assertSame( 'rejected', StoryRepository::target_status( 'rejected', 'published', false ) );
+		// Explicit publish (approve from an edit) still works.
+		$this->assertSame( 'published', StoryRepository::target_status( 'pending', '', true ) );
+		// Store stories switch freely between draft and published.
+		$this->assertSame( 'draft', StoryRepository::target_status( 'published', 'draft', false ) );
+		$this->assertSame( 'published', StoryRepository::target_status( 'draft', 'published', false ) );
+		$this->assertSame( 'draft', StoryRepository::target_status( 'draft', 'bogus', false ) );
+	}
+
+	public function test_text_is_cut_by_characters_not_bytes(): void {
+		$cut = StoryRepository::clip( str_repeat( 'ñ', 300 ), 240 );
+		$this->assertSame( 240, mb_strlen( $cut, 'UTF-8' ) );
+		$this->assertTrue( mb_check_encoding( $cut, 'UTF-8' ) );
+
+		Functions\when( 'esc_url_raw' )->returnArg();
+		$this->assertSame( 'https://motored.ar/x', StoryRepository::link( ' https://motored.ar/x ' ) );
+		// A URL longer than the column is dropped, never cut into a different address.
+		$this->assertSame( '', StoryRepository::link( 'https://motored.ar/' . str_repeat( 'a', 600 ) ) );
+	}
+
+	public function test_view_ids_are_parsed_unique_positive_and_capped(): void {
+		$this->assertSame( array( 12, 15 ), ViewTracker::parse_ids( '12, 15,15,abc,-3,0,1.5' ) );
+		$this->assertSame( array(), ViewTracker::parse_ids( '' ) );
+		$many = implode( ',', range( 1, 80 ) );
+		$this->assertCount( ViewTracker::MAX_IDS, ViewTracker::parse_ids( $many ) );
+	}
+
+	public function test_story_analytics_events_are_allowlisted_without_free_text(): void {
+		$catalog = \Motored\Core\Modules\Analytics\Events::catalog();
+		foreach ( array( 'story_open', 'story_view', 'story_close', 'story_cta_click', 'story_upload' ) as $name ) {
+			$this->assertSame( 'modules', $catalog[ $name ]['group'], $name );
+			$this->assertSame( 'browser', $catalog[ $name ]['transport'], $name );
+			// No caption, author name or URL may ever reach Umami.
+			$keys = array_keys( $catalog[ $name ]['required'] + $catalog[ $name ]['optional'] );
+			$this->assertSame( array(), array_intersect( $keys, array( 'caption', 'author', 'author_name', 'link_url', 'url' ) ), $name );
+		}
+
+		$view = \Motored\Core\Modules\Analytics\Events::normalize(
+			'story_view',
+			array(
+				'story_id'   => 12,
+				'media_type' => 'video',
+				'pinned'     => true,
+				'caption'    => 'Mi moto',
+			)
+		);
+		$this->assertSame(
+			array(
+				'story_id'   => 12,
+				'media_type' => 'video',
+				'pinned'     => true,
+			),
+			$view
+		);
+		$this->assertNull( \Motored\Core\Modules\Analytics\Events::normalize( 'story_view', array( 'media_type' => 'image' ) ) );
+		$this->assertSame(
+			array(
+				'viewed_count' => 0,
+				'completed'    => false,
+			),
+			\Motored\Core\Modules\Analytics\Events::normalize(
+				'story_close',
+				array(
+					'viewed_count' => 0,
+					'completed'    => false,
+				)
+			)
+		);
+	}
+
+	public function test_pending_notification_defaults_on_and_is_skipped_when_disabled(): void {
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		Functions\when( 'get_option' )->justReturn( array( 'notify_pending' => 'no' ) );
+		$this->assertSame( 'yes', Config::DEFAULTS['notify_pending'] );
+		$this->assertFalse( PendingNotifier::schedule( 10 ) );
+		$this->assertFalse( PendingNotifier::schedule( 0 ) );
 	}
 
 	/**

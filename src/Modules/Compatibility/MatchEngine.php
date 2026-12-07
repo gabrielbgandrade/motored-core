@@ -17,6 +17,11 @@ defined( 'ABSPATH' ) || exit;
 final class MatchEngine {
 
 	/**
+	 * Seconds an unknown motorcycle slug stays cached (public input: short, so random slugs cannot fill the cache).
+	 */
+	public const NEGATIVE_TTL = 60;
+
+	/**
 	 * Per-request memo of per-position matching id lists (never persisted; the cache bucket stays the source).
 	 *
 	 * @var array<string,array{all:list<int>,front:list<int>,rear:list<int>,kit:list<int>}>
@@ -45,14 +50,21 @@ final class MatchEngine {
 		if ( array_key_exists( $clean, self::$profile_memo ) ) {
 			return self::$profile_memo[ $clean ];
 		}
-		$cached                       = CompatCache::remember(
-			'bike2_' . md5( $clean ),
-			static fn(): array => array( 'p' => self::build_bike_profile( $clean ) ),
-			CompatCache::BUCKET_CATALOG,
-			CompatCache::TTL_CATALOG
-		);
-		self::$profile_memo[ $clean ] = is_array( $cached['p'] ?? null ) ? $cached['p'] : null;
-		return self::$profile_memo[ $clean ];
+		// Unknown slugs are public input (?moto=, REST): cache the miss briefly so random slugs cannot fill the cache.
+		$key   = 'bike2_' . md5( $clean );
+		$found = false;
+		$cache = Cache::is_persistent();
+		$entry = $cache ? Cache::get( $key, CompatCache::BUCKET_CATALOG, $found ) : null;
+		if ( $found ) {
+			$profile = is_array( $entry['p'] ?? null ) ? $entry['p'] : null;
+		} else {
+			$profile = self::build_bike_profile( $clean );
+			if ( $cache ) {
+				Cache::set( $key, array( 'p' => $profile ), null === $profile ? self::NEGATIVE_TTL : CompatCache::TTL_CATALOG, CompatCache::BUCKET_CATALOG );
+			}
+		}
+		self::$profile_memo[ $clean ] = $profile;
+		return $profile;
 	}
 
 	/**
@@ -273,6 +285,11 @@ final class MatchEngine {
 		// Per-request memo: the shop query, the facet sidebar, the bar and the bike page share one partition.
 		if ( isset( self::$ids_memo[ $key ] ) ) {
 			return self::$ids_memo[ $key ];
+		}
+		// Unknown motorcycle: nothing to cache (bike_profile() already caches the miss briefly).
+		if ( null === self::bike_profile( $clean_slug ) ) {
+			self::$ids_memo[ $key ] = $empty;
+			return $empty;
 		}
 
 		$cached = CompatCache::remember(

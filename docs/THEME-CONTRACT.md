@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **1.26** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **1.28** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -73,7 +73,7 @@ specificity), so a theme value always wins.
   `[motored_medida]`, `[motored_bike_hub]`, `[motored_payment_plans]`, `[motored_install_gallery]`,
   `[motored_envio]` (1.19, optional `product="ID"`: the shipping box anywhere, printed once per page),
   `[motored_ubicacion]` (1.20, `layout="inline|bar"`: the customer's postcode trigger, see "Customer location"),
-  `[motored_stories]` (1.23/1.24, `layout="strip|fab"`, optional `title="…"`): 24-hour Instagram-style stories bar or floating bubble; `[motored_story_music]` (1.26, `audio_id`, `title`, `artist`, `start`, `style="dark|light"`): Story music/sound sticker synced to slide duration.
+  `[motored_stories]` (1.23/1.24/1.27, `layout="strip|fab"`, optional `title="…"`, `labels="no|yes"` default `"no"`): 24-hour Instagram-style stories bar (`.motored-stories-strip--no-labels` when labels are hidden) or floating bubble; `[motored_story_music]` (1.26, `audio_id`, `title`, `artist`, `start`, `style="dark|light"`): Story music/sound sticker synced to slide duration.
   The theme exposes them in UX Builder (`inc/builder/shortcodes/motored.php`).
 - **BEM classes are public API.** Block roots: `.motored-search`, `.motored-filters`, `.motored-compat-*`,
   `.motored-garage-*`, `.motored-bike-*`, `.motored-notify-*`, `.motored-plans`, `.motored-plans-dialog`,
@@ -137,7 +137,7 @@ specificity), so a theme value always wins.
   `input.__url[readonly]` + `button.__copy[data-motored-cart-link-copy][data-done]` (`.is-done` after copying), and
   `a.__wa` ("Enviar por WhatsApp"). The link `?carrito=ID-QTY.ID-QTY&cupon=…&firma=…` replaces the visitor's cart and
   redirects to the cart. Tokens: raised, ink, line, muted, ok, link, focus, radius, shadow, backdrop.
-- **Stories / Reels (1.23):** `do_action( 'motored_stories_bar' )` prints `.motored-stories-strip` (horizontal scrollable rings: optional `+ Tu historia` item + active 24h story rings `.is-unseen`/`.is-seen`), `wp_footer` prints the draggable floating button `.motored-stories-fab` (`--left`/`--right`) and native `<dialog>` elements `#motored-stories-viewer.motored-stories-viewer` and `#motored-stories-upload.motored-stories-upload` (logged-in customers only). Never loads on checkout.
+- **Stories / Reels (1.23/1.28):** `do_action( 'motored_stories_bar' )` prints `.motored-stories-strip` (horizontal scrollable rings: optional `+ Tu historia` item + active story rings `.is-unseen`/`.is-seen`, plus `.is-pinned` with `.motored-stories-strip__pin` corner badge on pinned stories), `wp_footer` prints the draggable floating button `.motored-stories-fab` (`--left`/`--right`) and native `<dialog>` elements `#motored-stories-viewer.motored-stories-viewer` (with `.motored-stories-viewer__pin` badge on pinned slides) and `#motored-stories-upload.motored-stories-upload` (logged-in customers only). Never loads on checkout.
 - **WhatsApp button (1.13):** `a.motored-wa` (`--right` / `--left`) fixed at the bottom of every page when enabled
   (not on cart / checkout by default) > `__icon` (WhatsApp glyph, currentColor) + `__label` (hidden under 550px).
   Optional tokens `--motored-wa-color` (background, fallback deep WhatsApp green `#0a7d5a`, AA with white text) and `--motored-on-wa-color` (icon/text).
@@ -183,7 +183,7 @@ specificity), so a theme value always wins.
 | `do_action( 'motored_location_trigger' )` | The theme fires it where it renders its own `[data-motored-location-open]` link (1.20); the plugin loads the shipping assets and mounts the location dialog once (not on checkout) |
 | `do_action( 'motored_garage_trigger' )` | The theme fires it where it renders a garage link; the plugin mounts the drawer once (not on checkout) |
 | `do_action( 'motored_stories_bar' )` | The theme fires it where the mobile Instagram stories bar should appear (e.g. above header, below top bar; 1.23) |
-| `apply_filters( 'motored_stories_overlay_options' / '_render_overlay' / 'motored_stories_builder_url' )`, `do_action( 'motored_story_deleted' )`, `Api::story_media()` / `Api::story_set_overlay()` | Plugin ↔ theme (1.24/1.25): lets a theme's visual page builder open a live 9:16 story canvas with the story photo/video as background, edit native elements directly on top, link the block automatically, and clean it up when the story expires or is deleted |
+| `apply_filters( 'motored_stories_render_overlay' / 'motored_stories_builder_url' )`, `do_action( 'motored_story_deleted' )`, `motored_story` CPT, `Api::story_media()` / `Api::story_ensure_canvas_post()` / `Api::story_update_from_builder()` / `Api::story_set_overlay()` | Plugin ↔ theme (1.24/1.25/1.28): lets a theme's visual page builder edit each story directly as an internal `motored_story` WP post (without creating theme blocks) on a live 9:16 canvas with all story metadata editable in the builder sidebar; `motored_story` posts and all meta/revisions are permanently deleted when the story expires or is deleted |
 | `add_theme_support( 'motored-garage-modal' )` | Theme → plugin (1.3): the garage opens as a centered dialog instead of the side drawer. Same `#motored-garage-drawer` dialog with `.motored-garage-drawer--modal`: close button first, `__header` with `h2 > .motored-garage-drawer__icon` (empty span the theme fills) and `.motored-garage-drawer__lead`; `.motored-garage-page--modal` shows `.motored-garage-current` (`__links`, `__link`, `__sep`, `__remove`, `__name`, `__primary`), `.motored-garage-others` (`__title`, `__list`, `__item`, `__name`, `__use`), `.motored-garage-pick` (the selector, `__cancel`) and `.motored-garage-guest--inline` (`__title`, `__login`) |
 | `apply_filters( 'motored_bike_product_grid_html', null, $ids, $position )` | Plugin → theme (1.21): lets the theme render the compatible tire list on `motored_bike` pages (e.g. a responsive horizontal slider) from the ordered `$ids` (capped at 24) and `$position` (`front`, `rear`, `kit`). Return `null` to keep the default WooCommerce loop |
 | `apply_filters( 'motored_bike_page_fallback', true, $post_id )` | Plugin → theme (1.22): a singular `motored_bike` page whose content lost `[motored_moto]` gets the whole page appended; return `false` while a page builder edits the content so it shows only its own editable elements |

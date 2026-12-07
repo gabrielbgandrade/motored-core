@@ -40,11 +40,16 @@ final class StoriesMigration {
   author_name varchar(120) NOT NULL DEFAULT '',
   author_type varchar(20) NOT NULL DEFAULT 'store',
   media_type varchar(16) NOT NULL DEFAULT 'image',
+  attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
   file_path varchar(255) NOT NULL DEFAULT '',
   poster_path varchar(255) NOT NULL DEFAULT '',
   mime_type varchar(64) NOT NULL DEFAULT '',
   file_size bigint(20) unsigned NOT NULL DEFAULT 0,
   duration_sec smallint(5) unsigned NOT NULL DEFAULT 5,
+  mute_video tinyint(1) unsigned NOT NULL DEFAULT 0,
+  is_pinned tinyint(1) unsigned NOT NULL DEFAULT 0,
+  sort_order int(10) unsigned NOT NULL DEFAULT 0,
+  never_expires tinyint(1) unsigned NOT NULL DEFAULT 0,
   caption varchar(240) NOT NULL DEFAULT '',
   product_id bigint(20) unsigned NOT NULL DEFAULT 0,
   overlay_id bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -58,6 +63,7 @@ final class StoriesMigration {
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY idx_status_expires (status,expires_at),
+  KEY idx_pin_order (is_pinned,sort_order,id),
   KEY idx_user_created (user_id,created_at)
 ) {$charset};";
 	}

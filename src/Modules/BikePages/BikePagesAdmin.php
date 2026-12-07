@@ -9,6 +9,7 @@ namespace Motored\Core\Modules\BikePages;
 
 use Motored\Core\Admin\SectionRegistry;
 use Motored\Core\Admin\Ui;
+use Motored\Core\Integration\ActionScheduler;
 use Motored\Core\Modules\Compatibility\CompatibilityAdmin;
 use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Support\Options;
@@ -37,6 +38,7 @@ final class BikePagesAdmin {
 		);
 		add_filter( 'motored_compat_admin_tabs', array( $this, 'add_compat_tabs' ) );
 		add_action( 'admin_post_' . self::REBUILD_ACTION, array( $this, 'handle_rebuild' ) );
+		add_action( 'woocommerce_update_options_motored_' . self::SECTION, array( $this, 'after_save' ), 20 );
 		add_action( 'admin_post_' . self::EXPORT_ACTION, array( $this, 'handle_demand_export' ) );
 	}
 
@@ -202,6 +204,41 @@ final class BikePagesAdmin {
 		echo '</div>';
 		echo '<p class="description">' . esc_html__( 'Pages are grouped automatically by model and OEM tire-size signature. Manual title and SEO overrides in the page editor are preserved during sync.', 'motored-core' ) . '</p>';
 		Ui::box_close();
+
+		$this->render_size_pages_box();
+	}
+
+	/**
+	 * Tire-size pages (/medidas/): state, figures and the manual "generate" action.
+	 */
+	private function render_size_pages_box(): void {
+		Ui::box_open();
+		echo '<div class="motored-box__head"><h2 class="motored-box__title">' . esc_html__( 'Tire size pages (/medidas/)', 'motored-core' ) . '</h2></div>';
+		if ( ! Config::dimension_pages() ) {
+			$settings_url = admin_url( 'admin.php?page=wc-settings&tab=motored&section=' . self::SECTION );
+			echo '<p class="description">' . esc_html__( 'Tire size pages are off. Turn on "Enable tire-size landing pages" in the settings and save: the pages are generated in the background right away.', 'motored-core' ) . '</p>';
+			echo '<div class="motored-actions"><a class="button" href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Open settings', 'motored-core' ) . '</a></div>';
+			Ui::box_close();
+			return;
+		}
+		$counts = SizePages::counts();
+		echo '<div class="motored-box__stats">';
+		echo '<span class="motored-box__stat"><strong>' . esc_html( (string) $counts['pages'] ) . '</strong> ' . esc_html__( 'Published size pages', 'motored-core' ) . '</span>';
+		echo '<span class="motored-box__stat"><strong>' . esc_html( (string) $counts['sizes'] ) . '</strong> ' . esc_html__( 'Sizes in the catalog', 'motored-core' ) . '</span>';
+		echo '</div>';
+		if ( $counts['pending'] ) {
+			echo '<p class="description">' . esc_html__( 'Generating in the background. Reload this page in a minute to see the new figures.', 'motored-core' ) . '</p>';
+		}
+		echo '<div class="motored-actions">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=' . self::REBUILD_ACTION ) ) . '">';
+		wp_nonce_field( self::REBUILD_ACTION );
+		echo '<input type="hidden" name="scope" value="sizes">';
+		echo '<button type="submit" class="button">' . esc_html__( 'Generate size pages', 'motored-core' ) . '</button>';
+		echo '</form>';
+		echo '<a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=' . SizePages::POST_TYPE ) ) . '">' . esc_html__( 'Open size pages list', 'motored-core' ) . '</a>';
+		echo '</div>';
+		echo '<p class="description">' . esc_html__( 'One page per size of the compatibility catalog, kept up to date automatically when products or the catalog change. Sizes without stock stay noindex.', 'motored-core' ) . '</p>';
+		Ui::box_close();
 	}
 
 	/**
@@ -249,6 +286,18 @@ final class BikePagesAdmin {
 	}
 
 	/**
+	 * Settings section saved (WooCommerce already wrote the option): turning on the /medidas/ pages generates them in
+	 * the background right away instead of waiting for a manual "Regenerate"; turning them off drops their URLs.
+	 */
+	public function after_save(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+		Options::forget( Config::OPTION_KEY );
+		SizePages::on_settings_saved( Config::dimension_pages() );
+	}
+
+	/**
 	 * Queues full BikePageSync rebuild (and SizePages sync if enabled).
 	 */
 	public function handle_rebuild(): void {
@@ -256,9 +305,15 @@ final class BikePagesAdmin {
 			wp_die( esc_html__( 'Unauthorized.', 'motored-core' ), 403 );
 		}
 		check_admin_referer( self::REBUILD_ACTION );
-		$ok = BikePageSync::schedule_full_rebuild();
-		if ( Config::dimension_pages() ) {
-			SizePages::schedule_sync();
+		$sizes_only = isset( $_POST['scope'] ) && 'sizes' === sanitize_key( wp_unslash( $_POST['scope'] ) );
+		if ( $sizes_only ) {
+			// A pending size sync already covers this request: report success instead of a false error.
+			$ok = Config::dimension_pages() && ( SizePages::schedule_sync() || ActionScheduler::has_scheduled( SizePages::SYNC_HOOK ) );
+		} else {
+			$ok = BikePageSync::schedule_full_rebuild();
+			if ( Config::dimension_pages() ) {
+				SizePages::schedule_sync();
+			}
 		}
 		wp_safe_redirect(
 			add_query_arg(
@@ -266,7 +321,7 @@ final class BikePagesAdmin {
 					'post_type' => 'product',
 					'page'      => CompatibilityAdmin::PAGE,
 					'tab'       => 'bike_pages',
-					'msg'       => $ok ? 'bulk_done' : 'error',
+					'msg'       => $ok ? ( $sizes_only ? 'sizes_queued' : 'bulk_done' ) : 'error',
 				),
 				admin_url( 'edit.php' )
 			)

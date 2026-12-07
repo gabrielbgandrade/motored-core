@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Builds motored-core.zip containing ONLY runtime files.
+# Builds motored-core.zip containing ONLY runtime files, and the zip of the paired store theme
+# (engine + skin ship together; see AGENTS.md "Paired package").
 # Usage: bin/build-zip.sh [output-dir]   (default: ./build)
+# Env:   MOTORED_THEME_DIR=/path/to/theme  (default: ../../themes/flatsome, else ../../themes/motored-theme)
+#        MOTORED_SKIP_THEME=1               (plugin zip only)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -38,7 +41,8 @@ list_zip() {
   if command -v unzip >/dev/null 2>&1; then
     unzip -Z1 "$1"
   else
-    "$PY" -I -c 'import sys, zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$1"
+    # Python on Windows prints CRLF: strip it so exact-line matches (grep -x) work.
+    "$PY" -I -c 'import sys, zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$1" | tr -d '\r'
   fi
 }
 
@@ -73,3 +77,52 @@ if list_zip "$OUT/$SLUG.zip" | grep -E "/(reference|tests|docs|vendor|\.claude)/
   exit 1
 fi
 echo "Built $OUT/$SLUG.zip ($(list_zip "$OUT/$SLUG.zip" | grep -vc '/$') files)"
+
+# ---------------------------------------------------------------------------------------------
+# Paired theme. The zip keeps the theme's folder name (its slug), so uploading it in
+# Appearance > Themes > Add New replaces the installed copy instead of creating a second theme.
+[ "${MOTORED_SKIP_THEME:-0}" = "1" ] && exit 0
+
+THEME_DIR="${MOTORED_THEME_DIR:-}"
+if [ -z "$THEME_DIR" ]; then
+  for cand in "$ROOT/../../themes/flatsome" "$ROOT/../../themes/motored-theme"; do
+    if [ -f "$cand/style.css" ]; then THEME_DIR="$cand"; break; fi
+  done
+fi
+if [ -z "$THEME_DIR" ] || [ ! -f "$THEME_DIR/style.css" ]; then
+  echo "warning: store theme not found (set MOTORED_THEME_DIR); built the plugin zip only" >&2
+  exit 0
+fi
+THEME_DIR="$(cd "$THEME_DIR" && pwd)"
+THEME_SLUG="$(basename "$THEME_DIR")"
+
+# Dev-only entries of the theme: agent tooling, VCS, docs and local leftovers.
+THEME_EXCLUDE=(
+  ".git" ".gitignore" ".gitattributes" ".github"
+  ".claude" ".agents" ".codex" ".opencode"
+  "docs" "AGENTS.md" "CLAUDE.md"
+  "node_modules" "tests" "build"
+)
+
+mkdir -p "$STAGE/theme/$THEME_SLUG"
+cp -R "$THEME_DIR/." "$STAGE/theme/$THEME_SLUG/"
+for item in "${THEME_EXCLUDE[@]}"; do
+  rm -rf "${STAGE:?}/theme/$THEME_SLUG/$item"
+done
+find "$STAGE/theme/$THEME_SLUG" \( -name '*.zip' -o -name '*.log' -o -name '.DS_Store' -o -name 'Thumbs.db' -o -name '*.po~' -o -name '*.pot~' \) -type f -delete
+
+rm -f "$OUT/$THEME_SLUG.zip"
+make_zip "$STAGE/theme" "$THEME_SLUG" "$OUT/$THEME_SLUG.zip"
+# Guard: the theme must be installable and carry no dev folders. The listing is read once into a variable:
+# `grep -q` on a pipe would stop early and fail the pipeline under pipefail.
+THEME_LIST="$(list_zip "$OUT/$THEME_SLUG.zip")"
+if ! grep -qx "$THEME_SLUG/style.css" <<<"$THEME_LIST"; then
+  echo "error: $THEME_SLUG.zip has no $THEME_SLUG/style.css" >&2
+  exit 1
+fi
+if grep -qE "^$THEME_SLUG/(\.git|\.claude|\.agents|\.codex|\.opencode|docs|node_modules|tests)/" <<<"$THEME_LIST"; then
+  echo "error: dev-only folders found in $THEME_SLUG.zip" >&2
+  exit 1
+fi
+THEME_VERSION="$(sed -nE 's/^[[:space:]]*Version:[[:space:]]*//p' "$THEME_DIR/style.css" | head -n1 | tr -d '\r')"
+echo "Built $OUT/$THEME_SLUG.zip (theme ${THEME_VERSION:-?}, $(grep -vc '/$' <<<"$THEME_LIST") files)"

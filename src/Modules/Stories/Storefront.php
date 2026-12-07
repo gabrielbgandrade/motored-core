@@ -72,11 +72,11 @@ final class Storefront {
 			return;
 		}
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside render_strip().
-		echo $this->render_strip( 'bar' );
+		echo $this->render_strip( 'bar', '', false );
 	}
 
 	/**
-	 * Shortcode `[motored_stories layout="strip|fab" title=""]`.
+	 * Shortcode `[motored_stories layout="strip|fab" title="" labels="no|yes"]`.
 	 *
 	 * @param array<string,mixed>|string $atts Shortcode attributes.
 	 */
@@ -84,15 +84,17 @@ final class Storefront {
 		if ( ! Config::enabled() || $this->is_excluded_page() ) {
 			return '';
 		}
-		$atts   = is_array( $atts ) ? $atts : array();
-		$layout = isset( $atts['layout'] ) && is_string( $atts['layout'] ) ? sanitize_key( $atts['layout'] ) : 'strip';
-		$title  = isset( $atts['title'] ) && is_string( $atts['title'] ) ? sanitize_text_field( $atts['title'] ) : '';
+		$atts        = is_array( $atts ) ? $atts : array();
+		$layout      = isset( $atts['layout'] ) && is_string( $atts['layout'] ) ? sanitize_key( $atts['layout'] ) : 'strip';
+		$title       = isset( $atts['title'] ) && is_string( $atts['title'] ) ? sanitize_text_field( $atts['title'] ) : '';
+		$labels_attr = isset( $atts['labels'] ) && is_string( $atts['labels'] ) ? sanitize_key( $atts['labels'] ) : 'no';
+		$show_labels = 'yes' === $labels_attr;
 		if ( 'fab' === $layout ) {
 			ob_start();
 			$this->render_fab_markup();
 			return (string) ob_get_clean();
 		}
-		return $this->render_strip( 'shortcode', $title );
+		return $this->render_strip( 'shortcode', $title, $show_labels );
 	}
 
 	/**
@@ -152,12 +154,32 @@ final class Storefront {
 		$is_logged_in  = is_user_logged_in();
 		$payload_items = array();
 
+		// Prime linked product and overlay posts in one query to avoid N+1 lookups on storefront pages.
+		if ( function_exists( '_prime_post_caches' ) && array() !== $stories ) {
+			$prime_ids = array();
+			foreach ( $stories as $row ) {
+				$pid = (int) ( $row['product_id'] ?? 0 );
+				$oid = (int) ( $row['overlay_id'] ?? 0 );
+				if ( $pid > 0 ) {
+					$prime_ids[] = $pid;
+				}
+				if ( $oid > 0 ) {
+					$prime_ids[] = $oid;
+				}
+			}
+			$prime_ids = array_values( array_unique( $prime_ids ) );
+			if ( array() !== $prime_ids ) {
+				_prime_post_caches( $prime_ids, false, false );
+			}
+		}
+
 		foreach ( $stories as $row ) {
-			$file_url = Storage::resolve_url( (string) ( $row['file_path'] ?? '' ) );
+			$urls     = Storage::media_urls( $row );
+			$file_url = $urls['file_url'];
 			if ( '' === $file_url ) {
 				continue;
 			}
-			$poster_url = Storage::resolve_url( (string) ( $row['poster_path'] ?? '' ) );
+			$poster_url = $urls['poster_url'];
 			$pub_at     = isset( $row['published_at'] ) && is_string( $row['published_at'] ) ? strtotime( $row['published_at'] . ' UTC' ) : false;
 			$exp_at     = isset( $row['expires_at'] ) && is_string( $row['expires_at'] ) ? strtotime( $row['expires_at'] . ' UTC' ) : false;
 			$product_id = (int) ( $row['product_id'] ?? 0 );
@@ -183,31 +205,44 @@ final class Storefront {
 				'src'         => $file_url,
 				'poster'      => $poster_url,
 				'duration'    => (int) ( $row['duration_sec'] ?? Config::image_duration() ),
+				'muteVideo'   => ! empty( $row['mute_video'] ),
+				'pinned'      => ! empty( $row['is_pinned'] ),
+				'permanent'   => ! empty( $row['never_expires'] ),
 				'caption'     => (string) ( $row['caption'] ?? '' ),
+				'productId'   => $product_id,
+				'linkCustom'  => '' !== (string) ( $row['link_url'] ?? '' ),
 				'linkUrl'     => $link_url,
 				'linkLabel'   => $link_label,
 				'overlayHtml' => $overlay_html,
 				'overlayPos'  => StoryRepository::sanitize_pos( (string) ( $row['overlay_pos'] ?? 'bottom' ) ),
-				// Unix seconds: the script hides stories that expired while a full-page cache kept serving this HTML
-				// and computes the relative time on the visitor's clock.
+				// Unix seconds: the script hides timed stories that expired while a full-page cache kept serving this HTML
+				// and computes the relative time on the visitor's clock (0 = permanent / no expiration).
 				'published'   => false !== $pub_at ? $pub_at : 0,
-				'expires'     => false !== $exp_at ? $exp_at : 0,
+				'expires'     => ! empty( $row['never_expires'] ) ? 0 : ( false !== $exp_at ? $exp_at : 0 ),
 			);
 		}
+
+		// The browser must refuse what PHP would drop anyway (upload_max_filesize / post_max_size).
+		$server_max = function_exists( 'wp_max_upload_size' ) ? (int) wp_max_upload_size() : 0;
+		$cap        = static fn( int $bytes ): int => $server_max > 0 ? min( $bytes, $server_max ) : $bytes;
+		$has_ajax   = class_exists( \WC_AJAX::class );
 
 		$config = array(
 			'stories'          => $payload_items,
 			'maxVideoDuration' => Config::max_video_duration(),
-			'maxVideoBytes'    => Config::max_video_bytes(),
-			'maxImageBytes'    => Config::max_image_bytes(),
+			'maxVideoBytes'    => $cap( Config::max_video_bytes() ),
+			'maxImageBytes'    => $cap( Config::max_image_bytes() ),
+			'viewsUrl'         => $has_ajax && array() !== $payload_items ? \WC_AJAX::get_endpoint( ViewTracker::AJAX_ACTION ) : '',
 			'canUpload'        => $allow_upload && $is_logged_in,
-			'uploadUrl'        => $allow_upload && $is_logged_in && class_exists( \WC_AJAX::class )
+			'uploadUrl'        => $allow_upload && $is_logged_in && $has_ajax
 				? \WC_AJAX::get_endpoint( CustomerUpload::AJAX_ACTION )
 				: '',
 			'uploadNonce'      => $allow_upload && $is_logged_in ? wp_create_nonce( CustomerUpload::NONCE_ACTION ) : '',
 			'i18n'             => array(
 				'defaultCta' => __( 'View more', 'motored-core' ),
 				'uploading'  => __( 'Uploading your story...', 'motored-core' ),
+				/* translators: %d: upload progress percentage */
+				'uploadPct'  => __( 'Uploading your story... %d%%', 'motored-core' ),
 				'error'      => __( 'Could not upload your story. Please try again.', 'motored-core' ),
 				'tooLarge'   => __( 'The selected file exceeds the maximum allowed size.', 'motored-core' ),
 				'mute'       => __( 'Mute', 'motored-core' ),
@@ -232,24 +267,32 @@ final class Storefront {
 		echo '<div class="motored-stories-viewer__author">';
 		echo '<img class="motored-stories-viewer__avatar" src="" alt="" width="34" height="34" data-motored-stories-avatar hidden />';
 		echo '<span class="motored-stories-viewer__author-meta">';
+		echo '<span class="motored-stories-viewer__author-row">';
 		echo '<strong class="motored-stories-viewer__name" data-motored-stories-name></strong>';
+		echo '<span class="motored-stories-viewer__pin" data-motored-stories-pin hidden>';
+		echo '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg>';
+		echo esc_html__( 'Pinned', 'motored-core' );
+		echo '</span>';
+		echo '</span>';
 		echo '<span class="motored-stories-viewer__time" data-motored-stories-time></span>';
 		echo '</span>';
 		echo '</div>';
 		echo '<div class="motored-stories-viewer__controls">';
-		echo '<button type="button" class="motored-stories-viewer__btn" data-motored-stories-mute aria-label="' . esc_attr__( 'Unmute', 'motored-core' ) . '" hidden>';
-		echo '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+		echo '<button type="button" class="motored-stories-viewer__btn" data-motored-stories-mute aria-label="' . esc_attr__( 'Mute', 'motored-core' ) . '" hidden>';
+		echo '<svg class="motored-stories-viewer__icon" data-motored-icon="sound-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+		echo '<svg class="motored-stories-viewer__icon" data-motored-icon="sound-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
 		echo '</button>';
 		echo '<button type="button" class="motored-stories-viewer__btn" data-motored-stories-pause aria-label="' . esc_attr__( 'Pause', 'motored-core' ) . '">';
-		echo '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
+		echo '<svg class="motored-stories-viewer__icon" data-motored-icon="pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+		echo '<svg class="motored-stories-viewer__icon" data-motored-icon="play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><polygon points="7 4 20 12 7 20 7 4"/></svg>';
 		echo '</button>';
 		if ( $allow_upload && $is_logged_in ) {
 			echo '<button type="button" class="motored-stories-viewer__btn" data-motored-stories-upload-open aria-label="' . esc_attr__( 'Add your story', 'motored-core' ) . '">';
-			echo '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+			echo '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
 			echo '</button>';
 		}
 		echo '<button type="button" class="motored-stories-viewer__btn motored-stories-viewer__close" data-motored-stories-close aria-label="' . esc_attr__( 'Close', 'motored-core' ) . '">';
-		echo '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+		echo '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 		echo '</button>';
 		echo '</div></div>';
 		echo '<div class="motored-stories-viewer__media" data-motored-stories-media></div>';
@@ -271,7 +314,14 @@ final class Storefront {
 			echo '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 			echo '</button></form>';
 			echo '<h2 id="motored-stories-upload-title" class="motored-stories-upload__title">' . esc_html__( 'Share your story', 'motored-core' ) . '</h2>';
-			echo '<p class="motored-stories-upload__lead">' . esc_html__( 'Your story will be reviewed before appearing on the store. Once approved, it stays live for 24 hours.', 'motored-core' ) . '</p>';
+			$ttl = Config::ttl_hours();
+			echo '<p class="motored-stories-upload__lead">' . esc_html(
+				sprintf(
+					/* translators: %d: hours a story stays live */
+					_n( 'Your story will be reviewed before appearing on the store. Once approved, it stays live for %d hour.', 'Your story will be reviewed before appearing on the store. Once approved, it stays live for %d hours.', $ttl, 'motored-core' ),
+					$ttl
+				)
+			) . '</p>';
 			echo '<form class="motored-stories-upload__form" data-motored-stories-upload-form>';
 			echo '<label class="motored-stories-upload__picker">';
 			echo '<input type="file" name="story_media" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" required data-motored-stories-upload-input />';
@@ -280,7 +330,7 @@ final class Storefront {
 			echo '<div class="motored-stories-upload__preview" data-motored-stories-upload-preview hidden></div>';
 			echo '<label class="motored-stories-upload__field">';
 			echo '<span class="motored-stories-upload__field-label">' . esc_html__( 'Caption (optional)', 'motored-core' ) . '</span>';
-			echo '<input type="text" name="caption" maxlength="160" placeholder="' . esc_attr__( 'Tell us about your bike or tires...', 'motored-core' ) . '" />';
+			echo '<input type="text" name="caption" maxlength="240" placeholder="' . esc_attr__( 'Tell us about your bike or tires...', 'motored-core' ) . '" />';
 			echo '</label>';
 			echo '<p class="motored-stories-upload__status" data-motored-stories-upload-status hidden></p>';
 			echo '<button type="submit" class="motored-stories-upload__submit" data-motored-stories-upload-submit>' . esc_html__( 'Submit for approval', 'motored-core' ) . '</button>';
@@ -292,10 +342,11 @@ final class Storefront {
 	/**
 	 * Renders the Instagram-style horizontal stories strip.
 	 *
-	 * @param string $context Layout context (`bar` or `shortcode`).
-	 * @param string $title   Optional heading above the strip.
+	 * @param string $context     Layout context (`bar` or `shortcode`).
+	 * @param string $title       Optional heading above the strip.
+	 * @param bool   $show_labels Whether to display author labels under each bubble.
 	 */
-	private function render_strip( string $context, string $title = '' ): string {
+	private function render_strip( string $context, string $title = '', bool $show_labels = false ): string {
 		$stories      = $this->active_stories();
 		$allow_upload = Config::on( 'allow_customer_upload' );
 		if ( array() === $stories && ! $allow_upload ) {
@@ -305,7 +356,8 @@ final class Storefront {
 		$this->enqueue_assets();
 		$this->rendered = true;
 
-		$out = '<section class="motored-stories-strip motored-stories-strip--' . esc_attr( $context ) . '" aria-label="' . esc_attr__( 'Stories', 'motored-core' ) . '" data-motored-stories-strip>';
+		$classes = 'motored-stories-strip motored-stories-strip--' . $context . ( $show_labels ? '' : ' motored-stories-strip--no-labels' );
+		$out     = '<section class="' . esc_attr( $classes ) . '" aria-label="' . esc_attr__( 'Stories', 'motored-core' ) . '" data-motored-stories-strip>';
 		if ( '' !== $title ) {
 			$out .= '<p class="motored-stories-strip__title">' . esc_html( $title ) . '</p>';
 		}
@@ -313,30 +365,39 @@ final class Storefront {
 
 		// First circle: "Your story" (+) when customer uploads are enabled.
 		if ( $allow_upload ) {
-			$out .= $this->render_add_story_item();
+			$out .= $this->render_add_story_item( $show_labels );
 		}
 
 		foreach ( $stories as $index => $row ) {
 			$id         = (int) ( $row['id'] ?? 0 );
 			$author     = (string) ( $row['author_name'] ?? Config::store_label() );
-			$media_type = (string) ( $row['media_type'] ?? 'image' );
-			$poster_url = Storage::resolve_url( (string) ( $row['poster_path'] ?? '' ) );
-			if ( '' === $poster_url && 'image' === $media_type ) {
-				$poster_url = Storage::resolve_url( (string) ( $row['file_path'] ?? '' ) );
-			}
+			$is_pinned  = ! empty( $row['is_pinned'] );
+			$urls       = Storage::media_urls( $row );
+			$poster_url = $urls['poster_url'];
+			$loading    = $index < 6 ? 'eager' : 'lazy';
+			$item_cls   = 'motored-stories-strip__item is-unseen' . ( $is_pinned ? ' is-pinned' : '' );
+			$aria_label = $is_pinned
+				? sprintf( '%s · %s', $author, __( 'Pinned', 'motored-core' ) )
+				: $author;
 
-			$out .= '<button type="button" class="motored-stories-strip__item is-unseen" data-motored-story-open="' . esc_attr( (string) $index ) . '" data-motored-story-id="' . esc_attr( (string) $id ) . '">';
+			$out .= '<button type="button" class="' . esc_attr( $item_cls ) . '" data-motored-story-open="' . esc_attr( (string) $index ) . '" data-motored-story-id="' . esc_attr( (string) $id ) . '" aria-label="' . esc_attr( $aria_label ) . '">';
 			$out .= '<span class="motored-stories-strip__ring">';
 			$out .= '<span class="motored-stories-strip__avatar-wrap">';
 			if ( '' !== $poster_url ) {
-				$out .= '<img class="motored-stories-strip__avatar" src="' . esc_url( $poster_url ) . '" alt="' . esc_attr( $author ) . '" width="64" height="64" loading="lazy" decoding="async" />';
+				$out .= '<img class="motored-stories-strip__avatar" src="' . esc_url( $poster_url ) . '" alt="' . esc_attr( $author ) . '" width="72" height="72" loading="' . esc_attr( $loading ) . '" decoding="async" />';
 			} else {
 				$out .= '<span class="motored-stories-strip__placeholder" aria-hidden="true">';
 				$out .= '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="8 5 19 12 8 19 8 5"/></svg>';
 				$out .= '</span>';
 			}
-			$out .= '</span></span>';
-			$out .= '<span class="motored-stories-strip__name">' . esc_html( $author ) . '</span>';
+			$out .= '</span>';
+			if ( $is_pinned ) {
+				$out .= '<span class="motored-stories-strip__pin" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg></span>';
+			}
+			$out .= '</span>';
+			if ( $show_labels ) {
+				$out .= '<span class="motored-stories-strip__name">' . esc_html( $author ) . '</span>';
+			}
 			$out .= '</button>';
 		}
 
@@ -346,23 +407,27 @@ final class Storefront {
 
 	/**
 	 * Renders the "+ Your story" first circle (button for logged-in customers, My Account link for guests).
+	 *
+	 * @param bool $show_labels Whether to display the label under the bubble.
 	 */
-	private function render_add_story_item(): string {
+	private function render_add_story_item( bool $show_labels = false ): string {
 		$label = __( 'Your story', 'motored-core' );
 		$inner = '<span class="motored-stories-strip__ring motored-stories-strip__ring--add">'
 			. '<span class="motored-stories-strip__avatar-wrap motored-stories-strip__avatar-wrap--add">'
-			. '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
+			. '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
 			. '</span>'
-			. '<span class="motored-stories-strip__plus" aria-hidden="true">+</span>'
-			. '</span>'
-			. '<span class="motored-stories-strip__name">' . esc_html( $label ) . '</span>';
+			. '<span class="motored-stories-strip__plus" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>'
+			. '</span>';
+		if ( $show_labels ) {
+			$inner .= '<span class="motored-stories-strip__name">' . esc_html( $label ) . '</span>';
+		}
 
 		if ( is_user_logged_in() ) {
-			return '<button type="button" class="motored-stories-strip__item motored-stories-strip__item--add" data-motored-stories-upload-open>' . $inner . '</button>';
+			return '<button type="button" class="motored-stories-strip__item motored-stories-strip__item--add" data-motored-stories-upload-open aria-label="' . esc_attr( $label ) . '">' . $inner . '</button>';
 		}
 
 		$account_url = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'myaccount' ) : wp_login_url();
-		return '<a class="motored-stories-strip__item motored-stories-strip__item--add" href="' . esc_url( $account_url ) . '">' . $inner . '</a>';
+		return '<a class="motored-stories-strip__item motored-stories-strip__item--add" href="' . esc_url( $account_url ) . '" aria-label="' . esc_attr( $label ) . '">' . $inner . '</a>';
 	}
 
 	/**
@@ -379,12 +444,10 @@ final class Storefront {
 		$this->rendered = true;
 
 		$first      = $stories[0];
-		$poster_url = Storage::resolve_url( (string) ( $first['poster_path'] ?? '' ) );
-		if ( '' === $poster_url && 'image' === (string) ( $first['media_type'] ?? '' ) ) {
-			$poster_url = Storage::resolve_url( (string) ( $first['file_path'] ?? '' ) );
-		}
-		$pos   = 'right' === Config::get_string( 'button_position' ) ? 'right' : 'left';
-		$count = count( $stories );
+		$urls       = Storage::media_urls( $first );
+		$poster_url = $urls['poster_url'];
+		$pos        = 'right' === Config::get_string( 'button_position' ) ? 'right' : 'left';
+		$count      = count( $stories );
 
 		echo '<button type="button" class="motored-stories-fab motored-stories-fab--' . esc_attr( $pos ) . ' is-unseen" data-motored-stories-fab data-motored-story-open="0" aria-label="' . esc_attr__( 'Open stories', 'motored-core' ) . '">';
 		echo '<span class="motored-stories-fab__ring">';
@@ -418,7 +481,16 @@ final class Storefront {
 			 * @param int                 $overlay_id Overlay post/block ID.
 			 * @param array<string,mixed> $row        Story DB row.
 			 */
-			return (string) apply_filters( 'motored_stories_render_overlay', '', $overlay_id, $row );
+			$rendered = (string) apply_filters( 'motored_stories_render_overlay', '', $overlay_id, $row );
+			if ( '' !== trim( $rendered ) ) {
+				return $rendered;
+			}
+			// Theme-agnostic fallback for native `motored_story` canvas posts.
+			$post = get_post( $overlay_id );
+			if ( $post instanceof \WP_Post && StoryPostType::POST_TYPE === $post->post_type && '' !== trim( (string) $post->post_content ) ) {
+				return trim( do_shortcode( (string) $post->post_content ) );
+			}
+			return '';
 		};
 		// Without Redis the cache falls back to transients (database rows): render directly on public pages.
 		if ( ! Cache::is_persistent() ) {

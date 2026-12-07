@@ -22,3 +22,5 @@ Read `src/Modules/Recovery/README.md`. Carts (parts A/B) and unpaid orders (part
 - Send time (`OrderStepHandler`): ALWAYS reload the order (Mercado Pago confirms late); `OrderRecovery::decide` is the pure rule. on-hold never satisfies `needs_payment()`.
 - Paid => recovered only if a message was delivered (step > 0 and sends > 0); cancelled by timeout => `order_cancelled_fallback` (restore|expire); trash/delete => expire.
 - Every send writes a PRIVATE order note via `OrderNote` (no phone/text). Never read Mercado Pago plugin internals/meta; only WooCommerce order status and API.
+- Links (2026-12-07): an active row clicked moves to the visitor's session (`RecoveryLinkHandler::adopt`, UNIQUE session_key freed by `Repository::release_session`); payable order rows redirect to their pay URL, never rebuild the cart. Finished rows (recovered/converted/expired) are never reopened: a new capture starts a new row.
+- WooCommerce core's experimental "Checkout recovery" was removed in 11.2.0; nothing to integrate. Re-check for double e-mails if it returns.

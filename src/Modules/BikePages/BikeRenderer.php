@@ -8,6 +8,7 @@
 namespace Motored\Core\Modules\BikePages;
 
 use Motored\Core\Modules\Compatibility\CatalogRepository;
+use Motored\Core\Modules\Compatibility\CompatCache;
 use Motored\Core\Modules\Compatibility\Config as CompatConfig;
 use Motored\Core\Modules\Compatibility\MatchEngine;
 use Motored\Core\Modules\Compatibility\TireSpecs;
@@ -20,7 +21,7 @@ use Motored\Core\Support\StorefrontAssets;
 defined( 'ABSPATH' ) || exit;
 
 // Queries over motored_compat_* and wp_posts are cached or bounded to single-page loads.
-// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
 /**
  * Renders the conversion-ordered motorcycle page anatomy (§10.9) and feeds Modules\Seo.
@@ -404,7 +405,11 @@ final class BikeRenderer {
 
 		$siblings    = $post_id > 0 ? self::sibling_pages( $post_id ) : array();
 		$brand_link  = self::brand_hub_link( $post_id, $brand_name );
-		$other_bikes = self::other_bikes_same_size( $post_id, $oem_front, $oem_rear );
+		$other_bikes = self::other_bikes_same_size(
+			$post_id,
+			trim( $brand_name . ' ' . $model_name ),
+			array_merge( self::extract_oem_canonicals( $profile[ TireSpecs::POS_FRONT ] ?? array() ), self::extract_oem_canonicals( $profile[ TireSpecs::POS_REAR ] ?? array() ) )
+		);
 		$size_links  = Config::dimension_pages() ? self::size_page_links( array_merge( $oem_front, $oem_rear ) ) : array();
 
 		$seo_title = self::seo_title( $display, (string) get_bloginfo( 'name' ) );
@@ -786,7 +791,7 @@ final class BikeRenderer {
 	 * @param array<int,int> $product_ids Ordered product IDs.
 	 * @param string         $position    Section position context (`front`, `rear`, `kit`, or empty).
 	 */
-	private static function render_product_grid( array $product_ids, string $position = '' ): string {
+	public static function render_product_grid( array $product_ids, string $position = '' ): string {
 		$ids = array_values( array_filter( array_map( 'intval', $product_ids ), static fn( int $id ): bool => $id > 0 ) );
 		if ( empty( $ids ) ) {
 			return '';
@@ -932,7 +937,10 @@ final class BikeRenderer {
 	/**
 	 * Summarizes compatible in-stock products (count, min price, OG image and ItemList entries).
 	 *
-	 * @param array<int,int> $product_ids Ordered compatible product IDs.
+	 * The IDs come from Availability::ids() (already filtered and primed in this request), so the availability rule
+	 * is not evaluated a second time per product.
+	 *
+	 * @param array<int,int> $product_ids Ordered AVAILABLE product IDs.
 	 * @return array{in_stock_count:int,min_price:float|null,og_image:string,items:list<array{name:string,url:string}>}
 	 */
 	private static function summarize_products( array $product_ids ): array {
@@ -947,15 +955,13 @@ final class BikeRenderer {
 		}
 		foreach ( $product_ids as $pid ) {
 			$product = wc_get_product( $pid );
-			if ( ! $product instanceof \WC_Product || 'publish' !== $product->get_status() || ! $product->is_visible() ) {
+			if ( ! $product instanceof \WC_Product ) {
 				continue;
 			}
-			if ( Availability::is_available( $product ) ) {
-				++$out['in_stock_count'];
-				$price = (float) wc_get_price_to_display( $product );
-				if ( $price > 0 && ( null === $out['min_price'] || $price < $out['min_price'] ) ) {
-					$out['min_price'] = $price;
-				}
+			++$out['in_stock_count'];
+			$price = (float) wc_get_price_to_display( $product );
+			if ( $price > 0 && ( null === $out['min_price'] || $price < $out['min_price'] ) ) {
+				$out['min_price'] = $price;
 			}
 			if ( '' === $out['og_image'] && function_exists( 'wp_get_attachment_image_url' ) ) {
 				$img_id = (int) $product->get_image_id();
@@ -1226,53 +1232,103 @@ final class BikeRenderer {
 	}
 
 	/**
-	 * Finds up to 8 other published bike pages sharing one of the OEM tire sizes.
+	 * Canonical keys (`120/70-17`) of the OEM sizes of one axis: the catalog stores sizes by canonical, while
+	 * extract_oem_list() returns the printed designation (`120/70ZR17`) for display.
 	 *
-	 * @param int               $post_id   Current post ID.
-	 * @param array<int,string> $oem_front Front OEM sizes.
-	 * @param array<int,string> $oem_rear  Rear OEM sizes.
+	 * @param array<string,mixed> $axis_map Profile front/rear map.
+	 * @return list<string>
+	 */
+	private static function extract_oem_canonicals( array $axis_map ): array {
+		$list = array();
+		foreach ( $axis_map as $canon => $entry ) {
+			if ( is_array( $entry ) && TireSpecs::FIT_OEM === ( $entry['type'] ?? '' ) && '' !== (string) $canon ) {
+				$list[] = (string) $canon;
+			}
+		}
+		return array_values( array_unique( $list ) );
+	}
+
+	/**
+	 * Finds up to 8 other motorcycles with a page that share the OEM sizes of this one: the ones sharing more sizes
+	 * first (same front AND rear before a single axle), then newer models, never the same model again. Cached in the
+	 * catalog bucket, which catalog edits and manual page changes bump.
+	 *
+	 * @param int               $post_id Current post ID.
+	 * @param string            $label   Current "Brand Model" label (excluded).
+	 * @param array<int,string> $canons  Canonical OEM sizes of both axles.
 	 * @return list<array{label:string,url:string}>
 	 */
-	private static function other_bikes_same_size( int $post_id, array $oem_front, array $oem_rear ): array {
+	private static function other_bikes_same_size( int $post_id, string $label, array $canons ): array {
 		global $wpdb;
-		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) || ( empty( $oem_front ) && empty( $oem_rear ) ) ) {
+		$canons = array_values( array_unique( array_filter( $canons ) ) );
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) || empty( $canons ) ) {
 			return array();
 		}
-		$size_canon = $oem_rear[0] ?? $oem_front[0] ?? '';
-		$size       = '' !== $size_canon ? CatalogRepository::find_size_by_canonical( $size_canon ) : null;
-		if ( null === $size ) {
+		sort( $canons );
+		$key = 'bike_others_' . $post_id . '_' . md5( $label . '|' . implode( ',', $canons ) );
+		return CompatCache::remember(
+			$key,
+			static function () use ( $post_id, $label, $canons ): array {
+				return self::query_other_bikes( $post_id, $label, $canons );
+			}
+		);
+	}
+
+	/**
+	 * Uncached body of other_bikes_same_size().
+	 *
+	 * @param int               $post_id Current post ID.
+	 * @param string            $label   Current "Brand Model" label (excluded).
+	 * @param array<int,string> $canons  Canonical OEM sizes.
+	 * @return list<array{label:string,url:string}>
+	 */
+	private static function query_other_bikes( int $post_id, string $label, array $canons ): array {
+		global $wpdb;
+		$size_ids = array();
+		foreach ( $canons as $canon ) {
+			$size = CatalogRepository::find_size_by_canonical( $canon );
+			if ( null !== $size ) {
+				$size_ids[] = (int) $size['id'];
+			}
+		}
+		if ( empty( $size_ids ) ) {
 			return array();
 		}
-		$f           = CatalogRepository::fitments_table();
-		$v           = CatalogRepository::versions_table();
-		$m           = CatalogRepository::models_table();
-		$b           = CatalogRepository::brands_table();
-		$rows        = $wpdb->get_results(
+		$f            = CatalogRepository::fitments_table();
+		$v            = CatalogRepository::versions_table();
+		$m            = CatalogRepository::models_table();
+		$b            = CatalogRepository::brands_table();
+		$placeholders = implode( ',', array_fill( 0, count( $size_ids ), '%d' ) ); // One %d per size ID.
+		$rows         = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT DISTINCT v.slug, b.name AS brand_name, m.name AS model_name, v.year_from, v.year_to, v.variant
+				"SELECT v.slug, b.name AS brand_name, m.name AS model_name, COUNT( DISTINCT f.size_id ) AS shared, MAX( v.year_from ) AS newest
 				FROM {$f} f
 				INNER JOIN {$v} v ON v.id = f.version_id
 				INNER JOIN {$m} m ON m.id = v.model_id
 				INNER JOIN {$b} b ON b.id = m.brand_id
-				WHERE f.size_id = %d AND f.fit_type = 'oem' AND v.status = 'published'
-				ORDER BY b.name ASC, m.name ASC
-				LIMIT 16",
-				(int) $size['id']
+				WHERE f.size_id IN ({$placeholders}) AND f.fit_type = 'oem' AND v.status = 'published'
+				GROUP BY v.id, v.slug, b.name, m.name
+				ORDER BY shared DESC, newest DESC, b.name ASC, m.name ASC
+				LIMIT 60",
+				...$size_ids
 			),
 			ARRAY_A
 		);
-		$urls        = HubLinks::version_slug_url_map();
-		$current_url = $post_id > 0 && function_exists( 'get_permalink' ) ? (string) get_permalink( $post_id ) : '';
-		$seen_urls   = array( $current_url => true );
-		$out         = array();
+		$urls         = HubLinks::version_slug_url_map();
+		$current_url  = $post_id > 0 && function_exists( 'get_permalink' ) ? (string) get_permalink( $post_id ) : '';
+		$seen_urls    = array( $current_url => true );
+		$seen_labels  = array( strtolower( $label ) => true );
+		$out          = array();
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
-			$u = $urls[ (string) $row['slug'] ] ?? '';
-			if ( '' === $u || isset( $seen_urls[ $u ] ) ) {
+			$u        = $urls[ (string) $row['slug'] ] ?? '';
+			$row_name = trim( (string) $row['brand_name'] . ' ' . (string) $row['model_name'] );
+			if ( '' === $u || isset( $seen_urls[ $u ] ) || isset( $seen_labels[ strtolower( $row_name ) ] ) ) {
 				continue;
 			}
-			$seen_urls[ $u ] = true;
-			$out[]           = array(
-				'label' => trim( (string) $row['brand_name'] . ' ' . (string) $row['model_name'] ),
+			$seen_urls[ $u ]                        = true;
+			$seen_labels[ strtolower( $row_name ) ] = true;
+			$out[]                                  = array(
+				'label' => $row_name,
 				'url'   => $u,
 			);
 			if ( count( $out ) >= 8 ) {

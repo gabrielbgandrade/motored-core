@@ -49,6 +49,14 @@ final class CustomerUpload {
 			);
 		}
 
+		// A body over post_max_size reaches PHP with empty $_POST/$_FILES: say "too large", not "session expired".
+		if ( self::body_too_large() ) {
+			wp_send_json_error(
+				array( 'message' => __( 'The selected file exceeds the maximum allowed size.', 'motored-core' ) ),
+				413
+			);
+		}
+
 		$nonce = isset( $_POST['nonce'] ) && is_string( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
 		if ( ! wp_verify_nonce( $nonce, self::NONCE_ACTION ) ) {
 			wp_send_json_error(
@@ -127,12 +135,31 @@ final class CustomerUpload {
 		if ( 'video' === $processed['media_type'] ) {
 			MediaProcessor::schedule_video_optimization( $story_id );
 		}
+		// The e-mail goes out from Action Scheduler, never inside the customer's request.
+		PendingNotifier::schedule( $story_id );
 
 		wp_send_json_success(
 			array(
-				'message' => __( 'Story received! It will appear on the store for 24 hours once approved.', 'motored-core' ),
+				'message' => sprintf(
+					/* translators: %d: hours a story stays live */
+					_n( 'Story received! It will appear on the store for %d hour once approved.', 'Story received! It will appear on the store for %d hours once approved.', Config::ttl_hours(), 'motored-core' ),
+					Config::ttl_hours()
+				),
 			)
 		);
+	}
+
+	/**
+	 * Whether the request body was dropped by PHP for exceeding post_max_size.
+	 */
+	private static function body_too_large(): bool {
+		$length = isset( $_SERVER['CONTENT_LENGTH'] ) && is_numeric( $_SERVER['CONTENT_LENGTH'] ) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Emptiness check only, the nonce is verified next.
+		if ( $length < 1 || array() !== $_POST || array() !== $_FILES ) {
+			return false;
+		}
+		$limit = function_exists( 'wp_convert_hr_to_bytes' ) ? (int) wp_convert_hr_to_bytes( (string) ini_get( 'post_max_size' ) ) : 0;
+		return $limit > 0 && $length > $limit;
 	}
 
 	/**
@@ -141,6 +168,10 @@ final class CustomerUpload {
 	 * @param string $code Error code.
 	 */
 	private static function error_message( string $code ): string {
+		// PHP's own size limits (upload_max_filesize / MAX_FILE_SIZE) mean the same thing to the customer.
+		if ( 'upload_error_' . UPLOAD_ERR_INI_SIZE === $code || 'upload_error_' . UPLOAD_ERR_FORM_SIZE === $code ) {
+			return __( 'The selected file exceeds the maximum allowed size.', 'motored-core' );
+		}
 		$map = array(
 			'image_too_large'    => sprintf(
 				/* translators: %d: max image size in MB */

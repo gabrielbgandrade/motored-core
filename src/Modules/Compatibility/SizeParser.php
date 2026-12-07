@@ -33,7 +33,7 @@ final class SizeParser {
 		}
 
 		// Metric: 120/70-17, 120/70ZR17, 120/70 17, 120 70 17, 150/80B16, 120/70 VB 17, 80/100-21.
-		if ( 1 === preg_match( '/^(\d{2,3})\s*(?:\/|\s+)\s*(\d{2,3})\s*(?:ZR|VR|VB|R|B|D|-|\s+)\s*(\d{1,2})(?:\b|$)/', $norm, $m ) ) {
+		if ( 1 === preg_match( '/^(\d{2,3})\s*(?:\/|\s+)\s*(\d{2,3})\s*(?:ZR|VR|VB|R|B|D|-|\s+)\s*(\d{1,2})(?!\d)/', $norm, $m ) ) {
 			$width  = (int) $m[1];
 			$aspect = (int) $m[2];
 			$rim    = (int) $m[3];
@@ -51,7 +51,7 @@ final class SizeParser {
 		}
 
 		// Alpha (cruiser/custom): MT90-16, MU85B16, MH90-21, MV85B15.
-		if ( 1 === preg_match( '/^(M[HJMNPRSTUV]\d{2})\s*(?:ZR|R|B|D|-)?\s*(\d{1,2})(?:\b|$)/', $norm, $m ) ) {
+		if ( 1 === preg_match( '/^(M[HJMNPRSTUV]\d{2})\s*(?:ZR|R|B|D|-)?\s*(\d{1,2})(?!\d)/', $norm, $m ) ) {
 			$width_str = $m[1];
 			$rim       = (int) $m[2];
 			if ( $rim < 12 || $rim > 23 ) {
@@ -67,7 +67,7 @@ final class SizeParser {
 		}
 
 		// Imperial: 4.10-18, 3.00-18, 2.75-18, 3.50-10, 4.10R18, 4.10B18, 4.10 18.
-		if ( 1 === preg_match( '/^(\d+\.\d{1,2})\s*(?:R|B|X|-|\s+)\s*(\d{1,2})(?:\b|$)/', $norm, $m ) ) {
+		if ( 1 === preg_match( '/^(\d+\.\d{1,2})\s*(?:R|B|X|-|\s+)\s*(\d{1,2})(?!\d)/', $norm, $m ) ) {
 			$width_str = self::pad_imperial_width( $m[1] );
 			$width_num = (float) $width_str;
 			$rim       = (int) $m[2];

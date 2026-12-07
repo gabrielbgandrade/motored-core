@@ -7773,3 +7773,278 @@ msgstr ""
 #, php-format
 msgid "%d h ago"
 msgstr ""
+
+#: src/Modules/Stories/
+msgid "Story"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Pinned"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Pin"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Unpin"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Drag to reorder"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Move up"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Move down"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Order saved."
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Saving order..."
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Could not save order."
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Highlight & expiration"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Pin story first (highlighted with pin badge)"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "No expiration (stay live until deleted manually)"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "More options (product link, caption, duration, audio)"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Create & edit in visual editor"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Publish now"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Save as draft"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Quick edit"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Edit in visual editor"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Visual design active"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Publish (permanent)"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Active (no expiration)"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Save & Publish"
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Story approved and published."
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Story pinned to the front of the list."
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Story unpinned."
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Story order saved."
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Story, canvas and files were permanently deleted."
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Drag rows or use the arrows to reorder stories. Pinned stories always appear first on the storefront."
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Timed stories stay live for %1$d hours and are then permanently deleted along with their files, canvas and metadata (unless marked as no expiration). Max video: %2$d MB (MP4/WebM/MOV). Max photo: %3$d MB (JPG/PNG/WebP, auto-optimized to WebP)."
+msgstr ""
+
+#: src/Modules/Stories/
+msgid "Direct video uploads are compressed in the background by FFmpeg and deleted on expiry; Media Library items are reused as-is."
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+#, php-format
+msgid "Story received! It will appear on the store for %d hour once approved."
+msgid_plural "Story received! It will appear on the store for %d hours once approved."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/Stories/PendingNotifier.php
+#, php-format
+msgid "[%1$s] %2$d customer story waiting for approval"
+msgid_plural "[%1$s] %2$d customer stories waiting for approval"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/Stories/PendingNotifier.php
+#, php-format
+msgid "Customers sent %1$d stories that wait for your review. They stay hidden until you approve them and are deleted after 7 days if nobody reviews them.\n\nReview them here: %2$s"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "E-mail on new customer stories"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Send an e-mail (in the background) when customer stories wait for approval. Pending stories are deleted after 7 days without review."
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Notification e-mail address"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Leave empty to use the site administration e-mail."
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+#, php-format
+msgid "Uploading your story... %d%%"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+#, php-format
+msgid "Your story will be reviewed before appearing on the store. Once approved, it stays live for %d hour."
+msgid_plural "Your story will be reviewed before appearing on the store. Once approved, it stays live for %d hours."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Delete this story permanently, with its files? This cannot be undone."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Delete this audio clip from the Media Library? Stories that use it will play without music."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The file exceeds the upload limit of this server."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The uploads folder is not available. Check its permissions."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The file could not be saved on the server. Check the uploads folder permissions."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The story could not be saved in the database. Try again."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "That story no longer exists (it may have expired)."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The action could not be completed. Try again."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The audio clip exceeds 5 MB."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Unsupported audio format. Use MP3, M4A, OGG or WAV."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Only Freesound preview links can be imported."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The sound could not be downloaded from Freesound. Try again."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "The audio clip could not be added to the Media Library."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Views"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Each browser counts once per story."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Views of active stories"
+msgstr ""
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php
+msgid "Tire size pages are being generated in the background. They appear in a minute or two."
+msgstr ""
+
+#: src/Modules/BikePages/BikePagesAdmin.php
+msgid "Tire size pages (/medidas/)"
+msgstr ""
+
+#: src/Modules/BikePages/BikePagesAdmin.php
+msgid "Tire size pages are off. Turn on \"Enable tire-size landing pages\" in the settings and save: the pages are generated in the background right away."
+msgstr ""
+
+#: src/Modules/BikePages/BikePagesAdmin.php
+msgid "Open settings"
+msgstr ""
+
+#: src/Modules/BikePages/BikePagesAdmin.php
+msgid "Published size pages"
+msgstr ""
+
+#: src/Modules/BikePages/BikePagesAdmin.php
+msgid "Sizes in the catalog"
+msgstr ""
+
+#: src/Modules/BikePages/BikePagesAdmin.php
+msgid "Generating in the background. Reload this page in a minute to see the new figures."
+msgstr ""
+
+#: src/Modules/BikePages/BikePagesAdmin.php
+msgid "Generate size pages"
+msgstr ""
+
+#: src/Modules/BikePages/BikePagesAdmin.php
+msgid "Open size pages list"
+msgstr ""
+
+#: src/Modules/BikePages/BikePagesAdmin.php
+msgid "One page per size of the compatibility catalog, kept up to date automatically when products or the catalog change. Sizes without stock stay noindex."
+msgstr ""

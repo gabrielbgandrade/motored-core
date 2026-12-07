@@ -1,10 +1,15 @@
-/* global DataTransfer, File, URL */
+/* global DataTransfer, File, URL, wp */
 (function () {
 	'use strict';
 
 	var form = document.querySelector('[data-motored-story-admin-form]');
 	var fileInput = form ? form.querySelector('[data-motored-story-file]') : null;
+	var attachmentInput = form ? form.querySelector('[data-motored-story-attachment-id]') : null;
+	var pickBtn = form ? form.querySelector('[data-motored-story-media-pick]') : null;
+	var clearBtn = form ? form.querySelector('[data-motored-story-media-clear]') : null;
+	var mediaName = form ? form.querySelector('[data-motored-story-media-name]') : null;
 	var posterInput = null;
+	var mediaFrame = null;
 
 	function ensurePosterInput() {
 		if (!posterInput && form) {
@@ -17,8 +22,59 @@
 		return posterInput;
 	}
 
+	function clearLibrarySelection() {
+		if (attachmentInput) {
+			attachmentInput.value = '0';
+		}
+		if (mediaName) {
+			mediaName.textContent = '';
+		}
+		if (clearBtn) {
+			clearBtn.hidden = true;
+		}
+	}
+
+	if (pickBtn && typeof wp !== 'undefined' && wp.media) {
+		pickBtn.addEventListener('click', function () {
+			if (!mediaFrame) {
+				mediaFrame = wp.media({
+					library: { type: ['image', 'video'] },
+					multiple: false
+				});
+				mediaFrame.on('select', function () {
+					var sel = mediaFrame.state().get('selection').first();
+					if (!sel) {
+						return;
+					}
+					var data = sel.toJSON();
+					if (attachmentInput) {
+						attachmentInput.value = String(data.id || 0);
+					}
+					if (fileInput) {
+						fileInput.value = '';
+					}
+					if (posterInput) {
+						posterInput.value = '';
+					}
+					if (mediaName) {
+						mediaName.textContent = (data.title || data.filename || '#' + data.id) + ' (' + (data.mime || '') + ')';
+					}
+					if (clearBtn) {
+						clearBtn.hidden = false;
+					}
+				});
+			}
+			mediaFrame.open();
+		});
+	}
+
+	if (clearBtn) {
+		clearBtn.addEventListener('click', clearLibrarySelection);
+	}
+
 	if (fileInput) {
 		fileInput.addEventListener('change', function () {
+			clearLibrarySelection();
 			var file = fileInput.files && fileInput.files[0];
 			if (!file || !file.type || file.type.indexOf('video/') !== 0) {
 				if (posterInput) {
@@ -99,6 +155,130 @@
 
 		syncReadout();
 	});
+
+	// Confirmation before destructive row actions (permanent delete of the story and its files).
+	document.addEventListener('submit', function (e) {
+		var target = e.target;
+		if (!target || !target.getAttribute) {
+			return;
+		}
+		var question = target.getAttribute('data-motored-confirm');
+		if (question && !window.confirm(question)) {
+			e.preventDefault();
+		}
+	}, true);
+
+	// Drag-and-drop and Up/Down story reordering in the admin list table.
+	var sortableBody = document.querySelector('[data-motored-story-sortable]');
+	var reorderStatus = document.querySelector('[data-motored-reorder-status]');
+	if (sortableBody) {
+		var draggingRow = null;
+
+		function persistOrder() {
+			var rows = sortableBody.querySelectorAll('[data-motored-story-row]');
+			var ids = [];
+			rows.forEach(function (tr) {
+				var id = tr.getAttribute('data-motored-story-row');
+				if (id) {
+					ids.push(id);
+				}
+			});
+			if (!ids.length) {
+				return;
+			}
+			var url = sortableBody.getAttribute('data-reorder-url') || '';
+			var action = sortableBody.getAttribute('data-reorder-action') || '';
+			var nonce = sortableBody.getAttribute('data-reorder-nonce') || '';
+			if (!url || !action || !nonce) {
+				return;
+			}
+			if (reorderStatus) {
+				reorderStatus.textContent = sortableBody.getAttribute('data-msg-saving') || 'Saving...';
+			}
+			var fd = new FormData();
+			fd.append('action', action);
+			fd.append('_wpnonce', nonce);
+			fd.append('order', ids.join(','));
+			fetch(url, {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'X-Requested-With': 'XMLHttpRequest' },
+				body: fd
+			})
+				.then(function (res) {
+					return res.json();
+				})
+				.then(function (data) {
+					if (reorderStatus) {
+						reorderStatus.textContent = (data && data.success)
+							? (sortableBody.getAttribute('data-msg-saved') || 'Order saved.')
+							: (sortableBody.getAttribute('data-msg-error') || 'Error');
+					}
+				})
+				.catch(function () {
+					if (reorderStatus) {
+						reorderStatus.textContent = sortableBody.getAttribute('data-msg-error') || 'Error';
+					}
+				});
+		}
+
+		sortableBody.addEventListener('click', function (e) {
+			var btn = e.target.closest('[data-motored-move]');
+			if (!btn) {
+				return;
+			}
+			var row = btn.closest('[data-motored-story-row]');
+			if (!row) {
+				return;
+			}
+			var dir = btn.getAttribute('data-motored-move');
+			if (dir === 'up' && row.previousElementSibling) {
+				sortableBody.insertBefore(row, row.previousElementSibling);
+				persistOrder();
+			} else if (dir === 'down' && row.nextElementSibling) {
+				sortableBody.insertBefore(row.nextElementSibling, row);
+				persistOrder();
+			}
+		});
+
+		sortableBody.addEventListener('dragstart', function (e) {
+			var row = e.target.closest('[data-motored-story-row]');
+			if (!row) {
+				return;
+			}
+			draggingRow = row;
+			row.classList.add('motored-table__row--dragging');
+			if (e.dataTransfer) {
+				e.dataTransfer.effectAllowed = 'move';
+				e.dataTransfer.setData('text/plain', row.getAttribute('data-motored-story-row') || '');
+			}
+		});
+
+		sortableBody.addEventListener('dragover', function (e) {
+			if (!draggingRow) {
+				return;
+			}
+			var target = e.target.closest('[data-motored-story-row]');
+			if (!target || target === draggingRow) {
+				return;
+			}
+			e.preventDefault();
+			var rect = target.getBoundingClientRect();
+			if (e.clientY < rect.top + rect.height / 2) {
+				sortableBody.insertBefore(draggingRow, target);
+			} else {
+				sortableBody.insertBefore(draggingRow, target.nextElementSibling);
+			}
+		});
+
+		sortableBody.addEventListener('dragend', function () {
+			if (draggingRow) {
+				draggingRow.classList.remove('motored-table__row--dragging');
+				draggingRow = null;
+				persistOrder();
+			}
+		});
+	}
 
 	function capturePoster(file) {
 		var video = document.createElement('video');

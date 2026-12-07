@@ -122,12 +122,14 @@ final class CartHooks {
 	/**
 	 * Checks if an order was placed by the given email or user_id after the specified GMT datetime.
 	 *
-	 * @param string $email     Customer billing email.
-	 * @param int    $user_id   Customer user ID.
-	 * @param string $after_gmt GMT datetime.
+	 * @param string            $email      Customer billing email.
+	 * @param int               $user_id    Customer user ID.
+	 * @param string            $after_gmt  GMT datetime.
+	 * @param array<int,string> $statuses   Order statuses ("wc-" prefixed); default: any placed order.
+	 * @param int               $exclude_id Order to ignore (the one being recovered).
 	 * @return int|null Order ID if found, null otherwise.
 	 */
-	public static function find_order_after( string $email, int $user_id, string $after_gmt ): ?int {
+	public static function find_order_after( string $email, int $user_id, string $after_gmt, array $statuses = array( 'wc-processing', 'wc-completed', 'wc-on-hold', 'wc-pending' ), int $exclude_id = 0 ): ?int {
 		if ( ! function_exists( 'wc_get_orders' ) ) {
 			return null;
 		}
@@ -139,10 +141,13 @@ final class CartHooks {
 
 		$args = array(
 			'limit'        => 1,
-			'status'       => array( 'wc-processing', 'wc-completed', 'wc-on-hold', 'wc-pending' ),
+			'status'       => array_values( $statuses ),
 			'date_created' => '>' . $timestamp,
 			'return'       => 'ids',
 		);
+		if ( $exclude_id > 0 ) {
+			$args['exclude'] = array( $exclude_id );
+		}
 
 		if ( $user_id > 0 ) {
 			$args['customer_id'] = $user_id;

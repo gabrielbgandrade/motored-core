@@ -127,4 +127,19 @@ final class SizeParserTest extends TestCase {
 		// Matching key is unaffected by the designation.
 		$this->assertSame( '120/70-17', SizeParser::canonical( '120/70ZR17' ) );
 	}
+
+	public function test_rim_glued_to_a_suffix_still_parses(): void {
+		// ERP titles often glue the casing / M+C mark to the rim: "17TL", "ZR17M/C".
+		$this->assertSame( '120/70-17', SizeParser::canonical( '120/70-17TL' ) );
+		$this->assertSame( '120/70-17', SizeParser::canonical( '120/70ZR17M/C' ) );
+		$this->assertSame( '180/55-17', SizeParser::canonical( '180/55ZR17TL 73W' ) );
+		$mt = SizeParser::parse( 'MT90-16TT' );
+		$this->assertNotNull( $mt );
+		$this->assertSame( SizeParser::NOTATION_ALPHA, $mt['notation'] );
+		$imp = SizeParser::parse( '3.00-18TT' );
+		$this->assertNotNull( $imp );
+		$this->assertSame( SizeParser::NOTATION_IMPERIAL, $imp['notation'] );
+		// A longer digit run is still not a rim.
+		$this->assertNull( SizeParser::parse( '120/70-170' ) );
+	}
 }

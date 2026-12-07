@@ -334,6 +334,9 @@ final class ProductIndexSync {
 		$spec = KitSpec::normalize( get_post_meta( $product_id, KitSpec::META, true ) );
 		$hash = self::compute_terms_hash( $raw, $spec );
 		if ( ProductIndexRepository::get_hash( $product_id ) === $hash ) {
+			// Same tire data, but the stock flag may be stale (ERP or direct meta writes skip the stock hook): a
+			// reindex repairs it. The UPDATE touches the row only when the flag differs.
+			ProductIndexRepository::update_stock_status( $product_id, self::read_in_stock( $product_id ) );
 			return 'unchanged';
 		}
 

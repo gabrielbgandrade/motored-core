@@ -7,6 +7,7 @@
 
 namespace Motored\Core\Modules\Recovery;
 
+use Motored\Core\Integration\WooCommerce\CartHooks;
 use Motored\Core\Integration\WooCommerce\OrderHooks;
 use Motored\Core\Modules\OrderNotifications\Renderer;
 use Motored\Core\Modules\Recovery\Emails\AbandonedCartEmail;
@@ -14,6 +15,7 @@ use Motored\Core\Modules\Recovery\Emails\PendingPaymentEmail;
 use Motored\Core\Modules\Waha\Config as WahaConfig;
 use Motored\Core\Modules\Waha\Message;
 use Motored\Core\Modules\Waha\Phone;
+use Motored\Core\Support\Cache;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -54,6 +56,9 @@ final class OrderStepHandler {
 		}
 		if ( null === $order || ! in_array( $decision['action'], array( 'send', 'restore' ), true ) ) {
 			OrderSync::expire( $id, $decision['reason'] );
+			return null;
+		}
+		if ( self::close_if_paid_elsewhere( $row ) ) {
 			return null;
 		}
 
@@ -103,6 +108,38 @@ final class OrderStepHandler {
 			return false;
 		}
 		return self::deliver_email( $row, $order, $decision['case'], $step_num, $fallback );
+	}
+
+	/**
+	 * The customer often abandons the unpaid order and buys again (new checkout, another payment method). When a
+	 * newer paid order of the same customer exists, the row is resolved with it: no reminder about an order that no
+	 * longer matters, and the sale counts as recovered when our messages came first.
+	 *
+	 * @param array<string,mixed> $row Recovery row (type = order).
+	 * @return bool True when the row was closed.
+	 */
+	private static function close_if_paid_elsewhere( array $row ): bool {
+		$statuses = array_map( static fn( string $status ): string => 'wc-' . $status, OrderHooks::paid_statuses() );
+		$newer    = CartHooks::find_order_after( (string) $row['email'], (int) $row['user_id'], (string) $row['created_gmt'], $statuses, (int) $row['order_id'] );
+		if ( null === $newer ) {
+			return false;
+		}
+		$id         = (int) $row['id'];
+		$resolution = OrderRecovery::paid_resolution( $row, $newer, gmdate( 'Y-m-d H:i:s' ) );
+		unset( $resolution['fields']['order_id'] ); // Keep the link to the unpaid order; the paid one is recovered_order_id.
+		if ( ! Repository::update_if_status( $id, Status::ACTIVE, $resolution['fields'] ) ) {
+			return true;
+		}
+		History::log( $id, $resolution['recovered'] ? 'recovered' : 'order_created', 'none', 'system', 0, 'ok', 'order_id=' . $newer, false );
+		if ( $resolution['recovered'] ) {
+			$paid = OrderHooks::load_order( $newer );
+			if ( null !== $paid ) {
+				$paid->update_meta_data( '_motored_recovered_cart_id', (string) $id );
+				$paid->save_meta_data();
+			}
+			Cache::delete( 'summary', CaptureLimiter::BUCKET );
+		}
+		return true;
 	}
 
 	/**

@@ -38,6 +38,7 @@ scanner, `Waha\Sender`, `Renderer`, sending window, suppression, per-number limi
 | `template_redirect` | storefront | handles recovery and opt-out links via early `isset` | unverified (VERIFY #45) |
 | `woocommerce_email_classes` | background/admin | registers `AbandonedCartEmail` (lazy file load) | unverified (#46) |
 | `motored_recovery_scan` | AS worker | recurring scanner (every 15 min, LIMIT 50) | verified (#21) |
+| `motored_recovery_scan_more` | AS worker | one-off follow-up 60 s after a full batch | unverified (#21) |
 | `motored_waha_result` | background | advances steps, triggers email fallback on failure | verified (#21) |
 | `wc_ajax_motored_capture` | ajax | checkout capture endpoint | unverified (#35) |
 | `woocommerce_add_to_cart`, `_removed`, `_quantity_update` | storefront/ajax/REST | logged-in capture | unverified (#36) |
@@ -57,7 +58,7 @@ scanner, `Waha\Sender`, `Renderer`, sending window, suppression, per-number limi
 2. Scanner: Action Scheduler job `motored_recovery_scan` every 15 min queries `status = 'active' AND next_action_gmt <= now LIMIT 50` and enqueues `Sender::enqueue('recovery_step', id, step)`.
 3. Send Handler: Verifies sending window, recent orders, stock, opt-out suppression, and per-number limits. Sends WhatsApp or triggers `AbandonedCartEmail`.
 4. Result & Fallback: On success, advances step and updates `next_action_gmt`. On failure, triggers email fallback if configured; if sequence finished, status is `expired`.
-5. Recovery Link: `?motored_recover={id}.{token}` restores cart items with `add_to_cart()`, applies coupon, sets nocache headers, redirects to checkout.
+5. Recovery Link: `?motored_recover={id}.{token}` sets nocache headers; an unpaid order that can still be paid redirects to its pay URL; otherwise it restores cart items with `add_to_cart()`, applies the coupon, moves the active row to the visitor's session (`adopt`) and redirects to checkout.
 6. Opt-out Link: `?motored_optout={id}.{token}` shows a confirmation form on GET (mail scanners/previews prefetch links); the POST adds the contact hash to `motored_suppressions` and marks the row `opted_out`.
 7. Admin: Settings section in WooCommerce > Settings > Motored > Recovery; Abandoned carts list and detail with "Enviar WhatsApp ahora", "Enviar email ahora", "Abrir en WhatsApp Web", and "Copiar link".
 
@@ -65,6 +66,7 @@ scanner, `Waha\Sender`, `Renderer`, sending window, suppression, per-number limi
 `./vendor/bin/phpunit tests/Unit/Modules/Recovery/`. Staging: `docs/STAGING-CHECKLIST.md` and VERIFY rows 35–57.
 
 ## Changelog
+- 0.6.0 — 2026-12-07 — recovery links adopt the visitor session (no duplicate sequence, correct attribution) and send unpaid orders to their pay page; finished rows are never reopened; order reminders stop when a newer paid order exists; variation attributes kept in order snapshots; `email` index; scanner follow-up run on backlog (`motored_recovery_scan_more`).
 - 0.5.0 — 2026-11-18 — part C: unpaid-order recovery (`type=order`), per-case sequences, pending-payment e-mail, private order notes, cancelled-order fallback.
 - 0.4.0 — 2026-11-18 — part B: 3-step sequence, scanner, email fallback, recovery tokens, suppression table, links handler, and admin manual actions.
 - 0.3.0 — 2026-11-17 — part A: tables, capture, conversion, cleanup, admin screen, history, privacy.

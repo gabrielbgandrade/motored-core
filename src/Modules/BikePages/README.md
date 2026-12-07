@@ -28,13 +28,16 @@ Generates and maintains automatic, indexable motorcycle landing pages (`motored_
 | `init@20` → `register_block_template()` (hubs) | Block themes | `archive-motored_bike` / `taxonomy-motored_bike_brand`: H1 + `[motored_bike_hub]` directory instead of the theme post loop | `partial` (VERIFY #134) |
 | `get_the_archive_title`, shortcode `motored_bike_hub` | Frontend | Hub H1 ("Cubiertas por moto" / "Cubiertas para motos {marca}") and hub body | `partial` (VERIFY #134) |
 | `template_redirect@20` | Frontend | `GoneHandler`: 410 for `/{base}/{slug}/` of a trashed bike page (only on 404) | `partial` (VERIFY #132) |
+| `woocommerce_update_options_motored_bike_pages@20` | Admin | `BikePagesAdmin::after_save()` -> `SizePages::on_settings_saved()`: turning size pages on queues `motored_bike_pages_sync_sizes` and refreshes rewrites; off unregisters the CPT and flushes once | — |
+| `motored_compat_catalog_changed`, `motored_compat_product_index_changed` (size pages) | Admin/Cron/CLI/REST/AJAX | Only with `dimension_pages`: `SizePages::queue_resync()` (unique AS job in 120 s); sizes gone from the catalog unpublish their page (`_motored_size_orphaned`) | — |
+| `save_post`, `trashed_post`, `untrashed_post`, `before_delete_post` | Admin/Cron/CLI/REST/AJAX | A `motored_bike` / `motored_tire_size` post changed by hand bumps the catalog cache (slug => URL maps) | — |
 | `wp_privacy_personal_data_exporters/erasers` | Admin/AJAX | Exports and erases `motored_bike_demand` rows by e-mail | `unverified` (VERIFY #129) |
 
 ## Data model
 - Option: `motored_bike_pages` (autoload=yes, see Public contracts).
 - Table: `{prefix}motored_bike_demand` (migrations `2026112406` / `2026112407`, dropped on uninstall; delivery fields: `version_slug`, `user_id`, `status`, `channel`, `last_error`, `updated_gmt`, `notified_gmt`; indexed by `(status,id)`).
 - CPT/Taxonomies: `motored_bike`, `motored_bike_brand`, optional `motored_tire_size`.
-- Post meta: `_motored_sig`, `_motored_model_id`, `_motored_primary_slug`, `_motored_version_slugs`, `_motored_synced_title`, `_motored_synced_content`, `_motored_prev_slug`, `_motored_years_label`, `_motored_indexable`, `_motored_size_canonical`.
+- Post meta: `_motored_sig`, `_motored_model_id`, `_motored_primary_slug`, `_motored_version_slugs`, `_motored_synced_title`, `_motored_synced_content`, `_motored_prev_slug`, `_motored_years_label`, `_motored_indexable`, `_motored_size_canonical`, `_motored_size_orphaned`.
 
 ## Configuration keys
 Edited in WooCommerce > Settings > Motored > Motorcycle pages:
@@ -59,7 +62,7 @@ Edited in WooCommerce > Settings > Motored > Motorcycle pages:
 - Sitemap requires positive `_motored_indexable = 1` and excludes explicit `noindex,follow`; `index,follow` cannot override a live availability noindex. Stock updates still reconcile stored sitemap metadata asynchronously; external page caches require their own purge integration.
 
 ## How to test
-- Unit tests: `tests/Unit/Modules/BikePages/` (`BikePagesModuleTest`, `SignatureTest`, `BikePageSyncTest`, `DemandStoreTest`, `DemandRestControllerTest`, `DemandPrivacyTest`).
+- Unit tests: `tests/Unit/Modules/BikePages/` (`BikePagesModuleTest`, `SizePagesSettingsTest`, `BikePagesConcurrencyTest`, `SignatureTest`, `BikePageSyncTest`, `DemandStoreTest`, `DemandRestControllerTest`, `DemandPrivacyTest`).
 - Staging: `docs/STAGING-CHECKLIST.md` + `docs/VERIFY.md` (#127–#129).
 
 ## Known limitations
@@ -70,5 +73,7 @@ Edited in WooCommerce > Settings > Motored > Motorcycle pages:
 - Real delivery requires a configured, enabled WAHA installation and working cron/Action Scheduler; the local implementation was tested with external HTTP blocked and mocked mail, not a real WhatsApp recipient.
 
 ## Changelog
+- 1.2.1 — 2026-12-07 — Per-model sync lock (`Db::acquire_expiring_lock`); deterministic suffix for colliding extra slugs; demand insert race answered as a duplicate; "other motorcycles using these tire sizes" looks sizes up by canonical (it was empty on most pages), ranks by shared sizes and is cached; indexability sweep debounced 300 s and writes only changes.
+- 1.2.0 — 2026-12-07 — Size pages are generated when the setting is saved and kept in step with the catalog (debounced resync, orphan sizes unpublished); "Tire size pages" box with counts and a generate button in Products > Compatibilidad > Motorcycle pages; signature changes keep the clean slug and 301 retired URLs; manual post changes bump the URL cache; repeat alert requests no longer re-fire the created hook; stricter rewrite self-heal.
 - 1.1.0 — 2026-11-24 — Functional WAHA-first demand delivery, account/guest single-CTA flow, native optional registration, signed cancellation, commercial availability parity, full-set summaries, paginated-shop continuation, alternative-aware grouping, scoped WC card layout/mobile table scrolling, and safer robots/sitemap policy. Verification: local integration 19 assertions; PHPUnit 726 tests/3986 assertions, one pre-existing skip; PHPStan clean (see VERIFY).
 - 1.0.0 — 2026-11-24 — Initial BikePages module (CPT/hubs, `BikePageSync`, `BikeRenderer`, `HubLinks`, `DemandStore`/`DemandRestController`, `SizePages`).

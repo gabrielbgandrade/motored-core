@@ -164,6 +164,15 @@ final class Options {
 	}
 
 	/**
+	 * Drops the in-request memo of a module, e.g. after WooCommerce saved its settings section with update_option().
+	 *
+	 * @param string $module Module slug.
+	 */
+	public static function forget( string $module ): void {
+		unset( self::$memo[ $module ] );
+	}
+
+	/**
 	 * Deletes a module's option.
 	 *
 	 * @param string $module Module slug.

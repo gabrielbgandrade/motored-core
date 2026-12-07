@@ -22,7 +22,7 @@ final class Api {
 	 * Contract version. Bump the minor for additions, the major for breaking changes
 	 * (and update docs/THEME-CONTRACT.md plus the theme in the same change).
 	 */
-	public const CONTRACT = '1.26';
+	public const CONTRACT = '1.28';
 
 	/**
 	 * Whether the given contract major version is the one this plugin implements.
@@ -75,33 +75,73 @@ final class Api {
 	}
 
 	/**
-	 * Public media metadata for a Story (1.25), used by a theme's page builder to render the story's
-	 * photo/video as a live 9:16 background canvas while editing its overlay.
+	 * Public media & editable metadata for a Story (1.25 / 1.28), used by a theme's page builder
+	 * to render the story's photo/video as a live 9:16 canvas and edit all story fields directly.
 	 *
 	 * @param int $story_id Story ID.
-	 * @return array{id:int,media_type:string,url:string,poster_url:string,author_name:string,overlay_id:int,overlay_pos:string}|array{}
+	 * @return array{id:int,media_type:string,url:string,poster_url:string,author_name:string,overlay_id:int,overlay_pos:string,caption:string,product_id:int,link_url:string,link_label:string,duration_sec:int,mute_video:bool,is_pinned:bool,never_expires:bool,status:string,sort_order:int}|array{}
 	 */
 	public static function story_media( int $story_id ): array {
 		$story = \Motored\Core\Modules\Stories\StoryRepository::find( $story_id );
 		if ( null === $story ) {
 			return array();
 		}
+		$urls = \Motored\Core\Modules\Stories\Storage::media_urls( $story );
 		return array(
-			'id'          => (int) ( $story['id'] ?? 0 ),
-			'media_type'  => (string) ( $story['media_type'] ?? 'image' ),
-			'url'         => \Motored\Core\Modules\Stories\Storage::resolve_url( (string) ( $story['file_path'] ?? '' ) ),
-			'poster_url'  => \Motored\Core\Modules\Stories\Storage::resolve_url( (string) ( $story['poster_path'] ?? '' ) ),
-			'author_name' => (string) ( $story['author_name'] ?? '' ),
-			'overlay_id'  => (int) ( $story['overlay_id'] ?? 0 ),
-			'overlay_pos' => \Motored\Core\Modules\Stories\StoryRepository::sanitize_pos( (string) ( $story['overlay_pos'] ?? 'bottom' ) ),
+			'id'            => (int) ( $story['id'] ?? 0 ),
+			'media_type'    => (string) ( $story['media_type'] ?? 'image' ),
+			'url'           => $urls['file_url'],
+			'poster_url'    => $urls['poster_url'],
+			'author_name'   => (string) ( $story['author_name'] ?? '' ),
+			'overlay_id'    => (int) ( $story['overlay_id'] ?? 0 ),
+			'overlay_pos'   => \Motored\Core\Modules\Stories\StoryRepository::sanitize_pos( (string) ( $story['overlay_pos'] ?? 'bottom' ) ),
+			'caption'       => (string) ( $story['caption'] ?? '' ),
+			'product_id'    => (int) ( $story['product_id'] ?? 0 ),
+			'link_url'      => (string) ( $story['link_url'] ?? '' ),
+			'link_label'    => (string) ( $story['link_label'] ?? '' ),
+			'duration_sec'  => (int) ( $story['duration_sec'] ?? \Motored\Core\Modules\Stories\Config::image_duration() ),
+			'mute_video'    => ! empty( $story['mute_video'] ),
+			'is_pinned'     => ! empty( $story['is_pinned'] ),
+			'never_expires' => ! empty( $story['never_expires'] ),
+			'status'        => (string) ( $story['status'] ?? \Motored\Core\Modules\Stories\StoryRepository::STATUS_DRAFT ),
+			'sort_order'    => (int) ( $story['sort_order'] ?? 0 ),
 		);
 	}
 
 	/**
-	 * Links a theme/page-builder overlay block ID to a Story (1.25).
+	 * Ensures a Story has its own internal `motored_story` WP post for visual builder editing (1.28)
+	 * without creating reusable theme blocks, returning its post ID (0 on failure).
+	 *
+	 * @param int $story_id Story ID.
+	 */
+	public static function story_ensure_canvas_post( int $story_id ): int {
+		return \Motored\Core\Modules\Stories\StoryPostType::ensure_for_story( $story_id );
+	}
+
+	/**
+	 * Updates a Story's metadata and status from a visual page builder save (1.28).
+	 *
+	 * @param int                 $story_id Story ID.
+	 * @param array<string,mixed> $fields   Editable story fields (author_name, caption, product_id, link_url, link_label, overlay_pos, is_pinned, never_expires, duration_sec, mute_video, status).
+	 */
+	public static function story_update_from_builder( int $story_id, array $fields ): bool {
+		$existing = \Motored\Core\Modules\Stories\StoryRepository::find( $story_id );
+		if ( null === $existing ) {
+			return false;
+		}
+		$was_mute = ! empty( $existing['mute_video'] );
+		$ok       = \Motored\Core\Modules\Stories\StoryRepository::update_details( $story_id, $fields, false );
+		if ( $ok && 'video' === ( $existing['media_type'] ?? '' ) && ! $was_mute && ! empty( $fields['mute_video'] ) && 0 === (int) ( $existing['attachment_id'] ?? 0 ) ) {
+			\Motored\Core\Modules\Stories\MediaProcessor::schedule_video_optimization( $story_id );
+		}
+		return $ok;
+	}
+
+	/**
+	 * Links a theme/page-builder overlay post ID to a Story (1.25).
 	 *
 	 * @param int $story_id   Story ID.
-	 * @param int $overlay_id Overlay post/block ID.
+	 * @param int $overlay_id Overlay post ID.
 	 */
 	public static function story_set_overlay( int $story_id, int $overlay_id ): bool {
 		return \Motored\Core\Modules\Stories\StoryRepository::set_overlay( $story_id, $overlay_id );

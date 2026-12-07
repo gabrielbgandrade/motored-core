@@ -38,6 +38,7 @@ final class SizePages {
 	public const META_SYNCED_TITLE = '_motored_synced_title';
 	public const META_SYNCED_BODY  = '_motored_synced_content';
 	public const CONTENT_MARKER    = '[motored_medida]';
+	public const META_ORPHANED     = '_motored_size_orphaned';
 
 	/**
 	 * Per-request memo of canonical size -> permalink.
@@ -120,6 +121,71 @@ final class SizePages {
 	}
 
 	/**
+	 * Keeps size pages in step with the catalog: a new size (import, product save, fitment edit) gets its page and a
+	 * size that disappeared loses it. Registered only where catalog writes happen (admin, cron, AJAX, REST, CLI).
+	 */
+	public static function register_listeners(): void {
+		if ( ! Config::dimension_pages() ) {
+			return;
+		}
+		add_action( 'motored_compat_catalog_changed', array( self::class, 'queue_resync' ), 20, 0 );
+		add_action( 'motored_compat_product_index_changed', array( self::class, 'queue_resync' ), 20, 0 );
+	}
+
+	/**
+	 * Debounced resync: one pending job however many catalog writes a bulk import fires.
+	 */
+	public static function queue_resync(): void {
+		ActionScheduler::schedule( time() + 120, self::SYNC_HOOK, array( 0 ), true );
+	}
+
+	/**
+	 * Admin figures: published size pages, sizes in the catalog and whether a sync is queued.
+	 *
+	 * @return array{pages:int,sizes:int,pending:bool}
+	 */
+	public static function counts(): array {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return array(
+				'pages'   => 0,
+				'sizes'   => 0,
+				'pending' => false,
+			);
+		}
+		$s = CatalogRepository::sizes_table();
+		return array(
+			'pages'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish'", self::POST_TYPE ) ),
+			'sizes'   => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$s}" ),
+			'pending' => ActionScheduler::has_scheduled( self::SYNC_HOOK ),
+		);
+	}
+
+	/**
+	 * Settings saved: turning the pages on queues the first sync and a rewrite flush (next admin load); turning them
+	 * off drops the /medidas/ rules now, so a later re-enable flushes again.
+	 *
+	 * @param bool $enabled Whether size pages are enabled after the save.
+	 */
+	public static function on_settings_saved( bool $enabled ): void {
+		if ( $enabled ) {
+			delete_option( self::REWRITE_VER_OPT );
+			self::schedule_sync();
+			return;
+		}
+		if ( '' === (string) get_option( self::REWRITE_VER_OPT, '' ) ) {
+			return;
+		}
+		delete_option( self::REWRITE_VER_OPT );
+		if ( function_exists( 'unregister_post_type' ) && post_type_exists( self::POST_TYPE ) ) {
+			unregister_post_type( self::POST_TYPE );
+		}
+		if ( function_exists( 'flush_rewrite_rules' ) ) {
+			flush_rewrite_rules( false );
+		}
+	}
+
+	/**
 	 * Action Scheduler batch callback syncing 20 sizes per job.
 	 *
 	 * @param int $offset Zero-based size offset.
@@ -144,9 +210,41 @@ final class SizePages {
 		}
 		if ( 20 === count( $list ) ) {
 			ActionScheduler::schedule( time() + 1, self::SYNC_HOOK, array( $offset + 20 ), true );
+		} else {
+			self::unpublish_orphans();
 		}
 		self::reset();
 		CompatCache::bump_catalog();
+	}
+
+	/**
+	 * Last batch: a published size page whose size left the catalog goes back to draft (its URL then 404s instead of
+	 * showing an empty page). Edited content is kept, so a size that comes back is published again by the next sync.
+	 */
+	private static function unpublish_orphans(): void {
+		global $wpdb;
+		$s   = CatalogRepository::sizes_table();
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT p.ID
+				FROM {$wpdb->posts} p
+				INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s
+				LEFT JOIN {$s} s ON s.canonical = pm.meta_value
+				WHERE p.post_type = %s AND p.post_status = 'publish' AND s.id IS NULL
+				LIMIT 200",
+				self::META_CANONICAL,
+				self::POST_TYPE
+			)
+		);
+		foreach ( is_array( $ids ) ? $ids : array() as $id ) {
+			wp_update_post(
+				array(
+					'ID'          => (int) $id,
+					'post_status' => 'draft',
+				)
+			);
+			update_post_meta( (int) $id, self::META_ORPHANED, '1' );
+		}
 	}
 
 	/**
@@ -254,14 +352,10 @@ final class SizePages {
 				<?php if ( empty( $pids ) ) : ?>
 					<p><?php esc_html_e( 'No in-stock tires in this exact size right now.', 'motored-core' ); ?></p>
 				<?php else : ?>
-					<ul class="products columns-4">
-						<?php
-						foreach ( array_slice( $pids, 0, 24 ) as $prod_id ) :
-							$link = get_permalink( $prod_id );
-							?>
-							<li class="product"><a href="<?php echo esc_url( is_string( $link ) ? $link : '#' ); ?>"><?php echo esc_html( get_the_title( $prod_id ) ); ?></a></li>
-						<?php endforeach; ?>
-					</ul>
+					<?php
+					// Same WooCommerce product cards as the motorcycle pages (theme may override via motored_bike_product_grid_html).
+					echo BikeRenderer::render_product_grid( $pids ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WooCommerce loop templates escape their own output.
+					?>
 				<?php endif; ?>
 			</section>
 
@@ -362,6 +456,19 @@ final class SizePages {
 		}
 
 		update_post_meta( $existing_id, SitemapFilters::INDEXABLE_META, $indexable ? '1' : '0' );
+		// A size that left the catalog and came back: publish again only the pages this sync unpublished (marker meta);
+		// a page the owner set to draft, private or trash stays as is.
+		if ( '1' === (string) get_post_meta( $existing_id, self::META_ORPHANED, true ) ) {
+			delete_post_meta( $existing_id, self::META_ORPHANED );
+			if ( 'draft' === get_post_status( $existing_id ) ) {
+				wp_update_post(
+					array(
+						'ID'          => $existing_id,
+						'post_status' => 'publish',
+					)
+				);
+			}
+		}
 	}
 
 	/**

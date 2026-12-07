@@ -173,6 +173,14 @@ final class Plugin {
 			'2026120502' => \Closure::fromCallable( array( Modules\Stories\StoriesMigration::class, 'up' ) ),
 			// Stories overlay_pos column (bottom/center/top).
 			'2026120503' => \Closure::fromCallable( array( Modules\Stories\StoriesMigration::class, 'up' ) ),
+			// Stories attachment_id column for native Media Library reuse (never deleted on 24h expiry).
+			'2026120504' => \Closure::fromCallable( array( Modules\Stories\StoriesMigration::class, 'up' ) ),
+			// Stories mute_video column to silence original video audio (e.g. when pairing with Story Music).
+			'2026120505' => \Closure::fromCallable( array( Modules\Stories\StoriesMigration::class, 'up' ) ),
+			// Stories is_pinned, sort_order and never_expires columns.
+			'2026120701' => \Closure::fromCallable( array( Modules\Stories\StoriesMigration::class, 'up' ) ),
+			// Recovery: index on email (order status changes look up the customer's cart by e-mail).
+			'2026120702' => \Closure::fromCallable( array( Modules\Recovery\RecoveryMigration::class, 'up' ) ),
 		);
 	}
 

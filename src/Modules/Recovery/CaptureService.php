@@ -38,11 +38,12 @@ final class CaptureService {
 
 		$now      = gmdate( 'Y-m-d H:i:s' );
 		$existing = Repository::find_by_session( $session_key );
-		if ( null !== $existing && 'order' === $existing['type'] ) {
-			if ( Status::ACTIVE === $existing['status'] ) {
-				return null; // The order payment sequence owns this session: never capture a second cart.
-			}
-			Repository::update( $existing['id'], array( 'session_key' => null ) ); // Finished order row: free the session for a new cart.
+		if ( null !== $existing && 'order' === $existing['type'] && Status::ACTIVE === $existing['status'] ) {
+			return null; // The order payment sequence owns this session: never capture a second cart.
+		}
+		if ( null !== $existing && ( 'order' === $existing['type'] || self::is_finished( $existing['status'] ) ) ) {
+			// A finished row is history (recovered/converted metrics, timeline): free the session, start a new row.
+			Repository::update( $existing['id'], array( 'session_key' => null ) );
 			$existing = null;
 		}
 		$fields = array(
@@ -85,20 +86,9 @@ final class CaptureService {
 			return $id > 0 ? $id : null;
 		}
 
-		$id       = $existing['id'];
-		$changed  = $existing['cart_hash'] !== $snapshot['hash'];
-		$reopened = in_array( $existing['status'], array( Status::CONVERTED, Status::RECOVERED, Status::EXPIRED ), true );
-		if ( $reopened ) {
-			// A new cart after a finished one: start a fresh cycle (opted_out stays opted_out).
-			$next_step                 = Config::next_step_num( 0 );
-			$fields['status']          = Status::ACTIVE;
-			$fields['step']            = '';
-			$fields['order_id']        = 0;
-			$fields['created_gmt']     = $now;
-			$fields['next_action_gmt'] = null !== $next_step
-				? gmdate( 'Y-m-d H:i:s', time() + ( Config::step( $next_step )['delay'] * 60 ) )
-				: null;
-		} elseif ( Status::ACTIVE === $existing['status'] ) {
+		$id      = $existing['id'];
+		$changed = $existing['cart_hash'] !== $snapshot['hash'];
+		if ( Status::ACTIVE === $existing['status'] ) {
 			// New activity on an active cart postpones the next action.
 			$next_step = Config::next_step_num( (string) ( $existing['step'] ?? '' ) );
 			if ( null !== $next_step ) {
@@ -106,13 +96,23 @@ final class CaptureService {
 			}
 		}
 
-		if ( $changed || $reopened ) {
+		if ( $changed ) {
 			$fields['last_event_gmt'] = $now;
 		}
 		Repository::update( $id, $fields );
-		if ( $changed || $reopened ) {
-			History::log( $id, $reopened ? 'captured' : 'cart_updated', 'none', 'system', 0, 'ok', $origin, false );
+		if ( $changed ) {
+			History::log( $id, 'cart_updated', 'none', 'system', 0, 'ok', $origin, false );
 		}
 		return $id;
+	}
+
+	/**
+	 * Whether a stored status ends the row's cycle (pure). Opted-out rows are not finished: they keep the contact
+	 * blocked and are only updated.
+	 *
+	 * @param string $status Stored status.
+	 */
+	public static function is_finished( string $status ): bool {
+		return in_array( $status, array( Status::CONVERTED, Status::RECOVERED, Status::EXPIRED ), true );
 	}
 }

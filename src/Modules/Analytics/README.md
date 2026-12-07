@@ -102,3 +102,4 @@ Core-wide Cart and Checkout Blocks compatibility declaration is unchanged.
   `add_to_cart` fragments), add bounded `sessionStorage` navigation handoff, emit dynamic `Vary` headers
   for better full-page cache hit ratio, clean up option locks on write failure, pass validated grant host
   to Umami, and enrich Mi Garage, Shipping, CatalogFilters, and Header Smart Search instrumentation.
+- Unreleased — Stories / Reels events (`story_open`, `story_view`, `story_close`, `story_cta_click`, `story_upload`, group Modules) emitted by `stories.js` through the browser bridge; no free text.

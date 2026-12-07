@@ -75,11 +75,28 @@ foreach ( array(
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}{$motored_table}" );
 }
 
+if ( function_exists( 'get_posts' ) && function_exists( 'wp_delete_post' ) ) {
+	$motored_story_posts = get_posts(
+		array(
+			'post_type'      => 'motored_story',
+			'post_status'    => 'any',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+		)
+	);
+	foreach ( $motored_story_posts as $motored_story_post_id ) {
+		if ( is_numeric( $motored_story_post_id ) ) {
+			wp_delete_post( (int) $motored_story_post_id, true );
+		}
+	}
+}
+
 if ( function_exists( 'delete_metadata' ) ) {
 	delete_metadata( 'user', 0, '_motored_garage', '', true );
 	delete_metadata( 'post', 0, '_motored_install_photos', '', true );
 	delete_metadata( 'post', 0, '_motored_review_gallery', '', true );
 	delete_metadata( 'post', 0, '_motored_img_opt', '', true );
+	delete_metadata( 'post', 0, '_motored_story_id', '', true );
 }
 
 if ( function_exists( 'wp_upload_dir' ) ) {

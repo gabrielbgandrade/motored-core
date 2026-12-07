@@ -103,6 +103,44 @@ final class Storage {
 	}
 
 	/**
+	 * Resolves public media and poster URLs for a story row (supports both isolated story files
+	 * and native WordPress Media Library attachments without duplicating files).
+	 *
+	 * @param array<string,mixed> $story Story DB row.
+	 * @return array{file_url:string,poster_url:string}
+	 */
+	public static function media_urls( array $story ): array {
+		$attachment_id = isset( $story['attachment_id'] ) ? absint( $story['attachment_id'] ) : 0;
+		$media_type    = isset( $story['media_type'] ) && is_string( $story['media_type'] ) ? $story['media_type'] : 'image';
+
+		if ( $attachment_id > 0 && function_exists( 'wp_get_attachment_url' ) ) {
+			$file_url   = (string) wp_get_attachment_url( $attachment_id );
+			$poster_url = '';
+			if ( 'image' === $media_type && function_exists( 'wp_get_attachment_image_url' ) ) {
+				$thumb      = wp_get_attachment_image_url( $attachment_id, 'thumbnail' );
+				$poster_url = is_string( $thumb ) && '' !== $thumb ? $thumb : $file_url;
+			} elseif ( function_exists( 'get_the_post_thumbnail_url' ) ) {
+				$thumb      = get_the_post_thumbnail_url( $attachment_id, 'thumbnail' );
+				$poster_url = is_string( $thumb ) ? $thumb : '';
+			}
+			return array(
+				'file_url'   => $file_url,
+				'poster_url' => $poster_url,
+			);
+		}
+
+		$file_url   = self::resolve_url( (string) ( $story['file_path'] ?? '' ) );
+		$poster_url = self::resolve_url( (string) ( $story['poster_path'] ?? '' ) );
+		if ( '' === $poster_url && 'image' === $media_type ) {
+			$poster_url = $file_url;
+		}
+		return array(
+			'file_url'   => $file_url,
+			'poster_url' => $poster_url,
+		);
+	}
+
+	/**
 	 * Sanitizes a relative storage path, rejecting traversal or leading slashes.
 	 *
 	 * @param string $relative Raw relative path.

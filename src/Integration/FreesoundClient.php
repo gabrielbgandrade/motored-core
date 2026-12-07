@@ -176,6 +176,19 @@ final class FreesoundClient {
 			);
 		}
 
+		// Same cap as a direct upload to the audio library; download_url() itself has no size limit.
+		$bytes = is_string( $tmp ) && is_file( $tmp ) ? (int) filesize( $tmp ) : 0;
+		if ( $bytes < 1 || $bytes > \Motored\Core\Modules\Stories\AudioLibrary::MAX_BYTES ) {
+			if ( is_string( $tmp ) && is_file( $tmp ) ) {
+				wp_delete_file( $tmp );
+			}
+			return array(
+				'ok'            => false,
+				'attachment_id' => 0,
+				'error'         => 'audio_too_large',
+			);
+		}
+
 		$clean_title = '' !== trim( $title ) ? sanitize_text_field( $title ) : 'Story Sound';
 		$slug        = sanitize_file_name( strtolower( $clean_title ) );
 		$file_array  = array(

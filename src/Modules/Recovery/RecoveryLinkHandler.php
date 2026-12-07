@@ -7,6 +7,8 @@
 
 namespace Motored\Core\Modules\Recovery;
 
+use Motored\Core\Integration\WooCommerce\CartHooks;
+use Motored\Core\Integration\WooCommerce\OrderHooks;
 use Motored\Core\Support\Cache;
 
 defined( 'ABSPATH' ) || exit;
@@ -75,6 +77,18 @@ final class RecoveryLinkHandler {
 			History::log( $id, 'clicked', 'none', 'auto', 0, 'ok', '', false );
 		}
 
+		nocache_headers();
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard WordPress cache constant.
+		}
+
+		// An order that can still be paid goes to its own payment page: rebuilding the cart would create a duplicate order.
+		$order_url = self::open_order_url( $row );
+		if ( null !== $order_url ) {
+			wp_safe_redirect( $order_url );
+			exit;
+		}
+
 		if ( function_exists( 'WC' ) && WC()->cart instanceof \WC_Cart ) {
 			WC()->cart->empty_cart();
 			$items          = Snapshot::decode( (string) $row['items'] );
@@ -118,16 +132,80 @@ final class RecoveryLinkHandler {
 			if ( '' !== $coupon && ! WC()->cart->has_discount( $coupon ) ) {
 				WC()->cart->apply_coupon( $coupon );
 			}
-		}
 
-		nocache_headers();
-		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
-			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard WordPress cache constant.
+			self::adopt( $row );
 		}
 
 		$checkout_url = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : home_url( '/checkout/' );
 		wp_safe_redirect( $checkout_url );
 		exit;
+	}
+
+	/**
+	 * Payment page (or payment instructions) of an order row whose order can still be paid; null otherwise.
+	 *
+	 * @param array<string,mixed> $row Recovery row.
+	 */
+	private static function open_order_url( array $row ): ?string {
+		if ( 'order' !== (string) $row['type'] || Status::ACTIVE !== (string) $row['status'] ) {
+			return null;
+		}
+		$order = OrderHooks::load_order( (int) $row['order_id'] );
+		if ( null === $order ) {
+			return null;
+		}
+		$decision = OrderRecovery::decide( $row, OrderHooks::facts( $order ), OrderHooks::paid_statuses(), 'expire' );
+		if ( 'paid' === $decision['action'] ) {
+			return (string) $order->get_checkout_order_received_url();
+		}
+		return 'send' === $decision['action'] ? OrderHooks::pay_url( $order, OrderCase::ON_HOLD === $decision['case'] ) : null;
+	}
+
+	/**
+	 * The restored cart now lives in this visitor's session: move the row there so the checkout capture updates it
+	 * (instead of starting a second sequence) and the order placed from it is attributed to the recovery.
+	 *
+	 * @param array<string,mixed> $row Recovery row.
+	 */
+	private static function adopt( array $row ): void {
+		$session = CartHooks::session_key();
+		$fields  = self::adopt_fields( $row, $session, time() );
+		if ( null === $fields ) {
+			return;
+		}
+		$id = (int) $row['id'];
+		if ( (string) ( $row['session_key'] ?? '' ) !== $session ) {
+			Repository::release_session( $session, $id );
+		}
+		Repository::update( $id, $fields );
+	}
+
+	/**
+	 * Row fields after a recovery link restored the cart (pure). Only active rows: a finished row stays history and
+	 * the next capture starts a new one. A cancelled order's row becomes a cart row (the order cannot be paid any
+	 * more); the click counts as activity, so the next reminder waits its full delay.
+	 *
+	 * @param array<string,mixed> $row     Recovery row.
+	 * @param string              $session Visitor session key.
+	 * @param int                 $now     Unix time.
+	 * @return array<string,mixed>|null
+	 */
+	public static function adopt_fields( array $row, string $session, int $now ): ?array {
+		if ( '' === $session || Status::ACTIVE !== (string) ( $row['status'] ?? '' ) ) {
+			return null;
+		}
+		$gmt    = gmdate( 'Y-m-d H:i:s', $now );
+		$fields = array(
+			'type'              => 'cart',
+			'session_key'       => $session,
+			'last_activity_gmt' => $gmt,
+			'updated_gmt'       => $gmt,
+		);
+		$next   = Config::next_step_num( (string) ( $row['step'] ?? '' ) );
+		if ( null !== $next ) {
+			$fields['next_action_gmt'] = gmdate( 'Y-m-d H:i:s', $now + ( Config::step( $next )['delay'] * 60 ) );
+		}
+		return $fields;
 	}
 
 	/**

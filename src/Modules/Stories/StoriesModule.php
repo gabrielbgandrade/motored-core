@@ -41,10 +41,12 @@ final class StoriesModule implements Module {
 	 */
 	public function register(): void {
 		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		StoryPostType::register();
 
 		// Action Scheduler workers (24h expiration file purge + background video optimization).
 		add_action( Purger::HOOK, array( Purger::class, 'run_job' ) );
 		add_action( MediaProcessor::OPTIMIZE_HOOK, array( MediaProcessor::class, 'optimize_video_job' ), 10, 1 );
+		add_action( PendingNotifier::HOOK, array( PendingNotifier::class, 'run_job' ) );
 
 		$context = new Context();
 		if ( $context->is_admin() ) {
@@ -56,6 +58,7 @@ final class StoriesModule implements Module {
 		}
 		if ( $context->is_ajax() ) {
 			( new CustomerUpload() )->register();
+			( new ViewTracker() )->register();
 		}
 	}
 }

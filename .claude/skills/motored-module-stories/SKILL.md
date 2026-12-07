@@ -14,3 +14,7 @@ Read `src/Modules/Stories/README.md` and `docs/THEME-CONTRACT.md` (section 1.23)
 - Never load `<video>` elements in the initial storefront DOM or on checkout pages.
 - Admin UI (`StoriesAdmin.php`) must use only `Admin\Ui` helpers and `assets/admin/motored-admin.css` classes (`SharedAdminUiTest`).
 - Storefront CSS (`assets/css/stories.css`) must read visual values only through `--motored-*` tokens with no `!important` (`ThemeContractTest`).
+- Edits never move a `pending`/`rejected` story out of moderation: route status changes through `StoryRepository::target_status()` (page builders send `draft` for anything unpublished).
+- Cut stored text with `StoryRepository::clip()` (UTF-8 safe) and links with `StoryRepository::link()`, never `substr()`.
+- External processes: judge success with `MediaProcessor::exit_ok()` on the code from `proc_get_status()`, not `proc_close()` (returns -1 before PHP 8.3).
+- Views go through `ViewTracker` (one beacon per viewer session, no nonce by design); store e-mails through `PendingNotifier` (Action Scheduler, never in the customer request).

@@ -67,6 +67,7 @@ final class RecoveryModule implements Module {
 		if ( $context->is_admin() || $context->is_ajax() || $context->is_cron() || $context->is_cli() ) {
 			add_action( Retention::HOOK, array( Retention::class, 'run' ) );
 			add_action( Scanner::HOOK, array( Scanner::class, 'run' ) );
+			add_action( Scanner::HOOK_MORE, array( Scanner::class, 'run' ) );
 
 			Sender::register_handler( RecoveryResultHandler::KIND, array( new RecoverySenderHandler(), 'handle' ) );
 			add_action( Sender::RESULT_HOOK, array( RecoveryResultHandler::class, 'on_result' ), 10, 4 );

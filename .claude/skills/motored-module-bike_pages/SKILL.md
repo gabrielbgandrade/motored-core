@@ -14,5 +14,7 @@ Read `src/Modules/BikePages/README.md` and `docs/STUDY-COMPAT-GARAGE-FILTERS.md`
 - **Listings:** `[motored_moto]` renders the full page ONLY on `is_singular( 'motored_bike' )`; anywhere else it is `listing_card_html()` (0 queries). Hub bodies come from `[motored_bike_hub]` (block templates) or the archive description (classic).
 - **Counts:** front/rear counts never include kits (same buckets as `?pos=`); use `MatchEngine::matching_ids_by_position()` / `matching_product_counts()`, never a local tally or a second candidate query.
 - **Decoupled demand capture:** `DemandStore` never calls `wp_mail()` or `Waha\Sender` directly — always emit `Integration\BikeDemandHooks::created()`. Mask PII in logs and enforce 180-day purge + WP Privacy exporter/eraser.
+- **Size pages follow the setting and the catalog:** saving the section runs `SizePages::on_settings_saved()` (after `Options::forget()`, the save bypasses the memo); catalog events queue the debounced `queue_resync()`. A size that leaves the catalog unpublishes its page with `_motored_size_orphaned`; never republish drafts without that marker (owner drafts stay drafts).
+- **One sync per model:** `sync_model()` runs under `Db::acquire_expiring_lock( LOCK_PREFIX . $model_id )`; never call the locale body directly. Slug collisions are settled in `Signature::assign_post_slugs()`, never left to WordPress's `-2`.
 - **Admin UI:** `BikePagesAdmin` uses `Admin\Ui` + `motored-admin.css` only (`SharedAdminUiTest`).
 - After changes: `composer check`, `motored-review`, update `docs/VERIFY.md` and `docs/PROJECT.md`.

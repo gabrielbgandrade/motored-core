@@ -147,3 +147,11 @@
 .motored-box__picker-preview:empty { display: none; }
 .motored-box__preview { display: block; max-width: 100%; height: auto; }
 
+/* Reorderable table rows & status badges (Stories) */
+.motored-table__order { display: inline-flex; align-items: center; gap: 4px; }
+.motored-table__handle { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 24px; cursor: grab; opacity: 0.65; user-select: none; font-weight: 700; letter-spacing: -1px; }
+.motored-table__handle:active { cursor: grabbing; }
+.motored-table__row--dragging { opacity: 0.45; }
+.motored-table__badge { display: inline-block; margin-top: 4px; padding: 1px 6px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 3px; font-weight: 600; line-height: 1.4; }
+
+

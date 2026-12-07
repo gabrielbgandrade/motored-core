@@ -55,7 +55,8 @@ Namespace `Motored\Core\`, PSR-4, one class per file; `motored`/`MOTORED` prefix
 
 ## Commands
 - `composer install`, then `composer check` (phpcs + phpstan level 6 + phpunit)
-- `bin/build-zip.sh` — runtime-only zip; `bin/i18n.sh` — regenerate `.pot`/`.po`/`.mo`
+- `bin/build-zip.sh` — runtime-only `build/motored-core.zip` AND the paired theme's `build/flatsome.zip` (dev files
+  stripped; `MOTORED_THEME_DIR` to point elsewhere, `MOTORED_SKIP_THEME=1` for the plugin only); `bin/i18n.sh` — regenerate `.pot`/`.po`/`.mo`
 
 ## Where to read
 - `docs/ARCHITECTURE.md` layers, lifecycle, contexts, cache, queues

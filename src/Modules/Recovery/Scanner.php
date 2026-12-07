@@ -20,6 +20,7 @@ defined( 'ABSPATH' ) || exit;
 final class Scanner {
 
 	public const HOOK      = 'motored_recovery_scan';
+	public const HOOK_MORE = 'motored_recovery_scan_more'; // One-off follow-up while a backlog remains.
 	public const INTERVAL  = 900; // 15 minutes.
 	public const CHECK_TTL = 3600;
 	public const LIMIT     = 50;
@@ -80,6 +81,11 @@ final class Scanner {
 			if ( Repository::claim_due( $id, (string) $row['next_action_gmt'] ) ) {
 				Sender::enqueue( 'recovery_step', $id, (string) $next_step, 0, Sender::LOW );
 			}
+		}
+
+		// A full batch means more rows are due: drain them in a minute instead of waiting 15 (a busy sale weekend).
+		if ( count( $due ) >= self::LIMIT ) {
+			ActionScheduler::schedule( time() + 60, self::HOOK_MORE, array(), true );
 		}
 	}
 }

@@ -149,8 +149,9 @@ final class DemandStore {
 		if ( $existing > 0 ) {
 			$row = self::find( $existing );
 			// An explicit new request may renew a completed/failed one-shot alert. In-flight jobs stay untouched.
+			$renewed = false;
 			if ( null !== $row && in_array( $row['status'], array( 'notified', 'failed' ), true ) ) {
-				$wpdb->update(
+				$renewed = (bool) $wpdb->update(
 					$table,
 					array(
 						'status'       => 'pending',
@@ -178,7 +179,10 @@ final class DemandStore {
 					)
 				);
 			}
-			BikeDemandHooks::created( $existing, array() );
+			// Only a renewed alert is new work for notification modules; a repeat submit of a live one is not.
+			if ( $renewed ) {
+				BikeDemandHooks::created( $existing, array() );
+			}
 			return array(
 				'ok'        => true,
 				'id'        => $existing,
@@ -210,11 +214,21 @@ final class DemandStore {
 			array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s' )
 		);
 		if ( false === $ok ) {
+			// A double click or two tabs race past the lookup above; the unique key (contact, signature, position)
+			// rejects the second insert. That request is a duplicate of the row the first one created, not an error.
+			$raced = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT id FROM {$table} WHERE contact_hash = %s AND signature = %s AND position = %s LIMIT 1",
+					$parsed['hash'],
+					$meta['signature'],
+					$pos
+				)
+			);
 			return array(
-				'ok'        => false,
-				'id'        => 0,
-				'duplicate' => false,
-				'error'     => 'insert_failed',
+				'ok'        => $raced > 0,
+				'id'        => $raced,
+				'duplicate' => $raced > 0,
+				'error'     => $raced > 0 ? '' : 'insert_failed',
 			);
 		}
 		$id = (int) $wpdb->insert_id;

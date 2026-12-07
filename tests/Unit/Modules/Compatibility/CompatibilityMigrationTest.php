@@ -100,7 +100,10 @@ final class CompatibilityMigrationTest extends TestCase {
 			Cache::set( FacetEngine::SNAPSHOT_SEARCH_KEY, array( 'stale' ), 30, SnapshotInvalidator::BUCKET );
 		}
 
-		$migrations = new Migrations( Plugin::migrations() );
+		// Only the catalog-label window: later migrations (Stories schema, …) need their own database fakes.
+		$migrations = new Migrations(
+			array_filter( Plugin::migrations(), static fn( $id ): bool => (string) $id <= '2026112602', ARRAY_FILTER_USE_KEY )
+		);
 		$this->assertSame( 2, $migrations->run() );
 		$this->assertSame( '2026112602', $this->options[ Migrations::OPTION ] );
 		$this->assertSame( 0, $migrations->run() );

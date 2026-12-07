@@ -184,6 +184,12 @@ final class ImportRunner {
 	 */
 	public function run_batch( $job_id, $offset = 0 ): bool {
 		if ( ! Db::acquire_option_lock( self::LOCK_OPTION ) ) {
+			// Another batch (or the admin "resume") holds the lock: retry this slice later instead of ending the chain,
+			// which would leave the job "running" and block new imports.
+			$jid = sanitize_key( (string) $job_id );
+			if ( '' !== $jid ) {
+				ActionScheduler::schedule( time() + 30, self::HOOK, array( $jid, max( 0, (int) $offset ) ), true );
+			}
 			return false;
 		}
 		try {

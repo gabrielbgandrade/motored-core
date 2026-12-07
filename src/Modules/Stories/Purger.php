@@ -50,15 +50,13 @@ final class Purger {
 	}
 
 	/**
-	 * Deletes all expired stories (DB rows + media & poster files) and returns the number removed.
+	 * Deletes all expired stories (DB rows, native canvas posts/meta, media & poster files)
+	 * plus any orphaned story canvas posts, and returns the number of stories removed.
 	 */
 	public static function run(): int {
-		$due = StoryRepository::find_due_for_purge( 100 );
-		if ( array() === $due ) {
-			return 0;
-		}
-
+		$due     = StoryRepository::find_due_for_purge( 100 );
 		$removed = 0;
+
 		foreach ( $due as $row ) {
 			$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
 			if ( $id < 1 ) {
@@ -68,6 +66,9 @@ final class Purger {
 				++$removed;
 			}
 		}
+
+		// Sweep any orphaned `motored_story` canvas posts left without a story row.
+		StoryPostType::purge_orphans( 50 );
 
 		if ( $removed > 0 ) {
 			Logger::info( 'Purged expired stories and deleted their media files.', array( 'count' => $removed ) );

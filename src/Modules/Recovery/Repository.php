@@ -229,6 +229,38 @@ final class Repository {
 	}
 
 	/**
+	 * Frees a session key held by another row before a recovery link hands it to $keep_id (session_key is UNIQUE).
+	 * An ACTIVE cart of that session is the same shopper's newer capture, replaced by the restored cart: deleted.
+	 * Any other row keeps its history and only loses the session.
+	 *
+	 * @param string $session_key Session key.
+	 * @param int    $keep_id     Row that takes the session.
+	 */
+	public static function release_session( string $session_key, int $keep_id ): void {
+		global $wpdb;
+		$table = self::table();
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT id, type, status FROM {$table} WHERE session_key = %s AND id <> %d LIMIT 1", $session_key, $keep_id ), ARRAY_A );
+		if ( ! is_array( $row ) ) {
+			return;
+		}
+		if ( self::is_disposable_capture( (string) $row['type'], (string) $row['status'] ) ) {
+			self::delete_ids( array( (int) $row['id'] ) );
+			return;
+		}
+		self::update( (int) $row['id'], array( 'session_key' => null ) );
+	}
+
+	/**
+	 * Whether a row holding a session can be dropped when a recovery link takes that session over (pure).
+	 *
+	 * @param string $type   Row type.
+	 * @param string $status Stored status.
+	 */
+	public static function is_disposable_capture( string $type, string $status ): bool {
+		return 'cart' === $type && Status::ACTIVE === $status;
+	}
+
+	/**
 	 * Removes the ACTIVE row of a session (the cart became empty).
 	 *
 	 * @param string $session_key Session key.

@@ -38,7 +38,7 @@ final class ProductIndexSyncTest extends TestCase {
 		parent::tearDown();
 	}
 
-	public function test_sync_product_skips_db_write_when_terms_hash_is_unchanged(): void {
+	public function test_sync_product_skips_index_rewrite_but_repairs_stock_when_terms_hash_is_unchanged(): void {
 		$this->fake_storage();
 		Functions\when( 'get_post' )->justReturn( (object) array( 'ID' => 55, 'post_type' => 'product', 'post_status' => 'publish' ) );
 		Functions\when( 'get_post_meta' )->justReturn( '' );
@@ -68,7 +68,8 @@ final class ProductIndexSyncTest extends TestCase {
 		$wpdb->prefix = 'wp_';
 		$wpdb->shouldReceive( 'prepare' )->andReturnUsing( fn( $sql ) => $sql );
 		$wpdb->shouldReceive( 'get_var' )->once()->andReturn( $expected_hash );
-		$wpdb->shouldReceive( 'query' )->never();
+		// No index rewrite: only the guarded stock UPDATE (a no-op unless the stock flag drifted).
+		$wpdb->shouldReceive( 'query' )->once()->with( \Mockery::on( static fn( $sql ) => str_contains( (string) $sql, 'SET in_stock' ) && ! str_contains( (string) $sql, 'INSERT' ) ) )->andReturn( 0 );
 		$GLOBALS['wpdb'] = $wpdb;
 
 		$this->assertSame( 'unchanged', ProductIndexSync::sync_product( 55 ) );
