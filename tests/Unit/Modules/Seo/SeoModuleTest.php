@@ -399,7 +399,14 @@ final class SeoModuleTest extends TestCase {
 
 		$base   = "User-agent: *\nDisallow: /wp-admin/\nSitemap: https://example.test/sitemap_index.xml\n";
 		$robots = $sf->filter_robots_txt( $base, true );
-		$this->assertSame( $base . "Disallow: /*?*add-to-cart=\n", $robots );
+		$this->assertSame(
+			"User-agent: *\nDisallow: /wp-admin/\n" . implode( "\n", SitemapFilters::ROBOTS_RULES ) . "\n\nSitemap: https://example.test/sitemap_index.xml\n",
+			$robots,
+			'rules inside the group, sitemap last'
+		);
+		$this->assertStringNotContainsString( 'product_brand', $robots, 'a single brand filter stays crawlable' );
+		$woo = "User-agent: *\nDisallow: /*?*add-to-cart=\nDisallow: /wp-admin/\n\nSitemap: https://example.test/wp-sitemap.xml\n";
+		$this->assertSame( 1, substr_count( $sf->filter_robots_txt( $woo, true ), 'add-to-cart' ), 'no duplicate lines' );
 		$this->assertSame( $robots, $sf->filter_robots_txt( $robots, true ) );
 		$this->assertSame( $base, $sf->filter_robots_txt( $base, false ) );
 	}
@@ -425,6 +432,22 @@ final class SeoModuleTest extends TestCase {
 		$this->assertCount( 2, $ctx['schema'] );
 		$this->assertSame( 'WebSite', $ctx['schema'][1]['@type'] );
 		$this->assertSame( 'SearchAction', $ctx['schema'][1]['potentialAction']['@type'] );
+	}
+
+	public function test_brand_name_drops_the_tagline_from_the_site_name(): void {
+		Functions\when( 'get_bloginfo' )->justReturn( 'Motored - Neumáticos para Motos' );
+		$this->assertSame( 'Motored', Config::brand_name() );
+		$this->assertSame( 'Motored - Neumáticos para Motos', Config::org_name() );
+
+		$this->options['motored_seo']['org_name'] = 'Motored La Plata';
+		Options::forget( Config::OPTION_KEY );
+		$this->assertSame( 'Motored La Plata', Config::brand_name() );
+	}
+
+	public function test_product_label_reads_like_the_tire_card(): void {
+		$this->assertSame( 'Tire Dunlop 150/70-14 66S Scooter Scootsmart', \Motored\Core\Modules\Seo\ProductLabel::compose( false, 'Dunlop', '150/70-14 66S', 'Scooter Scootsmart' ) );
+		$this->assertSame( 'Tire Dunlop 110/70ZR17 54W Sportmax GPR300', \Motored\Core\Modules\Seo\ProductLabel::compose( false, 'Dunlop', '110/70ZR17 54W', 'Dunlop Sportmax GPR300' ) );
+		$this->assertSame( 'Tire kit 120/70ZR17 + 180/55ZR17', \Motored\Core\Modules\Seo\ProductLabel::compose( true, '', '120/70ZR17 + 180/55ZR17', '' ) );
 	}
 
 	public function test_site_context_builder_detects_catalog_filter_modifiers(): void {

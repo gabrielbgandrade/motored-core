@@ -150,6 +150,18 @@ final class Config {
 	}
 
 	/**
+	 * Short brand for document titles and copy ("Producto | Motored"): the organization name up to its first
+	 * " - ", " – ", " | " or " · ", so a site named "Motored - Neumáticos para Motos" does not repeat its tagline in
+	 * every title.
+	 */
+	public static function brand_name(): string {
+		$name  = self::org_name();
+		$parts = preg_split( '/\s+[-–|·]\s+/u', $name, 2 );
+		$short = is_array( $parts ) ? trim( (string) $parts[0] ) : '';
+		return '' !== $short ? $short : $name;
+	}
+
+	/**
 	 * Organization logo URL for JSON-LD (falls back to site custom logo).
 	 */
 	public static function org_logo(): string {

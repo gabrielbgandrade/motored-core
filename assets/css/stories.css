@@ -283,7 +283,8 @@
 	transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
 }
 
-.motored-stories-fab.is-hidden-by-strip {
+.motored-stories-fab.is-hidden-by-strip,
+.motored-stories-fab.is-tucked {
 	opacity: 0;
 	visibility: hidden;
 	pointer-events: none;

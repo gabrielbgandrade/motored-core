@@ -108,9 +108,12 @@
 		const { path, verified } = boot.route;
 		// Never infer a report path from arbitrary history mutations.
 		if (!verified) return path;
-		if (url.pathname !== path) return '/other';
+		// Paginated archives (/shop/page/2/) report their canonical path.
+		const rest = url.pathname.startsWith(path) ? url.pathname.slice(path.length) : null;
+		if (url.pathname !== path && (rest === null || !/^\/?page\/\d+\/?$/.test(rest))) return '/other';
 		for (const key of url.searchParams.keys()) {
 			if (key === 's') return '/search';
+			if (key === 'orderby') continue; // Catalog sort, not an order id.
 			if (/key|token|email|phone|passw|order|recover|redirect|nonce|session|cart|reset/i.test(key)) return '/other';
 		}
 		if (!boot.utm) return path;

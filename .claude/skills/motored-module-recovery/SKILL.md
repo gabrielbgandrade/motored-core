@@ -6,7 +6,8 @@ description: Rules for Recovery module (cart capture, 3-step sequence, links, un
 # Module Recovery
 Read `src/Modules/Recovery/README.md`. Carts (parts A/B) and unpaid orders (part C, `type=order`) share tables, scanner, Sender, Renderer, limits.
 
-- Capture: server-side cart; <= 3 queries. Frontend: one vanilla `defer` script (< 3 KB) on checkout only.
+- Capture: server-side cart; <= 4 queries. Frontend: one vanilla `defer` script (< 3 KB) on checkout only (sends on field exit / typing pause / hidden tab, retries failures).
+- Capture tracking (2026-12-09): `CaptureService::remember()` keeps `{id, hash}` in the WooCommerce session (`motored_recovery`, never sent to the browser). Guests are refreshed on cart changes only once captured (`CaptureService::refresh`, never inserts); unchanged carts are skipped (`needs_write`). A new session adopts the shopper's active cart row (`Repository::find_adoptable_cart`: tracked id, then, logged-in only, e-mail within 14 days; a guest never adopts by e-mail nor a customer's row) instead of a second sequence. Emptied cart: delete before step 1, expire after (`Repository::close_active_by_session`).
 - Sequence: 3 steps (channel, delay min from last activity, text). Recompute next_action_gmt per step; expired after last.
 - Scanner: AS recurring job (15 min, LIMIT 50); enqueues Sender::enqueue('recovery_step', id, step). No HTTP in scanner.
 - Send: Window (09:00-21:00); skip if order exists after last activity; skip if out of stock; limit 1/24h, 3/week.

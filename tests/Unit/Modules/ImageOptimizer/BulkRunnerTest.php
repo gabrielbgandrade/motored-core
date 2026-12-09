@@ -176,7 +176,7 @@ final class BulkRunnerTest extends TestCase {
 			'run_id'     => 'abc123',
 			'updated_ts' => time(),
 		);
-		Functions\expect( 'as_unschedule_all_actions' )->once()->with( BulkRunner::HOOK, array(), 'motored-core' );
+		Functions\expect( 'as_unschedule_all_actions' )->once()->with( BulkRunner::HOOK, null, 'motored-core' );
 
 		$res = BulkRunner::cancel();
 		$this->assertTrue( $res['ok'] );

@@ -45,7 +45,7 @@ final class BikePageSync {
 	public const SYNC_VER_OPT        = 'motored_bike_pages_sync_ver';
 	public const LOCK_PREFIX         = 'motored_bike_sync_lock_';
 	public const LOCK_TTL            = 300;
-	public const INDEXABILITY_DELAY  = 300;
+	public const INDEXABILITY_DELAY  = 900; // Sitemap flag only; page robots read stock live.
 
 	/**
 	 * Registers catalog listener and Action Scheduler worker hooks.
@@ -61,13 +61,20 @@ final class BikePageSync {
 	/**
 	 * Resolves affected model IDs on catalog mutation and queues deduped AS jobs (0 heavy work inline).
 	 *
-	 * @param string              $entity  brand|model|version|fitment.
+	 * @param string              $entity  brand|model|version|fitment|equivalence.
 	 * @param int                 $id      Record ID.
 	 * @param string              $op      upsert|update|status|delete.
 	 * @param array<string,mixed> $context Pre-mutation context.
 	 */
 	public function on_catalog_changed( string $entity, int $id, string $op, array $context = array() ): void {
 		unset( $op );
+		if ( 'equivalence' === $entity ) {
+			// A size rule can touch any bike: one debounced indexability sweep instead of per-model syncs.
+			if ( Config::enabled() ) {
+				ActionScheduler::schedule( time() + self::INDEXABILITY_DELAY, self::INDEXABILITY_HOOK, array( 0 ), true );
+			}
+			return;
+		}
 		if ( ! Config::auto_create() ) {
 			return;
 		}
@@ -86,7 +93,7 @@ final class BikePageSync {
 		if ( ! Config::enabled() ) {
 			return;
 		}
-		// Every sale of an indexed tire flips stock: one sweep per 5 minutes covers a whole burst of orders/imports
+		// Every sale of an indexed tire flips stock: one sweep per 15 minutes covers a whole burst of orders/imports
 		// (the AS unique flag keeps a single pending sweep). Page robots read stock live; only the sitemap flag waits.
 		ActionScheduler::schedule( time() + self::INDEXABILITY_DELAY, self::INDEXABILITY_HOOK, array( 0 ), true );
 	}
@@ -350,7 +357,7 @@ final class BikePageSync {
 		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) || ! isset( $wpdb->posts ) ) {
 			return;
 		}
-		$ids  = $wpdb->get_col(
+		$ids     = $wpdb->get_col(
 			$wpdb->prepare(
 				"SELECT ID FROM {$wpdb->posts}
 				WHERE post_type = %s AND post_status = 'publish'
@@ -361,7 +368,11 @@ final class BikePageSync {
 				max( 0, $offset )
 			)
 		);
-		$list = array_values( array_filter( array_map( 'intval', is_array( $ids ) ? $ids : array() ), static fn( int $v ): bool => $v > 0 ) );
+		$list    = array_values( array_filter( array_map( 'intval', is_array( $ids ) ? $ids : array() ), static fn( int $v ): bool => $v > 0 ) );
+		$changed = false;
+		if ( $list && function_exists( 'update_meta_cache' ) ) {
+			update_meta_cache( 'post', $list ); // One query for the slugs and flags of the whole batch.
+		}
 		foreach ( $list as $pid ) {
 			$primary_slug = (string) get_post_meta( $pid, self::META_PRIMARY_SLUG, true );
 			$raw_slugs    = get_post_meta( $pid, self::META_VERSION_SLUGS, true );
@@ -387,6 +398,10 @@ final class BikePageSync {
 			if ( function_exists( 'clean_post_cache' ) ) {
 				clean_post_cache( $pid );
 			}
+			$changed = true;
+		}
+		if ( $changed ) {
+			SitemapFilters::invalidate_cache(); // The sitemap lists only indexable bike pages.
 		}
 		if ( count( $list ) === self::BATCH_SIZE ) {
 			ActionScheduler::schedule( time() + 1, self::INDEXABILITY_HOOK, array( $offset + self::BATCH_SIZE ), true );
@@ -541,7 +556,10 @@ final class BikePageSync {
 		update_post_meta( $post_id, self::META_OEM_SIZES, (string) wp_json_encode( $group['oem_sizes'] ?? array() ) );
 		update_post_meta( $post_id, self::META_SYNCED_TITLE, $title );
 		update_post_meta( $post_id, self::META_SYNCED_CONTENT, self::CONTENT_MARKER );
-		update_post_meta( $post_id, SitemapFilters::INDEXABLE_META, $indexable ? '1' : '0' );
+		if ( (string) get_post_meta( $post_id, SitemapFilters::INDEXABLE_META, true ) !== ( $indexable ? '1' : '0' ) ) {
+			update_post_meta( $post_id, SitemapFilters::INDEXABLE_META, $indexable ? '1' : '0' );
+			SitemapFilters::invalidate_cache();
+		}
 	}
 
 	/**

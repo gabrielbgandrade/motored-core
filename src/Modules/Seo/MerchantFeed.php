@@ -20,6 +20,7 @@ final class MerchantFeed {
 	public const FEED_SLUG       = 'motored-merchant';
 	public const CACHE_BUCKET    = 'seo_merchant_feed';
 	public const REWRITE_VER_OPT = 'motored_seo_feed_rewrite_ver';
+	public const REWRITE_VERSION = '1';
 	private const CACHE_TTL      = 1800;
 	private const BATCH_SIZE     = 100;
 
@@ -43,19 +44,25 @@ final class MerchantFeed {
 	}
 
 	/**
-	 * Ensures `/feed/motored-merchant/` rewrite rule is registered on every admin_init.
-	 * Falls back to manual permalink save if flush is not available.
+	 * Flushes rewrite rules once when the feed's on/off state (or its rule version) changes, never on every
+	 * admin request: the stored version lives in REWRITE_VER_OPT (autoload=false). Skipped on admin-ajax
+	 * (Heartbeat), where a flush would rewrite `rewrite_rules` on every tick.
 	 */
 	public static function maybe_flush_rewrites(): void {
-		if ( ! Config::merchant_feed_enabled() ) {
+		if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
 			return;
 		}
-		if ( function_exists( 'add_feed' ) ) {
+		$expected = Config::merchant_feed_enabled() ? self::REWRITE_VERSION : 'off';
+		if ( (string) get_option( self::REWRITE_VER_OPT, '' ) === $expected ) {
+			return;
+		}
+		if ( 'off' !== $expected && function_exists( 'add_feed' ) ) {
 			add_feed( self::FEED_SLUG, array( new self(), 'render' ) );
 		}
 		if ( function_exists( 'flush_rewrite_rules' ) ) {
 			flush_rewrite_rules( false );
 		}
+		update_option( self::REWRITE_VER_OPT, $expected, false );
 	}
 
 	/**
@@ -93,7 +100,7 @@ final class MerchantFeed {
 
 		$producer = fn(): string => $this->generate_xml();
 		if ( function_exists( 'wp_using_ext_object_cache' ) && Cache::is_persistent() ) {
-			$xml = Cache::remember( 'xml:v2', $producer, self::CACHE_TTL, self::CACHE_BUCKET );
+			$xml = Cache::remember_locked( 'xml:v2', $producer, self::CACHE_TTL, self::CACHE_BUCKET );
 			$xml = is_string( $xml ) ? $xml : $producer();
 		} else {
 			$xml = $producer();

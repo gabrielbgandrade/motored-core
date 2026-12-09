@@ -17,6 +17,15 @@ final class TireTitleParserTest extends TestCase {
 		);
 	}
 
+	public function test_every_usage_keyword_maps_to_an_installed_pa_uso_term(): void {
+		$map   = ( new \ReflectionClassConstant( TireTitleParser::class, 'USAGE_MAP' ) )->getValue();
+		$terms = \Motored\Core\Modules\Compatibility\AttributeInstaller::fixed_term_sets()[ TireSpecs::ATTR_USAGE ];
+		$this->assertIsArray( $map );
+		foreach ( $map as $needle => $slug ) {
+			$this->assertArrayHasKey( $slug, $terms, 'keyword ' . $needle );
+		}
+	}
+
 	public function test_ignores_inner_tubes_and_non_tire_products(): void {
 		$tube = TireTitleParser::parse_product( array( 'title' => 'Camara de aire MB 18' ) );
 		$this->assertSame( 'skip', $tube['status'] );

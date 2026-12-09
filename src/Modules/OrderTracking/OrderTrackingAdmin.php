@@ -58,8 +58,10 @@ final class OrderTrackingAdmin {
 		add_action( 'woocommerce_admin_field_motored_tracking_carriers', array( $this, 'render_carriers_field' ) );
 		add_action( 'woocommerce_update_options_motored_' . self::SECTION, array( $this, 'save_carriers' ) );
 		add_action( 'add_meta_boxes', array( $this, 'add_meta_box' ) );
-		// Fires for legacy and HPOS order edit screens (VERIFY.md).
-		add_action( 'woocommerce_process_shop_order_meta', array( $this, 'save_meta_box' ), 50, 2 );
+		// Fires for legacy and HPOS order edit screens (VERIFY.md). Priority 30: before WC_Meta_Box_Order_Data::save
+		// (40) changes the status and sends the processing/completed e-mail, so that e-mail already shows the code
+		// (and marks it carried, which cancels the dedicated tracking e-mail scheduled here).
+		add_action( 'woocommerce_process_shop_order_meta', array( $this, 'save_meta_box' ), 30, 2 );
 	}
 
 	/**

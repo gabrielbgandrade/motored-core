@@ -66,6 +66,8 @@ final class ShippingRulesTest extends TestCase {
 		$this->assertSame( array( 'postcode' => '1900', 'state' => 'B' ), Postcode::for_destination( 'b1900abc', 'B' ) );
 		$this->assertSame( array( 'postcode' => '1425', 'state' => 'C' ), Postcode::for_destination( '1425', 'C' ), 'plain codes unchanged' );
 		$this->assertSame( array( 'postcode' => '', 'state' => '' ), Postcode::for_destination( '', '' ) );
+		$this->assertSame( array( 'postcode' => '5000', 'state' => 'X' ), Postcode::for_destination( '5000', '' ), 'province from a plain code' );
+		$this->assertSame( array( 'postcode' => '5000', 'state' => 'S' ), Postcode::for_destination( '5000', 'S' ), 'a chosen province wins' );
 	}
 
 	public function test_money_reads_plain_and_argentine_formats(): void {
@@ -240,6 +242,7 @@ final class ShippingRulesTest extends TestCase {
 		$this->assertSame( 0.0, ZoneSummary::free_from( 'free_shipping', array( 'requires' => '' ) ) );
 		$this->assertSame( 150000.0, ZoneSummary::free_from( 'free_shipping', array( 'requires' => 'either', 'min_amount' => '150000' ) ) );
 		$this->assertNull( ZoneSummary::free_from( 'free_shipping', array( 'requires' => 'coupon' ) ) );
+		$this->assertSame( 0.0, ZoneSummary::free_from( 'free_shipping', array( 'requires' => 'min_amount', 'min_amount' => '0' ) ), 'a zero minimum is always reached' );
 		$this->assertSame( 150000.0, ZoneSummary::free_from( 'flat_rate', array( 'cost' => '5000', Config::FIELD_FREE_FROM => '150.000' ) ) );
 		$this->assertSame( -1.0, ZoneSummary::free_from( 'flat_rate', array( 'cost' => '5000' ) ), 'always paid' );
 		$this->assertSame( 0.0, ZoneSummary::free_from( 'flat_rate', array( 'cost' => '0' ) ), 'free flat rate' );
@@ -259,10 +262,46 @@ final class ShippingRulesTest extends TestCase {
 		);
 		$out = ( new CartRates() )->packages( $packages );
 		$this->assertSame( array( 'country' => 'AR', 'state' => 'B', 'postcode' => '1900' ), $out[0]['destination'] );
-		$this->assertSame( $packages[1], $out[1] );
+		$this->assertSame( $packages[1]['destination'], $out[1]['destination'] );
+		$this->assertSame( CartRates::RULES, $out[0]['motored_rules'], 'rules version in the package hash' );
+		$this->assertSame( CartRates::RULES, $out[1]['motored_rules'] );
 
 		Options::update( Config::OPTION_KEY, array( 'enabled' => 'no' ) );
 		$this->assertSame( $packages, ( new CartRates() )->packages( $packages ), 'off = untouched' );
+	}
+
+	public function test_no_rates_until_the_customer_has_a_postcode(): void {
+		$this->fake_storage();
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		$rates = array( 'local_pickup:1' => new \stdClass(), 'flat_rate:2' => new \stdClass() );
+		// WooCommerce's default customer location: the shop's country and province, no postcode.
+		foreach ( array( '', '  ' ) as $postcode ) {
+			$package = array( 'destination' => array( 'country' => 'AR', 'state' => 'B', 'postcode' => $postcode ) );
+			$this->assertSame( array(), ( new CartRates() )->rates( $rates, $package ), 'no postcode = no rates' );
+		}
+		$this->assertSame( array(), ( new CartRates() )->rates( $rates, array() ), 'no destination' );
+
+		Options::update( Config::OPTION_KEY, array( 'enabled' => 'no' ) );
+		$this->assertSame( $rates, ( new CartRates() )->rates( $rates, array( 'destination' => array( 'postcode' => '' ) ) ), 'off = untouched' );
+	}
+
+	public function test_without_postcode_the_rates_cell_asks_for_it(): void {
+		$this->fake_storage();
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		Functions\when( 'esc_html__' )->returnArg();
+		Functions\when( 'WC' )->justReturn( null );
+		Functions\when( 'is_cart' )->justReturn( true );
+		$html = ( new CartRates() )->notice( 'Enter your address to view shipping options.' );
+		$this->assertStringContainsString( 'class="motored-ship-ask"', (string) $html );
+		$this->assertStringContainsString( 'Enter your postcode', (string) $html );
+		$this->assertStringNotContainsString( '<label', (string) $html, 'cart: the theme adds its trigger' );
+
+		Functions\when( 'is_cart' )->justReturn( false );
+		$html = ( new CartRates() )->notice( 'There are no shipping options available.' );
+		$this->assertStringContainsString( '<label class="motored-ship-ask__field" for="billing_postcode">', (string) $html, 'checkout: focuses the form field' );
+
+		Options::update( Config::OPTION_KEY, array( 'enabled' => 'no' ) );
+		$this->assertSame( 'WooCommerce', ( new CartRates() )->notice( 'WooCommerce' ), 'off = untouched' );
 	}
 
 	public function test_module_loads_where_rates_are_calculated_and_registers_hooks_by_context(): void {
@@ -281,6 +320,8 @@ final class ShippingRulesTest extends TestCase {
 		Filters\expectAdded( 'woocommerce_cart_shipping_packages' )->once();
 		Filters\expectAdded( 'woocommerce_package_rates' )->once();
 		Filters\expectAdded( 'woocommerce_cart_shipping_method_full_label' )->once();
+		Filters\expectAdded( 'woocommerce_shipping_may_be_available_html' )->once();
+		Filters\expectAdded( 'woocommerce_cart_no_shipping_available_html' )->once();
 		Actions\expectAdded( 'woocommerce_single_product_summary' )->once();
 		Actions\expectAdded( 'woocommerce_after_shop_loop_item_title' )->once();
 		Actions\expectAdded( 'motored_location_trigger' )->once();

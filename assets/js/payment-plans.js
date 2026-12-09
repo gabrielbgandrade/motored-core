@@ -1,7 +1,6 @@
 (function () {
 	'use strict';
-	// Opens the shared <dialog> with the rows rendered by the server (data attribute, formatted text).
-	// Nothing is calculated here. Variation events come from WooCommerce's own jQuery triggers, used only if present.
+	// Fills the shared <dialog> from the server rows; variation data from WooCommerce's jQuery events, if present.
 	var A = 'data-motored-plans', M;
 
 	function dlg() { return M || (M = document.getElementById('motored-plans-dialog')); }
@@ -65,9 +64,11 @@
 		var c = w.querySelector('.motored-plans-cash'), p, o;
 		if (!w.o) { w.o = { l: l.innerHTML, a: a.getAttribute(A), c: c ? c.innerHTML : '' }; }
 		if (v) {
-			l.textContent = v.l;
+			// Keep <strong class="motored-plans-line__amount"> (contract 1.8): only its amount changes.
+			p = l.querySelector('.motored-plans-line__amount');
+			if (p && v.a) { p.textContent = v.a; } else { l.textContent = v.l; }
 			a.setAttribute(A, JSON.stringify(v));
-			// Transfer price of the chosen variation (contract 1.8): update it, or hide it when none discounts.
+			// Transfer price (contract 1.8): update it, or hide it when none discounts.
 			if (c) {
 				p = c.querySelector('.motored-plans-cash__price');
 				o = c.querySelector('.motored-plans-cash__off');

@@ -30,6 +30,10 @@ final class Cache {
 	public const GROUP  = 'motored';
 	public const SCHEMA = '1';
 
+	/** Unversioned namespace for rebuild locks and last good values (never bumped). */
+	private const STALE_BUCKET = 'stale';
+	private const LOCK_TTL     = 30;
+
 	/**
 	 * Per-request memo of namespace versions.
 	 *
@@ -57,6 +61,41 @@ final class Cache {
 		$raw   = self::raw_get( self::key( $key, $bucket ) );
 		$found = is_array( $raw ) && array_key_exists( 'v', $raw );
 		return $found ? $raw['v'] : null;
+	}
+
+	/**
+	 * Reads several keys of one bucket in one round trip when the backend supports it (wp_cache_get_multiple).
+	 *
+	 * @param array<int,string> $keys   Keys.
+	 * @param string            $bucket Invalidation namespace.
+	 * @return array<string,mixed> Found values keyed by the given key; misses are absent.
+	 */
+	public static function get_many( array $keys, string $bucket = 'default' ): array {
+		$out = array();
+		if ( ! $keys ) {
+			return $out;
+		}
+		if ( self::is_persistent() && function_exists( 'wp_cache_get_multiple' ) ) {
+			$full = array();
+			foreach ( $keys as $key ) {
+				$full[ self::key( $key, $bucket ) ] = $key;
+			}
+			$raw = wp_cache_get_multiple( array_keys( $full ), self::GROUP );
+			foreach ( is_array( $raw ) ? $raw : array() as $full_key => $value ) {
+				if ( isset( $full[ $full_key ] ) && is_array( $value ) && array_key_exists( 'v', $value ) ) {
+					$out[ $full[ $full_key ] ] = $value['v'];
+				}
+			}
+			return $out;
+		}
+		foreach ( $keys as $key ) {
+			$found = false;
+			$value = self::get( $key, $bucket, $found );
+			if ( $found ) {
+				$out[ $key ] = $value;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -100,6 +139,45 @@ final class Cache {
 		$value = $callback();
 		self::set( $key, $value, $ttl, $bucket );
 		return $value;
+	}
+
+	/**
+	 * Like remember(), without a stampede: after a miss (expiry or bump) one worker recomputes under a short lock while
+	 * the others serve the last good value (kept outside the bucket version for $grace seconds). Without a previous
+	 * value, or without a persistent cache, everyone computes, as remember() does. The producer stays the source of truth.
+	 *
+	 * @template T
+	 * @param string        $key      Key.
+	 * @param callable(): T $callback Producer.
+	 * @param int           $ttl      Seconds (0 = no expiry).
+	 * @param string        $bucket   Invalidation namespace.
+	 * @param int           $grace    Seconds the last good value stays usable (0 = twice the TTL, at least 10 minutes).
+	 * @return T
+	 */
+	public static function remember_locked( string $key, callable $callback, int $ttl = 0, string $bucket = 'default', int $grace = 0 ) {
+		if ( ! self::is_persistent() ) {
+			return self::remember( $key, $callback, $ttl, $bucket );
+		}
+		$found = false;
+		$value = self::get( $key, $bucket, $found );
+		if ( $found ) {
+			return $value;
+		}
+		$id = $bucket . ':' . $key;
+		if ( self::add( 'lock:' . $id, 1, self::LOCK_TTL, self::STALE_BUCKET ) ) {
+			try {
+				$value = $callback();
+			} finally {
+				self::delete( 'lock:' . $id, self::STALE_BUCKET );
+			}
+			self::set( $key, $value, $ttl, $bucket );
+			$grace = $grace > 0 ? $grace : ( $ttl > 0 ? max( 600, $ttl * 2 ) : 86400 );
+			self::set( 'last:' . $id, $value, $grace, self::STALE_BUCKET );
+			return $value;
+		}
+		$stale_found = false;
+		$stale       = self::get( 'last:' . $id, self::STALE_BUCKET, $stale_found );
+		return $stale_found ? $stale : $callback();
 	}
 
 	/**

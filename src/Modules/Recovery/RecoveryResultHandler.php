@@ -42,6 +42,10 @@ final class RecoveryResultHandler {
 		}
 
 		if ( $result->ok ) {
+			$sent_row = Repository::get( $ref_id );
+			if ( null !== $sent_row && '' !== (string) $sent_row['phone'] ) {
+				MessageLimiter::hit( (string) $sent_row['phone'] );
+			}
 			History::log( $ref_id, 'sent', 'whatsapp', 'auto', 0, 'ok', 'step=' . $step_num );
 			OrderNote::record( $ref_id, 'whatsapp', 'auto', true );
 			self::advance_step( $ref_id, $step_num, 'whatsapp', true );

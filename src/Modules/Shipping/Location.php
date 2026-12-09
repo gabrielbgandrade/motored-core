@@ -23,7 +23,7 @@ final class Location {
 	public const SHORTCODE     = 'motored_ubicacion';
 	public const STYLE_HANDLE  = 'motored-shipping';
 	public const SCRIPT_HANDLE = 'motored-shipping';
-	private const ASSET_VER    = '-ship4';
+	private const ASSET_VER    = '-ship7';
 
 	/**
 	 * Whether the assets and the footer dialog are queued.
@@ -91,7 +91,8 @@ final class Location {
 	 * CSS + one deferred script + the footer dialog, once per request, never on checkout.
 	 */
 	public static function enqueue(): void {
-		if ( self::$queued || ! Config::enabled() || ShippingHooks::is_checkout() ) {
+		// AJAX fragments (cart totals redrawn by wc-ajax) only print markup: the page already has the assets and dialog.
+		if ( self::$queued || ! Config::enabled() || ShippingHooks::is_checkout() || wp_doing_ajax() ) {
 			return;
 		}
 		self::$queued = true;

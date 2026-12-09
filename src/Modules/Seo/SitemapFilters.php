@@ -23,6 +23,29 @@ final class SitemapFilters {
 	public const CACHE_BUCKET   = 'seo_sitemap';
 
 	/**
+	 * Robots.txt rules. Faceted catalog crawl trap: each catalog page links ~120 filter combinations (brand x rim x
+	 * width x stock x tag x sort), each an uncached noindex page; crawlers following them saturated PHP in production.
+	 * A single clean filter (?product_brand=pirelli, ?stock=1, ?moto=) stays crawlable so its noindex is read; URLs
+	 * with two or more parameters, WooCommerce layered-nav attributes, sorting and price ranges are not fetched.
+	 *
+	 * @var list<string>
+	 */
+	public const ROBOTS_RULES = array(
+		'Disallow: /*?*add-to-cart=',
+		'Disallow: /*?*&',
+		'Disallow: /*?*filter_',
+		'Disallow: /*?*query_type_',
+		'Disallow: /*?*orderby=',
+		'Disallow: /*?*min_price=',
+		'Disallow: /*?*max_price=',
+		'Disallow: /*?*rating_filter=',
+		// Uncached, per-request work with nothing to index: internal search, shared cart links, our JSON endpoints.
+		'Disallow: /*?s=',
+		'Disallow: /*?*carrito=',
+		'Disallow: /wp-json/motored/',
+	);
+
+	/**
 	 * Registers sitemap and robots.txt filters.
 	 */
 	public function register(): void {
@@ -186,10 +209,31 @@ final class SitemapFilters {
 			return $text;
 		}
 
-		// WooCommerce already adds this rule when active. Preserve sitemap declarations from their providers.
-		$cart_action_rule = 'Disallow: /*?*add-to-cart=';
-		if ( ! str_contains( $text, $cart_action_rule ) ) {
-			$text = rtrim( $text ) . "\n" . $cart_action_rule . "\n";
+		// Rules go inside the existing group, before the sitemap declarations (kept from their providers, at the end).
+		// WooCommerce already adds the cart rule when active: never duplicate a line.
+		$lines    = preg_split( '/\r\n|\r|\n/', rtrim( $text ) );
+		$lines    = false === $lines ? array() : $lines;
+		$sitemaps = array();
+		$body     = array();
+		foreach ( $lines as $line ) {
+			if ( 0 === stripos( ltrim( $line ), 'sitemap:' ) ) {
+				$sitemaps[] = trim( $line );
+			} else {
+				$body[] = rtrim( $line );
+			}
+		}
+		while ( array() !== $body && '' === end( $body ) ) {
+			array_pop( $body );
+		}
+		$present = array_map( 'trim', $body );
+		foreach ( self::ROBOTS_RULES as $rule ) {
+			if ( ! in_array( $rule, $present, true ) ) {
+				$body[] = $rule;
+			}
+		}
+		$text = implode( "\n", $body ) . "\n";
+		if ( array() !== $sitemaps ) {
+			$text .= "\n" . implode( "\n", $sitemaps ) . "\n";
 		}
 		return $text;
 	}
@@ -270,7 +314,7 @@ final class SitemapFilters {
 		};
 
 		if ( function_exists( 'wp_using_ext_object_cache' ) && Cache::is_persistent() ) {
-			$cached = Cache::remember( 'brand_terms', $producer, 3600, self::CACHE_BUCKET );
+			$cached = Cache::remember_locked( 'brand_terms', $producer, 3600, self::CACHE_BUCKET );
 			return is_array( $cached ) ? $cached : array();
 		}
 

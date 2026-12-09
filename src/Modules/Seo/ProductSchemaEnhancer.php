@@ -82,10 +82,8 @@ final class ProductSchemaEnhancer {
 
 		// Clean empty description fallback so Google Rich Results never flags a missing description.
 		if ( empty( $markup['description'] ) && $pid > 0 ) {
-			$custom_desc = trim( (string) get_post_meta( $pid, HeadRenderer::META_DESC, true ) );
-			if ( '' !== $custom_desc ) {
-				$markup['description'] = $custom_desc;
-			}
+			$custom_desc           = trim( (string) get_post_meta( $pid, HeadRenderer::META_DESC, true ) );
+			$markup['description'] = '' !== $custom_desc ? $custom_desc : ProductLabel::fallback_description( $product, Config::brand_name() );
 		}
 
 		return $markup;

@@ -155,7 +155,6 @@ final class PaymentPlansAdmin {
 			)
 		);
 		echo '<tbody>';
-		echo '</tr></thead><tbody>';
 
 		foreach ( $rows as $index => $row ) {
 			$name = static fn( string $field ): string => self::POST_KEY . '[' . $index . '][' . $field . ']';

@@ -79,7 +79,8 @@ final class Logger {
 		foreach ( array_keys( self::$secrets ) as $secret ) {
 			$text = str_replace( (string) $secret, self::REDACTED, $text );
 		}
-		$clean = preg_replace( '/(x-api-key|api[-_]?key|authorization)(["\']?\s*[:=]\s*["\']?)[^\s"\',;&]+/i', '$1$2' . self::REDACTED, $text );
+		// The optional scheme keeps "Authorization: Bearer <token>" from leaving the token itself in the log.
+		$clean = preg_replace( '/(x-api-key|api[-_]?key|authorization)(["\']?\s*[:=]\s*["\']?(?:(?:bearer|basic|token)\s+)?)[^\s"\',;&]+/i', '$1$2' . self::REDACTED, $text );
 		return is_string( $clean ) ? $clean : $text;
 	}
 
@@ -97,7 +98,7 @@ final class Logger {
 		if ( is_array( $value ) ) {
 			$clean = array();
 			foreach ( $value as $key => $item ) {
-				if ( is_string( $key ) && 1 === preg_match( '/^(x[-_]?api[-_]?key|api[-_]?key|authorization)$/i', $key ) ) {
+				if ( is_string( $key ) && 1 === preg_match( '/^(x[-_]?api[-_]?key|api[-_]?key|authorization|secret|password|access[-_]?token)$/i', $key ) ) {
 					$clean[ $key ] = self::REDACTED;
 					continue;
 				}

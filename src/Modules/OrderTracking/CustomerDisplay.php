@@ -90,8 +90,8 @@ final class CustomerDisplay {
 			}
 			echo '</p>';
 		}
-		// The completed e-mail already carried the code: the dedicated e-mail is not sent for it.
-		if ( 'customer_completed_order' === $email->id && $order instanceof \WC_Order ) {
+		// The processing/completed e-mail already carried the code: the dedicated e-mail is not sent for it.
+		if ( in_array( $email->id, self::EMAIL_IDS, true ) && $order instanceof \WC_Order ) {
 			Tracking::mark_carried( $order, 'email' );
 		}
 	}

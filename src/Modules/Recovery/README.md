@@ -41,7 +41,7 @@ scanner, `Waha\Sender`, `Renderer`, sending window, suppression, per-number limi
 | `motored_recovery_scan_more` | AS worker | one-off follow-up 60 s after a full batch | unverified (#21) |
 | `motored_waha_result` | background | advances steps, triggers email fallback on failure | verified (#21) |
 | `wc_ajax_motored_capture` | ajax | checkout capture endpoint | unverified (#35) |
-| `woocommerce_add_to_cart`, `_removed`, `_quantity_update` | storefront/ajax/REST | logged-in capture | unverified (#36) |
+| `woocommerce_add_to_cart`, `_removed`, `_restored`, `_quantity_update` | storefront/ajax/REST | logged-in capture, refresh of captured guests | unverified (#36) |
 | `woocommerce_checkout_order_processed`, `_store_api_` | storefront/ajax/REST | cart -> order row on creation | unverified (#37, #49) |
 | `woocommerce_order_status_changed` (via `OrderHooks`) | any | order row sync, paid/cancel handling | unverified (#49, #51) |
 | `wp_enqueue_scripts` | storefront | checkout script (checkout only) | unverified (#39) |
@@ -54,7 +54,7 @@ scanner, `Waha\Sender`, `Renderer`, sending window, suppression, per-number limi
 - Order meta: `_motored_recovered_cart_id` when a recovery is attributed. Option keys added: `order_enabled`, `order_{pending|failed|on_hold}_step_{1|2}`, `order_cancelled_fallback`, `order_cancelled_text`.
 
 ## Main flows
-1. Capture & Rescheduling: Captures cart at checkout / cart changes. Sets `next_action_gmt = now + step_1_delay`. New activity postpones `next_action_gmt`.
+1. Capture & Rescheduling: the checkout script captures guests once an e-mail or phone is typed (sent when a field is left, after a typing pause, or with a beacon when the tab is hidden; resent after a failed request); logged-in customers are captured on cart changes with their account data. The row id and cart hash are remembered in the WooCommerce session (`motored_recovery`, server side): later cart changes of a captured guest update the same row (items, total, activity), an unchanged cart costs no query. A new session continues the shopper's active row instead of opening a second sequence (the row remembered in the session, e.g. a guest who logged in; for a logged-in customer also a guest or own row with the account e-mail within 14 days, e.g. another device). A guest never takes a row by e-mail (anyone can type any e-mail) nor a logged-in customer's row. An emptied cart deletes the row before the first step, afterwards it expires (history kept). The stored total is summed from the lines when WooCommerce has not calculated it yet. Sets `next_action_gmt = now + step_1_delay`; new activity postpones it.
 2. Scanner: Action Scheduler job `motored_recovery_scan` every 15 min queries `status = 'active' AND next_action_gmt <= now LIMIT 50` and enqueues `Sender::enqueue('recovery_step', id, step)`.
 3. Send Handler: Verifies sending window, recent orders, stock, opt-out suppression, and per-number limits. Sends WhatsApp or triggers `AbandonedCartEmail`.
 4. Result & Fallback: On success, advances step and updates `next_action_gmt`. On failure, triggers email fallback if configured; if sequence finished, status is `expired`.
@@ -66,6 +66,8 @@ scanner, `Waha\Sender`, `Renderer`, sending window, suppression, per-number limi
 `./vendor/bin/phpunit tests/Unit/Modules/Recovery/`. Staging: `docs/STAGING-CHECKLIST.md` and VERIFY rows 35–57.
 
 ## Changelog
+- 0.7.1 — 2026-12-09 — the 15-minute scanner is scheduled only while the module is on (also applied when the settings are saved); the retention purge walks the `updated_gmt` index.
+- 0.7.0 — 2026-12-09 — capture fixes: captured guests follow their cart changes (row remembered in the WooCommerce session), logged-in changes are no longer dropped by the 5-minute throttle (written only when the cart differs), one row per shopper across sessions/devices, emptied carts expire instead of losing their history after a message, totals summed when not calculated, `woocommerce_cart_item_restored`; checkout script sends on field exit / hidden tab and retries failures; admin health notices (capture off, scanner not scheduled, WhatsApp off / test mode, last capture).
 - 0.6.0 — 2026-12-07 — recovery links adopt the visitor session (no duplicate sequence, correct attribution) and send unpaid orders to their pay page; finished rows are never reopened; order reminders stop when a newer paid order exists; variation attributes kept in order snapshots; `email` index; scanner follow-up run on backlog (`motored_recovery_scan_more`).
 - 0.5.0 — 2026-11-18 — part C: unpaid-order recovery (`type=order`), per-case sequences, pending-payment e-mail, private order notes, cancelled-order fallback.
 - 0.4.0 — 2026-11-18 — part B: 3-step sequence, scanner, email fallback, recovery tokens, suppression table, links handler, and admin manual actions.

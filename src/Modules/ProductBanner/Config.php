@@ -83,7 +83,11 @@ final class Config {
 		if ( '' === $local ) {
 			return 0;
 		}
-		$date = \DateTimeImmutable::createFromFormat( 'Y-m-d H:i', $local, wp_timezone() );
+		// "!" zeroes the fields the format lacks (otherwise the current seconds leak into the end time).
+		$date = \DateTimeImmutable::createFromFormat( '!Y-m-d H:i', $local, wp_timezone() );
+		if ( ! $date instanceof \DateTimeImmutable ) {
+			$date = \DateTimeImmutable::createFromFormat( '!Y-m-d H:i:s', $local, wp_timezone() );
+		}
 		return $date instanceof \DateTimeImmutable ? $date->getTimestamp() : 0;
 	}
 

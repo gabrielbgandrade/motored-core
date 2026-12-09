@@ -67,13 +67,18 @@ final class ActionScheduler {
 	}
 
 	/**
-	 * Unschedules every pending action of a hook (uninstall / tooling).
+	 * Unschedules every pending action of our group ('' = every hook: deactivate / uninstall), or of one hook
+	 * whatever its arguments. An empty args array would match only actions scheduled WITHOUT arguments.
 	 *
-	 * @param string $hook Action hook.
+	 * @param string $hook Action hook ('' = the whole group).
 	 */
 	public static function unschedule_all( string $hook = '' ): void {
+		if ( '' !== $hook ) {
+			self::unschedule_hook( $hook );
+			return;
+		}
 		if ( function_exists( 'as_unschedule_all_actions' ) ) {
-			as_unschedule_all_actions( $hook, array(), self::GROUP );
+			as_unschedule_all_actions( '', array(), self::GROUP ); // Hook '' + group: cancel_actions_by_group().
 		}
 	}
 

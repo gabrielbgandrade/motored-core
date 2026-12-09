@@ -91,6 +91,7 @@ final class PluginTest extends TestCase {
 				\Motored\Core\Modules\Backup\BackupModule::class,
 				\Motored\Core\Modules\Analytics\AnalyticsModule::class,
 				\Motored\Core\Modules\Stories\StoriesModule::class,
+				\Motored\Core\Modules\Invoicing\InvoicingModule::class,
 			),
 			Plugin::MODULES
 		);

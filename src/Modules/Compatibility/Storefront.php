@@ -891,7 +891,8 @@ final class Storefront {
 	 * @param \WC_Product $product Product object.
 	 */
 	public static function resolve_full_size_label( \WC_Product $product ): string {
-		$override = trim( (string) $product->get_meta( self::FULL_SIZE_META ) );
+		// get_post_meta() reads the meta cache the product loop already primed; get_meta() would load all meta per card.
+		$override = trim( (string) get_post_meta( $product->get_id(), self::FULL_SIZE_META, true ) );
 		if ( '' !== $override ) {
 			return $override;
 		}

@@ -46,6 +46,7 @@ final class InstallGalleryModule implements Module {
 		$sync = new GallerySync();
 		add_action( 'transition_comment_status', array( $sync, 'on_transition' ), 10, 3 );
 		add_action( 'deleted_comment', array( $sync, 'on_deleted' ), 10, 2 );
+		add_action( \Motored\Core\Modules\ReviewPhotos\Privacy::DELETED_HOOK, array( $sync, 'on_photos_deleted' ), 10, 2 );
 
 		$context = new Context();
 		if ( $context->is_cron() || $context->is_ajax() || $context->is_admin() || $context->is_cli() ) {

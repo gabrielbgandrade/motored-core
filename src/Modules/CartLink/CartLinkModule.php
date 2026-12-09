@@ -27,12 +27,13 @@ final class CartLinkModule implements Module {
 	}
 
 	/**
-	 * Storefront only (the link and the cart page box).
+	 * Storefront (the link and the cart page box) and wc-ajax: WooCommerce redraws the cart totals there (shipping
+	 * method or quantity change), and the share box lives inside them.
 	 *
 	 * @param Context $context Request context.
 	 */
 	public function should_load( Context $context ): bool {
-		return $context->is_frontend();
+		return $context->is_frontend() || $context->is_ajax();
 	}
 
 	/**

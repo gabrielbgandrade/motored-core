@@ -1683,6 +1683,10 @@ final class CatalogRepository {
 			$inv['target_size_id'] = $data['source_size_id'];
 			self::upsert_single_equivalence( $inv );
 		}
+		if ( $id > 0 ) {
+			// Equivalences change which tires fit each bike: bike/size pages, sitemaps and demand alerts follow.
+			self::notify_change( 'equivalence', $id, 'upsert' );
+		}
 		return $id;
 	}
 
@@ -1706,6 +1710,7 @@ final class CatalogRepository {
 		);
 		if ( $ok ) {
 			CompatCache::bump_catalog();
+			self::notify_change( 'equivalence', $id, 'status' );
 		}
 		return $ok;
 	}
@@ -1720,6 +1725,7 @@ final class CatalogRepository {
 		$ok = false !== $wpdb->delete( self::equivalences_table(), array( 'id' => $id ), array( '%d' ) );
 		if ( $ok ) {
 			CompatCache::bump_catalog();
+			self::notify_change( 'equivalence', $id, 'delete' );
 		}
 		return $ok;
 	}
@@ -1877,7 +1883,7 @@ final class CatalogRepository {
 	/**
 	 * Emits the compatibility catalog lifecycle event after a write succeeds.
 	 *
-	 * @param string              $entity  brand|model|version|fitment.
+	 * @param string              $entity  brand|model|version|fitment|equivalence.
 	 * @param int                 $id      Record ID.
 	 * @param string              $op      upsert|update|status|delete.
 	 * @param array<string,mixed> $context Pre-mutation context (e.g. model_id, version_id, old slug).

@@ -8,6 +8,7 @@
 namespace Motored\Core\Modules\ImageOptimizer;
 
 use Motored\Core\Admin\SectionRegistry;
+use Motored\Core\Integration\ActionScheduler;
 use Motored\Core\Support\Cache;
 use Motored\Core\Support\ImageProcessor;
 
@@ -238,7 +239,8 @@ final class ImageOptimizerAdmin {
 			$post_url, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 			esc_html__( 'Recompress all images again', 'motored-core' )
 		);
-		if ( 'running' === $job['status'] && ( time() - $job['updated_ts'] ) >= BulkRunner::STALE_SECONDS ) {
+		// Without Action Scheduler no batch runs in the background: "Resume" is the only way forward.
+		if ( 'running' === $job['status'] && ( ( time() - $job['updated_ts'] ) >= BulkRunner::STALE_SECONDS || ! ActionScheduler::available() ) ) {
 			printf(
 				'<button type="submit" class="button" name="action" value="%1$s" formmethod="post" formaction="%2$s">%3$s</button> ',
 				esc_attr( self::ACTION_RESUME ),

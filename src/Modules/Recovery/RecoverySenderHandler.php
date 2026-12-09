@@ -8,9 +8,9 @@
 namespace Motored\Core\Modules\Recovery;
 
 use Motored\Core\Integration\WooCommerce\CartHooks;
+use Motored\Core\Integration\WooCommerce\OrderHooks;
 use Motored\Core\Integration\WooCommerce\ProductLookup;
 use Motored\Core\Modules\OrderNotifications\Renderer;
-use Motored\Core\Modules\Recovery\Emails\AbandonedCartEmail;
 use Motored\Core\Modules\Waha\Config as WahaConfig;
 use Motored\Core\Modules\Waha\Message;
 use Motored\Core\Modules\Waha\Phone;
@@ -119,7 +119,7 @@ final class RecoverySenderHandler {
 
 			// Format message.
 			$items_formatted = Renderer::format_items( $resolved_items, 3 );
-			$total_formatted = Renderer::format_price( (string) $row['total'] );
+			$total_formatted = Renderer::format_price( OrderHooks::format_price_html( (string) $row['total'], (string) ( $row['currency'] ?? '' ) ) );
 			$vars            = array(
 				'first_name'   => (string) $row['first_name'],
 				'cart_items'   => $items_formatted,
@@ -133,7 +133,7 @@ final class RecoverySenderHandler {
 				return null;
 			}
 
-			MessageLimiter::hit( $phone );
+			// MessageLimiter::hit() runs on delivery (RecoveryResultHandler), so a WAHA retry is not a second message.
 			return new Message( $normalized_phone, $text );
 		}
 
@@ -197,12 +197,8 @@ final class RecoverySenderHandler {
 			return false;
 		}
 
-		if ( ! class_exists( AbandonedCartEmail::class ) ) {
-			require_once __DIR__ . '/Emails/AbandonedCartEmail.php';
-		}
-
-		$mailer = new AbandonedCartEmail();
-		$sent   = $mailer->trigger_recovery( $row, $recovery_url, $optout_url );
+		$mailer = RecoveryModule::abandoned_cart_email();
+		$sent   = null !== $mailer && $mailer->trigger_recovery( $row, $recovery_url, $optout_url );
 		$id     = (int) $row['id'];
 		$detail = $is_fallback ? 'fallback_step=' . $step_num : 'step=' . $step_num;
 

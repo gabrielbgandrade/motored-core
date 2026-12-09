@@ -52,3 +52,4 @@ are WooCommerce's at the moment the customer opens it. No PII.
 
 ## Changelog
 - 0.1.0 — 2026-12-03 — first version: public "Compartir este carrito" link + dialog below the checkout button.
+- 0.1.1 — 2026-12-09 — an invalid or unsigned link redirects to `?carrito_invalido=1` (error notice there) before any session or cookie is created; robots.txt disallows `?carrito=`.

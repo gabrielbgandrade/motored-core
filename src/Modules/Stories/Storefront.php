@@ -257,7 +257,7 @@ final class Storefront {
 			),
 		);
 
-		echo '<script type="application/json" id="motored-stories-data">' . wp_json_encode( $config ) . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode escapes script-breaking characters.
+		echo '<script type="application/json" id="motored-stories-data">' . wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP ) . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode escapes script-breaking characters.
 
 		// Fullscreen Instagram-style viewer dialog.
 		echo '<dialog id="motored-stories-viewer" class="motored-stories-viewer" aria-label="' . esc_attr__( 'Stories viewer', 'motored-core' ) . '">';
@@ -498,7 +498,7 @@ final class Storefront {
 		}
 		$modified = (string) get_post_field( 'post_modified_gmt', $overlay_id, 'raw' );
 		$key      = 'overlay_' . $overlay_id . '_' . (int) ( $row['id'] ?? 0 ) . '_' . md5( $modified );
-		$html     = Cache::remember( $key, $render, HOUR_IN_SECONDS, StoryRepository::CACHE_GROUP );
+		$html     = Cache::remember_locked( $key, $render, HOUR_IN_SECONDS, StoryRepository::CACHE_GROUP );
 		return is_string( $html ) ? $html : '';
 	}
 

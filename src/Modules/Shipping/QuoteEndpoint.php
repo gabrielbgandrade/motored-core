@@ -8,6 +8,7 @@
 namespace Motored\Core\Modules\Shipping;
 
 use Motored\Core\Support\Logger;
+use Motored\Core\Support\RateLimiter;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,12 +21,20 @@ defined( 'ABSPATH' ) || exit;
 final class QuoteEndpoint {
 
 	/**
+	 * Requests per client and minute for each endpoint (a shopper browsing makes a few; bots get a 429).
+	 */
+	public const LIMIT_PER_MINUTE = 40;
+
+	/**
 	 * Handler.
 	 */
 	public function handle(): void {
 		nocache_headers();
 		if ( ! Config::enabled() ) {
 			wp_send_json_error( array( 'html' => '' ), 404 );
+		}
+		if ( ! RateLimiter::allow( 'ship_quote', self::LIMIT_PER_MINUTE ) ) {
+			RateLimiter::reject();
 		}
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Public read-only quote (see class doc).
 		$product_id   = isset( $_POST['product_id'] ) && is_scalar( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
@@ -67,6 +76,9 @@ final class QuoteEndpoint {
 		nocache_headers();
 		if ( ! Config::enabled() ) {
 			wp_send_json_error( array( 'message' => '' ), 404 );
+		}
+		if ( ! RateLimiter::allow( 'ship_zone', self::LIMIT_PER_MINUTE ) ) {
+			RateLimiter::reject();
 		}
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Public read-only quote (see class doc).
 		if ( isset( $_POST['clear'] ) && is_scalar( $_POST['clear'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_POST['clear'] ) ) ) {
@@ -126,6 +138,12 @@ final class QuoteEndpoint {
 		}
 		$customer = $wc->customer;
 		$previous = (string) $customer->get_shipping_postcode();
+		// The automatic quote on each product page repeats the postcode the session already holds: saving the customer
+		// again and touching the session row on every page view is pure load.
+		if ( $previous === $postcode && (string) $customer->get_shipping_state() === $state
+			&& $wc->session instanceof \WC_Session_Handler && $wc->session->has_session() ) {
+			return;
+		}
 		$customer->set_shipping_country( 'AR' );
 		$customer->set_shipping_postcode( $postcode );
 		$customer->set_shipping_state( $state );

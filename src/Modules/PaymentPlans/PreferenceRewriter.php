@@ -19,7 +19,7 @@ final class PreferenceRewriter {
 	/**
 	 * Payment type ids excluded by cash plans (Mercado Pago payment types; `account_money` must never be excluded).
 	 */
-	public const CASH_EXCLUDED_TYPES = array( 'credit_card', 'debit_card' );
+	public const CASH_EXCLUDED_TYPES = array( 'credit_card', 'debit_card', 'prepaid_card' ); // Reconciler treats every "*card" as a card.
 
 	/**
 	 * Payment method ids excluded by plans that keep the "exclude credit" setting on (default): "Cuotas sin Tarjeta" (Mercado Pago credit) finances outside the plan

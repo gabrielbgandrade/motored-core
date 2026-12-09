@@ -87,8 +87,7 @@ final class OrderStepHandler {
 			RecoveryResultHandler::advance_step( $id, $step_num, 'whatsapp', false );
 			return null;
 		}
-		MessageLimiter::hit( $phone );
-		return new Message( $norm, $text );
+		return new Message( $norm, $text ); // Counted by MessageLimiter on delivery (RecoveryResultHandler).
 	}
 
 	/**
@@ -220,11 +219,11 @@ final class OrderStepHandler {
 		$vars   = self::vars( $row, $order, $variant );
 		$detail = ( $fallback ? 'fallback_step=' : 'step=' ) . $step_num;
 		if ( OrderRecovery::EMAIL_ABANDONED_CART === OrderRecovery::email_kind( $variant ) ) {
-			$mailer = new AbandonedCartEmail();
-			$sent   = $mailer->trigger_recovery( $row, $vars['recovery_url'], $vars['optout_url'] );
+			$mailer = RecoveryModule::abandoned_cart_email();
+			$sent   = null !== $mailer && $mailer->trigger_recovery( $row, $vars['recovery_url'], $vars['optout_url'] );
 		} else {
-			$mailer = new PendingPaymentEmail();
-			$sent   = $mailer->trigger_order( $row, $order, $vars['pay_url'], $vars['optout_url'] );
+			$mailer = RecoveryModule::pending_payment_email();
+			$sent   = null !== $mailer && $mailer->trigger_order( $row, $order, $vars['pay_url'], $vars['optout_url'] );
 		}
 
 		History::log( $id, $sent ? 'sent' : 'failed', 'email', 'auto', 0, $sent ? 'ok' : 'failed', $detail );

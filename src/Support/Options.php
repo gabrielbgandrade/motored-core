@@ -78,6 +78,20 @@ final class Options {
 	private static array $memo = array();
 
 	/**
+	 * Per-request memo of defaults overlaid with stored values, per module.
+	 *
+	 * @var array<string,array<string,mixed>>
+	 */
+	private static array $merged = array();
+
+	/**
+	 * Whether the registered options were already loaded together in this request.
+	 *
+	 * @var bool
+	 */
+	private static bool $primed = false;
+
+	/**
 	 * WordPress option name for a module.
 	 *
 	 * @param string $module Module slug.
@@ -99,6 +113,7 @@ final class Options {
 	public static function register_defaults( string $module, array $defaults ): void {
 		self::option_name( $module );
 		self::$defaults[ $module ] = $defaults;
+		unset( self::$merged[ $module ] );
 	}
 
 	/**
@@ -108,11 +123,39 @@ final class Options {
 	 * @return array<string,mixed>
 	 */
 	public static function all( string $module ): array {
+		if ( isset( self::$merged[ $module ] ) ) {
+			return self::$merged[ $module ];
+		}
 		if ( ! isset( self::$memo[ $module ] ) ) {
+			self::prime();
 			$stored                = get_option( self::option_name( $module ), array() );
 			self::$memo[ $module ] = is_array( $stored ) ? $stored : array();
 		}
-		return array_merge( self::$defaults[ $module ] ?? array(), self::$memo[ $module ] );
+		self::$merged[ $module ] = array_merge( self::$defaults[ $module ] ?? array(), self::$memo[ $module ] );
+		return self::$merged[ $module ];
+	}
+
+	/**
+	 * On the first read of a request, loads every registered module option in one object-cache round trip (or one
+	 * query), instead of one GET per module as pages read them.
+	 */
+	private static function prime(): void {
+		if ( self::$primed ) {
+			return;
+		}
+		self::$primed = true;
+		if ( ! function_exists( 'wp_prime_option_caches' ) ) {
+			return;
+		}
+		$names = array();
+		foreach ( array_keys( self::$defaults ) as $module ) {
+			if ( ! isset( self::$memo[ $module ] ) ) {
+				$names[] = self::option_name( $module );
+			}
+		}
+		if ( count( $names ) > 1 ) {
+			wp_prime_option_caches( $names );
+		}
 	}
 
 	/**
@@ -150,7 +193,7 @@ final class Options {
 		$stored = get_option( $name, array() );
 		$merged = array_merge( is_array( $stored ) ? $stored : array(), $values );
 		$result = update_option( $name, $merged, self::autoload( $module ) );
-		unset( self::$memo[ $module ] );
+		unset( self::$memo[ $module ], self::$merged[ $module ] );
 		return $result;
 	}
 
@@ -169,7 +212,7 @@ final class Options {
 	 * @param string $module Module slug.
 	 */
 	public static function forget( string $module ): void {
-		unset( self::$memo[ $module ] );
+		unset( self::$memo[ $module ], self::$merged[ $module ] );
 	}
 
 	/**
@@ -178,7 +221,7 @@ final class Options {
 	 * @param string $module Module slug.
 	 */
 	public static function delete( string $module ): bool {
-		unset( self::$memo[ $module ] );
+		unset( self::$memo[ $module ], self::$merged[ $module ] );
 		return delete_option( self::option_name( $module ) );
 	}
 
@@ -188,5 +231,7 @@ final class Options {
 	public static function reset(): void {
 		self::$defaults = array();
 		self::$memo     = array();
+		self::$merged   = array();
+		self::$primed   = false;
 	}
 }

@@ -18,9 +18,10 @@ final class OrderHooks {
 	 * Registers a listener for order status changes.
 	 *
 	 * @param callable(int,string,string,mixed):void $listener Listener receiving ($order_id, $from, $to, $order).
+	 * @param int                                    $priority Hook priority (10 unless a listener must run first).
 	 */
-	public static function register_status_changed( callable $listener ): void {
-		add_action( 'woocommerce_order_status_changed', $listener, 10, 4 );
+	public static function register_status_changed( callable $listener, int $priority = 10 ): void {
+		add_action( 'woocommerce_order_status_changed', $listener, $priority, 4 );
 	}
 
 	/**

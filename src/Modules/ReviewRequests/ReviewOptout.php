@@ -85,8 +85,9 @@ final class ReviewOptout {
 		}
 
 		$order = OrderHooks::load_order( $parsed[0] );
-		if ( null !== $order ) {
-			$raw = trim( (string) $order->get_billing_phone() );
+		$raw   = null !== $order ? trim( (string) $order->get_billing_phone() ) : '';
+		// A repeated POST of the same signed link changes nothing: no second note on the order.
+		if ( null !== $order && ( '' === $raw || ! Suppression::is_suppressed( $raw, 'whatsapp' ) ) ) {
 			if ( '' !== $raw ) {
 				Suppression::suppress( $raw, 'whatsapp' );
 				$code = OrderHooks::country_calling_code( (string) $order->get_billing_country() );

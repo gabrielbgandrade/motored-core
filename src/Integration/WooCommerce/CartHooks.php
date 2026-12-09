@@ -17,13 +17,14 @@ final class CartHooks {
 	public const CAPTURE_ACTION = 'motored_capture';
 
 	/**
-	 * Listener for add to cart, item removed and quantity changed (args vary by hook; ignore them).
+	 * Listener for add to cart, item removed / restored ("Undo") and quantity changed (args vary by hook; ignore them).
 	 *
 	 * @param callable $listener Listener.
 	 */
 	public static function register_cart_changes( callable $listener ): void {
 		add_action( 'woocommerce_add_to_cart', $listener, 10, 0 );
 		add_action( 'woocommerce_cart_item_removed', $listener, 10, 0 );
+		add_action( 'woocommerce_cart_item_restored', $listener, 10, 0 );
 		add_action( 'woocommerce_after_cart_item_quantity_update', $listener, 10, 0 );
 	}
 
@@ -68,15 +69,23 @@ final class CartHooks {
 	 * Identifier of the current shopper session ('' when there is none).
 	 */
 	public static function session_key(): string {
-		if ( ! function_exists( 'WC' ) ) {
+		$session = self::session();
+		if ( null === $session ) {
 			return '';
+		}
+		$id = $session->get_customer_id();
+		return is_scalar( $id ) ? substr( (string) $id, 0, 64 ) : '';
+	}
+
+	/**
+	 * The shopper's WooCommerce session, or null outside storefront/ajax/Store API requests.
+	 */
+	private static function session(): ?\WC_Session {
+		if ( ! function_exists( 'WC' ) ) {
+			return null;
 		}
 		$wc = WC();
-		if ( ! is_object( $wc ) || ! ( $wc->session instanceof \WC_Session ) ) {
-			return '';
-		}
-		$id = $wc->session->get_customer_id();
-		return is_scalar( $id ) ? substr( (string) $id, 0, 64 ) : '';
+		return ( is_object( $wc ) && $wc->session instanceof \WC_Session ) ? $wc->session : null;
 	}
 
 	/**
@@ -105,11 +114,73 @@ final class CartHooks {
 	}
 
 	/**
-	 * Cart total at capture time.
+	 * Cart total at capture time. WooCommerce only stores the total after calculate_totals(): right after an add to
+	 * cart (shutdown of the same request) it is still the previous total or 0, so the lines are summed instead.
 	 */
 	public static function cart_total(): float {
 		$cart = self::cart();
-		return null === $cart ? 0.0 : (float) $cart->get_total( 'edit' );
+		if ( null === $cart ) {
+			return 0.0;
+		}
+		$total = (float) $cart->get_total( 'edit' );
+		$lines = array();
+		foreach ( $cart->get_cart() as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$product = $item['data'] ?? null;
+			$lines[] = array(
+				'line_total' => (float) ( $item['line_total'] ?? 0 ) + (float) ( $item['line_tax'] ?? 0 ),
+				'price'      => $product instanceof \WC_Product ? (float) $product->get_price( 'edit' ) : 0.0,
+				'quantity'   => (float) ( $item['quantity'] ?? 0 ),
+			);
+		}
+		return self::lines_total( $total, $lines );
+	}
+
+	/**
+	 * Total of a cart (pure): the calculated total when it is current, otherwise the sum of the lines (calculated
+	 * line totals, or price x quantity for lines added in this request).
+	 *
+	 * @param float                                                    $calculated WooCommerce total ('edit' context).
+	 * @param list<array{line_total:float,price:float,quantity:float}> $lines      Cart lines.
+	 */
+	public static function lines_total( float $calculated, array $lines ): float {
+		$sum     = 0.0;
+		$current = true;
+		foreach ( $lines as $line ) {
+			if ( $line['line_total'] > 0 ) {
+				$sum += $line['line_total'];
+				continue;
+			}
+			$current = false; // A line without calculated totals: added after the last calculate_totals().
+			$sum    += max( 0.0, $line['price'] ) * max( 0.0, $line['quantity'] );
+		}
+		return ( $current && $calculated > 0 ) ? $calculated : round( $sum, 4 );
+	}
+
+	/**
+	 * Value stored in the shopper's WooCommerce session (null when there is no session or no value).
+	 *
+	 * @param string $key Session key.
+	 * @return mixed
+	 */
+	public static function session_get( string $key ) {
+		$session = self::session();
+		return null === $session ? null : $session->get( $key );
+	}
+
+	/**
+	 * Stores (or, with null, removes) a value in the shopper's WooCommerce session; saved by WooCommerce at shutdown.
+	 *
+	 * @param string $key   Session key.
+	 * @param mixed  $value Value (null removes it).
+	 */
+	public static function session_set( string $key, $value ): void {
+		$session = self::session();
+		if ( null !== $session ) {
+			$session->set( $key, $value );
+		}
 	}
 
 	/**

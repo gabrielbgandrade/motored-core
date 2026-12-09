@@ -249,6 +249,7 @@ final class Settings {
 		echo '<tr><th scope="row">' . esc_html__( 'Manual opt-out', 'motored-core' ) . '</th><td>';
 		Ui::box_open();
 		echo '<p>' . esc_html__( 'Set the host-only cookie motored_analytics_privacy=off to opt out of browser and checkout tracking. Clear both this cookie and the Umami browser opt-out to opt back in.', 'motored-core' ) . '</p>';
+		echo '<p>' . esc_html__( 'Browsers where an excluded role logs in or opens wp-admin get this cookie automatically for a year, so the team is not measured while logged out either.', 'motored-core' ) . '</p>';
 		Ui::box_close();
 		echo '</td></tr>';
 	}

@@ -17,9 +17,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Tracker {
 
-	private const BRIDGE        = 'motored-analytics';
-	private const SCRIPT        = 'motored-analytics-umami';
-	private const PUBLIC_EVENTS = array( 'view_item_list', 'view_item', 'view_out_of_stock', 'search', 'search_no_results', 'result_count', 'bike_page_view' );
+	private const BRIDGE = 'motored-analytics';
+	private const SCRIPT = 'motored-analytics-umami';
+	// URL-derived page context only (safe on cached pages): sort, page and ?moto= come from the request URL.
+	private const PUBLIC_EVENTS = array( 'view_item_list', 'view_item', 'view_out_of_stock', 'search', 'search_no_results', 'result_count', 'bike_page_view', 'compatibility_search', 'catalog_sort', 'catalog_paginate' );
 
 	/**
 	 * Whether this request was made private before headers were sent.
@@ -91,7 +92,7 @@ final class Tracker {
 		);
 		// phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- The operator owns the collector's script and cache policy; it is never enqueued.
 		wp_register_script( self::SCRIPT, $target['script'], array(), null, $args );
-		wp_register_script( self::BRIDGE, MOTORED_CORE_URL . 'assets/js/analytics.js', array(), MOTORED_CORE_VERSION, $args );
+		wp_register_script( self::BRIDGE, MOTORED_CORE_URL . 'assets/js/analytics.js', array(), MOTORED_CORE_VERSION . '-an2', $args );
 		wp_enqueue_script( self::BRIDGE );
 		$config = wp_json_encode(
 			array(

@@ -42,6 +42,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		$GLOBALS['motored_fake_cache'] = array();
 		// Context-aware translations (e.g. "tire position") return the English source, like `__` stubs do.
 		Functions\when( '_x' )->returnArg();
+		Functions\when( 'wp_prime_option_caches' )->justReturn( null );
 	}
 
 	protected function tearDown(): void {

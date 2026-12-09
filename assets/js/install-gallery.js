@@ -137,6 +137,10 @@
 	function openReview(e) {
 		var hash = reviewLink.href.split('#')[1];
 		var target = hash && D.getElementById(hash);
+		if (target) {
+			// The dialog's "close" event runs a tick later: focusing the thumbnail would scroll back up.
+			opener = null;
+		}
 		dlg.close();
 		if (!target) {
 			return; // Different page: let the link navigate.

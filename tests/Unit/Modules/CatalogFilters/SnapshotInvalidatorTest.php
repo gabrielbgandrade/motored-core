@@ -77,6 +77,32 @@ final class SnapshotInvalidatorTest extends TestCase {
 		// 2. Cooldown elapsed, but another process holds the rebuild lock: still returns previous snapshot with 0 DB queries.
 		Cache::set( SnapshotInvalidator::LAST_BUILD_KEY, time() - SnapshotInvalidator::REBUILD_COOLDOWN - 5, 86400, SnapshotInvalidator::BUCKET );
 		$this->assertTrue( SnapshotInvalidator::acquire_lock() );
+		Functions\when( 'as_schedule_single_action' )->justReturn( 0 );
+		FacetEngine::reset();
+		$this->assertSame( $prev, FacetEngine::snapshot() );
+		unset( $GLOBALS['wpdb'] );
+	}
+
+	public function test_dirty_snapshot_is_served_and_rebuilt_once_in_background(): void {
+		$prev = array(
+			'products' => array(),
+			'labels'   => array(),
+		);
+		Cache::set( FacetEngine::SNAPSHOT_KEY, $prev, FacetEngine::SNAPSHOT_TTL, SnapshotInvalidator::BUCKET );
+		Cache::set( SnapshotInvalidator::LAST_BUILD_KEY, time() - SnapshotInvalidator::REBUILD_COOLDOWN - 5, 86400, SnapshotInvalidator::BUCKET );
+		Cache::set( SnapshotInvalidator::DIRTY_KEY, 'g2', 86400, SnapshotInvalidator::BUCKET );
+
+		$wpdb = \Mockery::mock( 'wpdb_fake' );
+		$wpdb->shouldReceive( 'get_results' )->never();
+		$GLOBALS['wpdb'] = $wpdb;
+
+		// Two customer requests: both get the previous snapshot, only the first queues one background rebuild.
+		Functions\expect( 'as_schedule_single_action' )
+			->once()
+			->with( \Mockery::type( 'int' ), FacetEngine::REBUILD_HOOK, array( 'catalog' ), 'motored-core', true )
+			->andReturn( 7 );
+		FacetEngine::reset();
+		$this->assertSame( $prev, FacetEngine::snapshot() );
 		FacetEngine::reset();
 		$this->assertSame( $prev, FacetEngine::snapshot() );
 		unset( $GLOBALS['wpdb'] );

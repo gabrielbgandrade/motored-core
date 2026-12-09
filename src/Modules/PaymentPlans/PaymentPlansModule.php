@@ -29,12 +29,13 @@ final class PaymentPlansModule implements Module {
 	}
 
 	/**
-	 * Public pages, wc-ajax/admin-ajax (checkout refresh, variations), admin and cron (reconciliation job); never REST or CLI.
+	 * Public pages, wc-ajax/admin-ajax (checkout refresh, variations), admin, cron (reconciliation job) and REST
+	 * (an ERP or app changing an order status must be reconciled too; only the reconciler hooks load there); never CLI.
 	 *
 	 * @param Context $context Request context.
 	 */
 	public function should_load( Context $context ): bool {
-		return $context->is_frontend() || $context->is_ajax() || $context->is_admin() || $context->is_cron();
+		return $context->is_frontend() || $context->is_ajax() || $context->is_admin() || $context->is_cron() || $context->is_rest();
 	}
 
 	/**
@@ -50,7 +51,8 @@ final class PaymentPlansModule implements Module {
 
 		// Reconciliation: status changes (webhook, admin, sync cron) and its delayed Action Scheduler job.
 		$reconciler = new Reconciler();
-		OrderHooks::register_status_changed( array( $reconciler, 'on_status_changed' ) );
+		// Priority 5: the plan mismatch flag must exist before Recovery, OrderNotifications and ReviewRequests (10) read it.
+		OrderHooks::register_status_changed( array( $reconciler, 'on_status_changed' ), 5 );
 		add_action( Reconciler::HOOK, array( $reconciler, 'run' ) );
 
 		if ( ! $context->is_frontend() && ! $context->is_ajax() ) {

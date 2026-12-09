@@ -96,7 +96,7 @@ final class PreferenceFilterTest extends TestCase {
 		$this->plan( 'cash', 1, 'cash' );
 		$body = json_decode( PreferenceFilter::filter_args( $this->args(), self::URL )['body'] );
 		$this->assertSame( 1, $body->payment_methods->installments );
-		$this->assertSame( array( 'credit_card', 'debit_card' ), array_map( static fn( $t ) => $t->id, $body->payment_methods->excluded_payment_types ) );
+		$this->assertSame( array( 'credit_card', 'debit_card', 'prepaid_card' ), array_map( static fn( $t ) => $t->id, $body->payment_methods->excluded_payment_types ) );
 	}
 
 	public function test_credit_exclusion_follows_the_order_setting(): void {
@@ -112,7 +112,7 @@ final class PreferenceFilterTest extends TestCase {
 	public function test_plan_type_falls_back_to_the_configured_plan(): void {
 		$this->plan( 'cash', 1, '' );
 		$body = json_decode( PreferenceFilter::filter_args( $this->args(), self::URL )['body'] );
-		$this->assertCount( 2, $body->payment_methods->excluded_payment_types );
+		$this->assertCount( 3, $body->payment_methods->excluded_payment_types );
 	}
 
 	/**

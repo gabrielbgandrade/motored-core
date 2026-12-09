@@ -63,7 +63,7 @@ final class PreferenceRewriterTest extends TestCase {
 		$this->assertSame( array( 'amex' ), array_map( static fn( $m ) => $m->id, $out->payment_methods->excluded_payment_methods ) );
 		$cash = $rewriter->apply( json_decode( $this->body() ), 1, 'cash', 1260050, false );
 		$this->assertSame( '[]', json_encode( $cash->payment_methods->excluded_payment_methods ) );
-		$this->assertCount( 2, $cash->payment_methods->excluded_payment_types, 'cash still excludes cards' );
+		$this->assertCount( 3, $cash->payment_methods->excluded_payment_types, 'cash still excludes cards' );
 	}
 
 	public function test_malformed_excluded_methods_fail_closed(): void {
@@ -81,7 +81,7 @@ final class PreferenceRewriterTest extends TestCase {
 		);
 		[ $out ] = $this->apply( $this->body( $methods ), 1, 'cash' );
 		$ids     = array_map( static fn( $t ) => $t->id, $out->payment_methods->excluded_payment_types );
-		$this->assertSame( array( 'ticket', 'credit_card', 'debit_card' ), $ids, 'merged, no duplicate' );
+		$this->assertSame( array( 'ticket', 'credit_card', 'debit_card', 'prepaid_card' ), $ids, 'merged, no duplicate' );
 		$this->assertSame( 'amex', $out->payment_methods->excluded_payment_methods[0]->id );
 		$this->assertSame( 1, $out->payment_methods->installments );
 		$this->assertNotContains( 'account_money', $ids );
@@ -89,7 +89,7 @@ final class PreferenceRewriterTest extends TestCase {
 
 	public function test_cash_plan_without_previous_exclusions(): void {
 		[ $out ] = $this->apply( $this->body(), 1, 'cash' );
-		$this->assertSame( '[{"id":"credit_card"},{"id":"debit_card"}]', json_encode( $out->payment_methods->excluded_payment_types ) );
+		$this->assertSame( '[{"id":"credit_card"},{"id":"debit_card"},{"id":"prepaid_card"}]', json_encode( $out->payment_methods->excluded_payment_types ) );
 	}
 
 	public function test_other_keys_and_empty_objects_survive_the_round_trip(): void {

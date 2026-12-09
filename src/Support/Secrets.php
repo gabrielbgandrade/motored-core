@@ -134,8 +134,8 @@ final class Secrets {
 			return false;
 		}
 		unset( self::$memo[ $option ] );
-		update_option( $option, $cipher, false );
-		return true;
+		// update_option() is also false when the value did not change, so confirm by reading it back.
+		return (bool) update_option( $option, $cipher, false ) || get_option( $option ) === $cipher;
 	}
 
 	/**

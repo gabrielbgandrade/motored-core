@@ -50,6 +50,7 @@ final class ShippingModule implements Module {
 		ShippingHooks::register_packages( array( $rates, 'packages' ) );
 		ShippingHooks::register_package_rates( array( $rates, 'rates' ) );
 		ShippingHooks::register_rate_label( array( $rates, 'label' ) );
+		ShippingHooks::register_no_rates_notice( array( $rates, 'notice' ) );
 
 		if ( $context->is_frontend() ) {
 			$widget = new ProductWidget();
@@ -62,6 +63,12 @@ final class ShippingModule implements Module {
 			add_shortcode( Location::SHORTCODE, array( $location, 'shortcode' ) );
 		}
 		if ( $context->is_ajax() ) {
+			// WooCommerce redraws the cart totals by wc-ajax (shipping method, quantities): a theme that checks
+			// `shortcode_exists()` / fires the trigger there must keep its postcode link (markup only, no assets).
+			$location = new Location();
+			ShippingHooks::register_location_trigger( array( $location, 'trigger' ) );
+			add_shortcode( Location::SHORTCODE, array( $location, 'shortcode' ) );
+
 			$endpoint = new QuoteEndpoint();
 			ShippingHooks::register_quote_endpoint( array( $endpoint, 'handle' ) );
 			ShippingHooks::register_zone_endpoint( array( $endpoint, 'zone' ) );

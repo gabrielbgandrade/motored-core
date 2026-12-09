@@ -17,6 +17,13 @@ defined( 'ABSPATH' ) || exit;
 final class TireCard {
 
 	/**
+	 * Per-request results by product ID (the theme asks for the same card in the title, the link and the schema).
+	 *
+	 * @var array<int,array<string,mixed>>
+	 */
+	private static array $memo = array();
+
+	/**
 	 * Card title parts for a tire, or an empty array when the product is not an indexed tire.
 	 * `load` / `speed` (1.9): `{code, kg}` / `{code, kmh}` of a single tire, empty for kits or missing data.
 	 *
@@ -27,6 +34,31 @@ final class TireCard {
 		if ( ! Config::enabled() ) {
 			return array();
 		}
+		$id = (int) $product->get_id();
+		if ( $id > 0 && isset( self::$memo[ $id ] ) ) {
+			return self::$memo[ $id ];
+		}
+		$card = self::build( $product );
+		if ( $id > 0 && count( self::$memo ) < 500 ) {
+			self::$memo[ $id ] = $card;
+		}
+		return $card;
+	}
+
+	/**
+	 * Clears the per-request memo (tests, product saves).
+	 */
+	public static function reset(): void {
+		self::$memo = array();
+	}
+
+	/**
+	 * Uncached body of for_product().
+	 *
+	 * @param \WC_Product $product Product.
+	 * @return array{size:string,model:string,kit:bool,load:array{code?:string,kg?:int|float},speed:array{code?:string,kmh?:int}}|array{}
+	 */
+	private static function build( \WC_Product $product ): array {
 		$size = Storefront::resolve_full_size_label( $product );
 		if ( '' === $size ) {
 			return array();
@@ -39,12 +71,18 @@ final class TireCard {
 			'speed' => array(),
 		);
 		if ( ! $kit ) {
-			$indexes = self::indexes( self::attribute( $product, TireSpecs::ATTR_LOAD_INDEX ), self::attribute( $product, TireSpecs::ATTR_SPEED_RATING ) );
-			$code    = self::load_speed_code( self::attribute( $product, TireSpecs::ATTR_LOAD_INDEX ), self::attribute( $product, TireSpecs::ATTR_SPEED_RATING ) );
+			$single  = self::single_values(
+				self::attribute( $product, TireSpecs::ATTR_LOAD_INDEX ),
+				self::attribute( $product, TireSpecs::ATTR_SPEED_RATING ),
+				self::attribute( $product, TireSpecs::ATTR_TUBE ),
+				(string) $product->get_name()
+			);
+			$indexes = self::indexes( $single['load'], $single['speed'] );
+			$code    = self::load_speed_code( $single['load'], $single['speed'] );
 			if ( '' !== $code ) {
 				$parts[] = $code;
 			}
-			$tube = self::tube_code( self::attribute( $product, TireSpecs::ATTR_TUBE ) );
+			$tube = self::tube_code( $single['tube'] );
 			if ( '' !== $tube ) {
 				$parts[] = $tube;
 			}
@@ -55,6 +93,42 @@ final class TireCard {
 			'kit'   => $kit,
 			'load'  => $indexes['load'],
 			'speed' => $indexes['speed'],
+		);
+	}
+
+	/**
+	 * Load index, speed rating and tube type of a single tire: the attributes first, then what the product name
+	 * prints ("… (54W)", "… 51P TL …") for the parts the attributes miss. "ZR" / "VR" in the speed attribute are the
+	 * construction class already shown in the size ("110/70ZR17"), not a speed rating, so they are dropped.
+	 *
+	 * @param string $load  Load index attribute.
+	 * @param string $speed Speed rating attribute.
+	 * @param string $tube  Tube type attribute.
+	 * @param string $name  Product name.
+	 * @return array{load:string,speed:string,tube:string}
+	 */
+	public static function single_values( string $load, string $speed, string $tube, string $name ): array {
+		$load  = null !== TireSpecs::parse_load_index( $load ) ? trim( $load ) : '';
+		$speed = trim( $speed );
+		if ( in_array( strtoupper( $speed ), array( 'ZR', 'VR' ), true ) || null === TireSpecs::speed_rank( $speed ) ) {
+			$speed = '';
+		}
+		if ( '' === $load || '' === $speed ) {
+			$printed = TireSpecs::parse_load_speed_suffix( $name );
+			if ( '' === $load && null !== $printed['load'] ) {
+				$load = (string) $printed['load'];
+			}
+			if ( '' === $speed && '' !== $printed['speed'] ) {
+				$speed = $printed['speed'];
+			}
+		}
+		if ( '' === self::tube_code( $tube ) ) {
+			$tube = $name;
+		}
+		return array(
+			'load'  => $load,
+			'speed' => $speed,
+			'tube'  => $tube,
 		);
 	}
 

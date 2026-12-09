@@ -9,6 +9,7 @@ namespace Motored\Core\Modules\Backup;
 
 use Motored\Core\Admin\SectionRegistry;
 use Motored\Core\Admin\Ui;
+use Motored\Core\Integration\ActionScheduler;
 use Motored\Core\Support\Cache;
 
 defined( 'ABSPATH' ) || exit;
@@ -131,7 +132,8 @@ final class BackupAdmin {
 			self::button( self::ACTION_FULL, __( 'Create full backup', 'motored-core' ), $post_url, true );
 			self::button( self::ACTION_MINE, __( 'Create backup of my content (no WordPress core)', 'motored-core' ), $post_url );
 		}
-		if ( $running && ! BackupRunner::is_active( $job ) ) {
+		// Without Action Scheduler no batch runs in the background: "Resume" is the only way forward.
+		if ( $running && ( ! BackupRunner::is_active( $job ) || ! ActionScheduler::available() ) ) {
 			self::button( self::ACTION_RESUME, __( 'Resume backup', 'motored-core' ), $post_url );
 		}
 		if ( $running ) {

@@ -17,6 +17,11 @@ final class Privacy {
 	public const BATCH = 25;
 
 	/**
+	 * Fired after a privacy erasure removed the photos of one review (comment id, product id).
+	 */
+	public const DELETED_HOOK = 'motored_review_photos_deleted';
+
+	/**
 	 * Registers the eraser (admin / ajax, where WordPress runs privacy tools).
 	 */
 	public function register(): void {
@@ -50,6 +55,7 @@ final class Privacy {
 		$ids     = '' === (string) $email ? array() : get_comments(
 			array(
 				'author_email' => (string) $email,
+				'status'       => 'any', // Held, spam and trashed reviews keep their photos too.
 				'meta_key'     => PhotoMeta::KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Rare privacy request.
 				'number'       => self::BATCH,
 				'fields'       => 'ids',
@@ -59,6 +65,9 @@ final class Privacy {
 		$removed = 0;
 		foreach ( $ids as $comment_id ) {
 			$removed += PhotoMeta::delete_all( (int) $comment_id );
+			$comment  = get_comment( (int) $comment_id );
+			// The review stays, its photos are gone: lists derived from them (InstallGallery) must follow.
+			do_action( self::DELETED_HOOK, (int) $comment_id, is_object( $comment ) ? (int) $comment->comment_post_ID : 0 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Constant value starts with motored_.
 		}
 		return array(
 			'items_removed'  => $removed,

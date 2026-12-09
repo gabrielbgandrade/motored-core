@@ -59,6 +59,10 @@ final class AnalyticsModule implements Module {
 			add_filter( 'pre_update_option_motored_analytics', array( Settings::class, 'validate_save' ), 10, 2 );
 		}
 
+		// Before the enabled check, so staff browsers are already marked when analytics is switched on.
+		// Two hooks only (login, wp-admin); no work on storefront requests.
+		StaffBrowser::register();
+
 		if ( ! Options::is_enabled( self::ID, 'enabled' ) ) {
 			return;
 		}

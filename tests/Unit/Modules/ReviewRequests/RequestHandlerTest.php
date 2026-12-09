@@ -132,8 +132,19 @@ final class RequestHandlerTest extends TestCase {
 		$this->assertSame( array( array( 7, 86400 ) ), $this->requeued );
 	}
 
-	public function test_a_sent_message_counts_for_the_per_number_limit(): void {
+	public function test_only_a_delivered_message_counts_for_the_per_number_limit(): void {
 		$this->assertNotNull( $this->handler()->handle( 7, null ) );
+		$this->assertNotNull( $this->handler()->handle( 7, null ), 'a WAHA retry rebuilds the message' );
+		\Motored\Core\Modules\Recovery\MessageLimiter::hit( '+5491155551234' ); // RequestResult on delivery.
+		$this->assertNull( $this->handler()->handle( 7, null ) );
+	}
+
+	public function test_automatic_skips_plan_review_and_already_sent(): void {
+		$this->facts['plan_mismatch'] = true;
+		$this->assertNull( $this->handler()->handle( 7, null ) );
+		$this->assertNotNull( $this->handler()->handle( 7, 'manual' ), 'an administrator may still send it' );
+		$this->facts['plan_mismatch'] = false;
+		$this->facts['request_state'] = 'sent';
 		$this->assertNull( $this->handler()->handle( 7, null ) );
 	}
 

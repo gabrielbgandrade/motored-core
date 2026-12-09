@@ -45,12 +45,15 @@ final class SqlDumper {
 	 */
 	public function tables(): array {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Backup reads the live schema.
-		$rows = $this->db->get_col( $this->db->prepare( 'SHOW TABLES LIKE %s', $this->db->esc_like( $this->db->prefix ) . '%' ) );
+		// FULL: views come back as "VIEW" and are skipped (dumped as a table they would break the restore).
+		$rows = $this->db->get_results( $this->db->prepare( 'SHOW FULL TABLES LIKE %s', $this->db->esc_like( $this->db->prefix ) . '%' ), ARRAY_N );
 		$this->assert_ok();
 		$out = array();
-		foreach ( $rows as $row ) {
-			if ( is_string( $row ) && self::valid_table( $row ) ) {
-				$out[] = $row;
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$name = is_array( $row ) ? ( $row[0] ?? null ) : null;
+			$type = is_array( $row ) ? strtoupper( (string) ( $row[1] ?? 'BASE TABLE' ) ) : '';
+			if ( is_string( $name ) && 'BASE TABLE' === $type && self::valid_table( $name ) ) {
+				$out[] = $name;
 			}
 		}
 		sort( $out );

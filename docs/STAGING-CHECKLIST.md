@@ -283,3 +283,10 @@ Run on a classic theme (Flatsome or a fork) AND a block theme; see `docs/REVIEW-
 - [ ] `/productos/`, `/neumatico/`, `/combos/`, `/mi-moto/…`, `/cuenta/` land on shop / category / My Account.
 - [ ] Product and shop pages show one `BreadcrumbList` in the Rich Results Test.
 - [ ] Search Console: add `motored.ar`, "Change of address" from `motored.com.ar`, submit `https://motored.ar/wp-sitemap.xml`; keep the EasyPanel redirect and the domain for at least a year.
+
+## Invoicing (DNI / CUIT, factura A) (2026-12-09)
+- [ ] Checkout shows "DNI o CUIT" under the name (floating label like the other fields), "Necesito factura A" and, only when ticked, "Razón social".
+- [ ] Invalid values are rejected: "1234", CUIT with a wrong last digit; factura A with a DNI or without razón social.
+- [ ] Place an order with a DNI and one with factura A (CUIT + razón social): the order screen billing column shows DNI/CUIT and "Factura A"; the new-order e-mail and the order received page show them.
+- [ ] Logged-in customer: the next checkout comes prefilled.
+- [ ] WooCommerce > Settings > Motored > Facturación: turning "Pedir DNI o CUIT" off removes the field; "Obligatorio" off makes it optional.

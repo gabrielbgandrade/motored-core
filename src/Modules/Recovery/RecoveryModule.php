@@ -21,6 +21,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class RecoveryModule implements Module {
 
+	public const EMAIL_ABANDONED_CART  = 'WC_Email_Motored_Abandoned_Cart';
+	public const EMAIL_PENDING_PAYMENT = 'WC_Email_Motored_Pending_Payment';
+
 	/**
 	 * Module id.
 	 */
@@ -68,6 +71,7 @@ final class RecoveryModule implements Module {
 			add_action( Retention::HOOK, array( Retention::class, 'run' ) );
 			add_action( Scanner::HOOK, array( Scanner::class, 'run' ) );
 			add_action( Scanner::HOOK_MORE, array( Scanner::class, 'run' ) );
+			add_action( Scanner::HOOK_DIRECT, array( Scanner::class, 'run_direct' ), 10, 2 );
 
 			Sender::register_handler( RecoveryResultHandler::KIND, array( new RecoverySenderHandler(), 'handle' ) );
 			add_action( Sender::RESULT_HOOK, array( RecoveryResultHandler::class, 'on_result' ), 10, 4 );
@@ -77,6 +81,8 @@ final class RecoveryModule implements Module {
 				add_action( 'admin_init', array( Retention::class, 'ensure_scheduled' ) );
 				add_action( 'admin_init', array( Scanner::class, 'ensure_scheduled' ) );
 			}
+			add_action( 'update_option_' . Options::option_name( Config::OPTION_KEY ), array( Scanner::class, 'on_settings_saved' ), 10, 0 );
+			add_action( 'add_option_' . Options::option_name( Config::OPTION_KEY ), array( Scanner::class, 'on_settings_saved' ), 10, 0 );
 			( new RecoveryAdmin() )->register();
 		}
 	}
@@ -94,8 +100,39 @@ final class RecoveryModule implements Module {
 		if ( ! class_exists( Emails\PendingPaymentEmail::class ) ) {
 			require_once __DIR__ . '/Emails/PendingPaymentEmail.php';
 		}
-		$emails['WC_Email_Motored_Abandoned_Cart']  = new Emails\AbandonedCartEmail();
-		$emails['WC_Email_Motored_Pending_Payment'] = new Emails\PendingPaymentEmail();
+		$emails[ self::EMAIL_ABANDONED_CART ]  = new Emails\AbandonedCartEmail();
+		$emails[ self::EMAIL_PENDING_PAYMENT ] = new Emails\PendingPaymentEmail();
 		return $emails;
+	}
+
+	/**
+	 * The abandoned cart e-mail as WooCommerce's mailer holds it (loads WC_Email and the header/footer hooks; a
+	 * bare `new` in cron fatals or sends without the WooCommerce template).
+	 */
+	public static function abandoned_cart_email(): ?Emails\AbandonedCartEmail {
+		$email = self::mailer_email( self::EMAIL_ABANDONED_CART );
+		return $email instanceof Emails\AbandonedCartEmail ? $email : null;
+	}
+
+	/**
+	 * The pending payment e-mail as WooCommerce's mailer holds it.
+	 */
+	public static function pending_payment_email(): ?Emails\PendingPaymentEmail {
+		$email = self::mailer_email( self::EMAIL_PENDING_PAYMENT );
+		return $email instanceof Emails\PendingPaymentEmail ? $email : null;
+	}
+
+	/**
+	 * One e-mail object of the WooCommerce mailer.
+	 *
+	 * @param string $key Class key in WC_Emails::get_emails().
+	 */
+	private static function mailer_email( string $key ): ?object {
+		if ( ! function_exists( 'WC' ) ) {
+			return null;
+		}
+		$emails = WC()->mailer()->get_emails();
+		$email  = $emails[ $key ] ?? null;
+		return is_object( $email ) ? $email : null;
 	}
 }

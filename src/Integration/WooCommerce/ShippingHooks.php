@@ -61,6 +61,30 @@ final class ShippingHooks {
 	}
 
 	/**
+	 * Filters the classic cart/checkout text shown where the rates go when there are none (WooCommerce
+	 * `cart/cart-shipping.php`: calculator off, address missing, no rates in the cart, no rates at checkout).
+	 *
+	 * @param callable $callback fn( string $html ): string.
+	 */
+	public static function register_no_rates_notice( callable $callback ): void {
+		foreach ( array( 'woocommerce_shipping_not_enabled_on_cart_html', 'woocommerce_shipping_may_be_available_html', 'woocommerce_cart_no_shipping_available_html', 'woocommerce_no_shipping_available_html' ) as $hook ) {
+			add_filter( $hook, $callback, 20 );
+		}
+	}
+
+	/**
+	 * Shipping postcode of the current customer, as WooCommerce will calculate it ('' when none was given).
+	 * WooCommerce fills country and province from the shop base for new visitors, never the postcode.
+	 */
+	public static function customer_postcode(): string {
+		$wc = function_exists( 'WC' ) ? WC() : null;
+		if ( ! is_object( $wc ) || ! $wc->customer instanceof \WC_Customer ) {
+			return '';
+		}
+		return trim( (string) $wc->customer->get_shipping_postcode() );
+	}
+
+	/**
 	 * Filters the cart shipping packages before rates are calculated.
 	 *
 	 * @param callable $callback fn( array $packages ): array.

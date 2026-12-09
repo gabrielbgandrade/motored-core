@@ -163,7 +163,8 @@ final class TrackingNotifier {
 			return null;
 		}
 		$tracking = Tracking::from_order( $order );
-		if ( null === $tracking || '' === $tracking->code || Tracking::flag( $order, Tracking::CARRIED_WA ) === $tracking->hash() ) {
+		// A code corrected inside the send delay queues a second job: both would send the current code.
+		if ( null === $tracking || '' === $tracking->code || Tracking::flag( $order, Tracking::CARRIED_WA ) === $tracking->hash() || Tracking::flag( $order, Tracking::DELIVERED_WA ) === $tracking->hash() ) {
 			return null;
 		}
 		$phone = $this->resolve_phone( $order );
@@ -207,6 +208,10 @@ final class TrackingNotifier {
 			return;
 		}
 		if ( $result->ok ) {
+			$tracking = Tracking::from_order( $order );
+			if ( null !== $tracking && '' !== $tracking->code ) {
+				Tracking::set_flag( $order, Tracking::DELIVERED_WA, $tracking->hash() );
+			}
 			$note = __( 'Tracking WhatsApp sent.', 'motored-core' );
 		} else {
 			/* translators: %s: short failure reason. */

@@ -31,6 +31,16 @@
 	function post(url, data) {
 		return fetch(url, { method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin' }).then(function (r) { return r.json(); });
 	}
+	// A successful quote is reused for 5 minutes in this tab: browsing back and forth does not hit the server again.
+	function cachedQuote(data) {
+		var key = 'motored_ship_q:' + [data.product_id, data.variation_id, data.qty, data.postcode].join('|'), hit = null;
+		try { hit = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) { hit = null; }
+		if (hit && hit.r && Date.now() - hit.t < 300000) { return Promise.resolve(hit.r); }
+		return post(cfg.quote, data).then(function (r) {
+			if (r && r.success) { try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), r: r })); } catch (e) { /* private mode */ } }
+			return r;
+		});
+	}
 	function money(v) {
 		var m = cfg.money, n = Number(v).toFixed(m.decimals).split('.');
 		var s = n[0].replace(/\B(?=(\d{3})+(?!\d))/g, m.thou) + (n[1] ? m.dec + n[1] : '');
@@ -65,7 +75,9 @@
 				if (source) { locData.source = source; }
 				emit('motored-analytics', { name: 'shipping_location_set', data: locData });
 			}
-			if (cfg.cart && !quiet && before !== z.postcode) { location.reload(); }
+			// Cart rates are rendered by the server: reload when they were not calculated for this postcode, also when
+			// the browser already remembered it but the WooCommerce session did not (expired, another device).
+			if (cfg.cart && !quiet && (before !== z.postcode || cfg.session !== z.postcode)) { location.reload(); }
 			return z;
 		}, function () { throw new Error(t.error); });
 	}
@@ -268,7 +280,7 @@
 			emit('motored-analytics', { name: name, data: region(properties, zone) });
 		}
 		outcome('shipping_quote_request', state.zone);
-		post(cfg.quote, {
+		cachedQuote({
 			product_id: root.getAttribute('data-product') || '',
 			variation_id: cartValue('variation_id'),
 			qty: cartValue('quantity') || '1',
@@ -345,6 +357,9 @@
 			}
 		});
 		doc.addEventListener('motored:location', boxes);
+		// New markup arrives without our state: AJAX catalog swaps (card tags) and cart totals redraws (postcode trigger).
+		doc.addEventListener('motored:filters-updated', paint);
+		if (window.jQuery) { window.jQuery(doc.body).on('updated_cart_totals', paint); }
 		var requoteTimer = null;
 		doc.addEventListener('change', function (e) {
 			var target = e.target;

@@ -9,6 +9,7 @@ namespace Motored\Core\Modules\Recovery;
 
 use Motored\Core\Admin\SectionRegistry;
 use Motored\Core\Admin\Ui;
+use Motored\Core\Integration\ActionScheduler;
 use Motored\Core\Integration\Waha\WahaClient;
 use Motored\Core\Integration\WooCommerce\OrderHooks;
 use Motored\Core\Integration\WooCommerce\ProductLookup;
@@ -69,7 +70,7 @@ final class RecoveryAdmin {
 			),
 			array(
 				'title'    => __( 'Capture carts', 'motored-core' ),
-				'desc'     => __( 'Save the cart when the shopper types an e-mail or phone at checkout.', 'motored-core' ),
+				'desc'     => __( 'Save the cart when the shopper types an e-mail or phone at checkout, and keep it up to date while the shopper (or a logged-in customer) changes the cart.', 'motored-core' ),
 				'id'       => 'motored_recovery[enabled]',
 				'type'     => 'checkbox',
 				'default'  => Config::DEFAULTS['enabled'],
@@ -746,7 +747,7 @@ final class RecoveryAdmin {
 		$vars = array(
 			'first_name'   => (string) $row['first_name'],
 			'cart_items'   => Renderer::format_items( ProductLookup::resolve( Snapshot::decode( (string) $row['items'] ) ), 3 ),
-			'cart_total'   => Renderer::format_price( (string) $row['total'] ),
+			'cart_total'   => Renderer::format_price( OrderHooks::format_price_html( (string) $row['total'], (string) ( $row['currency'] ?? '' ) ) ),
 			'recovery_url' => $recovery_url,
 			'optout_url'   => $optout_url,
 			'store_name'   => get_bloginfo( 'name' ),
@@ -769,12 +770,12 @@ final class RecoveryAdmin {
 			}
 			$variant = OrderCase::of_status( (string) $order->get_status(), OrderHooks::paid_statuses() );
 			if ( OrderCase::CANCELLED !== $variant ) {
-				$mailer = new Emails\PendingPaymentEmail();
-				return $mailer->trigger_order( $row, $order, OrderHooks::pay_url( $order, OrderCase::ON_HOLD === $variant ), $optout_url );
+				$mailer = RecoveryModule::pending_payment_email();
+				return null !== $mailer && $mailer->trigger_order( $row, $order, OrderHooks::pay_url( $order, OrderCase::ON_HOLD === $variant ), $optout_url );
 			}
 		}
-		$mailer = new Emails\AbandonedCartEmail();
-		return $mailer->trigger_recovery( $row, $recovery_url, $optout_url );
+		$mailer = RecoveryModule::abandoned_cart_email();
+		return null !== $mailer && $mailer->trigger_recovery( $row, $recovery_url, $optout_url );
 	}
 
 	/**
@@ -827,6 +828,7 @@ final class RecoveryAdmin {
 		if ( ! class_exists( 'WP_List_Table', false ) ) {
 			require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
 		}
+		$this->render_health();
 		$summary = $this->summary();
 		printf(
 			'<p><strong>%1$s</strong> %2$d &nbsp;|&nbsp; <strong>%3$s</strong> %4$d (%5$s: %6$d · %7$s: %8$d) &nbsp;|&nbsp; <strong>%9$s</strong> %10$s</p>',
@@ -848,6 +850,78 @@ final class RecoveryAdmin {
 		$table->search_box( __( 'Search e-mail or phone', 'motored-core' ), 'motored-recovery' );
 		$table->display();
 		echo '</form>';
+	}
+
+	/**
+	 * Why nothing is captured or sent: capture off, scanner not scheduled, WhatsApp sending off or in test mode,
+	 * plus when the newest cart was captured (2 cheap reads: option + one MAX query).
+	 */
+	private function render_health(): void {
+		$settings = admin_url( 'admin.php?page=wc-settings&tab=motored&section=' . self::SECTION );
+		$whatsapp = admin_url( 'admin.php?page=wc-settings&tab=motored&section=whatsapp' );
+		$problems = self::health_problems( Config::enabled(), ActionScheduler::has_scheduled( Scanner::HOOK ), WahaConfig::sending_enabled(), WahaConfig::test_mode() );
+		$messages = array(
+			'capture_off'  => array(
+				__( 'Cart capture is off: no cart is being saved. Turn on "Capture carts" in the Recovery settings.', 'motored-core' ),
+				$settings,
+			),
+			'scanner_off'  => array(
+				__( 'The recovery scanner is not scheduled, so no reminder is sent. It is scheduled again automatically within an hour; if this stays, check WooCommerce > Status > Scheduled Actions.', 'motored-core' ),
+				admin_url( 'admin.php?page=wc-status&tab=action-scheduler&s=motored_recovery_scan' ),
+			),
+			'sending_off'  => array(
+				__( 'WhatsApp sending is off: carts are captured, but WhatsApp steps are skipped (without the e-mail fallback); only e-mail steps go out.', 'motored-core' ),
+				$whatsapp,
+			),
+			'test_mode_on' => array(
+				__( 'WhatsApp is in test mode: reminders only reach the allowed test numbers.', 'motored-core' ),
+				$whatsapp,
+			),
+		);
+		foreach ( $problems as $problem ) {
+			printf(
+				'<div class="notice notice-warning inline"><p>%1$s <a href="%2$s">%3$s</a></p></div>',
+				esc_html( $messages[ $problem ][0] ),
+				esc_url( $messages[ $problem ][1] ),
+				esc_html__( 'Open settings', 'motored-core' )
+			);
+		}
+		if ( ! Config::enabled() ) {
+			return;
+		}
+		$latest = Repository::latest_capture_gmt();
+		$time   = '' !== $latest ? strtotime( $latest . ' UTC' ) : false;
+		echo '<p class="description">' . esc_html(
+			false !== $time
+				/* translators: %s: human time difference, e.g. "2 hours". */
+				? sprintf( __( 'Last cart or order recorded %s ago.', 'motored-core' ), human_time_diff( $time ) )
+				: __( 'No cart has been captured yet. Carts are saved when a customer types an e-mail or phone at checkout, or when a logged-in customer changes the cart.', 'motored-core' )
+		) . '</p>';
+	}
+
+	/**
+	 * Health problems to show (pure), in order of importance.
+	 *
+	 * @param bool $enabled   Recovery capture on.
+	 * @param bool $scheduled Scanner scheduled.
+	 * @param bool $sending   WhatsApp master switch on.
+	 * @param bool $test_mode WhatsApp test mode on.
+	 * @return list<string>
+	 */
+	public static function health_problems( bool $enabled, bool $scheduled, bool $sending, bool $test_mode ): array {
+		if ( ! $enabled ) {
+			return array( 'capture_off' );
+		}
+		$problems = array();
+		if ( ! $scheduled ) {
+			$problems[] = 'scanner_off';
+		}
+		if ( ! $sending ) {
+			$problems[] = 'sending_off';
+		} elseif ( $test_mode ) {
+			$problems[] = 'test_mode_on';
+		}
+		return $problems;
 	}
 
 	/**

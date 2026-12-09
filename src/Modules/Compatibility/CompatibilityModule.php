@@ -46,6 +46,9 @@ final class CompatibilityModule implements Module {
 		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
 		$context = new Context();
 
+		// Trailing cache invalidation of a write burst (see CompatCache), run by Action Scheduler.
+		add_action( CompatCache::TRAILING_HOOK, array( CompatCache::class, 'run_trailing' ) );
+
 		add_action(
 			'rest_api_init',
 			static function (): void {

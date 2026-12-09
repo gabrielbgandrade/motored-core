@@ -65,6 +65,10 @@ final class RequestHandler {
 		if ( ! is_array( $facts ) || $facts['refunded'] || ! ReviewRules::status_allows( $facts['status'], Config::trigger_status(), $manual ) ) {
 			return null;
 		}
+		// Automatic only: an order under payment plan review gets no message, and one already sent by hand none again.
+		if ( ! $manual && ( ! empty( $facts['plan_mismatch'] ) || 'sent' === ( $facts['request_state'] ?? '' ) ) ) {
+			return null;
+		}
 
 		$code  = '' !== $facts['calling_code'] ? $facts['calling_code'] : WahaConfig::country_code();
 		$phone = '' === $facts['phone'] ? null : Phone::normalize( $facts['phone'], $code );
@@ -107,9 +111,7 @@ final class RequestHandler {
 			return null;
 		}
 
-		if ( ! $manual ) {
-			MessageLimiter::hit( $phone );
-		}
+		// MessageLimiter::hit() runs on delivery (RequestResult), so a WAHA retry does not count as a second message.
 		return new Message( $phone, $text );
 	}
 
@@ -144,7 +146,27 @@ final class RequestHandler {
 	 */
 	private static function load_facts( int $order_id ): ?array {
 		$order = OrderHooks::load_order( $order_id );
-		return null === $order ? null : OrderHooks::review_facts( $order );
+		if ( null === $order ) {
+			return null;
+		}
+		$facts                  = OrderHooks::review_facts( $order );
+		$facts['plan_mismatch'] = OrderHooks::has_plan_mismatch( $order );
+		$facts['request_state'] = (string) $order->get_meta( Scheduler::META, true );
+		return $facts;
+	}
+
+	/**
+	 * Phone the soft message limit counts for an order (normalized as the handler sends it), or null.
+	 *
+	 * @param int $order_id Order ID.
+	 */
+	public static function limiter_phone( int $order_id ): ?string {
+		$facts = self::load_facts( $order_id );
+		if ( ! is_array( $facts ) || '' === (string) $facts['phone'] ) {
+			return null;
+		}
+		$code = '' !== (string) $facts['calling_code'] ? (string) $facts['calling_code'] : WahaConfig::country_code();
+		return Phone::normalize( (string) $facts['phone'], $code );
 	}
 
 	/**

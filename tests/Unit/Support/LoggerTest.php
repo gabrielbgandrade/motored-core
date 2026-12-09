@@ -68,6 +68,14 @@ final class LoggerTest extends TestCase {
 		$this->assertSame( 401, $clean['code'] );
 	}
 
+	public function test_redact_hides_the_token_after_an_authorization_scheme(): void {
+		$this->assertSame( 'Authorization: Bearer [redacted] done', Logger::redact_string( 'Authorization: Bearer t0k3n-value done' ) );
+		$this->assertSame( 'authorization=Token [redacted]', Logger::redact_string( 'authorization=Token abc' ) );
+		$clean = Logger::redact( array( 'password' => 'hunter2', 'count' => 3 ) );
+		$this->assertSame( '[redacted]', $clean['password'] );
+		$this->assertSame( 3, $clean['count'] );
+	}
+
 	public function test_log_redacts_message_and_context_before_writing(): void {
 		$this->fake_storage();
 		$this->options['motored_general'] = array( 'log_level' => 'debug' );

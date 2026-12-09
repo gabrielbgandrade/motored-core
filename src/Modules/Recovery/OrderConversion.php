@@ -37,6 +37,7 @@ final class OrderConversion {
 		$order = $order instanceof \WC_Order ? $order : OrderHooks::load_order( is_numeric( $order_id ) ? (int) $order_id : 0 );
 		if ( null !== $order ) {
 			OrderSync::sync_order( $order );
+			CaptureService::forget(); // The tracked row is finished: an identical next cart must be captured again.
 		}
 	}
 
@@ -48,6 +49,7 @@ final class OrderConversion {
 	public function on_store_api( $order = null ): void {
 		if ( $order instanceof \WC_Order ) {
 			OrderSync::sync_order( $order );
+			CaptureService::forget();
 		}
 	}
 }

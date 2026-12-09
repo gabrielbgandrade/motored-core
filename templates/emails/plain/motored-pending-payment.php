@@ -30,13 +30,13 @@ foreach ( $items as $item ) {
 }
 
 echo "\n" . esc_html__( 'Complete the payment here:', 'motored-core' ) . "\n";
-echo esc_url( $pay_url ) . "\n\n";
+echo esc_url_raw( $pay_url ) . "\n\n";
 
 if ( ! empty( $additional_content ) ) {
 	echo esc_html( wp_strip_all_tags( wptexturize( $additional_content ) ) ) . "\n\n";
 }
 
-echo esc_html__( 'To stop receiving reminders:', 'motored-core' ) . ' ' . esc_url( $optout_url ) . "\n\n";
+echo esc_html__( 'To stop receiving reminders:', 'motored-core' ) . ' ' . esc_url_raw( $optout_url ) . "\n\n";
 
 echo "\n=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=\n\n";
 echo esc_html( wp_strip_all_tags( wptexturize( (string) apply_filters( 'woocommerce_email_footer_text', get_option( 'woocommerce_email_footer_text' ) ) ) ) );

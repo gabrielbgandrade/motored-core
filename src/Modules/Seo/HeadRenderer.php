@@ -425,7 +425,7 @@ final class HeadRenderer {
 			'@context' => 'https://schema.org',
 			'@graph'   => $clean,
 		);
-		$json  = wp_json_encode( $graph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		$json  = wp_json_encode( $graph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP ); // HEX_TAG: a "</script>" in a name or FAQ cannot close the tag.
 		if ( is_string( $json ) && '' !== $json ) {
 			echo '<script type="application/ld+json">' . $json . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Safe JSON-LD encoded via wp_json_encode().
 		}

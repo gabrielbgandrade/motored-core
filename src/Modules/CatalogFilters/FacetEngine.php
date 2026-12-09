@@ -7,6 +7,7 @@
 
 namespace Motored\Core\Modules\CatalogFilters;
 
+use Motored\Core\Integration\ActionScheduler;
 use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Support\Cache;
 
@@ -21,6 +22,9 @@ final class FacetEngine {
 	public const SNAPSHOT_KEY        = 'facet_snapshot_v1';
 	public const SNAPSHOT_SEARCH_KEY = 'facet_snapshot_search_v1';
 	public const SNAPSHOT_TTL        = 21600; // 6 hours.
+	public const REBUILD_HOOK        = 'motored_catalog_snapshot_rebuild';
+	private const COLD_WAIT_TRIES    = 4;
+	private const COLD_WAIT_US       = 250000;
 
 	/**
 	 * Per-request memoized catalog snapshot so multiple widgets/shortcodes share one read.
@@ -71,6 +75,10 @@ final class FacetEngine {
 		if ( $valid && ! SnapshotInvalidator::should_rebuild_now( $variant ) ) {
 			return $set_memo( $cached );
 		}
+		// Dirty but still valid: customers keep the last snapshot; Action Scheduler rebuilds it in the background.
+		if ( $valid && self::schedule_rebuild( $variant ) ) {
+			return $set_memo( $cached );
+		}
 
 		if ( SnapshotInvalidator::acquire_lock( $variant ) ) {
 			$generation = SnapshotInvalidator::generation();
@@ -92,7 +100,56 @@ final class FacetEngine {
 			return $set_memo( $cached );
 		}
 
+		// Cold cache while another worker builds it: wait briefly for its result instead of running the same scan.
+		for ( $i = 0; $i < self::COLD_WAIT_TRIES; $i++ ) {
+			usleep( self::COLD_WAIT_US );
+			$found  = false;
+			$cached = Cache::get( $cache_key, SnapshotInvalidator::BUCKET, $found );
+			if ( $found && is_array( $cached ) && isset( $cached['products'], $cached['labels'] ) ) {
+				return $set_memo( $cached );
+			}
+		}
 		return $set_memo( self::build_snapshot_from_db( $search ) );
+	}
+
+	/**
+	 * Queues one background rebuild of a dirty snapshot (at most one per cooldown window).
+	 *
+	 * @param string $variant 'catalog'|'search'.
+	 * @return bool False when Action Scheduler is unavailable (the caller rebuilds inline).
+	 */
+	public static function schedule_rebuild( string $variant ): bool {
+		if ( ! ActionScheduler::available() ) {
+			return false;
+		}
+		if ( Cache::add( 'rebuild_queued_' . $variant, 1, SnapshotInvalidator::REBUILD_COOLDOWN, SnapshotInvalidator::BUCKET ) ) {
+			ActionScheduler::schedule( time(), self::REBUILD_HOOK, array( $variant ), true );
+		}
+		return true;
+	}
+
+	/**
+	 * Action Scheduler callback: rebuilds one snapshot variant under the rebuild lock.
+	 *
+	 * @param mixed $variant 'catalog'|'search'.
+	 */
+	public static function rebuild( $variant = 'catalog' ): void {
+		if ( ! Cache::is_persistent() ) {
+			return;
+		}
+		$variant = 'search' === $variant ? 'search' : 'catalog';
+		if ( ! SnapshotInvalidator::acquire_lock( $variant ) ) {
+			return;
+		}
+		$generation = SnapshotInvalidator::generation();
+		try {
+			$fresh  = self::build_snapshot_from_db( 'search' === $variant );
+			$stored = Cache::set( 'search' === $variant ? self::SNAPSHOT_SEARCH_KEY : self::SNAPSHOT_KEY, $fresh, self::SNAPSHOT_TTL, SnapshotInvalidator::BUCKET );
+			SnapshotInvalidator::finish_rebuild( $stored, $generation, $variant );
+		} catch ( \Throwable $e ) {
+			SnapshotInvalidator::finish_rebuild( false, null, $variant );
+		}
+		self::reset();
 	}
 
 	/**

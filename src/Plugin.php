@@ -48,6 +48,7 @@ final class Plugin {
 		Modules\Backup\BackupModule::class,
 		Modules\Analytics\AnalyticsModule::class,
 		Modules\Stories\StoriesModule::class,
+		Modules\Invoicing\InvoicingModule::class,
 	);
 
 	/**

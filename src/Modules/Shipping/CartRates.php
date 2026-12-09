@@ -21,6 +21,11 @@ defined( 'ABSPATH' ) || exit;
 final class CartRates {
 
 	/**
+	 * Version of these rules, stored on each package (see packages()).
+	 */
+	public const RULES = '2';
+
+	/**
 	 * Normalizes Argentine destinations.
 	 *
 	 * @param mixed $packages Packages.
@@ -31,7 +36,13 @@ final class CartRates {
 			return $packages;
 		}
 		foreach ( $packages as $i => $package ) {
-			$dest = is_array( $package ) && isset( $package['destination'] ) && is_array( $package['destination'] ) ? $package['destination'] : null;
+			if ( ! is_array( $package ) ) {
+				continue;
+			}
+			// Part of WooCommerce's package hash: rates cached in a session under older rules are calculated again.
+			$packages[ $i ]['motored_rules'] = self::RULES;
+
+			$dest = isset( $package['destination'] ) && is_array( $package['destination'] ) ? $package['destination'] : null;
 			if ( null === $dest || 'AR' !== ( $dest['country'] ?? '' ) ) {
 				continue;
 			}
@@ -51,9 +62,13 @@ final class CartRates {
 	 * @return mixed
 	 */
 	public function rates( $rates, $package ) {
-		unset( $package );
 		if ( ! is_array( $rates ) || array() === $rates || ! Config::enabled() ) {
 			return $rates;
+		}
+		// No postcode yet: WooCommerce would quote the shop's own province (its default customer location) and
+		// offer methods that may not reach the customer. Nothing until the postcode is known; notice() asks for it.
+		if ( '' === self::destination_postcode( $package ) ) {
+			return array();
 		}
 		$amount = Quote::cart_amount();
 		$kinds  = array();
@@ -127,6 +142,37 @@ final class CartRates {
 			. ( '' !== $eta ? '<span class="motored-ship-rate__eta">' . esc_html( $eta ) . '</span> ' : '' )
 			. ( array() !== $details ? '<span class="motored-ship-rate__detail">' . implode( ' · ', $details ) . '</span>' : '' )
 			. '</small>';
+	}
+
+	/**
+	 * Where the rates go and there are none because the customer has no postcode yet: ask for it.
+	 *
+	 * @param mixed $html WooCommerce's text.
+	 * @return mixed
+	 */
+	public function notice( $html ) {
+		if ( ! Config::enabled() || '' !== ShippingHooks::customer_postcode() ) {
+			return $html;
+		}
+		if ( ShippingHooks::is_cart() ) {
+			// The cart has no address form: the theme places its postcode trigger next to this text.
+			return '<span class="motored-ship-ask">' . esc_html__( 'Enter your postcode to see the shipping and pickup options.', 'motored-core' ) . '</span>';
+		}
+		// Checkout: the postcode is a field of WooCommerce's own form, whose change already recalculates the rates.
+		// A label (no script) focuses that field and scrolls to it.
+		return '<span class="motored-ship-ask"><label class="motored-ship-ask__field" for="billing_postcode">'
+			. esc_html__( 'Enter your postcode', 'motored-core' ) . '</label> '
+			. esc_html__( 'to see the shipping and pickup options.', 'motored-core' ) . '</span>';
+	}
+
+	/**
+	 * Postcode of a package destination ('' when missing).
+	 *
+	 * @param mixed $package Package.
+	 */
+	private static function destination_postcode( $package ): string {
+		$dest = is_array( $package ) && isset( $package['destination'] ) && is_array( $package['destination'] ) ? $package['destination'] : array();
+		return isset( $dest['postcode'] ) && is_scalar( $dest['postcode'] ) ? trim( (string) $dest['postcode'] ) : '';
 	}
 
 	/**

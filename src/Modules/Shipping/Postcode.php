@@ -124,7 +124,8 @@ final class Postcode {
 
 	/**
 	 * Checkout/cart destination: a full CPA becomes its 4 digits (so 4-digit zone ranges match) and fills an empty
-	 * state from its letter. Anything else is returned unchanged.
+	 * state from its letter; a plain 4-digit postcode fills an empty state from the range table. Anything else is
+	 * returned unchanged.
 	 *
 	 * @param string $postcode Destination postcode.
 	 * @param string $state    Destination state.
@@ -137,6 +138,13 @@ final class Postcode {
 			return array(
 				'postcode' => $m[2],
 				'state'    => '' === $state ? $cpa_state : $state,
+			);
+		}
+		// A plain 4-digit postcode typed at checkout before the province (the theme refreshes on 4 digits).
+		if ( '' === $state && 1 === preg_match( '/^\d{4}$/', $clean ) && (int) $clean >= 1000 ) {
+			return array(
+				'postcode' => $clean,
+				'state'    => self::province( (int) $clean ),
 			);
 		}
 		return array(

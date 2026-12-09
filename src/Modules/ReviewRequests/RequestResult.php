@@ -9,6 +9,7 @@ namespace Motored\Core\Modules\ReviewRequests;
 
 use Motored\Core\Integration\Waha\Result;
 use Motored\Core\Integration\WooCommerce\OrderHooks;
+use Motored\Core\Modules\Recovery\MessageLimiter;
 use Motored\Core\Modules\Waha\Sender;
 
 defined( 'ABSPATH' ) || exit;
@@ -38,6 +39,10 @@ final class RequestResult {
 		OrderHooks::add_private_note( $ref_id, self::note( $result->ok, RequestHandler::MANUAL === $step ) );
 		if ( $result->ok ) {
 			OrderHooks::set_meta( $ref_id, Scheduler::META, 'sent' );
+			$phone = RequestHandler::MANUAL === $step ? null : RequestHandler::limiter_phone( $ref_id );
+			if ( null !== $phone ) {
+				MessageLimiter::hit( $phone );
+			}
 		}
 	}
 

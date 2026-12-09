@@ -8,6 +8,7 @@ use Motored\Core\Modules\Analytics\AnalyticsModule;
 use Motored\Core\Modules\Analytics\Eligibility;
 use Motored\Core\Modules\Analytics\Events;
 use Motored\Core\Modules\Analytics\Settings;
+use Motored\Core\Modules\Analytics\StaffBrowser;
 use Motored\Core\Modules\Analytics\Tracker;
 use Motored\Core\Support\Options;
 use Motored\Core\Tests\Unit\TestCase;
@@ -45,6 +46,25 @@ final class FoundationTest extends TestCase {
 		[ $_SERVER, $_GET, $_COOKIE ] = $this->globals;
 		Events::drain();
 		parent::tearDown();
+	}
+
+	public function test_staff_browsers_are_marked_out_also_while_logged_out(): void {
+		StaffBrowser::register();
+		self::assertNotFalse( has_action( 'wp_login', array( StaffBrowser::class, 'on_login' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( StaffBrowser::class, 'on_admin' ) ) );
+
+		unset( $_COOKIE[ Eligibility::PRIVACY_COOKIE ] );
+		self::assertTrue( StaffBrowser::should_mark( array( 'administrator' ) ) );
+		self::assertTrue( StaffBrowser::should_mark( array( 'shop_manager' ) ) );
+		self::assertFalse( StaffBrowser::should_mark( array( 'customer' ) ), 'customers stay measured' );
+		self::assertFalse( StaffBrowser::should_mark( array() ), 'guests are never marked' );
+
+		$_COOKIE[ Eligibility::PRIVACY_COOKIE ] = 'off';
+		self::assertFalse( StaffBrowser::should_mark( array( 'administrator' ) ), 'already marked: no option read, no header' );
+
+		// The marked browser, logged out (guest roles), is excluded by the server checks.
+		Options::update( 'analytics', array( 'enabled' => 'yes' ) );
+		self::assertFalse( Eligibility::allows() );
 	}
 
 	public function test_defaults_and_admin_capability(): void {

@@ -33,6 +33,7 @@ final class SchedulerTest extends TestCase {
 	private function order( string $meta = '' ) {
 		$order = \Mockery::mock( 'WC_Order' );
 		$order->shouldReceive( 'get_meta' )->with( '_motored_review_req', true )->andReturn( $meta );
+		$order->shouldReceive( 'get_meta' )->with( '_motored_plan_mismatch', true )->andReturn( '' );
 		return $order;
 	}
 

@@ -4849,7 +4849,7 @@ msgid "Capture carts"
 msgstr ""
 
 #: src/Modules/Recovery/RecoveryAdmin.php:72
-msgid "Save the cart when the shopper types an e-mail or phone at checkout."
+msgid "Save the cart when the shopper types an e-mail or phone at checkout, and keep it up to date while the shopper (or a logged-in customer) changes the cart."
 msgstr ""
 
 #: src/Modules/Recovery/RecoveryAdmin.php:79
@@ -7322,7 +7322,6 @@ msgstr ""
 msgid "Open Umami dashboard"
 msgstr ""
 
-
 #: src/Modules/Stories/Config.php
 msgid "FFmpeg detected on this server: uploaded videos are transcoded in the background via Action Scheduler (720p H.264 faststart)."
 msgstr ""
@@ -7557,10 +7556,6 @@ msgid "No stories in this view yet."
 msgstr ""
 
 #: src/Modules/Stories/StoriesAdmin.php
-msgid "Preview"
-msgstr ""
-
-#: src/Modules/Stories/StoriesAdmin.php
 msgid "Author"
 msgstr ""
 
@@ -7651,10 +7646,6 @@ msgid "Sign in to upload a story."
 msgstr ""
 
 #: src/Modules/Stories/CustomerUpload.php
-msgid "Your session expired. Reload the page and try again."
-msgstr ""
-
-#: src/Modules/Stories/CustomerUpload.php
 msgid "You reached the daily story upload limit. Try again tomorrow."
 msgstr ""
 
@@ -7706,10 +7697,6 @@ msgstr ""
 
 #: src/Modules/Stories/Storefront.php
 msgid "Unmute"
-msgstr ""
-
-#: src/Modules/Stories/Storefront.php
-msgid "Pause"
 msgstr ""
 
 #: src/Modules/Stories/Storefront.php
@@ -8047,4 +8034,613 @@ msgstr ""
 
 #: src/Modules/BikePages/BikePagesAdmin.php
 msgid "One page per size of the compatibility catalog, kept up to date automatically when products or the catalog change. Sizes without stock stay noindex."
+msgstr ""
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+msgid "Cart capture is off: no cart is being saved. Turn on \"Capture carts\" in the Recovery settings."
+msgstr ""
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+msgid "The recovery scanner is not scheduled, so no reminder is sent. It is scheduled again automatically within an hour; if this stays, check WooCommerce > Status > Scheduled Actions."
+msgstr ""
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+msgid "WhatsApp sending is off: carts are captured, but WhatsApp steps are skipped (without the e-mail fallback); only e-mail steps go out."
+msgstr ""
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+msgid "WhatsApp is in test mode: reminders only reach the allowed test numbers."
+msgstr ""
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+#, php-format
+msgid "Last cart or order recorded %s ago."
+msgstr ""
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+msgid "No cart has been captured yet. Carts are saved when a customer types an e-mail or phone at checkout, or when a logged-in customer changes the cart."
+msgstr ""
+
+#. translators: 1: brand, 2: sizes of the front and rear tire, 3: tire line.
+#: src/Modules/Seo/ProductLabel.php
+#, php-format
+msgid "Tire kit %1$s %2$s %3$s"
+msgstr ""
+
+#. translators: 1: brand, 2: tire size with load and speed index, 3: tire line.
+#: src/Modules/Seo/ProductLabel.php
+#, php-format
+msgid "Tire %1$s %2$s %3$s"
+msgstr ""
+
+#: src/Modules/Shipping/CartRates.php
+msgid "Enter your postcode to see the shipping and pickup options."
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "DNI or CUIT"
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "I need an A invoice (VAT registered)"
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "Business name"
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "For an A invoice enter the company's CUIT: 11 numbers, e.g. 30-71234567-1."
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "For an A invoice enter the business name."
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "Enter a valid DNI (7 or 8 numbers) or CUIT (11 numbers)."
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "A invoice"
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "Invoicing data"
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "The checkout asks for the customer's DNI or CUIT and offers \"I need an A invoice\" (business name + CUIT). The data is saved on the order and shown in the order screen and e-mails. Invoices are not issued here."
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "Ask for DNI or CUIT"
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "Required"
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "The order cannot be placed without a valid DNI or CUIT."
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "Offer A invoice"
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "Show \"I need an A invoice\"; when ticked the customer must give a valid CUIT and the business name."
+msgstr ""
+
+#: src/Modules/Invoicing
+msgid "Invoicing"
+msgstr ""
+
+#: src/Modules/Shipping/CartRates.php
+msgid "to see the shipping and pickup options."
+msgstr ""
+
+#: src/Modules/Analytics/Settings.php
+msgid "Browsers where an excluded role logs in or opens wp-admin get this cookie automatically for a year, so the team is not measured while logged out either."
+msgstr ""
+
+#. translators: 1: total price, 2: discount percentage
+#: src/Modules/PaymentPlans/Presenter.php:67
+#, php-format
+msgid "%1$s (%2$s%% OFF)"
+msgstr ""
+
+#: src/Modules/Compatibility/Storefront.php:440
+msgid "Tires compatible with:"
+msgstr ""
+
+#: src/Modules/MiGarage/GarageAssets.php:79
+msgid "OEM size"
+msgstr ""
+
+#: src/Modules/MiGarage/GarageAssets.php:80
+msgid "Alternative size"
+msgstr ""
+
+#: src/Modules/MiGarage/GarageAssets.php:81
+msgid "Equivalent size"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php:203
+msgid "Clear filters"
+msgstr ""
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php:940
+msgid "Product Index"
+msgstr ""
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php:1563
+msgid "Publish & verify now"
+msgstr ""
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php:170
+msgid "Motorcycle search page URL"
+msgstr ""
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php:171
+msgid "Page with the motorcycle search ([motored_buscador]). Product pages send shoppers there when no motorcycle is selected. Leave blank to use the home page."
+msgstr ""
+
+#: src/Modules/Compatibility/Storefront.php:463
+msgid "We do not have tires for this motorcycle in the catalog yet. Try another position or motorcycle, or contact us."
+msgstr ""
+
+#. translators: %s: active motorcycle label.
+#: src/Modules/MiGarage/GarageAssets.php:120
+#, php-format
+msgid "View front tires for your %s"
+msgstr ""
+
+#. translators: %s: active motorcycle label.
+#: src/Modules/MiGarage/GarageAssets.php:122
+#, php-format
+msgid "View rear tires for your %s"
+msgstr ""
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php:1587
+msgid "1. Motorcycle data. The tire sizes are edited in the next box."
+msgstr ""
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php:1606
+msgid "Save motorcycle data"
+msgstr ""
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php:1621
+msgid "2. Tire sizes this motorcycle accepts"
+msgstr ""
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php:1660
+msgid "Save tire sizes"
+msgstr ""
+
+#: src/Modules/Compatibility/ProductTireAdmin.php:127
+msgid "Tire"
+msgstr ""
+
+#: src/Modules/Compatibility/ProductTireAdmin.php:164
+msgid "Whole product"
+msgstr ""
+
+#: src/Modules/Compatibility/ProductTireAdmin.php:173
+msgid "Leave empty to build it from the sizes (for example 120/70ZR17 + 180/55ZR17)."
+msgstr ""
+
+#: src/Modules/Compatibility/ProductTireAdmin.php:227
+msgid "Maximum weight each tire carries (for example 69 = 325 kg)."
+msgstr ""
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Does it not match? See equivalent sizes"
+msgstr ""
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Load index, speed rating and construction verified against manufacturer specifications."
+msgstr ""
+
+#: src/Modules/BikePages/DemandRestController.php
+msgid "Done! We will notify you as soon as compatible tires arrive."
+msgstr ""
+
+#: src/Modules/MiGarage/GarageAssets.php
+msgid "E-mail or WhatsApp"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Core SEO & Structured Data"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Lightweight titles, meta descriptions, canonicals, XML sitemaps, 301 redirects and JSON-LD built on WordPress core."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Enable core SEO"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Manage titles, descriptions, canonicals, sitemaps, redirects and JSON-LD for Motored landing pages."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Emit noindex, follow on /page/2+ and ?paged=2+ URLs. Off by default: useful catalog pages stay crawlable with a self-referencing canonical."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Emit noindex, follow on WordPress search result pages (?s=)."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Open Graph & Twitter tags"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Output og:* and twitter:card tags on SEO-managed pages."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Output BreadcrumbList, ItemList and FAQPage schema on motorcycle and size landing pages."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Fallback social share image when a motorcycle or size page has no product image."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Motored SEO overrides"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Leave blank to use the automatically generated title."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Leave blank to use the automatically generated description."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Automatic (index when compatible products exist)"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php
+msgid "Robots override"
+msgstr ""
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "Province"
+msgstr ""
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "Postcode, e.g. 1425"
+msgstr ""
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "Calculate"
+msgstr ""
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "Shipping to"
+msgstr ""
+
+#: src/Modules/Shipping/QuoteRenderer.php
+msgid "We do not ship to this postcode yet. Check the postcode and province, or write to us and we will find a way."
+msgstr ""
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Customers type their postcode on the product page and see each way to get the product: cost or \"Free\", delivery time and benefits. Everything comes from the native shipping zones; each method gets \"Delivery time\", \"Benefit\" and, for flat rate, \"Free from\" in its own settings."
+msgstr ""
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Ask the province"
+msgstr ""
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Needed when a zone is a whole province. A full CPA (B1900ABC) and 1000-1499 (CABA) set it by themselves."
+msgstr ""
+
+#: src/Modules/Shipping/ShippingAdmin.php
+msgid "Preselected province"
+msgstr ""
+
+#: src/Modules/Shipping
+msgid "Your postcode, e.g. 1425"
+msgstr ""
+
+#: src/Modules/CartLink
+msgid "Hi! Here is your cart, ready to buy: %s"
+msgstr ""
+
+#: src/Modules/CartLink
+msgid "Only you see this. Send the link to a customer: it opens the store with these products and coupons in their cart."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Drafts"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Linked product (optional)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Links the story directly to a WooCommerce product when Link URL is empty."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Caption / comment (optional)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Visual overlay block (optional)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Optional builder block rendered on top of the story (text, badges, buttons)."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Save as draft (edit before publishing)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Product:"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Overlay:"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Draft saved. Edit its product link, caption or visual overlay below before publishing."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Story changes saved."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+#, php-format
+msgid "Edit Story #%d"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Open media"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Edit overlay in builder"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Create overlay in builder"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Back to list"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Design text, badges or buttons in the page builder and attach the block to this story."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Save changes"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Save & Publish (24h)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "— None —"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Visual editor"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Edit visually on image"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Visual overlay position"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Aligns builder elements at the bottom (default), center or top of the story."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Bottom (default)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Center"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Top"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Freesound API key (optional)"
+msgstr ""
+
+#: src/Modules/Stories/Config.php
+msgid "Free API key from freesound.org/apiv2/apply to search and import CC0 sounds (e.g. motorcycle engines) into your Story audio library. Can also be defined as MOTORED_FREESOUND_API_KEY in wp-config.php."
+msgstr ""
+
+#: src/Modules/Stories/AudioLibrary.php
+msgid "— Select audio —"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Pause or play story"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Audio & Sound Library"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Audio clip added to your Story Audio Library. You can now pick it in UX Builder > Story Music."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Freesound CC0 audio imported to your Story Audio Library."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Audio clip removed from library."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Upload sound or short music clip"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Clips are stored in the native WordPress Media Library and reused across stories (they are not deleted after 24h). Playback stops automatically when the story ends."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Audio file (MP3, M4A, OGG, WAV — max 5 MB)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "e.g. Enduro 4T Engine"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Artist / Style (optional)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "e.g. Motored Sound"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Add to library"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Search Freesound (CC0 public domain)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Configure your free Freesound API key in WooCommerce > Settings > Motored > Stories to search and import CC0 motorcycle & adventure sounds directly here."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Search CC0 sounds (1-30s)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "e.g. motorcycle engine, dirt bike, revving, rock loop"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Search Freesound"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Freesound search failed. Check your API key in Settings."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "No CC0 sounds found for that query."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Sound"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Duration"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Import to library"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Your Story Audio Library"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "No audio clips in your library yet. Upload an MP3 above or import one from Freesound."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Default start second saved for this audio clip."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Start point"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Test 5s"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Save start"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Photo or video (upload or Media Library)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Choose from Media Library"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Clear selection"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Items from the Media Library are reused without duplicating or deleting them after 24h."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Video audio"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Mute original video sound (ideal when adding Story Music)"
+msgstr ""
+
+#. translators: field name.
+#: src/Modules/Invoicing/CheckoutFields.php
+msgid "Removed customer \"%s\""
+msgstr ""
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "We are reviewing many stories right now. Try again in a few hours."
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "View product"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Details"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Title"
+msgstr ""
+
+#: src/Support/RateLimiter.php
+msgid "Too many requests. Try again in a moment."
+msgstr ""
+
+#: src/Admin/SettingsTab.php
+msgid "Object cache responding"
 msgstr ""

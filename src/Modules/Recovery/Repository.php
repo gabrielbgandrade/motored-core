@@ -273,6 +273,111 @@ final class Repository {
 	}
 
 	/**
+	 * The shopper emptied the cart: an active cart row that never got a message is deleted (nothing to keep);
+	 * one already in its sequence stops (expired) so its timeline and send counters stay for the metrics.
+	 *
+	 * @param string $session_key Session key.
+	 * @param int    $tracked_id  Row the session tracks (0 = none), used when the session key changed.
+	 * @param int    $user_id     Current user (0 = guest): a tracked row of another account is never closed.
+	 * @return string 'deleted', 'expired' or '' (no active cart row).
+	 */
+	public static function close_active_by_session( string $session_key, int $tracked_id = 0, int $user_id = 0 ): string {
+		global $wpdb;
+		$table = self::table();
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT id, step FROM {$table} WHERE session_key = %s AND status = %s AND type = %s LIMIT 1", $session_key, Status::ACTIVE, 'cart' ), ARRAY_A );
+		if ( ! is_array( $row ) && $tracked_id > 0 ) {
+			// The session key changed (a guest who just logged in): the row this session tracks is still theirs.
+			$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, step FROM {$table} WHERE id = %d AND status = %s AND type = %s AND user_id IN (0, %d) LIMIT 1", $tracked_id, Status::ACTIVE, 'cart', $user_id ), ARRAY_A );
+		}
+		if ( ! is_array( $row ) ) {
+			return '';
+		}
+		$id = (int) $row['id'];
+		if ( self::empty_cart_deletes( (string) $row['step'] ) ) {
+			self::delete_ids( array( $id ) );
+			return 'deleted';
+		}
+		$now = gmdate( 'Y-m-d H:i:s' );
+		self::update_if_status(
+			$id,
+			Status::ACTIVE,
+			array(
+				'status'          => Status::EXPIRED,
+				'next_action_gmt' => null,
+				'session_key'     => null,
+				'updated_gmt'     => $now,
+			)
+		);
+		History::log( $id, 'expired', 'none', 'system', 0, 'ok', 'cart emptied', false );
+		return 'expired';
+	}
+
+	/**
+	 * Whether an emptied cart row can simply be deleted (pure): only while no step was processed yet.
+	 *
+	 * @param string $step Stored step.
+	 */
+	public static function empty_cart_deletes( string $step ): bool {
+		return '' === $step || '0' === $step;
+	}
+
+	/**
+	 * Active cart row of the same shopper captured under another session, to continue instead of starting a second
+	 * sequence: first the row this browser session was tracking (guest who logged in, recovery link), then, for a
+	 * logged-in customer, the most recent guest or own row with the account e-mail (another device). A guest never
+	 * takes a row by e-mail (anyone can type any e-mail) nor a logged-in customer's row. One indexed query.
+	 *
+	 * @param int    $tracked_id Row id remembered in the WooCommerce session (0 = none).
+	 * @param string $email      Validated e-mail ('' = none; ignored for guests).
+	 * @param string $since_gmt  Oldest last_activity_gmt accepted for the e-mail match.
+	 * @param int    $user_id    Current user (0 = guest).
+	 * @return array{id:int,session_key:string,step:string,cart_hash:string}|null
+	 */
+	public static function find_adoptable_cart( int $tracked_id, string $email, string $since_gmt, int $user_id = 0 ): ?array {
+		global $wpdb;
+		$or   = array();
+		$args = array( 'cart', Status::ACTIVE );
+		if ( $tracked_id > 0 ) {
+			$or[]   = '(id = %d AND user_id IN (0, %d))';
+			$args[] = $tracked_id;
+			$args[] = max( 0, $user_id );
+		}
+		if ( '' !== $email && $user_id > 0 ) {
+			$or[]   = '(email = %s AND last_activity_gmt >= %s AND user_id IN (0, %d))';
+			$args[] = strtolower( $email );
+			$args[] = $since_gmt;
+			$args[] = $user_id;
+		}
+		if ( array() === $or ) {
+			return null;
+		}
+		$args[] = $tracked_id;
+		$table  = self::table();
+		$sql    = "SELECT id, session_key, step, cart_hash FROM {$table} WHERE type = %s AND status = %s AND (" . implode( ' OR ', $or ) . ') ORDER BY (id = %d) DESC, last_activity_gmt DESC LIMIT 1';
+		$row    = $wpdb->get_row( $wpdb->prepare( $sql, $args ), ARRAY_A );
+		if ( ! is_array( $row ) ) {
+			return null;
+		}
+		return array(
+			'id'          => (int) $row['id'],
+			'session_key' => (string) ( $row['session_key'] ?? '' ),
+			'step'        => (string) $row['step'],
+			'cart_hash'   => (string) $row['cart_hash'],
+		);
+	}
+
+	/**
+	 * Creation time of the newest row (GMT), or '' when none: shown in the admin health box. Every type counts: a
+	 * captured cart becomes the order row when the order is placed (same row, same created_gmt).
+	 */
+	public static function latest_capture_gmt(): string {
+		global $wpdb;
+		$table = self::table();
+		$value = $wpdb->get_var( "SELECT MAX(created_gmt) FROM {$table}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name, no input.
+		return is_string( $value ) ? $value : '';
+	}
+
+	/**
 	 * Deletes rows and their events.
 	 *
 	 * @param array<int,int> $ids Row ids.
@@ -447,7 +552,10 @@ final class Repository {
 		$table = self::table();
 		$ids   = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT id FROM {$table} WHERE (status IN (%s, %s) AND updated_gmt < %s) OR (status NOT IN (%s, %s) AND updated_gmt < %s) ORDER BY id ASC LIMIT %d",
+				// The outer range on updated_gmt (the later cutoff) lets MySQL walk the updated_gmt index instead of the
+				// whole table, which the OR of two status groups alone forced.
+				"SELECT id FROM {$table} WHERE updated_gmt < %s AND ((status IN (%s, %s) AND updated_gmt < %s) OR (status NOT IN (%s, %s) AND updated_gmt < %s)) ORDER BY updated_gmt ASC LIMIT %d",
+				max( $cutoffs['terminal'], $cutoffs['other'] ),
 				Status::CONVERTED,
 				Status::RECOVERED,
 				$cutoffs['terminal'],

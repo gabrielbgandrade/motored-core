@@ -45,7 +45,8 @@ zones (state `AR:B`) depend on the table; zones by postcode never do.
 |-------------|---------|-----|------|
 | `woocommerce_shipping_instance_form_fields_{flat_rate,free_shipping,local_pickup}` | admin, REST | The three fields in each method modal | verified (WC 11.3 source, VERIFY #139) |
 | `woocommerce_cart_shipping_packages` (20) | frontend, ajax, REST | CPA → 4 digits + province | verified (#139) |
-| `woocommerce_package_rates` (20) | frontend, ajax, REST | "Free from", hide paid, `Entrega` meta | verified (#139) |
+| `woocommerce_package_rates` (20) | frontend, ajax, REST | No rates while the destination has no postcode (WooCommerce would quote the shop's own province); "Free from", hide paid, `Entrega` meta | verified (#139) |
+| `woocommerce_shipping_may_be_available_html`, `woocommerce_shipping_not_enabled_on_cart_html`, `woocommerce_cart_no_shipping_available_html`, `woocommerce_no_shipping_available_html` (20) | frontend, ajax | Without a postcode: `span.motored-ship-ask` "Ingresá tu código postal para ver las opciones de envío y retiro" (contract 1.29) | verified (WC 11.3 `cart/cart-shipping.php`) |
 | `woocommerce_cart_shipping_method_full_label` | frontend, ajax | Delivery time / benefit / hint under each rate | verified (#139) |
 | `woocommerce_single_product_summary` (35) | frontend | The shipping button below Add to cart (opens the dialog with the options) + the shop pickup line (`ZoneSummary::store_pickup()`, cached by WooCommerce's shipping version) | verified |
 | `woocommerce_after_shop_loop_item_title` (10) | frontend | "Envío gratis" tag below the card price (not on the product page) | verified |
@@ -69,7 +70,8 @@ Location → header `[motored_ubicacion]` (or a theme link + `motored_location_t
 ?wc-ajax=motored_shipping_zone` → `ZoneSummary` (the matching zone's methods: `from` = amount from which each delivery
 is free, arrival, pickup, benefit; `expires` = next cut-off or midnight) → stored in localStorage → labels, card tags
 (price ≥ `from`), floating benefit and the product box update; `motored:location`. On the cart page a change reloads
-the page so WooCommerce recalculates; a postcode changed with WooCommerce's own calculator is adopted.
+the page so WooCommerce recalculates, also when the browser already had that postcode but the WooCommerce session
+did not (expired session, rates calculated without it); packages carry `motored_rules` so old cached rates are dropped; a postcode changed with WooCommerce's own calculator is adopted.
 "Usar mi ubicación actual": browser geolocation (asks permission) → OpenStreetMap Nominatim reverse geocoding from the
 browser (only on that click, no coordinates reach this site) → `address.postcode` → same flow.
 
@@ -108,3 +110,4 @@ external HTTP. No plugin CSS on cart/checkout: the label uses a plain `<small>`.
 - 0.2.0 — 2026-12-03 — customer location (header, side menu, dialog, geolocation), province from the postcode, arrival
   by cut-off, "Envío gratis" tags, floating benefit, cart "Cambiar código postal", checkout keeps the cart's rate
   (contract 1.20).
+- 0.2.2 — 2026-12-09 — server load: quotes cached in `sessionStorage` (5 min), the customer is saved only when the postcode or province changes, quote/zone limited to 40/min per IP (429). Asset `-ship7`.

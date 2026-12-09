@@ -181,6 +181,22 @@ final class SettingsTab extends \WC_Settings_Page {
 	}
 
 	/**
+	 * Whether the persistent object cache (Redis in production) answers right now: writes a token and reads it back
+	 * with $force, which skips the in-request copy. Without it every cached Motored feature (facets, search, Merchant
+	 * feed, rate limits) silently recomputes on each request (see docs/VERIFY.md for drop-ins that ignore $force).
+	 */
+	private static function object_cache_responds(): bool {
+		if ( ! wp_using_ext_object_cache() ) {
+			return false;
+		}
+		$token = wp_generate_password( 12, false );
+		wp_cache_set( 'status_probe', $token, 'motored', 60 );
+		$read = wp_cache_get( 'status_probe', 'motored', true );
+		wp_cache_delete( 'status_probe', 'motored' );
+		return $read === $token;
+	}
+
+	/**
 	 * Prints the read-only "Status" section.
 	 */
 	public function render_status(): void {
@@ -197,6 +213,7 @@ final class SettingsTab extends \WC_Settings_Page {
 			__( 'WordPress version', 'motored-core' )   => get_bloginfo( 'version' ),
 			__( 'WooCommerce version', 'motored-core' ) => $wc_version,
 			__( 'Persistent object cache', 'motored-core' ) => wp_using_ext_object_cache() ? $yes : $no,
+			__( 'Object cache responding', 'motored-core' ) => self::object_cache_responds() ? $yes : $no,
 			__( 'Action Scheduler available', 'motored-core' ) => function_exists( 'as_enqueue_async_action' ) ? $yes : $no,
 			__( 'Store timezone', 'motored-core' )      => '' !== $timezone ? $timezone : $no,
 			__( 'Site locale', 'motored-core' )         => $locale,

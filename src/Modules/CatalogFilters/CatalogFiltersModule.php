@@ -47,6 +47,8 @@ final class CatalogFiltersModule implements Module {
 		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
 		$context = new Context();
 		add_filter( 'motored_storefront_accent', array( Config::class, 'accent_color' ), 10, 0 );
+		// Background rebuild of a dirty facet snapshot (queued by FacetEngine::schedule_rebuild()).
+		add_action( FacetEngine::REBUILD_HOOK, array( FacetEngine::class, 'rebuild' ) );
 
 		add_action(
 			'rest_api_init',

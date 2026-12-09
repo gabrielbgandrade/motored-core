@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **1.28** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **1.31** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -109,7 +109,7 @@ specificity), so a theme value always wins.
   before a postcode, the zone's pickup after (hidden when the zone has none). Cart and checkout rate labels (1.20) are
   `span.motored-ship-rate__head` > `__name` + `__price` (WooCommerce's amount, or `span.motored-ship-rate__free`
   "Gratis"), then `small.motored-ship-rate` > `span.__eta` (arrival) + `span.__detail` > `__benefit`, `__hint` (joined by
-  " · "); no plugin CSS loads there, so the theme styles them. Tokens: line, muted, ok, on-ok,
+  " · "); no plugin CSS loads there, so the theme styles them. 1.29: rates are listed only once the customer has a postcode (WooCommerce would otherwise quote the shop's own province); until then the rates cell holds `span.motored-ship-ask` ("Ingresá tu código postal para ver las opciones de envío y retiro"), and the theme places its `[data-motored-location-open]` trigger next to it. 1.31: on checkout the prompt starts with `label.motored-ship-ask__field[for="billing_postcode"]` ("Ingresá tu código postal"), which focuses WooCommerce's own postcode field; `[motored_ubicacion]` and `motored_location_trigger` also exist in wc-ajax requests (cart totals redrawn after a shipping method or quantity change), printing markup only. Tokens: line, muted, ok, on-ok,
   danger, link, focus, radius, pill-radius, soft.
 - **Customer location (1.20):** `[motored_ubicacion]` (`layout="inline|bar"`) prints
   `button.motored-loc.motored-loc--{layout}[data-motored-location][data-motored-location-open]` > `__icon` (pin,
@@ -141,6 +141,13 @@ specificity), so a theme value always wins.
 - **WhatsApp button (1.13):** `a.motored-wa` (`--right` / `--left`) fixed at the bottom of every page when enabled
   (not on cart / checkout by default) > `__icon` (WhatsApp glyph, currentColor) + `__label` (hidden under 550px).
   Optional tokens `--motored-wa-color` (background, fallback deep WhatsApp green `#0a7d5a`, AA with white text) and `--motored-on-wa-color` (icon/text).
+- **Invoicing data (1.30):** the classic checkout billing group gets the native WooCommerce fields
+  `billing_motored_tax_id` ("DNI o CUIT", text, priority 22), `billing_motored_invoice_a` ("Necesito factura A",
+  checkbox, 24) and `billing_motored_business_name` ("Razón social", 26), each `p.form-row` with
+  `.motored-invoice-field` + `--tax-id|--invoice-a|--business` (the theme lays them out like its other fields). Structural
+  CSS `assets/css/checkout-invoice.css` (checkout only, no script) hides the business name row until the box is ticked.
+  The order received page and My Account add, after the billing address, `p.motored-invoice.motored-invoice--tax-id`
+  ("DNI: 30.123.456" / "CUIT: 20-…") and `p.motored-invoice.motored-invoice--invoice-a` ("Factura A: Razón social").
 - **Checkout summary plans (1.14):** the theme may fire `do_action( 'motored_checkout_summary_plans' )` inside its
   classic checkout order review template (so it is refreshed with the review fragment); the plugin prints the same
   `.motored-plans.motored-plans--cart` block there for the cart amount. Nothing prints when the module is off.

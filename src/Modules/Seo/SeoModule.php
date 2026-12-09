@@ -52,6 +52,8 @@ final class SeoModule implements Module {
 
 		if ( $context->is_admin() ) {
 			( new SeoAdmin() )->register();
+			// The feed rule must also exist in admin, or saving Settings > Permalinks drops it.
+			( new MerchantFeed() )->register();
 			add_action( 'admin_init', array( MerchantFeed::class, 'maybe_flush_rewrites' ) );
 			add_action( 'post_updated', array( Redirects::class, 'on_post_updated' ), 10, 3 );
 			add_action( 'update_option_motored_seo', array( MerchantFeed::class, 'invalidate_cache' ) );

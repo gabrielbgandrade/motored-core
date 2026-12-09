@@ -221,7 +221,8 @@ final class SiteContextBuilder {
 
 		$title = Config::home_title();
 		if ( '' === $title ) {
-			$title = '' !== $tagline ? $site_name . ' ' . Config::title_separator() . ' ' . $tagline : $site_name;
+			// Without a tagline the full name ("Motored - Neumáticos para Motos") says more than the short brand.
+			$title = '' !== $tagline ? $site_name . ' ' . Config::title_separator() . ' ' . $tagline : Config::org_name();
 		}
 		$desc = Config::home_description();
 		if ( '' === $desc ) {
@@ -295,18 +296,13 @@ final class SiteContextBuilder {
 		$site_name = self::site_name();
 		$name      = self::plain( $product->get_name() );
 		$permalink = (string) get_permalink( $pid );
-		$title     = self::compose_title( $name, $site_name );
+		$title     = self::compose_title( ProductLabel::label( $product ), $site_name );
 
 		$raw_desc = self::plain( $product->get_short_description() );
 		if ( '' === $raw_desc ) {
 			$raw_desc = self::plain( $product->get_description() );
 		}
-		if ( '' !== $raw_desc ) {
-			$desc = self::trim_text( $raw_desc, 155 );
-		} else {
-			/* translators: 1: product name, 2: store name. */
-			$desc = self::trim_text( sprintf( __( 'Buy %1$s at %2$s. Check motorcycle compatibility, specs and payment options.', 'motored-core' ), $name, $site_name ), 155 );
-		}
+		$desc = self::trim_text( '' !== $raw_desc ? $raw_desc : ProductLabel::fallback_description( $product, $site_name ), 155 );
 
 		$hidden = 'hidden' === $product->get_catalog_visibility();
 		$image  = self::post_image_url( $pid );
@@ -741,10 +737,10 @@ final class SiteContextBuilder {
 	}
 
 	/**
-	 * Store name helper.
+	 * Store brand for titles and copy ("… | Motored"): Config::brand_name().
 	 */
 	private static function site_name(): string {
-		return function_exists( 'get_bloginfo' ) ? self::plain( (string) get_bloginfo( 'name' ) ) : '';
+		return self::plain( Config::brand_name() );
 	}
 
 	/**

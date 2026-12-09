@@ -183,6 +183,41 @@
 	if (fabEl) {
 		initDraggableFab(fabEl);
 		initSmartFabVisibility(fabEl);
+		initScrollTuck(fabEl);
+	}
+
+	// Phones: the bubble steps aside while the shopper scrolls down (it covered card prices) and comes back on
+	// scroll up or near the top. Never while it has focus or is being dragged.
+	function initScrollTuck(el) {
+		if (!window.matchMedia) {
+			return;
+		}
+		var phone = window.matchMedia('(max-width: 549px)');
+		var lastY = window.pageYOffset;
+		var raf = 0;
+		function update() {
+			raf = 0;
+			var y = window.pageYOffset;
+			var delta = y - lastY;
+			if (Math.abs(delta) < 8) {
+				return;
+			}
+			lastY = y;
+			var tuck = phone.matches && delta > 0 && y > 160 && document.activeElement !== el && !el.classList.contains('is-dragging');
+			el.classList.toggle('is-tucked', tuck);
+		}
+		window.addEventListener('scroll', function () {
+			if (!raf) {
+				raf = requestAnimationFrame(update);
+			}
+		}, { passive: true });
+		if (phone.addEventListener) {
+			phone.addEventListener('change', function () {
+				if (!phone.matches) {
+					el.classList.remove('is-tucked');
+				}
+			});
+		}
 	}
 
 	function initSmartFabVisibility(el) {
@@ -372,6 +407,7 @@
 	var activeAudio = null;
 	var slideStart = 0;
 	var slideElapsed = 0;
+	var slideRunning = false; // The image timer started (its image loaded): pausing before that keeps no time.
 	var slideDurationMs = 5000;
 	var barFills = [];
 
@@ -393,6 +429,7 @@
 	}
 
 	function clearMedia() {
+		slideRunning = false;
 		if (rafId) {
 			cancelAnimationFrame(rafId);
 			rafId = 0;
@@ -689,10 +726,16 @@
 			img.alt = item.caption || item.author || '';
 			slideDurationMs = Math.max(2000, (Number(item.duration) || 5) * 1000);
 			function startImageTimer() {
-				if (currentIndex !== slideToken || activeVideo || !viewer || !viewer.open) {
+				// A cached image is "complete" right away AND fires load: start one timer only.
+				if (slideRunning || currentIndex !== slideToken || activeVideo || !viewer || !viewer.open) {
 					return;
 				}
+				slideRunning = true;
 				slideStart = performance.now();
+				if (rafId) {
+					cancelAnimationFrame(rafId);
+					rafId = 0;
+				}
 				tickImageProgress();
 			}
 			img.addEventListener('load', startImageTimer, { once: true });
@@ -761,12 +804,14 @@
 				activeVideo.play().catch(function () {});
 			}
 		} else if (isPaused) {
-			slideElapsed += performance.now() - slideStart;
+			if (slideRunning) {
+				slideElapsed += performance.now() - slideStart;
+			}
 			if (rafId) {
 				cancelAnimationFrame(rafId);
 				rafId = 0;
 			}
-		} else {
+		} else if (slideRunning) {
 			slideStart = performance.now();
 			tickImageProgress();
 		}

@@ -106,6 +106,9 @@ final class BackupRunnerTest extends TestCase {
 		$db->shouldReceive( 'get_var' )->andReturnUsing( fn() => isset( $this->options[ BackupRunner::JOB_OPTION ] ) ? serialize( $this->options[ BackupRunner::JOB_OPTION ] ) : null );
 		$db->shouldReceive( 'get_results' )->andReturnUsing(
 			static function ( $q ) use ( &$served ) {
+				if ( str_starts_with( $q, 'SHOW FULL TABLES' ) ) {
+					return array( array( 'wp_posts', 'BASE TABLE' ), array( 'wp_report_view', 'VIEW' ) );
+				}
 				if ( str_starts_with( $q, 'SHOW COLUMNS' ) ) {
 					return array(
 						array( 'Field' => 'ID', 'Type' => 'bigint(20) unsigned', 'Key' => 'PRI' ),

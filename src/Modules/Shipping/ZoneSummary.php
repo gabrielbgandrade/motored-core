@@ -138,7 +138,8 @@ final class ZoneSummary {
 				return 0.0;
 			}
 			$min = RateRules::money( $settings['min_amount'] ?? '' );
-			return in_array( $requires, array( 'min_amount', 'either' ), true ) && $min > 0 ? $min : null;
+			// WooCommerce treats an empty or zero minimum as reached by any cart: free from $0.
+			return in_array( $requires, array( 'min_amount', 'either' ), true ) ? max( 0.0, $min ) : null;
 		}
 		if ( 'flat_rate' === $method_id ) {
 			$cost = isset( $settings['cost'] ) && is_scalar( $settings['cost'] ) ? trim( (string) $settings['cost'] ) : '';

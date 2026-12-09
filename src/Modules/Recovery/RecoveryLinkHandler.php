@@ -178,6 +178,8 @@ final class RecoveryLinkHandler {
 			Repository::release_session( $session, $id );
 		}
 		Repository::update( $id, $fields );
+		// Later changes of this visitor's cart (also as a guest) keep this row up to date.
+		CaptureService::remember( $id, Snapshot::from_cart( CartHooks::cart_lines() )['hash'] );
 	}
 
 	/**

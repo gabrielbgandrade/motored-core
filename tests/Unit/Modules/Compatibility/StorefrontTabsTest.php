@@ -34,7 +34,7 @@ final class StorefrontTabsTest extends TestCase {
 	public function test_renames_additional_info_to_technical_info_and_adds_compat_tab_only_for_indexed_tires(): void {
 		$product = \Mockery::mock( 'WC_Product' );
 		$product->shouldReceive( 'get_id' )->andReturn( 15 );
-		$product->shouldReceive( 'get_meta' )->with( Storefront::FULL_SIZE_META )->andReturn( '120/70ZR17' );
+		Functions\when( 'get_post_meta' )->justReturn( '120/70ZR17' );
 		$GLOBALS['product'] = $product;
 
 		$wpdb         = \Mockery::mock( 'wpdb_fake' );
@@ -116,7 +116,7 @@ final class StorefrontTabsTest extends TestCase {
 	public function test_formats_kit_technical_rows_with_axles_and_omits_combined_index(): void {
 		$product = \Mockery::mock( 'WC_Product' );
 		$product->shouldReceive( 'get_id' )->andReturn( 22 );
-		$product->shouldReceive( 'get_meta' )->with( Storefront::FULL_SIZE_META )->andReturn( '' );
+		Functions\when( 'get_post_meta' )->justReturn( '' );
 		$product->shouldReceive( 'get_meta' )->with( KitSpec::META )->andReturn( '' );
 		$GLOBALS['product'] = $product;
 
@@ -174,7 +174,7 @@ final class StorefrontTabsTest extends TestCase {
 	public function test_kit_with_sheet_shows_one_row_per_tire_and_rated_size_label(): void {
 		$product = \Mockery::mock( 'WC_Product' );
 		$product->shouldReceive( 'get_id' )->andReturn( 23 );
-		$product->shouldReceive( 'get_meta' )->with( Storefront::FULL_SIZE_META )->andReturn( '' );
+		Functions\when( 'get_post_meta' )->justReturn( '' );
 		$product->shouldReceive( 'get_meta' )->with( KitSpec::META )->andReturn(
 			array(
 				'v'     => 1,
@@ -232,7 +232,7 @@ final class StorefrontTabsTest extends TestCase {
 	public function test_kit_full_size_label_preserves_saved_axle_designations_instead_of_rewriting_r_to_zr(): void {
 		$product = \Mockery::mock( 'WC_Product' );
 		$product->shouldReceive( 'get_id' )->andReturn( 24 );
-		$product->shouldReceive( 'get_meta' )->with( Storefront::FULL_SIZE_META )->andReturn( '' );
+		Functions\when( 'get_post_meta' )->justReturn( '' );
 		$product->shouldReceive( 'get_meta' )->with( KitSpec::META )->andReturn(
 			array(
 				'v'     => 1,
@@ -271,7 +271,7 @@ final class StorefrontTabsTest extends TestCase {
 	public function test_leaves_non_tire_product_attributes_untouched(): void {
 		$product = \Mockery::mock( 'WC_Product' );
 		$product->shouldReceive( 'get_id' )->andReturn( 33 );
-		$product->shouldReceive( 'get_meta' )->with( Storefront::FULL_SIZE_META )->andReturn( '' );
+		Functions\when( 'get_post_meta' )->justReturn( '' );
 
 		$wpdb         = \Mockery::mock( 'wpdb_fake' );
 		$wpdb->prefix = 'wp_';

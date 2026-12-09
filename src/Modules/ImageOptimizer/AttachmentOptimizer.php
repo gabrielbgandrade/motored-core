@@ -83,6 +83,11 @@ final class AttachmentOptimizer {
 				wp_update_attachment_metadata( $attachment_id, $meta );
 				$regen = self::regenerate_webp_subsizes( $attachment_id, $file, $quality, $strip_exif );
 				if ( array() !== $regen ) {
+					// Fresh metadata drops the "-scaled" source: keep it, or wp_get_original_image_path() breaks.
+					if ( isset( $meta['original_image'] ) && is_string( $meta['original_image'] ) && '' !== $meta['original_image'] && ! isset( $regen['original_image'] ) ) {
+						$regen['original_image'] = $meta['original_image'];
+					}
+					// Older sub-size files stay on disk on purpose: content and ERP exports may still link them.
 					$meta = $regen;
 				}
 			} else {

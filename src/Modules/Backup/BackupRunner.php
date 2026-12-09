@@ -500,8 +500,13 @@ final class BackupRunner {
 			$want  = min( self::CHUNK, $size - $done );
 			$chunk = false !== $src ? fread( $src, $want ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Streaming read.
 			if ( false === $chunk || '' === $chunk ) {
-				$tar->write( str_repeat( "\0", $size - $done ) );
-				$done = $size;
+				// The file vanished or shrank: pad to the size already written in the header, one chunk at a time
+				// (a multi-GB str_repeat() would exhaust memory).
+				while ( $done < $size ) {
+					$pad = min( self::CHUNK, $size - $done );
+					$tar->write( str_repeat( "\0", $pad ) );
+					$done += $pad;
+				}
 				break;
 			}
 			$tar->write( $chunk );

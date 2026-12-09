@@ -13,9 +13,10 @@ use Motored\Core\Modules\Compatibility\Config as CompatConfig;
 use Motored\Core\Modules\Compatibility\MatchEngine;
 use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Modules\MiGarage\GarageAssets;
+use Motored\Core\Modules\PaymentPlans\Config as PaymentPlansConfig;
+use Motored\Core\Modules\PaymentPlans\Plan;
 use Motored\Core\Modules\Seo\SeoContext;
 use Motored\Core\Modules\Seo\SitemapFilters;
-use Motored\Core\Support\Options;
 use Motored\Core\Support\StorefrontAssets;
 
 defined( 'ABSPATH' ) || exit;
@@ -1167,6 +1168,23 @@ final class BikeRenderer {
 		if ( $model_id <= 0 ) {
 			return array();
 		}
+		// Bike pages change only through BikePageSync / manual edits, which bump the catalog bucket.
+		return CompatCache::remember(
+			'bike_siblings_' . $post_id . '_' . $model_id,
+			static function () use ( $post_id, $model_id ): array {
+				return self::query_sibling_pages( $post_id, $model_id );
+			}
+		);
+	}
+
+	/**
+	 * Uncached body of sibling_pages().
+	 *
+	 * @param int $post_id  Current post ID (excluded).
+	 * @param int $model_id Catalog model ID.
+	 * @return list<array{label:string,url:string}>
+	 */
+	private static function query_sibling_pages( int $post_id, int $model_id ): array {
 		global $wpdb;
 		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) || ! isset( $wpdb->posts, $wpdb->postmeta ) ) {
 			return array();
@@ -1359,14 +1377,18 @@ final class BikeRenderer {
 	}
 
 	/**
-	 * Reads PaymentPlans installment summary safely without coupling modules.
+	 * "Up to N interest-free installments": the most installments of an active card plan without surcharge.
 	 */
 	private static function installment_label(): string {
-		$pp = Options::all( 'payment_plans' );
-		if ( 'yes' !== (string) ( $pp['enabled'] ?? 'no' ) ) {
+		if ( ! PaymentPlansConfig::enabled() ) {
 			return '';
 		}
-		$max = (int) ( $pp['max_installments'] ?? 0 );
+		$max = 0;
+		foreach ( PaymentPlansConfig::plans()->active() as $plan ) {
+			if ( Plan::TYPE_CASH !== $plan->type && $plan->pct <= 0.0 && $plan->max_installments > $max ) {
+				$max = $plan->max_installments;
+			}
+		}
 		if ( $max <= 1 ) {
 			return '';
 		}

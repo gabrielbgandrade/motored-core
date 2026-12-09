@@ -466,12 +466,6 @@
 			return;
 		}
 		var r = ev(fit, pf);
-		var checkPid = Number(marker.dataset.productId || (window.motoredAnalyticsConfig && window.motoredAnalyticsConfig.page && window.motoredAnalyticsConfig.page.product));
-		var checkKey = checkPid + ':' + pf.slug + ':' + (r.ok ? '1' : '0');
-		if (Number.isSafeInteger(checkPid) && checkPid > 0 && banner && banner.dataset.analyticsCheck !== checkKey) {
-			banner.dataset.analyticsCheck = checkKey;
-			D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'compatibility_check', data: { product_id: checkPid, moto: pf.slug, fits: !!r.ok } } }));
-		}
 		if (slot) {
 			if (!r.ok && !c.showIncomp) {
 				return;

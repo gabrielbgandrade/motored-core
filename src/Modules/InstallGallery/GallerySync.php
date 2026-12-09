@@ -64,6 +64,19 @@ final class GallerySync {
 	}
 
 	/**
+	 * A privacy erasure removed a review's photos but kept the review.
+	 *
+	 * @param mixed $comment_id Comment id (unused).
+	 * @param mixed $product_id Product id.
+	 */
+	public function on_photos_deleted( $comment_id = 0, $product_id = 0 ): void {
+		unset( $comment_id );
+		if ( is_scalar( $product_id ) && (int) $product_id > 0 ) {
+			GalleryStore::rebuild( (int) $product_id );
+		}
+	}
+
+	/**
 	 * Rebuilds the product of a comment.
 	 *
 	 * @param mixed $comment WP_Comment or null.

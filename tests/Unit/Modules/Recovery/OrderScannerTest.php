@@ -18,6 +18,7 @@ final class OrderScannerTest extends TestCase {
 		$this->fake_storage();
 		$this->fake_logger();
 		$this->options['motored_recovery'] = array( 'enabled' => 'yes' );
+		$this->options['motored_waha']     = array( 'enabled' => 'yes' );
 		Functions\when( 'wp_strip_all_tags' )->alias( fn( $text ) => strip_tags( (string) $text ) );
 
 		$wpdb         = \Mockery::mock( 'wpdb_fake' );
@@ -62,6 +63,31 @@ final class OrderScannerTest extends TestCase {
 		$this->assertSame( 'motored_waha_send', $args[0] );
 		$this->assertSame( array( 'recovery_step', 7, '1', 1, 'low' ), $args[1], 'IDs, step number and priority only.' );
 		$this->assertSame( array( 'next_action_gmt' => null ), $this->updates[0], 'In-flight rows are not enqueued twice.' );
+	}
+
+	public function test_steps_skip_the_whatsapp_queue_while_sending_is_off(): void {
+		$this->options['motored_waha'] = array( 'enabled' => 'no' );
+		$this->due( array( array( 'id' => 7, 'type' => 'order', 'step' => '', 'order_id' => 500, 'last_activity_gmt' => '2026-11-18 10:00:00', 'next_action_gmt' => '2026-11-18 10:30:00' ) ) );
+		$args = array();
+		Functions\expect( 'as_schedule_single_action' )->once()->andReturnUsing(
+			function ( $ts, $hook, $a ) use ( &$args ) {
+				$args = array( $hook, $a );
+				return 1;
+			}
+		);
+
+		Scanner::run();
+
+		$this->assertSame( array( Scanner::HOOK_DIRECT, array( 7, '1' ) ), $args, 'e-mail steps must not die as "sending disabled"' );
+	}
+
+	public function test_a_step_that_cannot_be_queued_gives_the_row_back(): void {
+		$this->due( array( array( 'id' => 7, 'type' => 'order', 'step' => '', 'order_id' => 500, 'last_activity_gmt' => '2026-11-18 10:00:00', 'next_action_gmt' => '2026-11-18 10:30:00' ) ) );
+		Functions\expect( 'as_schedule_single_action' )->once()->andReturn( 0 );
+
+		Scanner::run();
+
+		$this->assertSame( array( 'next_action_gmt' => '2026-11-18 10:30:00' ), end( $this->updates ) );
 	}
 
 	public function test_second_order_step_and_exhausted_sequence(): void {

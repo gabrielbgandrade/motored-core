@@ -7,6 +7,7 @@
 
 namespace Motored\Core\Modules\Compatibility;
 
+use Motored\Core\Support\Cache;
 use Motored\Core\Support\Db;
 
 defined( 'ABSPATH' ) || exit;
@@ -18,6 +19,9 @@ defined( 'ABSPATH' ) || exit;
  * Fast product-side index reads/writes (product_id PK; simple products only).
  */
 final class ProductIndexRepository {
+
+	public const CACHE_BUCKET = 'compat_fit';
+	public const CACHE_TTL    = 3600;
 
 	/**
 	 * Index table name.
@@ -57,6 +61,54 @@ final class ProductIndexRepository {
 		if ( empty( $ids ) ) {
 			return array();
 		}
+		if ( ! Cache::is_persistent() ) {
+			return self::query_many( $ids );
+		}
+		// Per-product rows in Redis (one MGET per loop); `false` remembers "not a tire" so non-tire cards cost no SQL.
+		$keys = array();
+		foreach ( $ids as $id ) {
+			$keys[] = 'row:' . $id;
+		}
+		$cached = Cache::get_many( $keys, self::CACHE_BUCKET );
+		$map    = array();
+		$misses = array();
+		foreach ( $ids as $id ) {
+			if ( ! array_key_exists( 'row:' . $id, $cached ) ) {
+				$misses[] = $id;
+			} elseif ( is_array( $cached[ 'row:' . $id ] ) ) {
+				$map[ $id ] = $cached[ 'row:' . $id ];
+			}
+		}
+		if ( $misses ) {
+			$fresh = self::query_many( $misses );
+			foreach ( $misses as $id ) {
+				Cache::set( 'row:' . $id, $fresh[ $id ] ?? false, self::CACHE_TTL, self::CACHE_BUCKET );
+				if ( isset( $fresh[ $id ] ) ) {
+					$map[ $id ] = $fresh[ $id ];
+				}
+			}
+		}
+		return $map;
+	}
+
+	/**
+	 * Drops the cached row of a product (after any write to it).
+	 *
+	 * @param int $product_id Product ID.
+	 */
+	public static function forget( int $product_id ): void {
+		if ( Cache::is_persistent() ) {
+			Cache::delete( 'row:' . $product_id, self::CACHE_BUCKET );
+		}
+	}
+
+	/**
+	 * Loads index rows straight from the table in one query.
+	 *
+	 * @param array<int,int> $ids Positive product IDs.
+	 * @return array<int,array<string,mixed>> Keyed by product_id.
+	 */
+	private static function query_many( array $ids ): array {
 		global $wpdb;
 		$idx = self::table();
 		$s   = CatalogRepository::sizes_table();
@@ -134,9 +186,16 @@ final class ProductIndexRepository {
 
 		$ok = $wpdb->query(
 			$wpdb->prepare(
-				"REPLACE INTO {$idx}
+				// Update in place (REPLACE deleted and re-inserted the row, rewriting every secondary index).
+				"INSERT INTO {$idx}
 					(product_id, position, front_size_id, rear_size_id, front_load, rear_load, front_speed_rank, rear_speed_rank, construction, front_construction, rear_construction, in_stock, terms_hash, updated_gmt)
-				VALUES (%d, %s, {$fs}, {$rs}, {$fl}, {$rl}, {$fsr}, {$rsr}, {$const}, {$f_const}, {$r_const}, %d, %s, %s)",
+				VALUES (%d, %s, {$fs}, {$rs}, {$fl}, {$rl}, {$fsr}, {$rsr}, {$const}, {$f_const}, {$r_const}, %d, %s, %s)
+				ON DUPLICATE KEY UPDATE position = VALUES(position), front_size_id = VALUES(front_size_id),
+					rear_size_id = VALUES(rear_size_id), front_load = VALUES(front_load), rear_load = VALUES(rear_load),
+					front_speed_rank = VALUES(front_speed_rank), rear_speed_rank = VALUES(rear_speed_rank),
+					construction = VALUES(construction), front_construction = VALUES(front_construction),
+					rear_construction = VALUES(rear_construction), in_stock = VALUES(in_stock),
+					terms_hash = VALUES(terms_hash), updated_gmt = VALUES(updated_gmt)",
 				$pid,
 				$pos,
 				$in_stock,
@@ -145,6 +204,7 @@ final class ProductIndexRepository {
 			)
 		);
 		if ( false !== $ok ) {
+			self::forget( $pid );
 			CompatCache::bump_matches();
 			if ( function_exists( 'do_action' ) ) {
 				do_action( 'motored_compat_product_index_changed', $pid );
@@ -178,6 +238,7 @@ final class ProductIndexRepository {
 			)
 		);
 		if ( is_int( $updated ) && $updated > 0 ) {
+			self::forget( $product_id );
 			CompatCache::bump_matches();
 			if ( function_exists( 'do_action' ) ) {
 				do_action( 'motored_compat_product_index_changed', $product_id );
@@ -196,6 +257,7 @@ final class ProductIndexRepository {
 		global $wpdb;
 		$deleted = $wpdb->delete( self::table(), array( 'product_id' => $product_id ), array( '%d' ) );
 		if ( is_int( $deleted ) && $deleted > 0 ) {
+			self::forget( $product_id );
 			CompatCache::bump_matches();
 			if ( function_exists( 'do_action' ) ) {
 				do_action( 'motored_compat_product_index_changed', $product_id );

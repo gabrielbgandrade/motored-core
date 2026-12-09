@@ -22,7 +22,7 @@ final class Api {
 	 * Contract version. Bump the minor for additions, the major for breaking changes
 	 * (and update docs/THEME-CONTRACT.md plus the theme in the same change).
 	 */
-	public const CONTRACT = '1.28';
+	public const CONTRACT = '1.31';
 
 	/**
 	 * Whether the given contract major version is the one this plugin implements.
@@ -110,21 +110,27 @@ final class Api {
 
 	/**
 	 * Ensures a Story has its own internal `motored_story` WP post for visual builder editing (1.28)
-	 * without creating reusable theme blocks, returning its post ID (0 on failure).
+	 * without creating reusable theme blocks, returning its post ID (0 on failure or without manage_woocommerce).
 	 *
 	 * @param int $story_id Story ID.
 	 */
 	public static function story_ensure_canvas_post( int $story_id ): int {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return 0;
+		}
 		return \Motored\Core\Modules\Stories\StoryPostType::ensure_for_story( $story_id );
 	}
 
 	/**
-	 * Updates a Story's metadata and status from a visual page builder save (1.28).
+	 * Updates a Story's metadata and status from a visual page builder save (1.28). Needs manage_woocommerce.
 	 *
 	 * @param int                 $story_id Story ID.
 	 * @param array<string,mixed> $fields   Editable story fields (author_name, caption, product_id, link_url, link_label, overlay_pos, is_pinned, never_expires, duration_sec, mute_video, status).
 	 */
 	public static function story_update_from_builder( int $story_id, array $fields ): bool {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return false;
+		}
 		$existing = \Motored\Core\Modules\Stories\StoryRepository::find( $story_id );
 		if ( null === $existing ) {
 			return false;
@@ -138,12 +144,15 @@ final class Api {
 	}
 
 	/**
-	 * Links a theme/page-builder overlay post ID to a Story (1.25).
+	 * Links a theme/page-builder overlay post ID to a Story (1.25). Needs manage_woocommerce.
 	 *
 	 * @param int $story_id   Story ID.
 	 * @param int $overlay_id Overlay post ID.
 	 */
 	public static function story_set_overlay( int $story_id, int $overlay_id ): bool {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return false;
+		}
 		return \Motored\Core\Modules\Stories\StoryRepository::set_overlay( $story_id, $overlay_id );
 	}
 

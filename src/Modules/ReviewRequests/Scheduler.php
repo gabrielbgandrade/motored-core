@@ -7,6 +7,7 @@
 
 namespace Motored\Core\Modules\ReviewRequests;
 
+use Motored\Core\Integration\WooCommerce\OrderHooks;
 use Motored\Core\Modules\Recovery\Config as RecoveryConfig;
 use Motored\Core\Modules\Waha\Sender;
 
@@ -45,6 +46,9 @@ final class Scheduler {
 		}
 		if ( '' !== (string) $order->get_meta( self::META, true ) ) {
 			return; // One request per order, ever.
+		}
+		if ( OrderHooks::has_plan_mismatch( $order ) ) {
+			return; // Paid outside its payment plan: under review, no customer messages.
 		}
 
 		$now   = null !== $this->clock ? ( $this->clock )() : time();

@@ -51,6 +51,16 @@ final class SqlDumperTest extends TestCase {
 		return $db;
 	}
 
+	public function test_tables_skip_views(): void {
+		$db = \Mockery::mock( 'wpdb_fake' );
+		$db->prefix     = 'wp_';
+		$db->last_error = '';
+		$db->shouldReceive( 'esc_like' )->andReturnArg( 0 );
+		$db->shouldReceive( 'prepare' )->andReturnUsing( static fn( $q, ...$a ) => $q . ' | ' . implode( ',', $a ) );
+		$db->shouldReceive( 'get_results' )->andReturn( array( array( 'wp_users', 'BASE TABLE' ), array( 'wp_sales_view', 'VIEW' ), array( 'wp_posts', 'BASE TABLE' ) ) );
+		$this->assertSame( array( 'wp_posts', 'wp_users' ), ( new SqlDumper( $db ) )->tables() );
+	}
+
 	public function test_rows_page_by_integer_primary_key(): void {
 		$db   = $this->wpdb( array( array( '7', "O'Neil" ), array( '9', null ) ) );
 		$dump = new SqlDumper( $db );

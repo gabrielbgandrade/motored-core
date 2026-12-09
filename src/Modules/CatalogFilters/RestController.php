@@ -9,6 +9,7 @@ namespace Motored\Core\Modules\CatalogFilters;
 
 use Motored\Core\Modules\Compatibility\CatalogRepository;
 use Motored\Core\Modules\Compatibility\TireSpecs;
+use Motored\Core\Support\RateLimiter;
 use Motored\Core\Support\SearchText;
 
 defined( 'ABSPATH' ) || exit;
@@ -20,6 +21,8 @@ final class RestController {
 
 	public const NAMESPACE       = 'motored/v1';
 	public const MAX_SUGGESTIONS = 8;
+	public const MAX_QUERY_CHARS = 80;  // Longer input is not a tire query; scoring cost grows with each word.
+	public const SUGGEST_LIMIT   = 90;  // Requests per minute per IP (the box asks once per pause while typing).
 
 	/**
 	 * Registers REST routes.
@@ -226,7 +229,10 @@ final class RestController {
 	 * @param \WP_REST_Request $request Request.
 	 */
 	public function get_suggestions( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		$raw_q = (string) $request->get_param( 'q' );
+		if ( ! RateLimiter::allow( 'suggest', self::SUGGEST_LIMIT ) ) {
+			return RateLimiter::rest_error();
+		}
+		$raw_q = mb_substr( (string) $request->get_param( 'q' ), 0, self::MAX_QUERY_CHARS );
 		$q     = self::normalize_query( $raw_q );
 		try {
 			$snap     = FacetEngine::snapshot();

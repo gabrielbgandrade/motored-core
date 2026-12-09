@@ -7,6 +7,8 @@
 
 namespace Motored\Core\Modules\Stories;
 
+use Motored\Core\Support\RateLimiter;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -19,6 +21,7 @@ final class ViewTracker {
 
 	public const AJAX_ACTION = 'motored_story_views';
 	public const MAX_IDS     = 50;
+	public const LIMIT       = 20; // Beacons per minute per IP (one per closed viewer is the normal pace).
 
 	/**
 	 * Registers the wc-ajax handler.
@@ -33,6 +36,9 @@ final class ViewTracker {
 	public function handle(): void {
 		if ( ! Config::enabled() ) {
 			wp_send_json_error( null, 403 );
+		}
+		if ( ! RateLimiter::allow( 'story_views', self::LIMIT ) ) {
+			RateLimiter::reject();
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Public, cache-safe counter (see class doc).
 		$raw = isset( $_POST['ids'] ) && is_string( $_POST['ids'] ) ? sanitize_text_field( wp_unslash( $_POST['ids'] ) ) : '';

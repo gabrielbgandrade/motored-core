@@ -521,8 +521,8 @@ msgid "Capture carts"
 msgstr "Capturar carritos"
 
 #: src/Modules/Recovery/RecoveryAdmin.php:72
-msgid "Save the cart when the shopper types an e-mail or phone at checkout."
-msgstr "Guardá el carrito cuando la persona escribe un e-mail o teléfono en el checkout."
+msgid "Save the cart when the shopper types an e-mail or phone at checkout, and keep it up to date while the shopper (or a logged-in customer) changes the cart."
+msgstr "Guardá el carrito cuando la persona escribe un e-mail o teléfono en el checkout, y mantenelo al día mientras cambia el carrito (también los clientes con sesión iniciada)."
 
 #: src/Modules/Recovery/RecoveryAdmin.php:79
 msgid "Minutes to consider a cart abandoned"
@@ -4839,7 +4839,6 @@ msgstr "Completá el juego (Delantera + Trasera)"
 msgid "Estimated pair total:"
 msgstr "Total estimado del juego:"
 
-
 #: src/Modules/BikePages/BikeRenderer.php
 #, php-format
 msgid "Tires for %1$s. %2$s %3$d compatible options available with shipping across the country."
@@ -5337,7 +5336,6 @@ msgstr "Forzar noindex, follow"
 #: src/Modules/Seo/SeoAdmin.php
 msgid "Robots override"
 msgstr "Directiva de robots"
-
 
 #: src/Modules/Compatibility/TireSpecs.php
 msgctxt "tire position"
@@ -7314,7 +7312,6 @@ msgstr "Estado de la Analítica"
 msgid "Open Umami dashboard"
 msgstr "Abrir el panel de Umami"
 
-
 #: src/Modules/Stories/Config.php
 msgid "FFmpeg detected on this server: uploaded videos are transcoded in the background via Action Scheduler (720p H.264 faststart)."
 msgstr "FFmpeg detectado en este servidor: los videos subidos se optimizan en segundo plano mediante Action Scheduler (720p H.264 faststart)."
@@ -7549,10 +7546,6 @@ msgid "No stories in this view yet."
 msgstr "Todavía no hay historias en esta vista."
 
 #: src/Modules/Stories/StoriesAdmin.php
-msgid "Preview"
-msgstr "Vista previa"
-
-#: src/Modules/Stories/StoriesAdmin.php
 msgid "Author"
 msgstr "Autor"
 
@@ -7571,10 +7564,6 @@ msgstr "Video"
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Photo"
 msgstr "Foto"
-
-#: src/Modules/Stories/StoriesAdmin.php
-msgid "No caption"
-msgstr "Sin texto"
 
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Approve (24h)"
@@ -7643,10 +7632,6 @@ msgid "Sign in to upload a story."
 msgstr "Iniciá sesión para subir tu historia."
 
 #: src/Modules/Stories/CustomerUpload.php
-msgid "Your session expired. Reload the page and try again."
-msgstr "Tu sesión venció. Recargá la página e intentá de nuevo."
-
-#: src/Modules/Stories/CustomerUpload.php
 msgid "You reached the daily story upload limit. Try again tomorrow."
 msgstr "Alcanzaste el límite diario de historias. Volvé a intentar mañana."
 
@@ -7699,10 +7684,6 @@ msgstr "Silenciar"
 #: src/Modules/Stories/Storefront.php
 msgid "Unmute"
 msgstr "Activar sonido"
-
-#: src/Modules/Stories/Storefront.php
-msgid "Pause"
-msgstr "Pausar"
 
 #: src/Modules/Stories/Storefront.php
 msgid "Play"
@@ -7766,7 +7747,6 @@ msgstr "hace %d min"
 msgid "%d h ago"
 msgstr "hace %d h"
 
-
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Drafts"
 msgstr "Borradores"
@@ -7802,10 +7782,6 @@ msgstr "Producto:"
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Overlay:"
 msgstr "Bloque visual:"
-
-#: src/Modules/Stories/StoriesAdmin.php
-msgid "Edit"
-msgstr "Editar"
 
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Draft saved. Edit its product link, caption or visual overlay below before publishing."
@@ -7852,7 +7828,6 @@ msgstr "Guardar y publicar (24 h)"
 msgid "— None —"
 msgstr "— Ninguno —"
 
-
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Visual editor"
 msgstr "UX Builder"
@@ -7860,7 +7835,6 @@ msgstr "UX Builder"
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Edit visually on image"
 msgstr "Editar con UX Builder"
-
 
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Visual overlay position"
@@ -7881,7 +7855,6 @@ msgstr "Centro"
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Top"
 msgstr "Arriba"
-
 
 #: src/Modules/Stories/Config.php
 msgid "Freesound API key (optional)"
@@ -7995,7 +7968,6 @@ msgstr "Tu biblioteca de audio para Stories"
 msgid "No audio clips in your library yet. Upload an MP3 above or import one from Freesound."
 msgstr "Todavía no hay audios en tu biblioteca. Subí un MP3 arriba o importá uno desde Freesound."
 
-
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Default start second saved for this audio clip."
 msgstr "Segundo inicial guardado para este audio."
@@ -8012,7 +7984,6 @@ msgstr "Probar 5 s"
 msgid "Save start"
 msgstr "Guardar inicio"
 
-
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Photo or video (upload or Media Library)"
 msgstr "Foto o video (subir o Biblioteca de Medios)"
@@ -8028,7 +7999,6 @@ msgstr "Quitar selección"
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Items from the Media Library are reused without duplicating or deleting them after 24h."
 msgstr "Los archivos de la Biblioteca de Medios se reutilizan sin duplicarse ni borrarse a las 24 h."
-
 
 #: src/Modules/Stories/StoriesAdmin.php
 msgid "Video audio"
@@ -8308,3 +8278,141 @@ msgstr "Ver la lista de páginas por medida"
 #: src/Modules/BikePages/BikePagesAdmin.php
 msgid "One page per size of the compatibility catalog, kept up to date automatically when products or the catalog change. Sizes without stock stay noindex."
 msgstr "Una página por cada medida del catálogo de compatibilidad, que se actualiza sola cuando cambian los productos o el catálogo. Las medidas sin stock quedan como noindex."
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+msgid "Cart capture is off: no cart is being saved. Turn on \"Capture carts\" in the Recovery settings."
+msgstr "La captura de carritos está desactivada: no se está guardando ningún carrito. Activá \"Capturar carritos\" en los ajustes de Recuperación."
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+msgid "The recovery scanner is not scheduled, so no reminder is sent. It is scheduled again automatically within an hour; if this stays, check WooCommerce > Status > Scheduled Actions."
+msgstr "El escáner de recuperación no está programado, así que no se envía ningún recordatorio. Se vuelve a programar solo dentro de una hora; si sigue así, revisá WooCommerce > Estado > Acciones programadas."
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+msgid "WhatsApp sending is off: carts are captured, but WhatsApp steps are skipped (without the e-mail fallback); only e-mail steps go out."
+msgstr "El envío de WhatsApp está desactivado: los carritos se capturan, pero los pasos de WhatsApp se omiten (sin el respaldo por e-mail); solo salen los pasos por e-mail."
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+msgid "WhatsApp is in test mode: reminders only reach the allowed test numbers."
+msgstr "WhatsApp está en modo de prueba: los recordatorios solo llegan a los números de prueba permitidos."
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+#, php-format
+msgid "Last cart or order recorded %s ago."
+msgstr "Último carrito o pedido registrado hace %s."
+
+#: src/Modules/Recovery/RecoveryAdmin.php
+msgid "No cart has been captured yet. Carts are saved when a customer types an e-mail or phone at checkout, or when a logged-in customer changes the cart."
+msgstr "Todavía no se capturó ningún carrito. Los carritos se guardan cuando un cliente escribe un e-mail o teléfono en el checkout, o cuando un cliente con sesión iniciada cambia el carrito."
+
+#. translators: 1: brand, 2: sizes of the front and rear tire, 3: tire line.
+#: src/Modules/Seo/ProductLabel.php
+#, php-format
+msgid "Tire kit %1$s %2$s %3$s"
+msgstr "Kit de cubiertas %1$s %2$s %3$s"
+
+#. translators: 1: brand, 2: tire size with load and speed index, 3: tire line.
+#: src/Modules/Seo/ProductLabel.php
+#, php-format
+msgid "Tire %1$s %2$s %3$s"
+msgstr "Cubierta %1$s %2$s %3$s"
+
+#: src/Modules/Shipping/CartRates.php
+msgid "Enter your postcode to see the shipping and pickup options."
+msgstr "Ingresá tu código postal para ver las opciones de envío y retiro."
+
+#: src/Modules/Invoicing
+msgid "DNI or CUIT"
+msgstr "DNI o CUIT"
+
+#: src/Modules/Invoicing
+msgid "I need an A invoice (VAT registered)"
+msgstr "Necesito factura A (Responsable Inscripto)"
+
+#: src/Modules/Invoicing
+msgid "Business name"
+msgstr "Razón social"
+
+#: src/Modules/Invoicing
+msgid "For an A invoice enter the company's CUIT: 11 numbers, e.g. 30-71234567-1."
+msgstr "Para factura A ingresá el CUIT de la empresa: 11 números, por ejemplo 30-71234567-1."
+
+#: src/Modules/Invoicing
+msgid "For an A invoice enter the business name."
+msgstr "Para factura A ingresá la razón social."
+
+#: src/Modules/Invoicing
+msgid "Enter a valid DNI (7 or 8 numbers) or CUIT (11 numbers)."
+msgstr "Ingresá un DNI (7 u 8 números) o un CUIT (11 números) válido."
+
+#: src/Modules/Invoicing
+msgid "A invoice"
+msgstr "Factura A"
+
+#: src/Modules/Invoicing
+msgid "Invoicing data"
+msgstr "Datos de facturación"
+
+#: src/Modules/Invoicing
+msgid "The checkout asks for the customer's DNI or CUIT and offers \"I need an A invoice\" (business name + CUIT). The data is saved on the order and shown in the order screen and e-mails. Invoices are not issued here."
+msgstr "El checkout pide el DNI o CUIT del cliente y ofrece \"Necesito factura A\" (razón social + CUIT). Los datos se guardan en el pedido y se ven en la pantalla del pedido y en los e-mails. Acá no se emiten facturas."
+
+#: src/Modules/Invoicing
+msgid "Ask for DNI or CUIT"
+msgstr "Pedir DNI o CUIT"
+
+#: src/Modules/Invoicing
+msgid "Required"
+msgstr "Obligatorio"
+
+#: src/Modules/Invoicing
+msgid "The order cannot be placed without a valid DNI or CUIT."
+msgstr "No se puede hacer el pedido sin un DNI o CUIT válido."
+
+#: src/Modules/Invoicing
+msgid "Offer A invoice"
+msgstr "Ofrecer factura A"
+
+#: src/Modules/Invoicing
+msgid "Show \"I need an A invoice\"; when ticked the customer must give a valid CUIT and the business name."
+msgstr "Muestra \"Necesito factura A\"; si la marca, el cliente tiene que dar un CUIT válido y la razón social."
+
+#: src/Modules/Invoicing
+msgid "Invoicing"
+msgstr "Facturación"
+
+#: src/Modules/Shipping/CartRates.php
+msgid "to see the shipping and pickup options."
+msgstr "para ver las opciones de envío y retiro."
+
+#: src/Modules/Analytics/Settings.php
+msgid "Browsers where an excluded role logs in or opens wp-admin get this cookie automatically for a year, so the team is not measured while logged out either."
+msgstr "Los navegadores donde un rol excluido inicia sesión o abre wp-admin reciben esta cookie automáticamente por un año, así el equipo tampoco se mide cuando navega sin sesión."
+
+#. translators: field name.
+#: src/Modules/Invoicing/CheckoutFields.php
+msgid "Removed customer \"%s\""
+msgstr "Se eliminó el dato del cliente \"%s\""
+
+#: src/Modules/Stories/CustomerUpload.php
+msgid "We are reviewing many stories right now. Try again in a few hours."
+msgstr "Estamos revisando muchas historias en este momento. Probá de nuevo en unas horas."
+
+#: src/Modules/Stories/Storefront.php
+msgid "View product"
+msgstr "Ver producto"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Details"
+msgstr "Detalles"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Title"
+msgstr "Título"
+
+#: src/Support/RateLimiter.php
+msgid "Too many requests. Try again in a moment."
+msgstr "Demasiadas solicitudes. Probá de nuevo en un momento."
+
+#: src/Admin/SettingsTab.php
+msgid "Object cache responding"
+msgstr "Caché de objetos respondiendo"

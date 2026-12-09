@@ -35,6 +35,12 @@ settings. `pageviews`, `custom_events`, `ecommerce`, `revenue`, `search`, `filte
 `respect_dnt`, `respect_gpc` and `preserve_utm` control scope/privacy. `diagnostics` enables the manual
 check and exposes safely categorized results. The settings section requires an administrator.
 
+**Staff browsers (`StaffBrowser`):** a login (wp-login.php or My Account) or a wp-admin visit by an
+`excluded_roles` user sets the manual opt-out cookie `motored_analytics_privacy=off` for a year, so that
+browser stays out of pageviews, events, checkout and transactions also while logged out (excluded roles are
+only known with a session). It runs even with analytics off, reads no option once the browser is marked and
+never touches storefront requests. To measure that browser again, delete the cookie and `umami.disabled`.
+
 ## Main flows
 
 - HTML: WordPress decides which requests can load the bridge. Its official tracker is initialized

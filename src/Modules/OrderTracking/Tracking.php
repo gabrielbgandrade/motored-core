@@ -19,6 +19,7 @@ final class Tracking {
 	public const SENT_EMAIL    = '_motored_tracking_sent_email';
 	public const CARRIED_WA    = '_motored_tracking_carried_wa';
 	public const CARRIED_EMAIL = '_motored_tracking_carried_email';
+	public const DELIVERED_WA  = '_motored_tracking_delivered_wa'; // Hash the WhatsApp actually went out with.
 
 	/**
 	 * Constructor.

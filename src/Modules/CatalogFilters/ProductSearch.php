@@ -29,7 +29,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ProductSearch {
 
-	public const CACHE_KEY = 'product_search_index_v3';
+	public const CACHE_KEY       = 'product_search_index_v4';
+	private const LOCK_KEY       = 'product_search_lock';
+	private const LOCK_TTL       = 30;
+	public const MAX_QUERY_CHARS = 80;
 
 	/**
 	 * Points per searchable field: [whole word, word prefix]. Description hits never count as "exact".
@@ -50,7 +53,7 @@ final class ProductSearch {
 	private const TIER_PARTIAL = 1; // Every word found, some only as a word prefix or in the description.
 	private const TIER_EXACT   = 2; // Every word found as a whole word in SKU, model, title or specs (or a matched bike).
 	private const TIER_PHRASE  = 3; // The words, in order, form (part of) the tire model ("trail 3" -> "Scorpion Trail 3").
-	public const CACHE_TTL     = 600; // 10 minutes; also version-keyed by SnapshotInvalidator::version().
+	public const CACHE_TTL     = 3600; // Refreshed when SnapshotInvalidator::version() changes; the previous copy serves meanwhile.
 
 	/**
 	 * Common Spanish connectors and generic tire nouns ignored when paired with specific tokens/sizes.
@@ -110,6 +113,13 @@ final class ProductSearch {
 	private static ?array $memo = null;
 
 	/**
+	 * Per-request results of search(), keyed by normalized query, stock flag and limit.
+	 *
+	 * @var array<string,list<int>>
+	 */
+	private static array $search_memo = array();
+
+	/**
 	 * Returns the compact search index (per-request memo -> Support\Cache -> 2-3 batch SQL queries).
 	 *
 	 * @return list<array<string,mixed>>
@@ -119,22 +129,36 @@ final class ProductSearch {
 			return self::$memo;
 		}
 
-		$ver       = SnapshotInvalidator::version();
-		$cache_key = self::CACHE_KEY . '_' . md5( $ver );
-		if ( Cache::is_persistent() ) {
-			$found  = false;
-			$cached = Cache::get( $cache_key, SnapshotInvalidator::BUCKET, $found );
-			if ( $found && is_array( $cached ) ) {
-				self::$memo = $cached;
-				return self::$memo;
-			}
+		if ( ! Cache::is_persistent() ) {
+			self::$memo = self::build_index_from_db();
+			return self::$memo;
 		}
-
+		// One key holding {ver, docs}: a new catalog version does not orphan the old blob, and while one request
+		// rebuilds (lock) the others keep answering from the previous docs instead of running the same scan.
+		$ver    = SnapshotInvalidator::version();
+		$found  = false;
+		$cached = Cache::get( self::CACHE_KEY, SnapshotInvalidator::BUCKET, $found );
+		$stale  = $found && is_array( $cached ) && isset( $cached['docs'] ) && is_array( $cached['docs'] ) ? $cached['docs'] : null;
+		if ( null !== $stale && ( $cached['ver'] ?? '' ) === $ver ) {
+			self::$memo = $stale;
+			return self::$memo;
+		}
+		if ( null !== $stale && ! Cache::add( self::LOCK_KEY, 1, self::LOCK_TTL, SnapshotInvalidator::BUCKET ) ) {
+			self::$memo = $stale;
+			return self::$memo;
+		}
 		$docs       = self::build_index_from_db();
 		self::$memo = $docs;
-		if ( Cache::is_persistent() ) {
-			Cache::set( $cache_key, $docs, self::CACHE_TTL, SnapshotInvalidator::BUCKET );
-		}
+		Cache::set(
+			self::CACHE_KEY,
+			array(
+				'ver'  => $ver,
+				'docs' => $docs,
+			),
+			self::CACHE_TTL,
+			SnapshotInvalidator::BUCKET
+		);
+		Cache::delete( self::LOCK_KEY, SnapshotInvalidator::BUCKET );
 		return $docs;
 	}
 
@@ -142,7 +166,8 @@ final class ProductSearch {
 	 * Resets the per-request memo (tests / invalidation).
 	 */
 	public static function reset(): void {
-		self::$memo = null;
+		self::$memo        = null;
+		self::$search_memo = array();
 	}
 
 	/**
@@ -163,10 +188,36 @@ final class ProductSearch {
 		?array $docs = null,
 		?array $bikes = null
 	): array {
-		$norm = SearchText::normalize( $raw_q );
+		// Long input is never a tire query and the scoring cost grows with every word: score only its start.
+		$raw_q = mb_substr( $raw_q, 0, self::MAX_QUERY_CHARS );
+		$norm  = SearchText::normalize( $raw_q );
 		if ( strlen( $norm ) < 2 ) {
 			return array();
 		}
+		// The catalog query and the sidebar scope ask the same question in one request: score the docs once.
+		$memo_key = null === $docs && null === $bikes ? $norm . '|' . (int) $only_in_stock . '|' . $limit : '';
+		if ( '' !== $memo_key && isset( self::$search_memo[ $memo_key ] ) ) {
+			return self::$search_memo[ $memo_key ];
+		}
+		$result = self::score( $raw_q, $only_in_stock, $limit, $docs, $bikes );
+		if ( '' !== $memo_key ) {
+			self::$search_memo[ $memo_key ] = $result;
+		}
+		return $result;
+	}
+
+	/**
+	 * Scores the documents for search().
+	 *
+	 * @param string                         $raw_q         Raw user query.
+	 * @param bool                           $only_in_stock Exclude out-of-stock products.
+	 * @param int                            $limit         Max product IDs to return.
+	 * @param list<array<string,mixed>>|null $docs          Optional preloaded docs (tests).
+	 * @param list<array<string,mixed>>|null $bikes         Optional preloaded bikes index (tests).
+	 * @return list<int>
+	 */
+	private static function score( string $raw_q, bool $only_in_stock, int $limit, ?array $docs, ?array $bikes ): array {
+		$norm = SearchText::normalize( $raw_q );
 
 		$all_docs = null !== $docs ? $docs : self::index();
 		if ( empty( $all_docs ) ) {
