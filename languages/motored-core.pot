@@ -509,7 +509,7 @@ msgid "Can I use an equivalent or alternative tire size?"
 msgstr ""
 
 #: src/Modules/BikePages/BikeRenderer.php:814
-msgid "Yes, provided the rim diameter matches and the load index and speed rating meet or exceed the factory specification."
+msgid "Yes. Besides the original (OEM) size, this page lists approved alternative sizes validated for this model and dimensional equivalents: all keep the rim diameter and a load index and speed rating equal to or above the factory specification."
 msgstr ""
 
 #: src/Modules/BikePages/BikeRenderer.php:817
@@ -529,7 +529,7 @@ msgid "How do I know if a tire fits my exact year and version?"
 msgstr ""
 
 #: src/Modules/BikePages/BikeRenderer.php:824
-msgid "Check the sidewall markings on your current tires and compare them with the factory sizes table above, or save your motorcycle in My Garage to see compatibility badges across the store."
+msgid "Check the sidewall markings on your current tires and compare them with the factory sizes on this page, or save your motorcycle in My Garage to see compatibility badges across the store."
 msgstr ""
 
 #: src/Modules/BikePages/BikeRenderer.php:847
@@ -833,7 +833,7 @@ msgid "Filters"
 msgstr ""
 
 #: src/Modules/CatalogFilters/CatalogFiltersAdmin.php:41
-msgid "Theme-agnostic tire search ([motored_buscador]), faceted sidebar filters ([motored_filtros] and classic widget) and smart suggestions."
+msgid "Theme-agnostic tire search ([motored_buscador]), faceted sidebar filters ([motored_filtros] and classic widget) and the full-screen tire finder."
 msgstr ""
 
 #: src/Modules/CatalogFilters/CatalogFiltersAdmin.php:43
@@ -849,7 +849,7 @@ msgid "Enable catalog filters"
 msgstr ""
 
 #: src/Modules/CatalogFilters/CatalogFiltersAdmin.php:55
-msgid "Enable [motored_buscador], [motored_filtros], classic filter widget, ?oferta=1 query filter and smart search."
+msgid "Enable [motored_buscador], [motored_filtros], classic filter widget, ?oferta=1 query filter and the tire finder."
 msgstr ""
 
 #: src/Modules/CatalogFilters/CatalogFiltersAdmin.php:62
@@ -885,11 +885,11 @@ msgid "Used by [motored_buscador] when no layout attribute is passed."
 msgstr ""
 
 #: src/Modules/CatalogFilters/CatalogFiltersAdmin.php:92
-msgid "Tabs (Motorcycle / Size / Smart search)"
+msgid "Tabs (Motorcycle / Size)"
 msgstr ""
 
 #: src/Modules/CatalogFilters/CatalogFiltersAdmin.php:93
-msgid "Side by side (Size + Motorcycle + Smart search)"
+msgid "Side by side (Size + Motorcycle)"
 msgstr ""
 
 #: src/Modules/CatalogFilters/CatalogFiltersAdmin.php:98
@@ -8643,4 +8643,645 @@ msgstr ""
 
 #: src/Admin/SettingsTab.php
 msgid "Object cache responding"
+msgstr ""
+
+#: src/Modules/Seo/LlmsTxt.php:194
+msgid "Complete catalog of motorcycle tires in stock."
+msgstr ""
+
+#: src/Modules/Seo/LlmsTxt.php:207
+msgid "Factory OEM, alternative and equivalent tire sizes by motorcycle model."
+msgstr ""
+
+#: src/Modules/Seo/LlmsTxt.php:219
+msgid "Browse tires grouped by exact dimension."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:138
+msgid "Noindex author, date & attachment archives"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:139
+msgid "Emit noindex, follow on thin author, date and media attachment pages to protect crawl budget."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:161
+msgid "Powers Google Organization / AutoPartsStore Knowledge Graph, Sitelinks Searchbox, enriched WooCommerce Product snippets and WhatsApp/social cards. Fill street, postcode and city/province to upgrade Organization to AutoPartsStore."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:174
+msgid "Output connected Organization/AutoPartsStore, WebSite (SearchAction), BreadcrumbList, CollectionPage, Article, ItemList and FAQPage schema."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:182
+msgid "Align technical tire name and add Brand URL, GTIN, MPN/SKU, NewCondition, connected seller @id, gallery images and tire specs to WooCommerce native Product JSON-LD."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:226
+msgid "Business email (Local SEO)"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:234
+msgid "Street address (Local SEO)"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:235
+msgid "Required together with postcode and city/province to emit AutoPartsStore LocalBusiness schema."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:244
+msgid "Postal code (Local SEO)"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:266
+msgid "Latitude (optional)"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:267
+msgid "Decimal degrees for GeoCoordinates (e.g. -34.9214). Leave blank to omit."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:275
+msgid "Longitude (optional)"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:276
+msgid "Decimal degrees for GeoCoordinates (e.g. -57.9544). Leave blank to omit."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:284
+msgid "Opening hours (optional)"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:285
+msgid "One schema.org openingHours line per row, e.g. \"Mo-Fr 09:00-18:00\" and \"Sa 09:00-13:00\"."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:381
+msgid "XML Sitemap, robots.txt, Crawl Cleanup & Indexing"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:383
+msgid "Protects crawl budget, prevents duplicate filter indexing, adds <lastmod> and product gallery images to sitemaps, notifies IndexNow asynchronously and caches 404 redirects in Redis."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:395
+msgid "Include product images in XML sitemap"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:396
+msgid "Serve xmlns:image tags with product and gallery photography inside the products XML sitemap (Redis-cached)."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:403
+msgid "Include product tags in XML sitemap"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:404
+msgid "Opt in to expose product tags with 2+ products (e.g. riding styles) in the XML sitemap. Leave off if tags are thin."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:412
+msgid "Block faceted filters, sorting, search and cart actions inside User-agent: * without blocking UTM/ad parameters."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:419
+msgid "Clean up head tags & redundant RSS feeds"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:420
+msgid "Remove shortlinks, generator, RSD and product/comment/search RSS links and 301-redirect redundant feeds (keeps /feed/motored-merchant/ untouched)."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:428
+msgid "Automatically save a 301 redirect whenever you change the URL slug of a published product, page, post, bike page or managed taxonomy term."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:435
+msgid "Enable IndexNow instant indexing"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:436
+msgid "Notify Bing, Yandex and partner engines asynchronously (via Action Scheduler) whenever products or pages are published, updated or removed."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:443
+msgid "IndexNow API key"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:445
+msgid "Defined via MOTORED_INDEXNOW_KEY constant in wp-config.php."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:446
+msgid "Leave blank to generate automatically when IndexNow is enabled. Served virtually at /{key}.txt."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:455
+msgid "Enable /llms.txt catalog overview"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:456
+msgid "Serve a Redis-cached Markdown guide at /llms.txt listing your store, top categories, tire brands and motorcycle hubs for AI assistants."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:468
+msgid "Webmaster Ownership Verification"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:470
+msgid "Paste only the verification code (content value) or the full meta tag; rendered on the home page only."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:474
+msgid "Google Search Console"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:482
+msgid "Bing Webmaster Tools"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:490
+msgid "Pinterest"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:498
+msgid "Meta / Facebook domain verification"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:554
+msgid "SEO Endpoints & Quick Links"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:567
+msgid "Open llms.txt"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:571
+msgid "Open IndexNow key file"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:578
+msgid "301/302 Redirects Manager"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:579
+msgid "Rules run automatically on 404 responses (existing live pages are never hijacked; multi-hop chains are flattened and UTM/gclid/fbclid parameters are preserved)."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:613
+msgid "Import or export redirects (CSV)"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:620
+msgid "Export CSV"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:630
+msgid "Filter by source or target…"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:641
+msgid "No redirects match your search."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:650
+msgid "Showing %1$d–%2$d of %3$d redirects."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:666
+msgid "Delete this redirect rule?"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:692
+msgid "Previous"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:697
+msgid "Page %1$d of %2$d"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:704
+msgid "Next"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:714
+msgid "Recent 404 Paths (Redis Monitor)"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:716
+msgid "Clear recorded 404 paths?"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:716
+msgid "Clear 404 log"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:720
+msgid "No recent non-static 404 paths recorded in Redis yet."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:725
+msgid "Missing path"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:726
+msgid "Hits"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:727
+msgid "Last seen"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:739
+msgid "Create 301"
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:871
+msgid "404 monitor log cleared."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:1012
+msgid "Browse %1$s at %2$s. Filter by tire size, motorcycle model and real stock."
+msgstr ""
+
+#: src/Modules/Seo/SeoAdmin.php:1045
+msgid "Optional. Leave blank to use the clean self-referencing archive URL."
+msgstr ""
+
+#: src/Modules/Seo/SiteContextBuilder.php:84
+msgid "Search results for \"%s\""
+msgstr ""
+
+#: src/Modules/Seo/SiteContextBuilder.php:85
+msgid "Search results"
+msgstr ""
+
+#: src/Modules/Seo/SiteContextBuilder.php:599
+msgid "Motorcycle tire sizes"
+msgstr ""
+
+#: src/Modules/Seo/SiteContextBuilder.php:606
+msgid "Browse all motorcycle tire sizes with equivalents and compatible bikes at %s."
+msgstr ""
+
+#: src/Modules/BikePages/HubLinks.php:245
+#: src/Modules/BikePages/HubLinks.php:305
+msgid "Page %d"
+msgstr ""
+
+#: src/Modules/BikePages/SizePages.php:300
+msgid "Motorcycle tire %s · Prices and compatible bikes"
+msgstr ""
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Tires for"
+msgstr ""
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Breadcrumb"
+msgstr ""
+
+#: src/Modules/BikePages/BikeRenderer.php
+#, php-format
+msgid "%s tire in stock"
+msgid_plural "%s tires in stock"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Tires by position"
+msgstr ""
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "In your garage"
+msgstr ""
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Filter in the shop"
+msgstr ""
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Belted"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+msgid "Choose your motorcycle brand and model to see its factory tire sizes, the approved alternatives and the compatible tires in stock."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "What tire sizes do %s motorcycles use?"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "It depends on the model. The most common factory sizes on %1$s motorcycles are %2$s. Pick your model on this page to see its exact front and rear sizes."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "How do I know which tire fits my %s?"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+msgid "Find your model and year on this page, or read the size printed on the sidewall of your current tire (for example 110/70R17). You can also save your motorcycle in My Garage to see which tires fit it across the store."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+msgid "Tires for motorcycles"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "Choose your %s"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "Most common tire sizes on %s motorcycles"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "Factory tire sizes for %1$s %2$s model: pick it to see the compatible tires in stock and the approved alternatives."
+msgid_plural "Factory tire sizes for %1$s %2$s models: pick yours to see the compatible tires in stock and the approved alternatives."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "Factory tire sizes for %1$s %2$s model (%3$s): find yours and buy compatible tires with shipping across the country."
+msgid_plural "Factory tire sizes for %1$s %2$s models (%3$s…): find yours and buy compatible tires with shipping across the country."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "%s model"
+msgid_plural "%s models"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "What does %s mean?"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+msgid "The same size can come in radial (R) or bias (-) construction: use the construction your motorcycle maker specifies."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "A %1$s tire is %2$s mm wide, its sidewall height is %3$s%% of the width (about %4$s mm) and it fits a %5$s-inch rim."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "A %1$s tire is %2$s inches wide (about %3$s mm) and fits a %4$s-inch rim."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "A %1$s tire uses the alphanumeric code %2$s for its width and fits a %3$s-inch rim."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "Which motorcycles use the %s tire size?"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "From the factory, the %1$s size is used by %2$s, among others. Check the size of your exact model and year before buying."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "Which sizes are equivalent to %s?"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "Approved equivalents of %1$s: %2$s. They keep the rim diameter; check that the load index and speed rating match or exceed your motorcycle's before switching."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "How much does a %s motorcycle tire cost?"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+msgid "Find your tire size to see the tires in stock, the approved equivalents and the motorcycles that use it."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+msgid "Motorcycle tires"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "Rim %s\""
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+msgid "Other sizes"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "Buy %1$s motorcycle tires (%2$s option in stock). Check what the size means, its equivalents and the motorcycles that use it."
+msgid_plural "Buy %1$s motorcycle tires (%2$s options in stock). Check what the size means, its equivalents and the motorcycles that use it."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "We have %1$s %2$s tire in stock, from %3$s."
+msgid_plural "We have %1$s %2$s tires in stock, from %3$s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "Which tires fit the %s?"
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "The %1$s uses a %2$s front tire and a %3$s rear tire from the factory."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "The %1$s uses a %2$s front tire from the factory."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "The %1$s uses a %2$s rear tire from the factory."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+msgid "There are no compatible tires in stock right now: leave your contact on this page and we will let you know when they arrive."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "Brands available: %s."
+msgstr ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "We have %1$s compatible tire in stock, from %2$s."
+msgid_plural "We have %1$s compatible tires in stock, from %2$s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/BikePages/HubPage.php
+#, php-format
+msgid "We have %s compatible tire in stock."
+msgid_plural "We have %s compatible tires in stock."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+#, php-format
+msgid "%d options. Use the up and down arrows to browse."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "1 tire"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Choose the brand or model of your motorcycle"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Choose your tire size"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Displacement"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Edit search"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Factory sizes"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Find your tires"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "For example: Honda CB 190R, Yamaha FZ 25 or Benelli TRK 251"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Front + rear kit"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Front and rear (kit)"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+#, php-format
+msgid "Remove %s"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+#, php-format
+msgid "Rim %s: all sizes"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+#, php-format
+msgid "Search \"%s\" in the whole catalog"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Search by"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Search by motorcycle, size or brand"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Search by size (120/70-17), motorcycle or brand..."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "See the motorcycle page"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Show tires"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "The size is printed on the sidewall: width/aspect ratio-rim, for example 120/70-17."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "There are {n} that match your search"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "There is {n} that matches your search"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Tire size"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type your tire size, e.g. 120/70-17"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type your motorcycle's brand or model"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "We could not find that motorcycle"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "We could not find that size"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "We have no tires in stock for this search yet."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Which tires are you looking for?"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Which year is your motorcycle?"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "You searched tires for"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Choose your front + rear kit"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "We could not find a kit with those sizes"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "New search"
 msgstr ""

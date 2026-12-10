@@ -117,6 +117,22 @@ final class FilterStateTest extends TestCase {
 		$this->assertSame( '', FilterState::from_query( array( 'kit_medida' => 'nonsense' ) )->kit_size() );
 	}
 
+	public function test_kit_view_takes_an_exact_front_and_rear_pair_in_any_order_and_separator(): void {
+		// A raw "+" in a URL arrives as a space; "%2B", "," and the reversed order are the same view.
+		foreach ( array( '120/80-18+90/90-21', '120/80-18 90/90-21', '90/90-21 + 120/80-18', '120/80-18, 90/90-21' ) as $raw ) {
+			$state = FilterState::from_query( array( 'kit_medida' => $raw ) );
+			$this->assertSame( '90/90-21+120/80-18', $state->kit_size(), $raw );
+		}
+		$this->assertSame( '90/90-21 + 120/80-18', FilterState::kit_label( '90/90-21+120/80-18' ) );
+		$this->assertSame( '130/70-17', FilterState::canonical_kit( '130/70-17' ) );
+		// A pair with one unreadable half is not a pair (and not a single size either).
+		$this->assertSame( '', FilterState::canonical_kit( '120/80-18 + nonsense' ) );
+		// Toggling the same pair (typed the other way round) clears it.
+		$pair = FilterState::from_query( array( 'kit_medida' => '120/80-18+90/90-21' ) );
+		$this->assertSame( '', $pair->with_toggled( 'kit_medida', '90/90-21+120/80-18' )->kit_size() );
+		$this->assertSame( '90/90-21+120/80-18', $pair->to_query_args()['kit_medida'] );
+	}
+
 	public function test_in_stock_parses_toggles_and_round_trips(): void {
 		$state = FilterState::from_query(
 			array(

@@ -9,15 +9,17 @@ use Motored\Core\Modules\CatalogFilters\FilterRenderer;
 use Motored\Core\Modules\CatalogFilters\ProductSearch;
 use Motored\Core\Modules\CatalogFilters\QueryFilter;
 use Motored\Core\Modules\CatalogFilters\RestController;
+use Motored\Core\Modules\CatalogFilters\SearchFinder;
 use Motored\Core\Modules\CatalogFilters\SearchShortcode;
 use Motored\Core\Modules\CatalogFilters\StorefrontAssets;
+use Motored\Core\Modules\Compatibility\CatalogRepository;
 use Motored\Core\Modules\Compatibility\CompatListRenderer;
 use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Support\Context;
 use Motored\Core\Support\Options;
 use Motored\Core\Tests\Unit\TestCase;
 
-final class SuggestAndModuleTest extends TestCase {
+final class FinderAndModuleTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -30,50 +32,107 @@ final class SuggestAndModuleTest extends TestCase {
 		);
 	}
 
-	public function test_smart_suggest_matches_sizes_rims_bikes_aliases_and_brands_with_zero_db_queries(): void {
-		$snapshot = FacetEngine::assemble_snapshot_rows(
+	/**
+	 * Finder rows as CatalogRepository::finder_model_index() builds them.
+	 *
+	 * @return list<array<string,mixed>>
+	 */
+	private function finder_index(): array {
+		return CatalogRepository::group_finder_rows(
 			array(
-				array( 'id' => 1, 'stock_status' => 'instock', 'taxonomy' => 'pa_posicion', 'slug' => 'delantero', 'name' => 'Delantero' ),
-				array( 'id' => 1, 'stock_status' => 'instock', 'taxonomy' => 'product_brand', 'slug' => 'pirelli', 'name' => 'Pirelli' ),
-				array( 'id' => 1, 'stock_status' => 'instock', 'taxonomy' => 'pa_ancho', 'slug' => '120', 'name' => '120' ),
-				array( 'id' => 1, 'stock_status' => 'instock', 'taxonomy' => 'pa_perfil', 'slug' => '70', 'name' => '70' ),
-				array( 'id' => 1, 'stock_status' => 'instock', 'taxonomy' => 'pa_rodado', 'slug' => '17', 'name' => '17' ),
+				array( 'slug' => 'benelli-trk-502-2017-actual', 'year_from' => 2017, 'year_to' => 0, 'variant' => '', 'model_id' => 1, 'model_name' => 'TRK 502', 'cc' => 500, 'aliases' => '', 'brand_name' => 'Benelli' ),
+				array( 'slug' => 'benelli-trk-251-2020-actual', 'year_from' => 2020, 'year_to' => 0, 'variant' => '', 'model_id' => 2, 'model_name' => 'TRK 251', 'cc' => 249, 'aliases' => '', 'brand_name' => 'Benelli' ),
+				array( 'slug' => 'benelli-trk-251-2017-2019', 'year_from' => 2017, 'year_to' => 2019, 'variant' => '', 'model_id' => 2, 'model_name' => 'TRK 251', 'cc' => 249, 'aliases' => '', 'brand_name' => 'Benelli' ),
+				array( 'slug' => 'harley-davidson-fltrk-2020-actual', 'year_from' => 2020, 'year_to' => 0, 'variant' => '', 'model_id' => 3, 'model_name' => 'FLTRK Road Glide Limited', 'cc' => 1868, 'aliases' => '', 'brand_name' => 'Harley-Davidson' ),
+				array( 'slug' => 'honda-xr-250-tornado-2001-2024', 'year_from' => 2001, 'year_to' => 2024, 'variant' => '', 'model_id' => 4, 'model_name' => 'XR 250 Tornado', 'cc' => 249, 'aliases' => 'Tornado 250', 'brand_name' => 'Honda' ),
 			)
 		);
-		$bikes    = array(
-			array(
-				'slug'     => 'honda-xr-250-tornado-2001-2024',
-				'label'    => 'Honda XR 250 Tornado (2001–2024)',
-				'haystack' => 'honda xr 250 tornado xr250 2001-2024',
-			),
-		);
+	}
 
-		$this->assertSame( array(), RestController::build_suggestions( 'a', 'https://example.test/tienda/', true, $snapshot, $bikes ) );
+	public function test_finder_index_groups_versions_by_model_with_years_span_and_displacement(): void {
+		$index = $this->finder_index();
+		$this->assertCount( 4, $index );
+		$trk = $index[1];
+		$this->assertSame( array( 'Benelli', 'TRK 251', 249, '2017+' ), array( $trk['b'], $trk['m'], $trk['cc'], $trk['y'] ) );
+		$this->assertSame( array( 'benelli-trk-251-2020-actual', 'benelli-trk-251-2017-2019' ), array_column( $trk['v'], 's' ) );
+		$this->assertSame( array( '2020+', '2017–2019' ), array_column( $trk['v'], 'y' ) );
+		$this->assertSame( '2001–2024', $index[3]['y'] );
+	}
 
-		$size_res = RestController::build_suggestions( '120/70ZR17', 'https://example.test/tienda/', true, $snapshot, $bikes );
-		$this->assertNotEmpty( $size_res );
-		$this->assertSame( 'size', $size_res[0]['type'] );
-		$this->assertStringContainsString( 'filter_ancho=120', $size_res[0]['url'] );
+	public function test_finder_matches_brand_model_aliases_ignoring_case_spacing_and_ranks_model_prefix_first(): void {
+		$index = $this->finder_index();
+		$this->assertSame( array(), RestController::find_models( 'b', $index )['models'] );
 
-		$metric_search = RestController::build_suggestions( '120/70-17', 'https://example.test/tienda/', true, $snapshot, $bikes );
+		$trk = RestController::find_models( 'trk 25', $index );
+		$this->assertSame( array( 'TRK 251' ), array_column( $trk['models'], 'model' ) );
+		$this->assertSame( 249, $trk['models'][0]['cc'] );
+		$this->assertCount( 2, $trk['models'][0]['versions'] );
+
+		// "trk" starts the Benelli model names, so they come before the Harley whose name only contains it.
+		$this->assertSame( array( 'TRK 251', 'TRK 502', 'FLTRK Road Glide Limited' ), array_column( RestController::find_models( 'TRK', $index )['models'], 'model' ) );
+
+		// A brand lists all its models; "brand model" and compact spellings both work.
+		$this->assertSame( array( 'TRK 251', 'TRK 502' ), array_column( RestController::find_models( 'benelli', $index )['models'], 'model' ) );
+		foreach ( array( 'benelli trk251', 'Benelli TRK-251', 'trk251' ) as $q ) {
+			$this->assertSame( 'TRK 251', RestController::find_models( $q, $index )['models'][0]['model'] ?? '', $q );
+		}
+		$this->assertSame( 'XR 250 Tornado', RestController::find_models( 'tornado', $index )['models'][0]['model'] );
+
+		$capped = RestController::find_models( 'benelli', $index, 1 );
+		$this->assertCount( 1, $capped['models'] );
+		$this->assertSame( 1, $capped['more'] );
+		$this->assertSame( array(), RestController::find_models( 'pirelli', $index )['models'] );
+	}
+
+	public function test_size_queries_still_parse_any_separator(): void {
 		foreach ( array( '120 70 17', '120-70-17', '120/70 17' ) as $size_query ) {
-			$this->assertSame( $metric_search, RestController::build_suggestions( $size_query, 'https://example.test/tienda/', true, $snapshot, $bikes ) );
 			$parsed = ProductSearch::analyze_query( $size_query );
 			$this->assertSame( '120/70-17', $parsed['sizes'][0]['canonical'] );
 			$this->assertSame( array(), $parsed['tokens'] );
 		}
+	}
 
-		$rim_res = RestController::build_suggestions( 'r17', 'https://example.test/tienda/', true, $snapshot, $bikes );
-		$this->assertSame( 'rim', $rim_res[0]['type'] );
-		$this->assertStringContainsString( 'filter_rodado=17', $rim_res[0]['url'] );
+	public function test_finder_never_mounts_when_disabled_and_the_header_field_stays_a_plain_search(): void {
+		SearchFinder::reset();
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		$this->options['motored_catalog_filters'] = array_merge( Config::DEFAULTS, array( 'enabled' => 'no' ) );
+		Functions\expect( 'wp_enqueue_script' )->never();
+		Functions\expect( 'wp_enqueue_style' )->never();
+		$this->assertFalse( SearchFinder::mount() );
+	}
 
-		$moto_res = RestController::build_suggestions( 'xr250', 'https://example.test/tienda/', true, $snapshot, $bikes );
-		$this->assertSame( 'moto', $moto_res[0]['type'] );
-		$this->assertSame( 'honda-xr-250-tornado-2001-2024', $moto_res[0]['slug'] );
+	public function test_header_field_opens_the_finder_and_mounts_it_once(): void {
+		SearchFinder::reset();
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		$this->options['motored_catalog_filters'] = array_merge( Config::DEFAULTS, array( 'enabled' => 'yes' ) );
+		Functions\when( 'sanitize_key' )->alias( static fn( $k ) => strtolower( (string) $k ) );
+		Functions\when( 'shortcode_atts' )->alias( static fn( $d, $a ) => array_merge( $d, is_array( $a ) ? $a : array() ) );
+		Functions\when( 'is_checkout' )->justReturn( false );
+		Functions\when( 'wp_doing_ajax' )->justReturn( false );
+		Functions\when( 'did_action' )->justReturn( 0 );
+		Functions\when( 'wp_unique_id' )->justReturn( '7' );
+		Functions\when( 'home_url' )->alias( static fn( $path = '/' ) => 'https://example.test' . $path );
+		Functions\when( 'rest_url' )->alias( static fn( $path = '' ) => 'https://example.test/wp-json/' . $path );
+		Functions\when( 'wc_get_page_permalink' )->justReturn( 'https://example.test/tienda/' );
+		Functions\when( 'get_search_query' )->justReturn( '' );
+		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+		foreach ( array( 'esc_url', 'esc_attr', 'esc_html' ) as $fn ) {
+			Functions\when( $fn )->returnArg();
+		}
+		foreach ( array( 'esc_html_e', 'esc_attr_e' ) as $fn ) {
+			Functions\when( $fn )->echoArg();
+		}
+		Functions\expect( 'wp_enqueue_style' )->once();
+		Functions\expect( 'wp_enqueue_script' )->once();
+		Functions\expect( 'wp_add_inline_script' )->once();
+		Functions\when( 'wp_style_add_data' )->justReturn( true );
 
-		$brand_res = RestController::build_suggestions( 'pirelli', 'https://example.test/tienda/', true, $snapshot, $bikes );
-		$this->assertSame( 'brand', $brand_res[0]['type'] );
-		$this->assertStringContainsString( 'product_brand=pirelli', $brand_res[0]['url'] );
+		$html = ( new SearchShortcode() )->render( array( 'layout' => 'smart' ) );
+		$this->assertStringContainsString( 'data-motored-search-open', $html );
+		$this->assertStringContainsString( 'aria-controls="motored-finder"', $html );
+		$this->assertStringContainsString( 'name="s"', $html, 'without JS the field still runs a product search' );
+		$this->assertStringNotContainsString( 'motored-suggest', $html );
+		$this->assertTrue( SearchFinder::mount(), 'a second header (mobile) reuses the same dialog' );
 	}
 
 	public function test_module_register_performs_zero_option_reads_and_zero_asset_enqueues(): void {
@@ -135,9 +194,11 @@ final class SuggestAndModuleTest extends TestCase {
 		$_GET = array();
 	}
 
-	public function test_rest_controller_registers_path_versioned_sizes_and_suggest_routes(): void {
+	public function test_rest_controller_registers_sizes_and_finder_routes_without_suggestions(): void {
 		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
 		$this->options['motored_catalog_filters'] = array_merge( Config::DEFAULTS, array( 'enabled' => 'yes' ) );
+		Options::register_defaults( \Motored\Core\Modules\Compatibility\Config::OPTION_KEY, \Motored\Core\Modules\Compatibility\Config::DEFAULTS );
+		$this->options['motored_compatibility'] = array_merge( \Motored\Core\Modules\Compatibility\Config::DEFAULTS, array( 'enabled' => 'yes' ) );
 
 		$routes = array();
 		Functions\when( 'register_rest_route' )->alias(
@@ -149,7 +210,9 @@ final class SuggestAndModuleTest extends TestCase {
 		( new RestController() )->register_routes();
 		$this->assertContains( 'motored/v1/filters/sizes/(?P<ver>[a-zA-Z0-9_-]+)', $routes );
 		$this->assertContains( 'motored/v1/filters/sizes', $routes );
-		$this->assertContains( 'motored/v1/filters/suggest', $routes );
+		$this->assertContains( 'motored/v1/finder/bikes', $routes );
+		$this->assertNotContains( 'motored/v1/filters/suggest', $routes );
+		$this->assertNotContains( 'motored/v1/filters/trending', $routes );
 	}
 
 	public function test_product_search_matches_single_and_kit_sizes_from_title_without_technical_attributes(): void {
@@ -212,13 +275,5 @@ final class SuggestAndModuleTest extends TestCase {
 			$this->assertContains( 102, array_slice( $ids, 0, 2 ), 'Kit 102 ranks in top 2 for ' . $kit_q );
 			$this->assertContains( 103, array_slice( $ids, 0, 2 ), 'Kit 103 ranks in top 2 for ' . $kit_q );
 		}
-
-		$kits = ProductSearch::kit_suggestions( '120/80-18 + 90/90-21', 'https://example.test/tienda/', true, $docs );
-		$this->assertCount( 1, $kits );
-		$this->assertSame( 'kit', $kits[0]['type'] );
-		$this->assertTrue( $kits[0]['exact'] );
-		$this->assertStringContainsString( '120/80-18', $kits[0]['label'] );
-		$this->assertStringContainsString( '90/90-21', $kits[0]['label'] );
-		$this->assertSame( 3, ProductSearch::title_only_size_count( '120/80-18', true, $docs ) );
 	}
 }

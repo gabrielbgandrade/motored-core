@@ -197,6 +197,40 @@ final class FacetEngineTest extends TestCase {
 		$this->assertSame( '', FilterRenderer::selected_size( $two, $labels ) );
 	}
 
+	public function test_kit_pairs_count_listed_kits_per_exact_pair_most_stocked_first(): void {
+		$kit  = static fn( int $id, string $stock ): array => array( 'id' => $id, 'stock_status' => $stock, 'taxonomy' => 'pa_posicion', 'slug' => 'kit', 'name' => 'Kit' );
+		$rows = array(
+			$kit( 1, 'instock' ),
+			$kit( 2, 'instock' ),
+			$kit( 3, 'instock' ),
+			$kit( 4, 'outofstock' ),
+			array( 'id' => 5, 'stock_status' => 'instock', 'taxonomy' => 'pa_posicion', 'slug' => 'trasero', 'name' => 'Trasero' ),
+		);
+		$snapshot = FacetEngine::assemble_snapshot_rows( $rows );
+		$pairs    = array(
+			1 => array( '90/90-21', '120/80-18' ),
+			2 => array( '120/80-18', '90/90-21' ), // Same pair, axles the other way round.
+			3 => array( '90/90-21', '140/80-17' ),
+			4 => array( '90/90-21', '120/80-18' ), // Out of stock.
+			5 => array( '120/80-18', '120/80-18' ), // Not a kit in the catalog.
+			9 => array( '100/90-19', '130/80-17' ), // Not listed (draft or hidden).
+		);
+
+		$list = FacetEngine::kit_pairs( $snapshot, true, $pairs );
+		$this->assertSame(
+			array(
+				array( 'k' => '90/90-21+120/80-18', 'f' => '90/90-21', 'r' => '120/80-18', 'c' => 2 ),
+				array( 'k' => '90/90-21+140/80-17', 'f' => '90/90-21', 'r' => '140/80-17', 'c' => 1 ),
+			),
+			$list
+		);
+		// The finder's key is the catalog's ?kit_medida= value.
+		$this->assertSame( FilterState::canonical_kit( '90/90-21 + 120/80-18' ), $list[0]['k'] );
+
+		$all = FacetEngine::kit_pairs( $snapshot, false, $pairs );
+		$this->assertSame( 3, $all[0]['c'] );
+	}
+
 	public function test_search_snapshot_is_cached_and_multi_valued_sizes_sort_deterministically(): void {
 		$snap = array(
 			'products' => array(

@@ -97,6 +97,10 @@ if ( function_exists( 'delete_metadata' ) ) {
 	delete_metadata( 'post', 0, '_motored_review_gallery', '', true );
 	delete_metadata( 'post', 0, '_motored_img_opt', '', true );
 	delete_metadata( 'post', 0, '_motored_story_id', '', true );
+	foreach ( array( '_motored_seo_title', '_motored_seo_desc', '_motored_seo_canonical', '_motored_seo_robots', '_motored_indexable' ) as $motored_seo_key ) {
+		delete_metadata( 'post', 0, $motored_seo_key, '', true );
+		delete_metadata( 'term', 0, $motored_seo_key, '', true );
+	}
 }
 
 if ( function_exists( 'wp_upload_dir' ) ) {

@@ -22,7 +22,7 @@ final class Api {
 	 * Contract version. Bump the minor for additions, the major for breaking changes
 	 * (and update docs/THEME-CONTRACT.md plus the theme in the same change).
 	 */
-	public const CONTRACT = '1.31';
+	public const CONTRACT = '2.2';
 
 	/**
 	 * Whether the given contract major version is the one this plugin implements.
@@ -72,6 +72,19 @@ final class Api {
 	 */
 	public static function active_bike_bar(): string {
 		return \Motored\Core\Modules\Compatibility\Storefront::active_bike_bar_html();
+	}
+
+	/**
+	 * Values of the current motorcycle page for a page builder's own elements (1.33): `{moto}`, `{marca}`,
+	 * `{modelo}`, `{anos}`, `{medidas}`, `{stock}`, `{precio_desde}`, `{cuotas}`, `{catalogo_url}`, `{url}`.
+	 * Raw values (the theme escapes them where it prints them). Empty array outside a motorcycle page, unless the
+	 * theme previews one through `motored_bike_page_preview` (then the preview motorcycle's values).
+	 *
+	 * @param int $post_id Motorcycle page ID (0 = the queried page).
+	 * @return array<string,string>
+	 */
+	public static function bike_page_tokens( int $post_id = 0 ): array {
+		return \Motored\Core\Modules\BikePages\BikeRenderer::page_tokens( $post_id );
 	}
 
 	/**

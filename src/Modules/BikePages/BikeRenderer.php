@@ -7,6 +7,7 @@
 
 namespace Motored\Core\Modules\BikePages;
 
+use Motored\Core\Integration\WooCommerce\AttributeHooks;
 use Motored\Core\Modules\Compatibility\CatalogRepository;
 use Motored\Core\Modules\Compatibility\CompatCache;
 use Motored\Core\Modules\Compatibility\Config as CompatConfig;
@@ -15,6 +16,7 @@ use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Modules\MiGarage\GarageAssets;
 use Motored\Core\Modules\PaymentPlans\Config as PaymentPlansConfig;
 use Motored\Core\Modules\PaymentPlans\Plan;
+use Motored\Core\Modules\Seo\Config as SeoConfig;
 use Motored\Core\Modules\Seo\SeoContext;
 use Motored\Core\Modules\Seo\SitemapFilters;
 use Motored\Core\Support\StorefrontAssets;
@@ -54,6 +56,29 @@ final class BikeRenderer {
 	 * @var list<string>
 	 */
 	public const PARTS = array( 'hero', 'sizes', 'versions', 'front', 'rear', 'kits', 'pair', 'legend', 'trust', 'faq', 'links' );
+
+	/**
+	 * Header part (breadcrumb, kicker and the page H1, contract 1.33). Only rendered when asked for by name: the
+	 * whole page never prints an H1, so a theme that prints its own title keeps one.
+	 */
+	public const PART_HEAD = 'head';
+
+	/**
+	 * Pieces of the summary part (`[motored_moto part="hero" show="…"]`, contract 1.33), in render order.
+	 *
+	 * @var list<string>
+	 */
+	public const HERO_PIECES = array( 'stock', 'price', 'installments', 'shipping', 'jumps', 'garage', 'shop' );
+
+	/**
+	 * Most compatible products a section lists (the rest is one click away in the filtered catalog).
+	 */
+	public const GRID_MAX = 24;
+
+	/**
+	 * Products per axis the "Complete the set" block weighs to pair a front and a rear tire of the same brand.
+	 */
+	public const PAIR_CANDIDATES = 8;
 
 	/**
 	 * Bike slugs already announced through `motored_bike_page_resolved` in this request.
@@ -132,6 +157,7 @@ final class BikeRenderer {
 				'canonical'   => $data['permalink'],
 				'robots'      => $indexable ? 'index,follow' : 'noindex,follow',
 				'og_image'    => $data['og_image'],
+				'og_image_id' => (int) ( $data['og_image_id'] ?? 0 ),
 				'og_type'     => 'website',
 				'schema'      => $data['schema'],
 			)
@@ -149,11 +175,18 @@ final class BikeRenderer {
 		}
 		$atts = shortcode_atts(
 			array(
-				'slug'  => '',
-				'brand' => '',
-				'model' => '',
-				'part'  => '',
-				'title' => '',
+				'slug'        => '',
+				'brand'       => '',
+				'model'       => '',
+				'part'        => '',
+				'title'       => '',
+				// Contract 1.33: per-section options for page builders (each part reads the ones it uses).
+				'show'        => '',
+				'layout'      => '',
+				'columns'     => '',
+				'columns__md' => '',
+				'columns__sm' => '',
+				'text'        => '',
 			),
 			is_array( $atts ) ? $atts : array(),
 			self::SHORTCODE
@@ -197,12 +230,83 @@ final class BikeRenderer {
 			return '';
 		}
 		$part = sanitize_key( (string) ( $atts['part'] ?? '' ) );
-		if ( '' !== $part && ! in_array( $part, self::PARTS, true ) ) {
+		if ( '' !== $part && self::PART_HEAD !== $part && ! in_array( $part, self::PARTS, true ) ) {
 			return '';
 		}
 		StorefrontAssets::enqueue_compat_css();
 		GarageAssets::enqueue();
-		return $this->render_html( $data, $part, sanitize_text_field( (string) ( $atts['title'] ?? '' ) ) );
+		return $this->render_html( $data, $part, sanitize_text_field( (string) ( $atts['title'] ?? '' ) ), self::part_args( $atts ) );
+	}
+
+	/**
+	 * Normalizes the per-section shortcode options (contract 1.33).
+	 *
+	 * @param array<string,mixed> $atts Shortcode attributes.
+	 * @return array{show:list<string>,layout:string,columns:int,columns__md:int,columns__sm:int,text:string}
+	 */
+	public static function part_args( array $atts ): array {
+		$show = array_values( array_filter( array_map( 'sanitize_key', explode( ',', (string) ( $atts['show'] ?? '' ) ) ) ) );
+		$cols = static fn( string $key ): int => max( 0, min( 6, absint( $atts[ $key ] ?? 0 ) ) );
+		return array(
+			'show'        => $show,
+			'layout'      => sanitize_key( (string) ( $atts['layout'] ?? '' ) ),
+			'columns'     => $cols( 'columns' ),
+			'columns__md' => $cols( 'columns__md' ),
+			'columns__sm' => $cols( 'columns__sm' ),
+			'text'        => sanitize_text_field( (string) ( $atts['text'] ?? '' ) ),
+		);
+	}
+
+	/**
+	 * Values a page builder may print in its own elements on a motorcycle page (contract 1.33, `Api::bike_page_tokens()`):
+	 * `{moto}`, `{marca}`, `{modelo}`, `{anos}`, `{medidas}`, `{stock}`, `{precio_desde}`, `{cuotas}`, `{catalogo_url}`
+	 * and `{url}`. Raw values: the caller escapes them for where it prints them. Empty array when the post is not a
+	 * motorcycle page with data.
+	 *
+	 * @param int $post_id Motorcycle page ID (0 = the queried page, or the builder preview motorcycle).
+	 * @return array<string,string>
+	 */
+	public static function page_tokens( int $post_id = 0 ): array {
+		if ( ! Config::enabled() ) {
+			return array();
+		}
+		if ( $post_id <= 0 && function_exists( 'is_singular' ) && is_singular( PostType::POST_TYPE ) && function_exists( 'get_queried_object_id' ) ) {
+			$post_id = (int) get_queried_object_id();
+		}
+		if ( $post_id <= 0 && apply_filters( 'motored_bike_page_preview', false, 'tokens' ) ) {
+			$post_id = self::preview_post_id();
+		}
+		$data = $post_id > 0 ? ( new self() )->page_data( $post_id ) : null;
+		if ( null === $data ) {
+			return array();
+		}
+		$min = $data['summary']['min_price'] ?? null;
+		return array(
+			'{moto}'         => (string) $data['display'],
+			'{marca}'        => (string) $data['brand'],
+			'{modelo}'       => (string) $data['model'],
+			'{anos}'         => (string) $data['years_label'],
+			'{medidas}'      => implode( ' · ', array_merge( (array) $data['oem_front'], (array) $data['oem_rear'] ) ),
+			'{stock}'        => (string) (int) ( $data['summary']['in_stock_count'] ?? 0 ),
+			'{precio_desde}' => null !== $min ? self::format_price( (float) $min ) : '',
+			'{cuotas}'       => self::installment_label(),
+			'{catalogo_url}' => self::catalog_url( (string) $data['slug'] ),
+			'{url}'          => (string) $data['permalink'],
+		);
+	}
+
+	/**
+	 * Shop URL filtered by a motorcycle (`?moto=`), optionally by axis (`&pos=`).
+	 *
+	 * @param string $slug     Motorcycle version slug.
+	 * @param string $position Tire position ('' = every position).
+	 */
+	private static function catalog_url( string $slug, string $position = '' ): string {
+		$args = array( 'moto' => $slug );
+		if ( '' !== $position ) {
+			$args['pos'] = $position;
+		}
+		return (string) add_query_arg( $args, CompatConfig::shop_url() );
 	}
 
 	/**
@@ -314,12 +418,21 @@ final class BikeRenderer {
 	 * @param string $title              Heading override ('' keeps "Complete the set (Front + Rear)").
 	 */
 	public static function pair_block_html( string $bike_slug, int $exclude_product_id = 0, string $title = '' ): string {
-		$front_ids = MatchEngine::matching_product_ids( $bike_slug, TireSpecs::POS_FRONT );
-		$rear_ids  = MatchEngine::matching_product_ids( $bike_slug, TireSpecs::POS_REAR );
-		$front_p   = self::pick_best_product( $front_ids, $exclude_product_id );
-		$rear_p    = self::pick_best_product( $rear_ids, $exclude_product_id );
-		if ( null === $front_p || null === $rear_p ) {
+		$front = self::pair_candidates( MatchEngine::matching_product_ids( $bike_slug, TireSpecs::POS_FRONT ), $exclude_product_id );
+		$rear  = self::pair_candidates( MatchEngine::matching_product_ids( $bike_slug, TireSpecs::POS_REAR ), $exclude_product_id );
+		if ( empty( $front ) || empty( $rear ) ) {
 			return '';
+		}
+		// A set of the same brand first (the best-fit front tire whose brand also has a compatible rear tire).
+		$front_p = $front[0];
+		$rear_p  = $rear[0];
+		foreach ( $front as $f ) {
+			$match = '' !== $f['brand'] ? array_values( array_filter( $rear, static fn( array $r ): bool => $r['brand'] === $f['brand'] ) ) : array();
+			if ( ! empty( $match ) ) {
+				$front_p = $f;
+				$rear_p  = $match[0];
+				break;
+			}
 		}
 		$total = (float) $front_p['price'] + (float) $rear_p['price'];
 		$out   = '<section class="motored-bike-pair" aria-labelledby="motored-pair-heading">';
@@ -330,10 +443,14 @@ final class BikeRenderer {
 			TireSpecs::POS_REAR  => $rear_p,
 		) as $pos => $item ) {
 			$out .= '<article class="motored-bike-pair__card">';
+			if ( '' !== $item['image'] ) {
+				$out .= '<a class="motored-bike-pair__media" href="' . esc_url( $item['url'] ) . '" tabindex="-1" aria-hidden="true">' . $item['image'] . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WC_Product::get_image() escapes its attributes.
+			}
+			$out .= '<span class="motored-bike-pair__body">';
 			$out .= '<span class="motored-bike-pair__pos">' . esc_html( TireSpecs::position_label( $pos ) ) . '</span>';
 			$out .= '<a class="motored-bike-pair__title" href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['name'] ) . '</a>';
 			$out .= '<span class="motored-bike-pair__price">' . self::format_price( $item['price'] ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Formatted by wc_price() / escaped fallback.
-			$out .= '</article>';
+			$out .= '</span></article>';
 		}
 		$out .= '</div>';
 		$out .= '<p class="motored-bike-pair__total"><strong>' . esc_html__( 'Estimated pair total:', 'motored-core' ) . '</strong> ' . self::format_price( $total ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Formatted by wc_price() / escaped fallback.
@@ -397,7 +514,7 @@ final class BikeRenderer {
 
 		$oem_front = self::extract_oem_list( $profile[ TireSpecs::POS_FRONT ] ?? array() );
 		$oem_rear  = self::extract_oem_list( $profile[ TireSpecs::POS_REAR ] ?? array() );
-		$faq       = Config::faq_enabled() ? self::build_faq( $display, $oem_front, $oem_rear, ! empty( $front_units ) && ! empty( $rear_units ), ! empty( $kit_ids ) ) : array();
+		$faq       = Config::faq_enabled() ? self::build_faq( $display, $oem_front, $oem_rear, ! empty( $front_units ) && ! empty( $rear_units ), ! empty( $kit_ids ), $product_summary ) : array();
 
 		$permalink = $post_id > 0 && function_exists( 'get_permalink' ) ? (string) get_permalink( $post_id ) : '';
 		if ( '' === $permalink ) {
@@ -413,15 +530,16 @@ final class BikeRenderer {
 		);
 		$size_links  = Config::dimension_pages() ? self::size_page_links( array_merge( $oem_front, $oem_rear ) ) : array();
 
-		$seo_title = self::seo_title( $display, (string) get_bloginfo( 'name' ) );
+		$seo_title = self::seo_title( $display, SeoConfig::brand_name(), SeoConfig::title_separator() );
 		$seo_desc  = self::seo_description( $display, self::format_oem_summary( $oem_front, $oem_rear ), (int) $product_summary['in_stock_count'] );
 
+		$crumbs = self::breadcrumbs( $display, $brand_name, $permalink, $brand_link );
 		$schema = self::build_schema(
 			$display,
 			$brand_name,
 			$model_name,
 			$permalink,
-			$brand_link,
+			$crumbs,
 			$product_summary['items'],
 			$faq
 		);
@@ -446,27 +564,31 @@ final class BikeRenderer {
 			'faq'         => $faq,
 			'siblings'    => $siblings,
 			'brand_link'  => $brand_link,
+			'crumbs'      => $crumbs,
 			'other_bikes' => $other_bikes,
 			'size_links'  => $size_links,
 			'seo_title'   => $seo_title,
 			'seo_desc'    => trim( $seo_desc ),
 			'og_image'    => $product_summary['og_image'],
+			'og_image_id' => $product_summary['og_image_id'],
 			'schema'      => $schema,
 		);
 	}
 
 	/**
-	 * Renders the motorcycle landing page HTML, whole or one part (never outputs <h1>; theme owns the H1).
+	 * Renders the motorcycle landing page HTML, whole or one part.
 	 *
-	 * The whole page is every part in PARTS order inside one `.motored-bike-page` root. A single part
-	 * (`[motored_moto part="sizes"]`, contract 1.22) gets its own root with `.motored-bike-page--part` and
-	 * `.motored-bike-page--{part}`, so a page builder can place each part in its own row or column.
+	 * The whole page is every part in PARTS order inside one `.motored-bike-page` root and never prints an <h1> (a
+	 * theme prints its own title). A single part (`[motored_moto part="sizes"]`, contract 1.22) gets its own root
+	 * with `.motored-bike-page--part` and `.motored-bike-page--{part}`, so a page builder can place each part in its
+	 * own row or column; `part="head"` (contract 1.33) is the only part that prints the H1.
 	 *
 	 * @param array<string,mixed> $data  Page data built by page_data_for_slug().
-	 * @param string              $part  One of PARTS, or '' for the whole page.
-	 * @param string              $title Heading override for the part ('' keeps the default; `{count}` = products).
+	 * @param string              $part  One of PARTS, PART_HEAD, or '' for the whole page.
+	 * @param string              $title Heading override for the part ('' keeps the default; `{count}` = products, `{moto}` = motorcycle).
+	 * @param array<string,mixed> $args  Per-part options (see part_args(); defaults when empty).
 	 */
-	private function render_html( array $data, string $part = '', string $title = '' ): string {
+	private function render_html( array $data, string $part = '', string $title = '', array $args = array() ): string {
 		$slug = (string) $data['slug'];
 		if ( ! isset( self::$resolved_slugs[ $slug ] ) ) {
 			// Once per page: a template made of parts renders the same bike several times.
@@ -475,9 +597,12 @@ final class BikeRenderer {
 			do_action( 'motored_bike_page_resolved', $slug );
 		}
 
-		$body = '';
+		$defaults = self::part_args( array() );
+		$args     = '' === $part ? $defaults : array_merge( $defaults, $args );
+		$title    = '' === $part ? '' : str_replace( '{moto}', (string) $data['display'], $title );
+		$body     = '';
 		foreach ( '' === $part ? self::PARTS : array( $part ) as $p ) {
-			$body .= $this->render_part( $p, $data, '' === $part ? '' : $title );
+			$body .= $this->render_part( $p, $data, $title, $args );
 		}
 		if ( '' === $body ) {
 			return '';
@@ -490,28 +615,35 @@ final class BikeRenderer {
 	/**
 	 * Renders one part of the motorcycle page ('' when it has nothing to show, e.g. no kits or no FAQ).
 	 *
-	 * @param string              $part  Part key (see PARTS).
+	 * @param string              $part  Part key (see PARTS and PART_HEAD).
 	 * @param array<string,mixed> $data  Page data.
 	 * @param string              $title Heading override ('' keeps the default).
+	 * @param array<string,mixed> $args  Per-part options (see part_args()).
 	 */
-	private function render_part( string $part, array $data, string $title ): string {
+	private function render_part( string $part, array $data, string $title, array $args ): string {
 		switch ( $part ) {
+			case self::PART_HEAD:
+				return $this->part_head( $data, $args );
 			case 'hero':
-				return $this->part_hero( $data );
+				return $this->part_hero( $data, $args );
 			case 'sizes':
-				return $this->part_sizes( $data, $title );
+				return $this->part_sizes( $data, $title, $args );
 			case 'versions':
 				return $this->part_versions( $data );
 			case 'front':
 			case 'rear':
 			case 'kits':
-				return $this->part_products( $part, $data, $title );
+				return $this->part_products( $part, $data, $title, $args );
 			case 'pair':
+				// Ready-made kits already sell the set: the suggestion only shows next to them when asked for.
+				if ( ! empty( $data['kit_ids'] ) && ! in_array( 'kits', (array) $args['show'], true ) ) {
+					return '';
+				}
 				return self::pair_block_html( (string) $data['slug'], 0, $title );
 			case 'legend':
 				return $this->part_legend( $title );
 			case 'trust':
-				return $this->part_trust();
+				return $this->part_trust( $args );
 			case 'faq':
 				return $this->part_faq( $data, $title );
 			case 'links':
@@ -521,76 +653,204 @@ final class BikeRenderer {
 	}
 
 	/**
-	 * Hero: stock count, lowest price, installments, shipping, jump links and "Save to My Garage".
+	 * Whether a part shows one of its pieces: every piece when `show` is empty, else only the listed ones.
+	 *
+	 * @param array<string,mixed> $args  Per-part options.
+	 * @param string              $piece Piece key.
+	 */
+	private static function shows( array $args, string $piece ): bool {
+		$show = (array) ( $args['show'] ?? array() );
+		return empty( $show ) || in_array( $piece, $show, true );
+	}
+
+	/**
+	 * Header: breadcrumb trail, kicker and the page H1 (contract 1.33, only as `part="head"`).
+	 *
+	 * @param array<string,mixed> $data Page data.
+	 * @param array<string,mixed> $args Per-part options: `show` pieces `crumbs`, `title`, `answer` (all by default), `text` the kicker.
+	 */
+	private function part_head( array $data, array $args ): string {
+		$kicker = '' !== (string) $args['text'] ? (string) $args['text'] : __( 'Tires for', 'motored-core' );
+		$crumbs = self::shows( $args, 'crumbs' ) ? (array) ( $data['crumbs'] ?? array() ) : array();
+		$last   = count( $crumbs ) - 1;
+		// Direct answer under the H1 (contract 1.34): the factory sizes in one quotable sentence (the stock line lives in
+		// the hero facts and the FAQ). `show` without `answer` leaves it out.
+		$answer = self::shows( $args, 'answer' )
+			? self::fitment_sentence( (string) $data['display'], (array) ( $data['oem_front'] ?? array() ), (array) ( $data['oem_rear'] ?? array() ) )
+			: '';
+		ob_start();
+		?>
+		<header class="motored-bike-head">
+			<?php if ( $last > 0 ) : ?>
+				<nav class="motored-bike-crumbs" aria-label="<?php esc_attr_e( 'Breadcrumb', 'motored-core' ); ?>">
+					<ol class="motored-bike-crumbs__list">
+						<?php foreach ( $crumbs as $i => $crumb ) : ?>
+							<li class="motored-bike-crumbs__item">
+								<?php if ( $i === $last ) : ?>
+									<span aria-current="page"><?php echo esc_html( (string) $crumb['name'] ); ?></span>
+								<?php else : ?>
+									<a href="<?php echo esc_url( (string) $crumb['url'] ); ?>"><?php echo esc_html( (string) $crumb['name'] ); ?></a>
+								<?php endif; ?>
+							</li>
+						<?php endforeach; ?>
+					</ol>
+				</nav>
+			<?php endif; ?>
+			<h1 class="motored-bike-head__title"><span class="motored-bike-head__kicker"><?php echo esc_html( $kicker ); ?></span> <?php echo esc_html( self::heading_name( $data ) ); ?></h1>
+			<?php if ( '' !== $answer ) : ?>
+				<p class="motored-bike-head__answer"><?php echo esc_html( $answer ); ?></p>
+			<?php endif; ?>
+		</header>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Motorcycle name for the H1: the page title without its "Cubiertas para" lead (the kicker prints it), so a
+	 * title edited in the admin still wins; the brand + model + years label otherwise.
 	 *
 	 * @param array<string,mixed> $data Page data.
 	 */
-	private function part_hero( array $data ): string {
+	private static function heading_name( array $data ): string {
+		$post_id = (int) ( $data['post_id'] ?? 0 );
+		$title   = $post_id > 0 && function_exists( 'get_post_field' ) ? trim( (string) get_post_field( 'post_title', $post_id ) ) : '';
+		$title   = trim( (string) preg_replace( '/^(?:cubiertas|neum[aá]ticos|tires)\s+(?:para|for)\s+/iu', '', $title ) );
+		return '' !== $title ? $title : (string) $data['display'];
+	}
+
+	/**
+	 * Summary: stock, lowest price, installments, shipping (facts), position jump links, "Save to My Garage" and the
+	 * filtered catalog link. `show="…"` (contract 1.33) keeps only the listed pieces (HERO_PIECES), so a template can
+	 * split them into different rows.
+	 *
+	 * @param array<string,mixed> $data Page data.
+	 * @param array<string,mixed> $args Per-part options.
+	 */
+	private function part_hero( array $data, array $args ): string {
 		$slug      = (string) $data['slug'];
-		$summary   = $data['summary'];
+		$summary   = (array) $data['summary'];
 		$in_stock  = (int) ( $summary['in_stock_count'] ?? 0 );
 		$min_price = $summary['min_price'] ?? null;
-		$cuotas    = self::installment_label();
+		$facts     = array();
+		if ( self::shows( $args, 'stock' ) ) {
+			$facts['stock'] = sprintf(
+				/* translators: %s: in-stock compatible tire count (wrapped in <strong>). */
+				esc_html( _n( '%s tire in stock', '%s tires in stock', $in_stock, 'motored-core' ) ),
+				'<strong class="motored-bike-hero__num">' . $in_stock . '</strong>'
+			);
+		}
+		if ( self::shows( $args, 'price' ) && null !== $min_price ) {
+			$facts['price'] = esc_html__( 'From', 'motored-core' ) . ' <strong>' . self::format_price( (float) $min_price ) . '</strong>';
+		}
+		$cuotas = self::shows( $args, 'installments' ) ? self::installment_label() : '';
+		if ( '' !== $cuotas ) {
+			$facts['installments'] = esc_html( $cuotas );
+		}
+		if ( self::shows( $args, 'shipping' ) ) {
+			$facts['shipping'] = esc_html__( 'Shipping across the country', 'motored-core' );
+		}
+		$jumps  = self::shows( $args, 'jumps' );
+		$garage = self::shows( $args, 'garage' );
+		$shop   = self::shows( $args, 'shop' ) && $in_stock > 0;
+		if ( empty( $facts ) && ! $jumps && ! $garage && ! $shop ) {
+			return '';
+		}
+		$positions = array(
+			'delanteras' => array( TireSpecs::POS_FRONT, count( (array) $data['front_ids'] ) ),
+			'traseras'   => array( TireSpecs::POS_REAR, count( (array) $data['rear_ids'] ) ),
+			'kits'       => array( TireSpecs::POS_KIT, count( (array) $data['kit_ids'] ) ),
+		);
 		ob_start();
 		?>
 		<div class="motored-bike-hero">
-			<div class="motored-bike-hero__badges">
-				<span class="motored-bike-hero__chip" data-motored-bike-chip data-slug="<?php echo esc_attr( $slug ); ?>" hidden>
-					&#10003; <?php esc_html_e( 'Your motorcycle', 'motored-core' ); ?>
-				</span>
-				<span class="motored-bike-hero__stat">
-					<strong>
-						<?php
-						echo esc_html(
-							sprintf(
-								/* translators: %d: in-stock compatible tire count. */
-								_n( '%d tire in stock', '%d tires in stock', $in_stock, 'motored-core' ),
-								$in_stock
-							)
-						);
-						?>
-					</strong>
-				</span>
-				<?php if ( null !== $min_price ) : ?>
-					<span class="motored-bike-hero__stat">
-						<?php echo esc_html__( 'From', 'motored-core' ) . ' ' . self::format_price( (float) $min_price ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Formatted by wc_price(). ?>
-					</span>
-				<?php endif; ?>
-				<?php if ( '' !== $cuotas ) : ?>
-					<span class="motored-bike-hero__stat"><?php echo esc_html( $cuotas ); ?></span>
-				<?php endif; ?>
-				<span class="motored-bike-hero__stat"><?php esc_html_e( 'Shipping across the country', 'motored-core' ); ?></span>
-			</div>
-			<div class="motored-bike-hero__nav">
-				<a class="motored-bike-hero__jump" href="#delanteras"><?php echo esc_html( sprintf( '%s (%d)', TireSpecs::position_label( TireSpecs::POS_FRONT, true ), count( $data['front_ids'] ) ) ); ?></a>
-				<a class="motored-bike-hero__jump" href="#traseras"><?php echo esc_html( sprintf( '%s (%d)', TireSpecs::position_label( TireSpecs::POS_REAR, true ), count( $data['rear_ids'] ) ) ); ?></a>
-				<?php if ( ! empty( $data['kit_ids'] ) ) : ?>
-					<a class="motored-bike-hero__jump" href="#kits"><?php echo esc_html( sprintf( '%s (%d)', TireSpecs::position_label( TireSpecs::POS_KIT, true ), count( $data['kit_ids'] ) ) ); ?></a>
-				<?php endif; ?>
-				<button type="button" class="button alt wp-element-button" data-motored-use-bike="<?php echo esc_attr( $slug ); ?>">
-					<?php esc_html_e( 'Save to My Garage', 'motored-core' ); ?>
-				</button>
-			</div>
+			<?php if ( ! empty( $facts ) ) : ?>
+				<div class="motored-bike-hero__badges">
+					<?php foreach ( $facts as $key => $html ) : ?>
+						<span class="motored-bike-hero__stat motored-bike-hero__stat--<?php echo esc_attr( $key ); ?>"><?php echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above; prices come from wc_price(). ?></span>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+			<?php if ( $jumps || $garage || $shop ) : ?>
+				<div class="motored-bike-hero__nav">
+					<?php if ( $jumps ) : ?>
+						<nav class="motored-bike-hero__jumps" aria-label="<?php esc_attr_e( 'Tires by position', 'motored-core' ); ?>">
+							<?php foreach ( $positions as $anchor => $row ) : ?>
+								<?php
+								if ( TireSpecs::POS_KIT === $row[0] && 0 === $row[1] ) {
+									continue;
+								}
+								?>
+								<a class="motored-bike-hero__jump" href="#<?php echo esc_attr( $anchor ); ?>"><?php echo esc_html( sprintf( '%s (%d)', TireSpecs::position_label( $row[0], true ), $row[1] ) ); ?></a>
+							<?php endforeach; ?>
+						</nav>
+					<?php endif; ?>
+					<?php if ( $garage || $shop ) : ?>
+						<div class="motored-bike-hero__actions">
+							<?php if ( $garage ) : ?>
+								<button type="button" class="button wp-element-button motored-bike-hero__garage" data-motored-use-bike="<?php echo esc_attr( $slug ); ?>">
+									<?php esc_html_e( 'Save to My Garage', 'motored-core' ); ?>
+								</button>
+								<span class="motored-bike-hero__chip" data-motored-bike-chip data-slug="<?php echo esc_attr( $slug ); ?>" tabindex="-1" hidden>
+									<span aria-hidden="true">&#10003;</span> <?php esc_html_e( 'In your garage', 'motored-core' ); ?>
+								</span>
+							<?php endif; ?>
+							<?php if ( $shop ) : ?>
+								<a class="motored-bike-hero__shop" href="<?php echo esc_url( self::catalog_url( $slug ) ); ?>"><?php esc_html_e( 'Filter in the shop', 'motored-core' ); ?></a>
+							<?php endif; ?>
+						</div>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
 		</div>
 		<?php
 		return (string) ob_get_clean();
 	}
 
 	/**
-	 * Factory tire sizes table.
+	 * Factory tire sizes: a compact line (`layout="inline"`, default since contract 1.33) or the table
+	 * (`layout="table"`, empty columns hidden). '' when the motorcycle has no factory sizes.
 	 *
 	 * @param array<string,mixed> $data  Page data.
 	 * @param string              $title Heading override.
+	 * @param array<string,mixed> $args  Per-part options.
 	 */
-	private function part_sizes( array $data, string $title ): string {
+	private function part_sizes( array $data, string $title, array $args ): string {
+		$rows = self::oem_rows( (array) $data['profile'] );
+		if ( empty( $rows ) ) {
+			return '';
+		}
+		$heading = '' !== $title ? $title : __( 'Factory tire sizes', 'motored-core' );
+		if ( 'table' !== (string) $args['layout'] ) {
+			ob_start();
+			?>
+			<section class="motored-bike-sizes motored-bike-sizes--inline">
+				<h2 class="motored-bike-sizes__label"><?php echo esc_html( $heading ); ?></h2>
+				<ul class="motored-bike-sizes__list">
+					<?php foreach ( $rows as $r ) : ?>
+						<?php $meta = implode( ' · ', array_filter( array( $r['const'], $r['index'] ) ) ); ?>
+						<li class="motored-bike-sizes__item">
+							<span class="motored-bike-sizes__axis"><?php echo esc_html( $r['axis'] ); ?></span>
+							<strong class="motored-bike-sizes__size"><?php echo esc_html( $r['size'] ); ?></strong>
+							<?php if ( '' !== $meta ) : ?>
+								<span class="motored-bike-sizes__meta"><?php echo esc_html( $meta ); ?></span>
+							<?php endif; ?>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+			</section>
+			<?php
+			return (string) ob_get_clean();
+		}
 		ob_start();
 		?>
 		<section class="motored-bike-sizes" aria-labelledby="motored-sizes-heading">
-			<h2 id="motored-sizes-heading"><?php echo esc_html( '' !== $title ? $title : __( 'Factory tire sizes', 'motored-core' ) ); ?></h2>
-			<?php echo self::render_sizes_table( $data['profile'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside helper. ?>
-			<p class="motored-bike-sizes__hint">
-				<a href="#por-que-sirve"><?php esc_html_e( 'Understand the compatibility types', 'motored-core' ); ?></a>
-			</p>
+			<h2 id="motored-sizes-heading"><?php echo esc_html( $heading ); ?></h2>
+			<?php echo self::render_sizes_table( $rows ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside helper. ?>
+			<?php if ( in_array( 'hint', (array) $args['show'], true ) ) : ?>
+				<p class="motored-bike-sizes__hint">
+					<a href="#por-que-sirve"><?php esc_html_e( 'Understand the compatibility types', 'motored-core' ); ?></a>
+				</p>
+			<?php endif; ?>
 		</section>
 		<?php
 		return (string) ob_get_clean();
@@ -624,8 +884,10 @@ final class BikeRenderer {
 	 * @param string              $part  `front`, `rear` or `kits`.
 	 * @param array<string,mixed> $data  Page data.
 	 * @param string              $title Heading override (`{count}` is replaced by the product count).
+	 * @param array<string,mixed> $args  Per-part options: `layout`, `columns*` (theme grid), `text` (empty state,
+	 *                                   `{moto}`), `show="more"` (catalog link even under GRID_MAX products).
 	 */
-	private function part_products( string $part, array $data, string $title ): string {
+	private function part_products( string $part, array $data, string $title, array $args ): string {
 		$map     = array(
 			'front' => array( 'delanteras', TireSpecs::POS_FRONT, 'front_ids' ),
 			'rear'  => array( 'traseras', TireSpecs::POS_REAR, 'rear_ids' ),
@@ -644,33 +906,30 @@ final class BikeRenderer {
 			? str_replace( '{count}', (string) $count, $title )
 			: sprintf( '%s (%d)', TireSpecs::position_label( $pos, true ), $count );
 		$empty   = '';
-		if ( 'front' === $part ) {
+		if ( '' !== (string) $args['text'] ) {
+			$empty = str_replace( '{moto}', $display, (string) $args['text'] );
+		} elseif ( 'front' === $part ) {
 			/* translators: %s: motorcycle model display name. */
 			$empty = sprintf( __( 'We do not have front tires for %s yet. Leave your contact and we will notify you when they arrive.', 'motored-core' ), $display );
 		} elseif ( 'rear' === $part ) {
 			/* translators: %s: motorcycle model display name. */
 			$empty = sprintf( __( 'We do not have rear tires for %s yet. Leave your contact and we will notify you when they arrive.', 'motored-core' ), $display );
 		}
+		$grid = array(
+			'layout'      => in_array( (string) $args['layout'], array( 'grid', 'slider' ), true ) ? (string) $args['layout'] : '',
+			'columns'     => (int) $args['columns'],
+			'columns__md' => (int) $args['columns__md'],
+			'columns__sm' => (int) $args['columns__sm'],
+		);
+		$more = $count > self::GRID_MAX || in_array( 'more', (array) $args['show'], true );
 		ob_start();
 		?>
 		<section class="motored-bike-section" id="<?php echo esc_attr( $anchor ); ?>">
 			<h2><?php echo esc_html( $heading ); ?></h2>
 			<?php if ( $count > 0 ) : ?>
-				<?php echo self::render_product_grid( $ids, (string) $pos ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Rendered via WooCommerce product loop templates or theme contract filter. ?>
-				<?php if ( $count > 24 ) : ?>
-					<p><a href="
-					<?php
-					echo esc_url(
-						add_query_arg(
-							array(
-								'moto' => $slug,
-								'pos'  => $pos,
-							),
-							CompatConfig::shop_url()
-						)
-					);
-					?>
-								"><?php esc_html_e( 'View all compatible tires', 'motored-core' ); ?></a></p>
+				<?php echo self::render_product_grid( $ids, (string) $pos, $grid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Rendered via WooCommerce product loop templates or theme contract filter. ?>
+				<?php if ( $more ) : ?>
+					<p class="motored-bike-section__more"><a href="<?php echo esc_url( self::catalog_url( $slug, (string) $pos ) ); ?>"><?php esc_html_e( 'View all compatible tires', 'motored-core' ); ?></a></p>
 				<?php endif; ?>
 			<?php elseif ( '' !== $empty ) : ?>
 				<p class="motored-bike-section__empty"><?php echo esc_html( $empty ); ?></p>
@@ -704,14 +963,26 @@ final class BikeRenderer {
 	}
 
 	/**
-	 * Data-quality note and compatibility disclaimer.
+	 * Compatibility note: the disclaimer of the Compatibility settings, after an optional builder text
+	 * (`text="…"`, contract 1.33). '' when both are empty.
+	 *
+	 * @param array<string,mixed> $args Per-part options.
 	 */
-	private function part_trust(): string {
+	private function part_trust( array $args ): string {
+		$text       = (string) $args['text'];
+		$disclaimer = CompatConfig::disclaimer();
+		if ( '' === $text && '' === $disclaimer ) {
+			return '';
+		}
 		ob_start();
 		?>
 		<section class="motored-bike-trust">
-			<p><?php esc_html_e( 'Compatibility depends on the available technical data. Missing load, speed or construction data requires checking the manufacturer manual before purchase.', 'motored-core' ); ?></p>
-			<p class="motored-compat-disclaimer"><small><?php echo esc_html( CompatConfig::disclaimer() ); ?></small></p>
+			<?php if ( '' !== $text ) : ?>
+				<p><?php echo esc_html( $text ); ?></p>
+			<?php endif; ?>
+			<?php if ( '' !== $disclaimer ) : ?>
+				<p class="motored-compat-disclaimer"><small><?php echo esc_html( $disclaimer ); ?></small></p>
+			<?php endif; ?>
 		</section>
 		<?php
 		return (string) ob_get_clean();
@@ -743,40 +1014,33 @@ final class BikeRenderer {
 	}
 
 	/**
-	 * Related links: brand catalog, size pages and other motorcycles on the same sizes.
+	 * Related links: brand catalog, size pages and other motorcycles on the same sizes. Each group is
+	 * `p.motored-bike-links__group` > `span.__label` + `a.__link` (contract 1.33; no text separators, so a theme
+	 * can show the links as tags).
 	 *
 	 * @param array<string,mixed> $data Page data.
 	 */
 	private function part_links( array $data ): string {
-		if ( empty( $data['brand_link'] ) && empty( $data['size_links'] ) && empty( $data['other_bikes'] ) ) {
+		$groups = array();
+		if ( ! empty( $data['brand_link'] ) ) {
+			$groups[] = array( __( 'Brand catalog:', 'motored-core' ), array( $data['brand_link'] ) );
+		}
+		$groups[] = array( __( 'Tire sizes for this bike:', 'motored-core' ), (array) ( $data['size_links'] ?? array() ) );
+		$groups[] = array( __( 'Other motorcycles using these tire sizes:', 'motored-core' ), (array) ( $data['other_bikes'] ?? array() ) );
+		$groups   = array_values( array_filter( $groups, static fn( array $g ): bool => ! empty( $g[1] ) ) );
+		if ( empty( $groups ) ) {
 			return '';
 		}
-		$groups = array(
-			array( __( 'Tire sizes for this bike:', 'motored-core' ), (array) ( $data['size_links'] ?? array() ) ),
-			array( __( 'Other motorcycles using these tire sizes:', 'motored-core' ), (array) ( $data['other_bikes'] ?? array() ) ),
-		);
 		ob_start();
 		?>
 		<nav class="motored-bike-links" aria-label="<?php esc_attr_e( 'Related links', 'motored-core' ); ?>">
-			<?php if ( ! empty( $data['brand_link'] ) ) : ?>
-				<p>
-					<?php esc_html_e( 'Brand catalog:', 'motored-core' ); ?>
-					<a href="<?php echo esc_url( $data['brand_link']['url'] ); ?>"><?php echo esc_html( $data['brand_link']['label'] ); ?></a>
-				</p>
-			<?php endif; ?>
 			<?php foreach ( $groups as $group ) : ?>
-				<?php if ( ! empty( $group[1] ) ) : ?>
-					<p>
-						<?php echo esc_html( $group[0] ); ?>
-						<?php
-						$links = array();
-						foreach ( $group[1] as $link ) {
-							$links[] = '<a href="' . esc_url( $link['url'] ) . '">' . esc_html( $link['label'] ) . '</a>';
-						}
-						echo implode( ' · ', $links ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
-						?>
-					</p>
-				<?php endif; ?>
+				<p class="motored-bike-links__group">
+					<span class="motored-bike-links__label"><?php echo esc_html( $group[0] ); ?></span>
+					<?php foreach ( $group[1] as $link ) : ?>
+						<a class="motored-bike-links__link" href="<?php echo esc_url( (string) $link['url'] ); ?>"><?php echo esc_html( (string) $link['label'] ); ?></a>
+					<?php endforeach; ?>
+				</p>
 			<?php endforeach; ?>
 		</nav>
 		<?php
@@ -789,24 +1053,37 @@ final class BikeRenderer {
 	 * Themes may override the grid markup (e.g. a responsive horizontal slider) via the
 	 * `motored_bike_product_grid_html` contract filter; returning null keeps the default loop.
 	 *
-	 * @param array<int,int> $product_ids Ordered product IDs.
-	 * @param string         $position    Section position context (`front`, `rear`, `kit`, or empty).
+	 * @param array<int,int>      $product_ids Ordered product IDs.
+	 * @param string              $position    Section position context (`front`, `rear`, `kit`, or empty).
+	 * @param array<string,mixed> $args        Layout asked for by the page builder (contract 1.33): `layout`
+	 *                                         (`grid`|`slider`|'' = theme default), `columns`, `columns__md`,
+	 *                                         `columns__sm` (0 = theme default).
 	 */
-	public static function render_product_grid( array $product_ids, string $position = '' ): string {
+	public static function render_product_grid( array $product_ids, string $position = '', array $args = array() ): string {
 		$ids = array_values( array_filter( array_map( 'intval', $product_ids ), static fn( int $id ): bool => $id > 0 ) );
 		if ( empty( $ids ) ) {
 			return '';
 		}
-		$ids = array_slice( $ids, 0, 24 );
+		$ids  = array_slice( $ids, 0, self::GRID_MAX );
+		$args = array_merge(
+			array(
+				'layout'      => '',
+				'columns'     => 0,
+				'columns__md' => 0,
+				'columns__sm' => 0,
+			),
+			$args
+		);
 
 		/**
 		 * Allows the active theme to render the compatible product list (e.g. horizontal slider).
 		 *
-		 * @param string|null $html     Rendered HTML, or null to use the default WooCommerce loop.
-		 * @param list<int>   $ids      Ordered compatible product IDs (capped at 24).
-		 * @param string      $position Section position (`front`, `rear`, `kit`, or empty).
+		 * @param string|null         $html     Rendered HTML, or null to use the default WooCommerce loop.
+		 * @param list<int>           $ids      Ordered compatible product IDs (capped at GRID_MAX).
+		 * @param string              $position Section position (`front`, `rear`, `kit`, or empty).
+		 * @param array<string,mixed> $args     Layout asked for by the page builder (contract 1.33).
 		 */
-		$custom = apply_filters( 'motored_bike_product_grid_html', null, $ids, $position );
+		$custom = apply_filters( 'motored_bike_product_grid_html', null, $ids, $position, $args );
 		if ( is_string( $custom ) ) {
 			return $custom;
 		}
@@ -861,11 +1138,13 @@ final class BikeRenderer {
 	}
 
 	/**
-	 * Renders the OEM factory sizes table for front and rear axles.
+	 * Factory (OEM) size rows for front and rear: axis label, printed size, construction label and minimum
+	 * load/speed index ('' when the catalog does not say).
 	 *
 	 * @param array<string,mixed> $profile Bike profile.
+	 * @return list<array{axis:string,size:string,index:string,const:string}>
 	 */
-	private static function render_sizes_table( array $profile ): string {
+	private static function oem_rows( array $profile ): array {
 		$rows = array();
 		foreach ( array( TireSpecs::POS_FRONT, TireSpecs::POS_REAR ) as $axis ) {
 			foreach ( is_array( $profile[ $axis ] ?? null ) ? $profile[ $axis ] : array() as $canon => $entry ) {
@@ -874,29 +1153,69 @@ final class BikeRenderer {
 				}
 				$load   = isset( $entry['min_load'] ) ? (int) $entry['min_load'] : null;
 				$speed  = isset( $entry['min_speed'] ) ? TireSpecs::speed_code_for_rank( (int) $entry['min_speed'] ) : '';
-				$const  = isset( $entry['req_const'] ) && '' !== (string) $entry['req_const'] ? (string) $entry['req_const'] : '—';
 				$rows[] = array(
 					'axis'  => TireSpecs::position_label( $axis ),
 					'size'  => (string) ( $entry['desig'] ?? $canon ),
-					'index' => '' !== TireSpecs::format_load_speed( $load, $speed ) ? TireSpecs::format_load_speed( $load, $speed ) : '—',
-					'const' => $const,
+					'index' => TireSpecs::format_load_speed( $load, $speed ),
+					'const' => self::construction_label( (string) ( $entry['req_const'] ?? '' ) ),
 				);
 			}
 		}
+		return $rows;
+	}
+
+	/**
+	 * Readable construction ("Radial") for a normalized construction key ("radial").
+	 *
+	 * @param string $construction Normalized key (TireSpecs::CONST_*) or a raw value.
+	 */
+	private static function construction_label( string $construction ): string {
+		switch ( TireSpecs::normalize_construction( $construction ) ) {
+			case TireSpecs::CONST_RADIAL:
+				return __( 'Radial', 'motored-core' );
+			case TireSpecs::CONST_DIAGONAL:
+				return __( 'Diagonal', 'motored-core' );
+			case TireSpecs::CONST_BELTED:
+				return __( 'Belted', 'motored-core' );
+		}
+		$construction = trim( $construction );
+		return '' !== $construction && function_exists( 'mb_convert_case' ) ? mb_convert_case( $construction, MB_CASE_TITLE, 'UTF-8' ) : $construction;
+	}
+
+	/**
+	 * Renders the OEM factory sizes table; a column no row has data for (index, construction) is left out.
+	 *
+	 * @param list<array{axis:string,size:string,index:string,const:string}> $rows Rows from oem_rows().
+	 */
+	private static function render_sizes_table( array $rows ): string {
 		if ( empty( $rows ) ) {
 			return '';
 		}
-		$out  = '<div class="motored-bike-sizes__scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Factory tire sizes', 'motored-core' ) . '"><table class="motored-bike-sizes__table"><thead><tr>';
-		$out .= '<th>' . esc_html__( 'Position', 'motored-core' ) . '</th>';
-		$out .= '<th>' . esc_html__( 'Factory size', 'motored-core' ) . '</th>';
-		$out .= '<th>' . esc_html__( 'Minimum index', 'motored-core' ) . '</th>';
-		$out .= '<th>' . esc_html__( 'Construction', 'motored-core' ) . '</th>';
+		$cols = array(
+			'axis'  => __( 'Position', 'motored-core' ),
+			'size'  => __( 'Factory size', 'motored-core' ),
+			'index' => __( 'Minimum index', 'motored-core' ),
+			'const' => __( 'Construction', 'motored-core' ),
+		);
+		foreach ( array( 'index', 'const' ) as $optional ) {
+			if ( array() === array_filter( array_column( $rows, $optional ) ) ) {
+				unset( $cols[ $optional ] );
+			}
+		}
+		$out = '<div class="motored-bike-sizes__scroll" tabindex="0" role="region" aria-label="' . esc_attr__( 'Factory tire sizes', 'motored-core' ) . '"><table class="motored-bike-sizes__table"><thead><tr>';
+		foreach ( $cols as $label ) {
+			$out .= '<th>' . esc_html( $label ) . '</th>';
+		}
 		$out .= '</tr></thead><tbody>';
 		foreach ( $rows as $r ) {
-			$out .= '<tr><td>' . esc_html( $r['axis'] ) . '</td><td><strong>' . esc_html( $r['size'] ) . '</strong></td><td>' . esc_html( $r['index'] ) . '</td><td>' . esc_html( $r['const'] ) . '</td></tr>';
+			$out .= '<tr>';
+			foreach ( array_keys( $cols ) as $key ) {
+				$cell = '' !== $r[ $key ] ? esc_html( $r[ $key ] ) : '—';
+				$out .= '<td>' . ( 'size' === $key ? '<strong>' . $cell . '</strong>' : $cell ) . '</td>';
+			}
+			$out .= '</tr>';
 		}
-		$out .= '</tbody></table></div>';
-		return $out;
+		return $out . '</tbody></table></div>';
 	}
 
 	/**
@@ -942,14 +1261,16 @@ final class BikeRenderer {
 	 * is not evaluated a second time per product.
 	 *
 	 * @param array<int,int> $product_ids Ordered AVAILABLE product IDs.
-	 * @return array{in_stock_count:int,min_price:float|null,og_image:string,items:list<array{name:string,url:string}>}
+	 * @return array{in_stock_count:int,min_price:float|null,og_image:string,og_image_id:int,items:list<array{name:string,url:string}>,brands:list<string>}
 	 */
 	private static function summarize_products( array $product_ids ): array {
 		$out = array(
 			'in_stock_count' => 0,
 			'min_price'      => null,
 			'og_image'       => '',
+			'og_image_id'    => 0,
 			'items'          => array(),
+			'brands'         => array(),
 		);
 		if ( empty( $product_ids ) || ! function_exists( 'wc_get_product' ) ) {
 			return $out;
@@ -968,8 +1289,9 @@ final class BikeRenderer {
 				$img_id = (int) $product->get_image_id();
 				if ( $img_id > 0 ) {
 					$img = wp_get_attachment_image_url( $img_id, 'large' );
-					if ( is_string( $img ) ) {
-						$out['og_image'] = $img;
+					if ( is_string( $img ) && '' !== $img ) {
+						$out['og_image']    = $img;
+						$out['og_image_id'] = $img_id;
 					}
 				}
 			}
@@ -978,21 +1300,27 @@ final class BikeRenderer {
 					'name' => $product->get_name(),
 					'url'  => (string) get_permalink( $pid ),
 				);
+				foreach ( AttributeHooks::product_brand_names( (int) $pid ) as $brand ) {
+					$out['brands'][ $brand ] = true;
+				}
 			}
 		}
+		$out['brands'] = array_slice( array_keys( $out['brands'] ), 0, 4 );
 		return $out;
 	}
 
 	/**
-	 * Picks the best-fit in-stock product from an ordered ID list (excluding optional current product).
+	 * Best-fit in-stock, priced products of one axis, in match order (excluding an optional current product).
+	 * Bounded to PAIR_CANDIDATES products: enough to find a same-brand set without loading the whole list.
 	 *
 	 * @param array<int,int> $product_ids Ordered compatible IDs.
 	 * @param int            $exclude_id  Product ID to exclude.
-	 * @return array{id:int,name:string,url:string,price:float}|null
+	 * @return list<array{id:int,name:string,url:string,price:float,brand:string,image:string}>
 	 */
-	private static function pick_best_product( array $product_ids, int $exclude_id = 0 ): ?array {
+	private static function pair_candidates( array $product_ids, int $exclude_id = 0 ): array {
+		$out = array();
 		if ( empty( $product_ids ) || ! function_exists( 'wc_get_product' ) ) {
-			return null;
+			return $out;
 		}
 		foreach ( $product_ids as $pid ) {
 			if ( $pid === $exclude_id ) {
@@ -1006,29 +1334,49 @@ final class BikeRenderer {
 			if ( $price <= 0 ) {
 				continue;
 			}
-			return array(
-				'id'    => $pid,
+			$brands = AttributeHooks::product_brand_names( (int) $pid );
+			$out[]  = array(
+				'id'    => (int) $pid,
 				'name'  => $product->get_name(),
 				'url'   => (string) get_permalink( $pid ),
 				'price' => $price,
+				'brand' => (string) ( $brands[0] ?? '' ),
+				'image' => $product->get_image_id() ? (string) $product->get_image( 'woocommerce_thumbnail', array( 'class' => 'motored-bike-pair__img' ) ) : '',
 			);
+			if ( count( $out ) >= self::PAIR_CANDIDATES ) {
+				break;
+			}
 		}
-		return null;
+		return $out;
 	}
 
 	/**
 	 * Builds data-driven FAQ entries (rendered visibly AND emitted as FAQPage JSON-LD).
 	 *
-	 * @param string            $display   Motorcycle display label.
-	 * @param array<int,string> $oem_front Front OEM sizes.
-	 * @param array<int,string> $oem_rear  Rear OEM sizes.
-	 * @param bool              $has_pair  Whether both front and rear products are available.
-	 * @param bool              $has_kits  Whether combo kits are available.
+	 * @param string              $display   Motorcycle display label.
+	 * @param array<int,string>   $oem_front Front OEM sizes.
+	 * @param array<int,string>   $oem_rear  Rear OEM sizes.
+	 * @param bool                $has_pair  Whether both front and rear products are available.
+	 * @param bool                $has_kits  Whether combo kits are available.
+	 * @param array<string,mixed> $summary Stock summary (in_stock_count, min_price, brands).
 	 * @return list<array{q:string,a:string}>
 	 */
-	private static function build_faq( string $display, array $oem_front, array $oem_rear, bool $has_pair, bool $has_kits ): array {
+	private static function build_faq( string $display, array $oem_front, array $oem_rear, bool $has_pair, bool $has_kits, array $summary = array() ): array {
 		$faq      = array();
 		$size_txt = self::format_oem_summary( $oem_front, $oem_rear );
+		// The question shoppers actually type ("qué cubiertas van en la …"), answered in one self-contained paragraph
+		// that search engines and AI answers can quote as is.
+		$answer = trim( self::fitment_sentence( $display, $oem_front, $oem_rear ) . ' ' . self::stock_sentence( $summary, true ) );
+		if ( '' !== $answer ) {
+			$faq[] = array(
+				'q' => sprintf(
+					/* translators: %s: motorcycle model display name. */
+					__( 'Which tires fit the %s?', 'motored-core' ),
+					$display
+				),
+				'a' => $answer,
+			);
+		}
 		if ( '' !== $size_txt ) {
 			$faq[] = array(
 				'q' => sprintf(
@@ -1041,7 +1389,7 @@ final class BikeRenderer {
 		}
 		$faq[] = array(
 			'q' => __( 'Can I use an equivalent or alternative tire size?', 'motored-core' ),
-			'a' => __( 'Yes, provided the rim diameter matches and the load index and speed rating meet or exceed the factory specification.', 'motored-core' ),
+			'a' => __( 'Yes. Besides the original (OEM) size, this page lists approved alternative sizes validated for this model and dimensional equivalents: all keep the rim diameter and a load index and speed rating equal to or above the factory specification.', 'motored-core' ),
 		);
 		$faq[] = array(
 			'q' => __( 'Do you sell the complete front and rear tire set?', 'motored-core' ),
@@ -1051,9 +1399,98 @@ final class BikeRenderer {
 		);
 		$faq[] = array(
 			'q' => __( 'How do I know if a tire fits my exact year and version?', 'motored-core' ),
-			'a' => __( 'Check the sidewall markings on your current tires and compare them with the factory sizes table above, or save your motorcycle in My Garage to see compatibility badges across the store.', 'motored-core' ),
+			'a' => __( 'Check the sidewall markings on your current tires and compare them with the factory sizes on this page, or save your motorcycle in My Garage to see compatibility badges across the store.', 'motored-core' ),
 		);
 		return $faq;
+	}
+
+	/**
+	 * "The Benelli TRK 251 (2019+) uses a 110/70R17 front tire and a 150/60R17 rear tire from the factory." ('' without
+	 * factory sizes). Plain text: callers escape it.
+	 *
+	 * @param string            $display   Motorcycle display label.
+	 * @param array<int,string> $oem_front Front OEM sizes.
+	 * @param array<int,string> $oem_rear  Rear OEM sizes.
+	 */
+	private static function fitment_sentence( string $display, array $oem_front, array $oem_rear ): string {
+		$front = implode( ' / ', $oem_front );
+		$rear  = implode( ' / ', $oem_rear );
+		if ( '' !== $front && '' !== $rear ) {
+			/* translators: 1: motorcycle, 2: front tire size(s), 3: rear tire size(s). */
+			return sprintf( __( 'The %1$s uses a %2$s front tire and a %3$s rear tire from the factory.', 'motored-core' ), $display, $front, $rear );
+		}
+		if ( '' !== $front ) {
+			/* translators: 1: motorcycle, 2: front tire size(s). */
+			return sprintf( __( 'The %1$s uses a %2$s front tire from the factory.', 'motored-core' ), $display, $front );
+		}
+		if ( '' !== $rear ) {
+			/* translators: 1: motorcycle, 2: rear tire size(s). */
+			return sprintf( __( 'The %1$s uses a %2$s rear tire from the factory.', 'motored-core' ), $display, $rear );
+		}
+		return '';
+	}
+
+	/**
+	 * Stock line of the direct answer: "We have 12 compatible tires in stock, from $ 85.000." (+ the tire brands when
+	 * asked), or the "leave your contact" line when nothing is in stock. Plain text: callers escape it.
+	 *
+	 * @param array<string,mixed> $summary     Stock summary (in_stock_count, min_price, brands).
+	 * @param bool                $with_brands Whether to name the tire brands in stock.
+	 */
+	private static function stock_sentence( array $summary, bool $with_brands = false ): string {
+		$count = (int) ( $summary['in_stock_count'] ?? 0 );
+		if ( $count <= 0 ) {
+			return __( 'There are no compatible tires in stock right now: leave your contact on this page and we will let you know when they arrive.', 'motored-core' );
+		}
+		$min = $summary['min_price'] ?? null;
+		if ( null !== $min && (float) $min > 0 ) {
+			/* translators: 1: number of compatible tires in stock, 2: lowest price. */
+			$line = sprintf( _n( 'We have %1$s compatible tire in stock, from %2$s.', 'We have %1$s compatible tires in stock, from %2$s.', $count, 'motored-core' ), number_format_i18n( $count ), html_entity_decode( self::format_price( (float) $min ), ENT_QUOTES, 'UTF-8' ) );
+		} else {
+			/* translators: %s: number of compatible tires in stock. */
+			$line = sprintf( _n( 'We have %s compatible tire in stock.', 'We have %s compatible tires in stock.', $count, 'motored-core' ), number_format_i18n( $count ) );
+		}
+		$brands = $with_brands ? array_values( array_filter( array_map( 'strval', (array) ( $summary['brands'] ?? array() ) ) ) ) : array();
+		if ( ! empty( $brands ) ) {
+			/* translators: %s: comma-separated tire brands. */
+			$line .= ' ' . sprintf( __( 'Brands available: %s.', 'motored-core' ), implode( ', ', $brands ) );
+		}
+		return $line;
+	}
+
+	/**
+	 * Breadcrumb trail of a motorcycle page (Home > Tires by motorcycle > Brand > Motorcycle), shared by the visible
+	 * `head` part and the BreadcrumbList JSON-LD so both always agree.
+	 *
+	 * @param string                              $display    Motorcycle display label.
+	 * @param string                              $brand_name Brand name.
+	 * @param string                              $permalink  Current page URL.
+	 * @param array{label:string,url:string}|null $brand_link Brand hub link.
+	 * @return list<array{name:string,url:string}>
+	 */
+	private static function breadcrumbs( string $display, string $brand_name, string $permalink, ?array $brand_link ): array {
+		$archive = function_exists( 'get_post_type_archive_link' ) ? (string) get_post_type_archive_link( PostType::POST_TYPE ) : home_url( '/' . Config::base_slug() . '/' );
+		$crumbs  = array(
+			array(
+				'name' => __( 'Home', 'motored-core' ),
+				'url'  => home_url( '/' ),
+			),
+			array(
+				'name' => __( 'Tires by motorcycle', 'motored-core' ),
+				'url'  => $archive,
+			),
+		);
+		if ( null !== $brand_link ) {
+			$crumbs[] = array(
+				'name' => $brand_name,
+				'url'  => $brand_link['url'],
+			);
+		}
+		$crumbs[] = array(
+			'name' => $display,
+			'url'  => $permalink,
+		);
+		return $crumbs;
 	}
 
 	/**
@@ -1063,53 +1500,36 @@ final class BikeRenderer {
 	 * @param string                              $brand_name Brand name.
 	 * @param string                              $model_name Model name.
 	 * @param string                              $permalink  Current page URL.
-	 * @param array{label:string,url:string}|null $brand_link Brand hub link.
+	 * @param list<array{name:string,url:string}> $crumbs     Breadcrumb trail (see breadcrumbs()).
 	 * @param list<array{name:string,url:string}> $items      Compatible products.
 	 * @param list<array{q:string,a:string}>      $faq        Visible FAQ entries.
 	 * @return list<array<string,mixed>>
 	 */
-	private static function build_schema( string $display, string $brand_name, string $model_name, string $permalink, ?array $brand_link, array $items, array $faq ): array {
-		$archive = function_exists( 'get_post_type_archive_link' ) ? (string) get_post_type_archive_link( PostType::POST_TYPE ) : home_url( '/' . Config::base_slug() . '/' );
-		$crumbs  = array(
-			array(
+	private static function build_schema( string $display, string $brand_name, string $model_name, string $permalink, array $crumbs, array $items, array $faq ): array {
+		$elements = array();
+		foreach ( $crumbs as $i => $crumb ) {
+			$elements[] = array(
 				'@type'    => 'ListItem',
-				'position' => 1,
-				'name'     => __( 'Home', 'motored-core' ),
-				'item'     => home_url( '/' ),
-			),
-			array(
-				'@type'    => 'ListItem',
-				'position' => 2,
-				'name'     => __( 'Tires by motorcycle', 'motored-core' ),
-				'item'     => $archive,
-			),
-		);
-		$pos     = 3;
-		if ( null !== $brand_link ) {
-			$crumbs[] = array(
-				'@type'    => 'ListItem',
-				'position' => $pos++,
-				'name'     => $brand_name,
-				'item'     => $brand_link['url'],
+				'position' => $i + 1,
+				'name'     => $crumb['name'],
+				'item'     => $crumb['url'],
 			);
 		}
-		$crumbs[] = array(
-			'@type'    => 'ListItem',
-			'position' => $pos,
-			'name'     => $display,
-			'item'     => $permalink,
-		);
 
 		$nodes = array(
 			array(
 				'@type'           => 'BreadcrumbList',
-				'itemListElement' => $crumbs,
+				'@id'             => $permalink . '#breadcrumb',
+				'itemListElement' => $elements,
 			),
 			array(
-				'@type' => 'WebPage',
-				'name'  => $display,
-				'url'   => $permalink,
-				'about' => array(
+				'@type'      => 'WebPage',
+				'@id'        => $permalink . '#webpage',
+				'name'       => $display,
+				'url'        => $permalink,
+				'isPartOf'   => array( '@id' => home_url( '/' ) . '#website' ),
+				'breadcrumb' => array( '@id' => $permalink . '#breadcrumb' ),
+				'about'      => array(
 					'@type' => 'Motorcycle',
 					'name'  => trim( $brand_name . ' ' . $model_name ),
 					'brand' => array(
@@ -1132,6 +1552,7 @@ final class BikeRenderer {
 			}
 			$nodes[] = array(
 				'@type'           => 'ItemList',
+				'@id'             => $permalink . '#itemlist',
 				'itemListElement' => $list_elements,
 			);
 		}
@@ -1150,6 +1571,7 @@ final class BikeRenderer {
 			}
 			$nodes[] = array(
 				'@type'      => 'FAQPage',
+				'@id'        => $permalink . '#faq',
 				'mainEntity' => $entities,
 			);
 		}
@@ -1408,13 +1830,15 @@ final class BikeRenderer {
 	 *
 	 * @param string $display   Brand + model + year range.
 	 * @param string $site_name Site name.
+	 * @param string $separator Title separator (`|` by default).
 	 */
-	public static function seo_title( string $display, string $site_name ): string {
+	public static function seo_title( string $display, string $site_name, string $separator = '|' ): string {
 		/* translators: %s: brand + model + year range. */
 		$with_topic = sprintf( __( 'Tires %s: sizes and prices', 'motored-core' ), $display );
 		$candidates = array();
+		$sep        = '' !== trim( $separator ) ? trim( $separator ) : '|';
 		if ( '' !== trim( $site_name ) ) {
-			$candidates[] = $with_topic . ' | ' . trim( $site_name );
+			$candidates[] = $with_topic . ' ' . $sep . ' ' . trim( $site_name );
 		}
 		$candidates[] = $with_topic;
 		foreach ( $candidates as $title ) {

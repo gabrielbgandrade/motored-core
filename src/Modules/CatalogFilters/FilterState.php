@@ -142,7 +142,7 @@ final class FilterState {
 
 		$kit_size = '';
 		if ( isset( $query['kit_medida'] ) && is_scalar( $query['kit_medida'] ) ) {
-			$kit_size = (string) SizeParser::canonical( sanitize_text_field( (string) wp_unslash( (string) $query['kit_medida'] ) ) );
+			$kit_size = self::canonical_kit( sanitize_text_field( (string) wp_unslash( (string) $query['kit_medida'] ) ) );
 		}
 
 		$on_sale = isset( $query['oferta'] ) && is_scalar( $query['oferta'] )
@@ -242,10 +242,57 @@ final class FilterState {
 	}
 
 	/**
-	 * Canonical size of the "kits with this size" view (?kit_medida=), or ''.
+	 * Canonical size of the "kits with this size" view (?kit_medida=130/70-17), or the exact pair of a kit
+	 * ("120/80-18+90/90-21", sizes in natural order), or ''.
 	 */
 	public function kit_size(): string {
 		return $this->kit_size;
+	}
+
+	/**
+	 * Canonical ?kit_medida= value: one size ("130/70-17") or an exact front + rear pair ("120/80-18+90/90-21").
+	 *
+	 * The pair accepts "+", "," or spaces between the sizes (a raw "+" in a URL arrives as a space) and is stored in
+	 * natural order, so "90/90-21 + 120/80-18" and "120/80-18 + 90/90-21" are the same view. '' when invalid.
+	 *
+	 * @param string $raw Raw value.
+	 */
+	public static function canonical_kit( string $raw ): string {
+		$raw = trim( $raw );
+		if ( '' === $raw ) {
+			return '';
+		}
+		// An explicit "+" or "," always means a pair: both halves must read, or the view is empty (never "any kit
+		// with the first size"). Without one, two full sizes split by spaces are a pair, anything else one size.
+		$explicit = (bool) preg_match( '/[+,]/', $raw );
+		$parts    = preg_split( $explicit ? '/\s*[+,]\s*/' : '/\s+/', $raw, -1, PREG_SPLIT_NO_EMPTY );
+		$sizes    = array();
+		foreach ( is_array( $parts ) && 2 === count( $parts ) ? $parts : array() as $part ) {
+			$canon = SizeParser::canonical( $part );
+			if ( null === $canon ) {
+				$sizes = array();
+				break;
+			}
+			$sizes[] = $canon;
+		}
+		if ( 2 === count( $sizes ) ) {
+			usort( $sizes, 'strnatcmp' );
+			return implode( '+', $sizes );
+		}
+		if ( $explicit ) {
+			return '';
+		}
+		$single = SizeParser::canonical( $raw );
+		return null !== $single ? $single : '';
+	}
+
+	/**
+	 * Readable ?kit_medida= value for chips and headings: "120/80-18 + 90/90-21".
+	 *
+	 * @param string $kit Canonical value from canonical_kit().
+	 */
+	public static function kit_label( string $kit ): string {
+		return str_replace( '+', ' + ', $kit );
 	}
 
 	/**
@@ -342,7 +389,7 @@ final class FilterState {
 		} elseif ( 'stock' === $facet ) {
 			$stock = ! $stock;
 		} elseif ( 'kit_medida' === $facet ) {
-			$clean = (string) SizeParser::canonical( $slug );
+			$clean = self::canonical_kit( $slug );
 			$kit   = $clean === $kit ? '' : $clean;
 		} elseif ( 'moto' === $facet ) {
 			$moto = '';

@@ -38,7 +38,7 @@ final class CatalogFiltersAdmin {
 	 * @return array<int,array<string,mixed>>
 	 */
 	public function settings(): array {
-		$desc = __( 'Theme-agnostic tire search ([motored_buscador]), faceted sidebar filters ([motored_filtros] and classic widget) and smart suggestions.', 'motored-core' );
+		$desc = __( 'Theme-agnostic tire search ([motored_buscador]), faceted sidebar filters ([motored_filtros] and classic widget) and the full-screen tire finder.', 'motored-core' );
 		if ( Config::enabled() && ! Config::replace_native_layered_nav() && LayeredNavHooks::has_active_native_layered_nav_widget() ) {
 			$desc .= ' ' . __( 'Warning: WooCommerce native layered navigation widgets are active in a sidebar alongside CatalogFilters, which can cause duplicate filters and divergent counts.', 'motored-core' );
 		}
@@ -52,7 +52,7 @@ final class CatalogFiltersAdmin {
 			),
 			array(
 				'title'    => __( 'Enable catalog filters', 'motored-core' ),
-				'desc'     => __( 'Enable [motored_buscador], [motored_filtros], classic filter widget, ?oferta=1 query filter and smart search.', 'motored-core' ),
+				'desc'     => __( 'Enable [motored_buscador], [motored_filtros], classic filter widget, ?oferta=1 query filter and the tire finder.', 'motored-core' ),
 				'id'       => 'motored_catalog_filters[enabled]',
 				'type'     => 'checkbox',
 				'default'  => Config::DEFAULTS['enabled'],
@@ -89,8 +89,8 @@ final class CatalogFiltersAdmin {
 				'type'     => 'select',
 				'default'  => Config::DEFAULTS['default_layout'],
 				'options'  => array(
-					'tabs'  => __( 'Tabs (Motorcycle / Size / Smart search)', 'motored-core' ),
-					'split' => __( 'Side by side (Size + Motorcycle + Smart search)', 'motored-core' ),
+					'tabs'  => __( 'Tabs (Motorcycle / Size)', 'motored-core' ),
+					'split' => __( 'Side by side (Size + Motorcycle)', 'motored-core' ),
 				),
 				'autoload' => false,
 			),

@@ -303,30 +303,31 @@ final class FrontendFixesTest extends TestCase {
 		$this->assertSame( 1, $universe['total'] );
 	}
 
-	public function test_suggestions_match_motorcycles_ignoring_spaces_and_accents(): void {
-		Functions\when( 'add_query_arg' )->alias( static fn( $args, $url ) => $url . '?' . http_build_query( (array) $args ) );
-		$bikes = array(
+	public function test_finder_matches_motorcycles_ignoring_spaces_and_accents(): void {
+		$index = array(
 			array(
-				'slug'     => 'honda-cb500f-2019',
-				'label'    => 'Honda CB500F 2019–2024',
-				'haystack' => SearchText::haystack( 'Honda CB500F  2019–2024' ),
+				'b'  => 'Honda',
+				'm'  => 'CB500F',
+				'cc' => 471,
+				'y'  => '2019–2024',
+				'h'  => SearchText::haystack( 'Honda CB500F' ),
+				'v'  => array( array( 's' => 'honda-cb500f-2019', 'y' => '2019–2024', 'x' => '' ) ),
 			),
 			array(
-				'slug'     => 'motomel-skua-150',
-				'label'    => 'Motomel Skua 150',
-				'haystack' => SearchText::haystack( 'Motomel Skúa 150' ),
+				'b'  => 'Motomel',
+				'm'  => 'Skúa 150',
+				'cc' => 150,
+				'y'  => '2015+',
+				'h'  => SearchText::haystack( 'Motomel Skúa 150' ),
+				'v'  => array( array( 's' => 'motomel-skua-150', 'y' => '2015+', 'x' => '' ) ),
 			),
-		);
-		$snap  = array(
-			'products' => array(),
-			'labels'   => array(),
 		);
 		foreach ( array( 'cb 500', 'CB-500', 'cb500f' ) as $q ) {
-			$items = FiltersRest::build_suggestions( $q, 'https://example.test/shop/', true, $snap, $bikes );
-			$this->assertSame( 'honda-cb500f-2019', $items[0]['slug'] ?? '', $q );
+			$found = FiltersRest::find_models( $q, $index );
+			$this->assertSame( 'honda-cb500f-2019', $found['models'][0]['versions'][0]['slug'] ?? '', $q );
 		}
-		$items = FiltersRest::build_suggestions( 'skua', 'https://example.test/shop/', true, $snap, $bikes );
-		$this->assertSame( 'motomel-skua-150', $items[0]['slug'] ?? '' );
+		$found = FiltersRest::find_models( 'skua', $index );
+		$this->assertSame( 'motomel-skua-150', $found['models'][0]['versions'][0]['slug'] ?? '' );
 	}
 
 	public function test_compat_list_rows_include_per_motorcycle_page_links_and_gating_skips_non_tires(): void {

@@ -399,20 +399,37 @@ final class Storefront {
 		$ids = array();
 		foreach ( $posts as $post ) {
 			if ( is_object( $post ) && isset( $post->ID, $post->post_type ) && 'product' === $post->post_type ) {
-				$pid = (int) $post->ID;
-				if ( $pid > 0 && ! array_key_exists( $pid, self::$primed_fits ) ) {
-					$ids[] = $pid;
-				}
+				$ids[] = (int) $post->ID;
 			}
 		}
-		if ( empty( $ids ) || ! Config::enabled() ) {
-			return $posts;
+		self::prime_product_ids( $ids );
+		return $posts;
+	}
+
+	/**
+	 * Batch-primes `motored_compat_product_index` rows for arbitrary product IDs in ONE query (reused by MerchantFeed).
+	 *
+	 * @param array<int,int> $product_ids Product IDs to prime.
+	 */
+	public static function prime_product_ids( array $product_ids ): void {
+		if ( empty( $product_ids ) || ! Config::enabled() ) {
+			return;
 		}
-		$rows = ProductIndexRepository::find_many( $ids );
-		foreach ( $ids as $pid ) {
+		$missing = array();
+		foreach ( $product_ids as $raw_id ) {
+			$pid = (int) $raw_id;
+			if ( $pid > 0 && ! array_key_exists( $pid, self::$primed_fits ) ) {
+				$missing[] = $pid;
+			}
+		}
+		$missing = array_values( array_unique( $missing ) );
+		if ( empty( $missing ) ) {
+			return;
+		}
+		$rows = ProductIndexRepository::find_many( $missing );
+		foreach ( $missing as $pid ) {
 			self::$primed_fits[ $pid ] = $rows[ $pid ] ?? false;
 		}
-		return $posts;
 	}
 
 	/**

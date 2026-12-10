@@ -28,6 +28,47 @@ final class SeoMigration {
 	}
 
 	/**
+	 * Re-keys stored rules with the 3.0 path normalization (percent-decoded + mb_strtolower). Rules saved before it
+	 * kept `%c3%a1`-style or mixed-case sources that the new lookup key never matches. One-off, admin_init only.
+	 */
+	public static function up_2026121001(): bool {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return false;
+		}
+		$table = Db::table( 'seo_redirects' );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Own table, one-off migration.
+		$rows = $wpdb->get_results( "SELECT id, source_path FROM {$table} ORDER BY id DESC", ARRAY_A );
+		if ( ! is_array( $rows ) ) {
+			return false;
+		}
+		$taken = array();
+		foreach ( $rows as $row ) {
+			$taken[ (string) $row['source_path'] ] = (int) $row['id'];
+		}
+		foreach ( $rows as $row ) {
+			$id   = (int) $row['id'];
+			$old  = (string) $row['source_path'];
+			$norm = Redirects::normalize_path( $old );
+			if ( $norm === $old ) {
+				continue;
+			}
+			if ( isset( $taken[ $norm ] ) && $taken[ $norm ] !== $id ) {
+				// The newest rule (highest id, iterated first) already owns the normalized key: drop the older duplicate.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off migration.
+				$wpdb->delete( $table, array( 'id' => $id ), array( '%d' ) );
+				continue;
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off migration.
+			$wpdb->update( $table, array( 'source_path' => $norm ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
+			unset( $taken[ $old ] );
+			$taken[ $norm ] = $id;
+		}
+		Redirects::invalidate_cache();
+		return true;
+	}
+
+	/**
 	 * CREATE TABLE statement (dbDelta format).
 	 *
 	 * @param string $table   Table name.

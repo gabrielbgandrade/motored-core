@@ -1,6 +1,6 @@
 <?php
 /**
- * Enriches WooCommerce's native Product JSON-LD with brand, condition, gallery images and tire specs.
+ * Enriches WooCommerce's native Product JSON-LD with technical title, brand, GTIN, condition, seller @id, gallery images and tire specs.
  *
  * @package Motored\Core
  */
@@ -23,7 +23,8 @@ final class ProductSchemaEnhancer {
 	}
 
 	/**
-	 * Adds Brand, MPN, itemCondition, seller reference, gallery images and tire technical PropertyValues.
+	 * Adds technical tire name, Brand (+ URL preserving WC_Brands logo), GTIN, MPN, itemCondition,
+	 * seller Organization @id, gallery images and tire technical PropertyValues.
 	 *
 	 * @param mixed $markup  Existing WC Product schema array.
 	 * @param mixed $product WC_Product instance.
@@ -36,14 +37,45 @@ final class ProductSchemaEnhancer {
 
 		$pid = (int) $product->get_id();
 
-		// Brand from product_brand taxonomy or pa_marca attribute.
+		// Align Product.name with the clean technical tire title when the product is an indexed tire.
+		if ( class_exists( '\Motored\Core\Api' ) ) {
+			$card = \Motored\Core\Api::tire_card( $product );
+			if ( ! empty( $card['size'] ) ) {
+				$label = ProductLabel::label( $product );
+				if ( '' !== $label ) {
+					$markup['name'] = $label;
+				}
+			}
+		}
+
+		// Brand from product_brand taxonomy (with term URL) or pa_marca attribute, preserving any logo added by WC_Brands.
+		$brand_info = self::resolve_brand_info( $product );
 		if ( empty( $markup['brand'] ) ) {
-			$brand = self::resolve_brand( $product );
-			if ( '' !== $brand ) {
-				$markup['brand'] = array(
+			if ( '' !== $brand_info['name'] ) {
+				$brand_node = array(
 					'@type' => 'Brand',
-					'name'  => $brand,
+					'name'  => $brand_info['name'],
 				);
+				if ( '' !== $brand_info['url'] ) {
+					$brand_node['url'] = $brand_info['url'];
+				}
+				$markup['brand'] = $brand_node;
+			}
+		} elseif ( is_array( $markup['brand'] ) && empty( $markup['brand']['url'] ) && '' !== $brand_info['url'] ) {
+			$markup['brand']['url'] = $brand_info['url'];
+		}
+
+		// GTIN from WooCommerce 9.2+ global unique ID (EAN/UPC/ISBN/GTIN-8/12/13/14) when valid.
+		if (
+			empty( $markup['gtin'] )
+			&& empty( $markup['gtin8'] )
+			&& empty( $markup['gtin12'] )
+			&& empty( $markup['gtin13'] )
+			&& empty( $markup['gtin14'] )
+		) {
+			$gtin = self::resolve_gtin( $product );
+			if ( '' !== $gtin ) {
+				$markup['gtin'] = $gtin;
 			}
 		}
 
@@ -59,16 +91,24 @@ final class ProductSchemaEnhancer {
 			$markup['image'] = $images;
 		}
 
-		// Enrich Offers with NewCondition, seller Organization reference, ReturnPolicy and ShippingDetails.
+		// Enrich Offers with NewCondition, connected seller Organization @id, ReturnPolicy and ShippingDetails.
 		if ( ! empty( $markup['offers'] ) && is_array( $markup['offers'] ) ) {
+			$home             = trailingslashit( home_url( '/' ) );
 			$seller           = array(
 				'@type' => 'Organization',
-				'@id'   => trailingslashit( home_url( '/' ) ) . '#organization',
+				'@id'   => $home . '#organization',
 				'name'  => Config::org_name(),
+				'url'   => $home,
 			);
 			$policy           = self::return_policy_node();
 			$shipping         = self::shipping_details_node();
 			$markup['offers'] = self::enrich_offers( $markup['offers'], $seller, $policy, $shipping );
+			$markup['offers'] = self::add_valid_from( $markup['offers'], self::price_valid_from( $product ) );
+		}
+
+		// WooCommerce prints `image` only from the featured image: fall back to the first gallery photo (Google requires one).
+		if ( empty( $markup['image'] ) && array() !== $images ) {
+			$markup['image'] = 1 === count( $images ) ? $images[0] : $images;
 		}
 
 		// Technical tire attributes as schema.org PropertyValue entries.
@@ -81,7 +121,7 @@ final class ProductSchemaEnhancer {
 		}
 
 		// Clean empty description fallback so Google Rich Results never flags a missing description.
-		if ( empty( $markup['description'] ) && $pid > 0 ) {
+		if ( '' === trim( (string) ( $markup['description'] ?? '' ) ) && $pid > 0 ) {
 			$custom_desc           = trim( (string) get_post_meta( $pid, HeadRenderer::META_DESC, true ) );
 			$markup['description'] = '' !== $custom_desc ? $custom_desc : ProductLabel::fallback_description( $product, Config::brand_name() );
 		}
@@ -95,17 +135,51 @@ final class ProductSchemaEnhancer {
 	 * @param \WC_Product $product Product.
 	 */
 	public static function resolve_brand( \WC_Product $product ): string {
+		return self::resolve_brand_info( $product )['name'];
+	}
+
+	/**
+	 * Resolves brand name and optional taxonomy URL from `product_brand` or `pa_marca`.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @return array{name:string,url:string}
+	 */
+	public static function resolve_brand_info( \WC_Product $product ): array {
 		if ( function_exists( 'get_the_terms' ) ) {
 			$terms = get_the_terms( (int) $product->get_id(), 'product_brand' );
 			if ( is_array( $terms ) ) {
 				foreach ( $terms as $term ) {
 					if ( $term instanceof \WP_Term && '' !== trim( $term->name ) ) {
-						return trim( $term->name );
+						$url = '';
+						if ( function_exists( 'get_term_link' ) ) {
+							$link = get_term_link( $term );
+							if ( is_string( $link ) && '' !== $link ) {
+								$url = $link;
+							}
+						}
+						return array(
+							'name' => trim( $term->name ),
+							'url'  => $url,
+						);
 					}
 				}
 			}
 		}
-		return trim( (string) $product->get_attribute( 'pa_marca' ) );
+		return array(
+			'name' => trim( (string) $product->get_attribute( 'pa_marca' ) ),
+			'url'  => '',
+		);
+	}
+
+	/**
+	 * Extracts a valid numeric GTIN (8, 12, 13 or 14 digits) from WooCommerce's global unique ID field.
+	 *
+	 * @param \WC_Product $product Product.
+	 */
+	public static function resolve_gtin( \WC_Product $product ): string {
+		$raw    = (string) $product->get_global_unique_id();
+		$digits = (string) preg_replace( '/\D+/', '', $raw );
+		return in_array( strlen( $digits ), array( 8, 12, 13, 14 ), true ) ? $digits : '';
 	}
 
 	/**
@@ -200,7 +274,10 @@ final class ProductSchemaEnhancer {
 	}
 
 	/**
-	 * Adds `itemCondition`, `seller`, `hasMerchantReturnPolicy` and `shippingDetails` to single or list Offer nodes.
+	 * Adds `itemCondition`, connected `seller` (`@id => #organization`), `hasMerchantReturnPolicy` and `shippingDetails`.
+	 *
+	 * WooCommerce always pre-fills `$offer['seller']` without `@id`, so we merge our `@id` and normalized Organization
+	 * fields into it instead of skipping whenever `$offer['seller']` is non-empty.
 	 *
 	 * @param array<int|string,mixed>  $offers   Offers payload.
 	 * @param array<string,string>     $seller   Organization seller node.
@@ -211,8 +288,9 @@ final class ProductSchemaEnhancer {
 	private static function enrich_offers( array $offers, array $seller, ?array $policy, ?array $shipping ): array {
 		$apply = static function ( array $offer ) use ( $seller, $policy, $shipping ): array {
 			$offer['itemCondition'] = $offer['itemCondition'] ?? 'https://schema.org/NewCondition';
-			if ( empty( $offer['seller'] ) && '' !== $seller['name'] ) {
-				$offer['seller'] = $seller;
+			if ( '' !== $seller['name'] ) {
+				$existing_seller = isset( $offer['seller'] ) && is_array( $offer['seller'] ) ? $offer['seller'] : array();
+				$offer['seller'] = array_merge( $existing_seller, $seller );
 			}
 			if ( null !== $policy && empty( $offer['hasMerchantReturnPolicy'] ) ) {
 				$offer['hasMerchantReturnPolicy'] = $policy;
@@ -220,6 +298,62 @@ final class ProductSchemaEnhancer {
 			if ( null !== $shipping && empty( $offer['shippingDetails'] ) ) {
 				$offer['shippingDetails'] = $shipping;
 			}
+			return $offer;
+		};
+
+		if ( isset( $offers['@type'] ) ) {
+			return $apply( $offers );
+		}
+		foreach ( $offers as $i => $offer ) {
+			if ( is_array( $offer ) && isset( $offer['@type'] ) ) {
+				$offers[ $i ] = $apply( $offer );
+			}
+		}
+		return $offers;
+	}
+
+	/**
+	 * Start dates of the current prices: the sale start (scheduled sale) and the last product save (regular price).
+	 *
+	 * @param \WC_Product $product Product.
+	 * @return array{regular:string,sale:string} `Y-m-d` dates ('' when unknown).
+	 */
+	private static function price_valid_from( \WC_Product $product ): array {
+		$saved = $product->get_date_modified() ?? $product->get_date_created();
+		$from  = $product->is_on_sale() ? $product->get_date_on_sale_from() : null;
+		return array(
+			'regular' => $saved instanceof \DateTimeInterface ? gmdate( 'Y-m-d', $saved->getTimestamp() ) : '',
+			'sale'    => $from instanceof \DateTimeInterface ? gmdate( 'Y-m-d', $from->getTimestamp() ) : '',
+		);
+	}
+
+	/**
+	 * Adds `validFrom` to WooCommerce's UnitPriceSpecification entries (it prints only `validThrough`, so Search
+	 * Console reports "Missing field validFrom (in offers)"). The first entry is the sale price when one is running.
+	 *
+	 * @param array<int|string,mixed>           $offers Offers payload.
+	 * @param array{regular:string,sale:string} $dates  Start dates from price_valid_from().
+	 * @return array<int|string,mixed>
+	 */
+	public static function add_valid_from( array $offers, array $dates ): array {
+		if ( '' === $dates['regular'] ) {
+			return $offers;
+		}
+		$apply = static function ( array $offer ) use ( $dates ): array {
+			if ( empty( $offer['priceSpecification'] ) || ! is_array( $offer['priceSpecification'] ) ) {
+				return $offer;
+			}
+			$specs = isset( $offer['priceSpecification']['@type'] ) ? array( $offer['priceSpecification'] ) : $offer['priceSpecification'];
+			foreach ( $specs as $i => $spec ) {
+				if ( ! is_array( $spec ) || ! empty( $spec['validFrom'] ) ) {
+					continue;
+				}
+				$type    = (string) ( $spec['priceType'] ?? '' );
+				$is_sale = str_ends_with( $type, 'SalePrice' ) || ( '' === $type && 0 === $i && count( $specs ) > 1 );
+
+				$specs[ $i ]['validFrom'] = $is_sale && '' !== $dates['sale'] ? $dates['sale'] : $dates['regular'];
+			}
+			$offer['priceSpecification'] = $specs;
 			return $offer;
 		};
 

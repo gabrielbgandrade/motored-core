@@ -22,12 +22,27 @@ final class SeoContext {
 	private static array $data = array();
 
 	/**
+	 * Monotonic revision incremented on every context mutation (used for safe per-request memoization).
+	 *
+	 * @var int
+	 */
+	private static int $revision = 0;
+
+	/**
 	 * Sets or merges SEO context values for the current request.
 	 *
 	 * @param array<string,mixed> $payload Context values (title, description, canonical, robots, og_image, og_type, schema).
 	 */
 	public static function set( array $payload ): void {
 		self::$data = array_merge( self::$data, $payload );
+		++self::$revision;
+	}
+
+	/**
+	 * Current mutation revision of the request context.
+	 */
+	public static function revision(): int {
+		return self::$revision;
 	}
 
 	/**
@@ -51,5 +66,6 @@ final class SeoContext {
 	 */
 	public static function reset(): void {
 		self::$data = array();
+		++self::$revision;
 	}
 }

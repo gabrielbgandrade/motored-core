@@ -596,6 +596,52 @@ final class FacetEngine {
 	}
 
 	/**
+	 * Front + rear pairs of the listed kits (tire finder "kit" rows), most stocked first.
+	 *
+	 * Only kits the snapshot lists (published, visible in the catalog, in stock when the store hides the rest) count.
+	 * The key `k` is the canonical ?kit_medida= pair (sizes in natural order, as FilterState::canonical_kit() makes it).
+	 *
+	 * @param array{products:list<array<string,mixed>>,labels:array<string,array<string,string>>} $snapshot      Compact snapshot.
+	 * @param bool                                                                                $only_in_stock Count only in-stock kits.
+	 * @param array<int,array{0:string,1:string}>                                                 $pairs         ProductIndexRepository::kit_size_pairs().
+	 * @return list<array{k:string,f:string,r:string,c:int}> `f` front size, `r` rear size, `c` kits.
+	 */
+	public static function kit_pairs( array $snapshot, bool $only_in_stock, array $pairs ): array {
+		$out = array();
+		foreach ( $snapshot['products'] as $p ) {
+			$id = (int) ( $p['id'] ?? 0 );
+			if ( empty( $p['is_kit'] ) || ! isset( $pairs[ $id ] ) || ( $only_in_stock && empty( $p['in_stock'] ) ) ) {
+				continue;
+			}
+			list( $front, $rear ) = $pairs[ $id ];
+			if ( '' === $front || '' === $rear ) {
+				continue;
+			}
+			$sorted = array( $front, $rear );
+			usort( $sorted, 'strnatcmp' );
+			$key = implode( '+', $sorted );
+			if ( ! isset( $out[ $key ] ) ) {
+				$out[ $key ] = array(
+					'k' => $key,
+					'f' => $front,
+					'r' => $rear,
+					'c' => 0,
+				);
+			}
+			++$out[ $key ]['c'];
+		}
+		$list = array_values( $out );
+		usort(
+			$list,
+			static function ( array $a, array $b ): int {
+				$cmp = $b['c'] <=> $a['c'];
+				return 0 !== $cmp ? $cmp : strnatcmp( $a['k'], $b['k'] );
+			}
+		);
+		return $list;
+	}
+
+	/**
 	 * Resolves on-sale product IDs live on the request (never stored in the facet snapshot).
 	 *
 	 * @return array<int,true>

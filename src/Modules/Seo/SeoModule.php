@@ -14,7 +14,7 @@ use Motored\Core\Support\Options;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Registers lightweight full-site SEO hooks by context (0 extra queries on normal requests, Redis-cached).
+ * Registers lightweight full-site SEO hooks strictly by request context (0 extra queries on normal requests, Redis-cached).
  */
 final class SeoModule implements Module {
 
@@ -26,7 +26,7 @@ final class SeoModule implements Module {
 	}
 
 	/**
-	 * Loads on frontend and in product editing and import contexts.
+	 * Loads on frontend, wp-admin (incl. Quick Edit admin-ajax), cron, REST and CLI; skips public wc-ajax.
 	 *
 	 * @param Context $context Request context.
 	 */
@@ -35,7 +35,7 @@ final class SeoModule implements Module {
 	}
 
 	/**
-	 * Attaches context-specific SEO hooks (zero option reads or queries during register).
+	 * Attaches context-specific SEO hooks (zero option reads or SQL queries during register).
 	 */
 	public function register(): void {
 		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
@@ -47,30 +47,44 @@ final class SeoModule implements Module {
 			( new ProductSchemaEnhancer() )->register();
 			( new SitemapFilters() )->register();
 			( new MerchantFeed() )->register();
+			( new CrawlCleanup() )->register();
+			( new LlmsTxt() )->register();
+			( new IndexNow() )->register_frontend();
 			add_action( 'template_redirect', array( new Redirects(), 'maybe_redirect' ), 1 );
 		}
 
-		if ( $context->is_admin() ) {
+		// Admin screens and admin-post only: skip admin-ajax (Heartbeat, Quick Edit) so SeoAdmin/MerchantFeed stay idle there.
+		if ( $context->is_admin() && ! $context->is_ajax() ) {
 			( new SeoAdmin() )->register();
 			// The feed rule must also exist in admin, or saving Settings > Permalinks drops it.
 			( new MerchantFeed() )->register();
 			add_action( 'admin_init', array( MerchantFeed::class, 'maybe_flush_rewrites' ) );
-			add_action( 'post_updated', array( Redirects::class, 'on_post_updated' ), 10, 3 );
-			add_action( 'update_option_motored_seo', array( MerchantFeed::class, 'invalidate_cache' ) );
+			foreach ( array( 'add_option_motored_seo', 'update_option_motored_seo' ) as $opt_hook ) {
+				add_action( $opt_hook, array( MerchantFeed::class, 'invalidate_cache' ) );
+				add_action( $opt_hook, array( SitemapFilters::class, 'invalidate_cache' ) );
+				add_action( $opt_hook, array( IndexNow::class, 'on_settings_saved' ) );
+			}
 		}
 
 		if ( $context->is_cli() ) {
 			CliCommands::register();
 		}
 
-		if ( $context->is_admin() || $context->is_cron() ) {
-			add_action( 'transition_post_status', array( SitemapFilters::class, 'invalidate_cache' ) );
-			add_action( 'transition_post_status', array( MerchantFeed::class, 'invalidate_cache' ) );
+		// Mutation / background contexts (admin screens, Quick Edit admin-ajax, REST/ERP sync, Action Scheduler cron, CLI).
+		if ( $context->is_admin() || $context->is_cron() || $context->is_rest() || $context->is_cli() ) {
+			add_action( 'post_updated', array( Redirects::class, 'on_post_updated' ), 10, 3 );
+			add_action( 'edit_terms', array( Redirects::class, 'capture_term_url' ), 10, 2 );
+			add_action( 'edited_term', array( Redirects::class, 'on_term_edited' ), 10, 3 );
+			add_action( 'transition_post_status', array( SitemapFilters::class, 'on_post_status_transition' ), 10, 3 );
+			add_action( 'transition_post_status', array( MerchantFeed::class, 'on_post_status_transition' ), 10, 3 );
+			add_action( 'transition_post_status', array( IndexNow::class, 'on_post_status_transition' ), 10, 3 );
+			add_action( 'woocommerce_update_product', array( MerchantFeed::class, 'invalidate_cache' ) );
+			add_action( 'woocommerce_new_product_variation', array( MerchantFeed::class, 'invalidate_cache' ) );
+			add_action( 'woocommerce_update_product_variation', array( MerchantFeed::class, 'invalidate_cache' ) );
+			( new IndexNow() )->register_worker();
 		}
 
-		add_action( 'woocommerce_update_product', array( MerchantFeed::class, 'invalidate_cache' ) );
-		add_action( 'woocommerce_new_product_variation', array( MerchantFeed::class, 'invalidate_cache' ) );
-		add_action( 'woocommerce_update_product_variation', array( MerchantFeed::class, 'invalidate_cache' ) );
+		// Stock transitions can also occur during customer checkout: invalidate feed immediately.
 		add_action( 'woocommerce_product_set_stock_status', array( MerchantFeed::class, 'invalidate_cache' ) );
 		add_action( 'woocommerce_variation_set_stock_status', array( MerchantFeed::class, 'invalidate_cache' ) );
 	}

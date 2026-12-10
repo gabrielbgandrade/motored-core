@@ -141,12 +141,13 @@ final class Storefront {
 
 		if ( 'loop' === $variant ) {
 			return sprintf(
-				'<div class="motored-plans motored-plans--loop"><span class="motored-plans-line">%1$s</span>%2$s <a href="#%3$s" class="motored-plans-link" data-motored-plans="%4$s">%5$s</a></div>',
+				'<div class="motored-plans motored-plans--loop"><span class="motored-plans-line">%1$s</span>%2$s <a href="#%3$s" class="motored-plans-link" aria-label="%5$s" data-motored-plans="%4$s"><span class="motored-plans-link__label">%5$s</span><span class="motored-plans-link__label-short" aria-hidden="true">%6$s</span></a></div>',
 				$line,
 				$cash,
 				esc_attr( PlanDialog::DOM_ID ),
 				esc_attr( (string) wp_json_encode( $view ) ),
-				esc_html__( 'See payment methods', 'motored-core' )
+				esc_attr__( 'See payment methods', 'motored-core' ),
+				esc_html__( 'Payment methods', 'motored-core' )
 			);
 		}
 

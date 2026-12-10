@@ -175,7 +175,7 @@ final class FilterRenderer {
 					</h3>
 				<?php endif; ?>
 				<?php if ( $state->has_any_filter() ) : ?>
-					<a class="motored-filters__clear-all" href="<?php echo esc_url( $state->clear_url( $base_url ) ); ?>"><?php esc_html_e( 'Clear', 'motored-core' ); ?></a>
+					<a class="motored-filters__clear-all" href="<?php echo esc_url( $state->clear_url( $base_url ) ); ?>" rel="nofollow"><?php esc_html_e( 'Clear', 'motored-core' ); ?></a>
 				<?php endif; ?>
 				<span class="motored-filters__count">
 					<?php
@@ -193,7 +193,7 @@ final class FilterRenderer {
 			<?php if ( ! empty( $chips ) ) : ?>
 				<div class="motored-filters__chips" aria-label="<?php esc_attr_e( 'Active filters', 'motored-core' ); ?>">
 					<?php foreach ( $chips as $chip ) : ?>
-						<a class="motored-chip" href="<?php echo esc_url( $chip['url'] ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: filter name */ __( 'Remove filter %s', 'motored-core' ), $chip['label'] ) ); ?>">
+						<a class="motored-chip" href="<?php echo esc_url( $chip['url'] ); ?>" rel="nofollow" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: filter name */ __( 'Remove filter %s', 'motored-core' ), $chip['label'] ) ); ?>">
 							<span><?php echo esc_html( $chip['label'] ); ?></span>
 							<span class="motored-chip__x" aria-hidden="true">&times;</span>
 						</a>
@@ -203,7 +203,7 @@ final class FilterRenderer {
 
 			<?php if ( null !== $kits ) : ?>
 				<p class="motored-filters__kits">
-					<a href="<?php echo esc_url( $kits['url'] ); ?>"><?php echo esc_html( $kits['label'] ); ?></a>
+					<a href="<?php echo esc_url( $kits['url'] ); ?>" rel="nofollow"><?php echo esc_html( $kits['label'] ); ?></a>
 				</p>
 			<?php endif; ?>
 
@@ -231,7 +231,8 @@ final class FilterRenderer {
 											href="<?php echo esc_url( $url ); ?>"
 											data-facet="<?php echo esc_attr( $facet_action ); ?>"
 											data-slug="<?php echo esc_attr( $item['slug'] ); ?>"
-											aria-pressed="<?php echo $item['active'] ? 'true' : 'false'; ?>">
+											aria-pressed="<?php echo $item['active'] ? 'true' : 'false'; ?>"
+											rel="nofollow">
 											<span class="motored-opt__box" aria-hidden="true"></span>
 											<span class="motored-opt__label"><?php echo esc_html( self::facet_value_label( $facet_action, $item['slug'], $item['label'] ) ); ?></span>
 											<span class="motored-opt__cnt">(<?php echo esc_html( (string) $item['count'] ); ?>)</span>
@@ -419,10 +420,10 @@ final class FilterRenderer {
 
 		if ( '' !== $state->kit_size() ) {
 			$chips[] = array(
-				/* translators: %s: tire size, e.g. 130/70-17. */
-				'label' => sprintf( __( 'Kits with %s', 'motored-core' ), $state->kit_size() ),
-				/* translators: %s: tire size, e.g. 130/70-17. */
-				'value' => sprintf( __( 'Kits with %s', 'motored-core' ), $state->kit_size() ),
+				/* translators: %s: tire size, e.g. 130/70-17, or a front + rear pair, e.g. 120/80-18 + 90/90-21. */
+				'label' => sprintf( __( 'Kits with %s', 'motored-core' ), FilterState::kit_label( $state->kit_size() ) ),
+				/* translators: %s: tire size, e.g. 130/70-17, or a front + rear pair, e.g. 120/80-18 + 90/90-21. */
+				'value' => sprintf( __( 'Kits with %s', 'motored-core' ), FilterState::kit_label( $state->kit_size() ) ),
 				'url'   => $state->toggle_url( $base_url, 'kit_medida', $state->kit_size() ),
 			);
 		}

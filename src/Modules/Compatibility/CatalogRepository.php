@@ -1943,4 +1943,94 @@ final class CatalogRepository {
 			CompatCache::TTL_CATALOG
 		);
 	}
+
+	/**
+	 * Published motorcycles grouped by model for the full-screen tire finder (one cached array, one query on miss).
+	 *
+	 * Each row: `b` brand, `m` model, `cc` displacement (0 = unknown), `y` years of all its versions, `h` search
+	 * haystack (brand, model, aliases, versions) and `v` its published versions, newest first: `s` slug, `y` years,
+	 * `x` version name.
+	 *
+	 * @return list<array{b:string,m:string,cc:int,y:string,h:string,v:list<array{s:string,y:string,x:string}>}>
+	 */
+	public static function finder_model_index(): array {
+		if ( ! Config::enabled() ) {
+			return array();
+		}
+		return CompatCache::remember(
+			'finder_models_v1',
+			static function (): array {
+				global $wpdb;
+				if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+					return array();
+				}
+				$v = self::versions_table();
+				$m = self::models_table();
+				$b = self::brands_table();
+				// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Cached in CompatCache; fixed validated table names.
+				$rows = $wpdb->get_results(
+					"SELECT v.slug, v.year_from, v.year_to, v.variant, m.id AS model_id, m.name AS model_name, m.cc, m.aliases, b.name AS brand_name
+					FROM {$v} v
+					INNER JOIN {$m} m ON m.id = v.model_id
+					INNER JOIN {$b} b ON b.id = m.brand_id
+					WHERE v.status = 'published'
+					ORDER BY b.name ASC, m.name ASC, v.year_from DESC, v.variant ASC",
+					ARRAY_A
+				);
+				// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				return self::group_finder_rows( is_array( $rows ) ? $rows : array() );
+			},
+			CompatCache::BUCKET_CATALOG,
+			CompatCache::TTL_CATALOG
+		);
+	}
+
+	/**
+	 * Groups published version rows (ordered by brand, model, newest year) into finder model rows.
+	 *
+	 * @param array<int,array<string,mixed>> $rows Rows with slug, year_from, year_to, variant, model_id, model_name, cc, aliases, brand_name.
+	 * @return list<array{b:string,m:string,cc:int,y:string,h:string,v:list<array{s:string,y:string,x:string}>}>
+	 */
+	public static function group_finder_rows( array $rows ): array {
+		$models = array();
+		$spans  = array();
+		$words  = array();
+		foreach ( $rows as $row ) {
+			$id = (int) ( $row['model_id'] ?? 0 );
+			if ( $id <= 0 || '' === (string) ( $row['slug'] ?? '' ) ) {
+				continue;
+			}
+			$from = (int) ( $row['year_from'] ?? 0 );
+			$to   = (int) ( $row['year_to'] ?? 0 );
+			$var  = trim( (string) ( $row['variant'] ?? '' ) );
+			if ( ! isset( $models[ $id ] ) ) {
+				$models[ $id ] = array(
+					'b'  => (string) ( $row['brand_name'] ?? '' ),
+					'm'  => (string) ( $row['model_name'] ?? '' ),
+					'cc' => max( 0, (int) ( $row['cc'] ?? 0 ) ),
+					'y'  => '',
+					'h'  => '',
+					'v'  => array(),
+				);
+				$spans[ $id ]  = array( $from, $to );
+				$words[ $id ]  = (string) ( $row['brand_name'] ?? '' ) . ' ' . (string) ( $row['model_name'] ?? '' ) . ' ' . (string) ( $row['aliases'] ?? '' );
+			}
+			// 0 = still produced: the span stays open-ended once any version is.
+			$spans[ $id ][0]      = min( $spans[ $id ][0], $from );
+			$spans[ $id ][1]      = 0 === $spans[ $id ][1] || 0 === $to ? 0 : max( $spans[ $id ][1], $to );
+			$words[ $id ]        .= '' !== $var ? ' ' . $var : '';
+			$models[ $id ]['v'][] = array(
+				's' => (string) $row['slug'],
+				'y' => MatchEngine::format_years( $from, $to ),
+				'x' => $var,
+			);
+		}
+		// The displacement stays out of the haystack: glued to the model in its compact form it would match
+		// unrelated digits ("trk 25" inside "trk502500").
+		foreach ( array_keys( $models ) as $id ) {
+			$models[ $id ]['y'] = MatchEngine::format_years( $spans[ $id ][0], $spans[ $id ][1] );
+			$models[ $id ]['h'] = \Motored\Core\Support\SearchText::haystack( $words[ $id ] );
+		}
+		return array_values( $models );
+	}
 }

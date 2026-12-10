@@ -31,6 +31,7 @@ final class StorefrontTest extends TestCase {
 		Functions\when( 'wc_price' )->alias( static fn( $p ) => '<span>$&nbsp;' . number_format( (float) $p, 2, ',', '.' ) . '</span>' );
 		Functions\when( '__' )->returnArg();
 		Functions\when( 'esc_html__' )->returnArg();
+		Functions\when( 'esc_attr__' )->returnArg();
 		Functions\when( 'esc_html' )->returnArg();
 		Functions\when( 'esc_attr' )->returnArg();
 		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
@@ -67,12 +68,12 @@ final class StorefrontTest extends TestCase {
 		$this->assertSame( '10% OFF', $cash[2] );
 		$this->assertSame( array( 'cash', '', '' ), array_slice( $cash, 3 ) );
 
-		// Every installment row reads the same way (contract 1.15): the installment first, the total as detail.
+		// Discounts are passed separately so the dialog can show them before the installment in red (contract 2.2).
 		$c3 = $rows['3 cuotas sin interés'];
 		$this->assertStringContainsString( '19.000,00', $this->money( $c3[1] ) );
 		$this->assertStringContainsString( '57.000,00', $c3[2] );
-		$this->assertStringContainsString( '5% OFF', $c3[2] );
-		$this->assertSame( array( 'free', '3 installments', 'Interest-free' ), array_slice( $c3, 3 ) );
+		$this->assertSame( '5% OFF', $c3[6] );
+		$this->assertSame( array( 'free', '3 installments', 'Interest-free', '5% OFF' ), array_slice( $c3, 3 ) );
 
 		$this->assertSame( 'free', $rows['6 cuotas sin interés'][3] );
 
@@ -111,6 +112,9 @@ final class StorefrontTest extends TestCase {
 		$this->assertStringContainsString( 'data-motored-plans=', $html );
 		$this->assertStringNotContainsString( 'data-mv', $html );
 		$this->assertStringContainsString( 'See all payment methods', $html );
+		$loop_html = ( new Storefront() )->html_for( $this->product( true, '60000' ), true );
+		$this->assertStringContainsString( 'motored-plans-link__label-short', $loop_html );
+		$this->assertStringContainsString( 'aria-label="See payment methods"', $loop_html );
 		$this->assertNotFalse( has_action( 'wp_footer' ), 'dialog is scheduled for the footer' );
 	}
 

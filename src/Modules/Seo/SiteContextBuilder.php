@@ -7,6 +7,7 @@
 
 namespace Motored\Core\Modules\Seo;
 
+use Motored\Core\Modules\BikePages\SizePages;
 use Motored\Core\Modules\CatalogFilters\FilterState;
 
 defined( 'ABSPATH' ) || exit;
@@ -70,6 +71,35 @@ final class SiteContextBuilder {
 			return;
 		}
 
+		// Search MUST be checked before is_catalog_archive(): ?s=foo&post_type=product also sets is_shop() = true.
+		if ( function_exists( 'is_search' ) && is_search() ) {
+			$robots = Config::noindex_search() ? 'noindex,follow' : 'index,follow';
+			if ( HeadRenderer::external_seo_plugin() ) {
+				SeoContext::set( array( 'robots' => $robots ) );
+				return;
+			}
+			$query = function_exists( 'get_search_query' ) ? self::plain( (string) get_search_query() ) : '';
+			$label = '' !== $query
+				/* translators: %s: search query. */
+				? sprintf( __( 'Search results for "%s"', 'motored-core' ), $query )
+				: __( 'Search results', 'motored-core' );
+			SeoContext::set(
+				array(
+					'title'  => self::compose_title( $label, self::site_name() ),
+					'robots' => $robots,
+				)
+			);
+			return;
+		}
+
+		// Thin WordPress archives (author pages leak admin usernames; date and attachment pages duplicate content).
+		if ( self::is_thin_wp_archive() ) {
+			if ( Config::noindex_author_date() ) {
+				SeoContext::set( array( 'robots' => 'noindex,follow' ) );
+			}
+			return;
+		}
+
 		if ( HeadRenderer::external_seo_plugin() ) {
 			if ( self::is_catalog_archive() && self::has_catalog_modifiers() ) {
 				SeoContext::set( array( 'robots' => 'noindex,follow' ) );
@@ -92,6 +122,11 @@ final class SiteContextBuilder {
 			return;
 		}
 
+		if ( function_exists( 'is_post_type_archive' ) && is_post_type_archive( SizePages::POST_TYPE ) ) {
+			SeoContext::set( $this->build_size_archive() );
+			return;
+		}
+
 		if ( function_exists( 'is_singular' ) && is_singular( array( 'page', 'post' ) ) ) {
 			SeoContext::set( $this->build_singular() );
 			return;
@@ -103,50 +138,127 @@ final class SiteContextBuilder {
 	}
 
 	/**
-	 * Builds Organization / AutoPartsStore JSON-LD node (shared by Home and references).
+	 * Builds Organization / AutoPartsStore JSON-LD node (emitted across the whole graph so @id references resolve).
+	 * Uses `AutoPartsStore` (LocalBusiness) ONLY when a complete PostalAddress is configured, so Rich Results
+	 * never flags a missing required `address` field.
 	 *
 	 * @return array<string,mixed>
 	 */
 	public static function organization_node(): array {
-		$home = function_exists( 'home_url' ) ? home_url( '/' ) : '';
-		$name = Config::org_name();
-		$node = array(
-			'@type' => array( 'AutoPartsStore', 'Organization' ),
-			'@id'   => trailingslashit( $home ) . '#organization',
+		$home     = function_exists( 'home_url' ) ? home_url( '/' ) : '';
+		$base_id  = '' !== $home ? trailingslashit( $home ) : '/';
+		$name     = Config::org_name();
+		$street   = Config::org_street();
+		$city     = Config::org_city();
+		$region   = Config::org_region();
+		$postcode = Config::org_postcode();
+		$country  = Config::org_country();
+
+		$has_full_address = '' !== $street && '' !== $postcode && ( '' !== $city || '' !== $region );
+		$node             = array(
+			'@type' => $has_full_address ? array( 'AutoPartsStore', 'Organization' ) : 'Organization',
+			'@id'   => $base_id . '#organization',
 			'name'  => $name,
 			'url'   => $home,
 		);
+
 		$logo = Config::org_logo();
 		if ( '' !== $logo ) {
+			$logo_id       = $base_id . '#logo';
 			$node['logo']  = array(
-				'@type' => 'ImageObject',
-				'url'   => $logo,
+				'@type'      => 'ImageObject',
+				'@id'        => $logo_id,
+				'url'        => $logo,
+				'contentUrl' => $logo,
+				'caption'    => $name,
 			);
-			$node['image'] = $logo;
+			$node['image'] = array( '@id' => $logo_id );
 		}
 		$phone = Config::org_phone();
 		if ( '' !== $phone ) {
 			$node['telephone'] = $phone;
 		}
-		$city    = Config::org_city();
-		$region  = Config::org_region();
-		$country = Config::org_country();
-		if ( '' !== $city || '' !== $region ) {
+		$email = Config::org_email();
+		if ( '' !== $email ) {
+			$node['email'] = $email;
+		}
+		if ( '' !== $street || '' !== $city || '' !== $region || '' !== $postcode ) {
 			$address = array(
 				'@type'          => 'PostalAddress',
 				'addressCountry' => $country,
 			);
+			if ( '' !== $street ) {
+				$address['streetAddress'] = $street;
+			}
 			if ( '' !== $city ) {
 				$address['addressLocality'] = $city;
 			}
 			if ( '' !== $region ) {
 				$address['addressRegion'] = $region;
 			}
+			if ( '' !== $postcode ) {
+				$address['postalCode'] = $postcode;
+			}
 			$node['address'] = $address;
+		}
+		$lat = Config::org_lat();
+		$lng = Config::org_lng();
+		if ( $has_full_address && '' !== $lat && '' !== $lng ) {
+			$node['geo'] = array(
+				'@type'     => 'GeoCoordinates',
+				'latitude'  => (float) $lat,
+				'longitude' => (float) $lng,
+			);
+		}
+		$hours = Config::org_hours();
+		if ( $has_full_address && array() !== $hours ) {
+			$node['openingHours'] = $hours;
 		}
 		$socials = Config::social_profiles();
 		if ( array() !== $socials ) {
 			$node['sameAs'] = $socials;
+		}
+		return $node;
+	}
+
+	/**
+	 * Builds WebSite + SearchAction JSON-LD node (shared across the site graph).
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function website_node(): array {
+		$home_url  = function_exists( 'home_url' ) ? home_url( '/' ) : '';
+		$base_id   = '' !== $home_url ? trailingslashit( $home_url ) : '/';
+		$site_name = self::site_name();
+		$tagline   = function_exists( 'get_bloginfo' ) ? trim( (string) get_bloginfo( 'description' ) ) : '';
+		$target    = function_exists( 'add_query_arg' )
+			? add_query_arg(
+				array(
+					's'         => '{search_term_string}',
+					'post_type' => 'product',
+				),
+				$home_url
+			)
+			: $home_url . '?s={search_term_string}&post_type=product';
+
+		$node = array(
+			'@type'           => 'WebSite',
+			'@id'             => $base_id . '#website',
+			'url'             => $home_url,
+			'name'            => $site_name,
+			'inLanguage'      => self::html_lang(),
+			'publisher'       => array( '@id' => $base_id . '#organization' ),
+			'potentialAction' => array(
+				'@type'       => 'SearchAction',
+				'target'      => array(
+					'@type'       => 'EntryPoint',
+					'urlTemplate' => $target,
+				),
+				'query-input' => 'required name=search_term_string',
+			),
+		);
+		if ( '' !== $tagline ) {
+			$node['description'] = $tagline;
 		}
 		return $node;
 	}
@@ -171,6 +283,15 @@ final class SiteContextBuilder {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Whether the current request is a thin author, date or media attachment archive.
+	 */
+	private static function is_thin_wp_archive(): bool {
+		return ( function_exists( 'is_author' ) && is_author() )
+			|| ( function_exists( 'is_date' ) && is_date() )
+			|| ( function_exists( 'is_attachment' ) && is_attachment() );
 	}
 
 	/**
@@ -206,11 +327,21 @@ final class SiteContextBuilder {
 				}
 			}
 		}
+		// Combined category/brand/shop + ?product_tag= (e.g. riding-style tiles on a category page).
+		if ( isset( $query['product_tag'] ) && is_scalar( $query['product_tag'] ) && '' !== trim( (string) $query['product_tag'] ) ) {
+			$on_other_archive = ( function_exists( 'is_shop' ) && is_shop() )
+				|| ( function_exists( 'is_product_category' ) && is_product_category() )
+				|| ( function_exists( 'is_tax' ) && is_tax( 'product_brand' ) )
+				|| ( function_exists( 'get_query_var' ) && '' !== (string) get_query_var( 'product_cat', '' ) );
+			if ( $on_other_archive ) {
+				return true;
+			}
+		}
 		return array() !== $query && FilterState::from_query( $query )->has_any_filter();
 	}
 
 	/**
-	 * Home page SEO payload (AutoPartsStore + WebSite + SearchAction).
+	 * Home page SEO payload (Organization/AutoPartsStore + WebSite + SearchAction).
 	 *
 	 * @return array<string,mixed>
 	 */
@@ -235,40 +366,18 @@ final class SiteContextBuilder {
 				);
 		}
 
-		$image = Config::default_og_image();
+		$image    = Config::default_og_image();
+		$image_id = 0;
 		if ( '' === $image && function_exists( 'get_queried_object_id' ) ) {
 			$front_id = (int) get_queried_object_id();
 			if ( $front_id > 0 ) {
-				$image = self::post_image_url( $front_id );
+				$image    = self::post_image_url( $front_id );
+				$image_id = '' !== $image && function_exists( 'get_post_thumbnail_id' ) ? (int) get_post_thumbnail_id( $front_id ) : 0;
 			}
 		}
 		if ( '' === $image ) {
 			$image = Config::org_logo();
 		}
-
-		$org_node = self::organization_node();
-		$web_node = array(
-			'@type'           => 'WebSite',
-			'@id'             => trailingslashit( $home_url ) . '#website',
-			'url'             => $home_url,
-			'name'            => $site_name,
-			'inLanguage'      => self::html_lang(),
-			'publisher'       => array( '@id' => $org_node['@id'] ),
-			'potentialAction' => array(
-				'@type'       => 'SearchAction',
-				'target'      => array(
-					'@type'       => 'EntryPoint',
-					'urlTemplate' => add_query_arg(
-						array(
-							's'         => '{search_term_string}',
-							'post_type' => 'product',
-						),
-						$home_url
-					),
-				),
-				'query-input' => 'required name=search_term_string',
-			),
-		);
 
 		return array(
 			'title'       => $title,
@@ -277,7 +386,8 @@ final class SiteContextBuilder {
 			'robots'      => 'index,follow',
 			'og_type'     => 'website',
 			'og_image'    => $image,
-			'schema'      => array( $org_node, $web_node ),
+			'og_image_id' => $image_id,
+			'schema'      => array( self::organization_node(), self::website_node() ),
 		);
 	}
 
@@ -294,9 +404,9 @@ final class SiteContextBuilder {
 		}
 
 		$site_name = self::site_name();
-		$name      = self::plain( $product->get_name() );
+		$label     = ProductLabel::label( $product );
 		$permalink = (string) get_permalink( $pid );
-		$title     = self::compose_title( ProductLabel::label( $product ), $site_name );
+		$title     = self::compose_title( $label, $site_name );
 
 		$raw_desc = self::plain( $product->get_short_description() );
 		if ( '' === $raw_desc ) {
@@ -306,11 +416,20 @@ final class SiteContextBuilder {
 
 		$hidden = 'hidden' === $product->get_catalog_visibility();
 		$image  = self::post_image_url( $pid );
-		$price  = $product->get_price();
+		$price  = function_exists( 'wc_get_price_to_display' ) ? wc_get_price_to_display( $product ) : $product->get_price();
 		$curr   = function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : 'ARS';
-		$avail  = $product->is_in_stock() ? 'in stock' : 'out of stock';
+		$status = (string) $product->get_stock_status();
+		if ( 'onbackorder' === $status ) {
+			$avail = 'available for order';
+		} elseif ( 'instock' === $status || $product->is_in_stock() ) {
+			$avail = 'in stock';
+		} else {
+			$avail = 'out of stock';
+		}
 
-		$crumbs = $this->product_breadcrumbs( $pid, $name, $permalink );
+		$brand  = ProductSchemaEnhancer::resolve_brand( $product );
+		$sku    = trim( (string) $product->get_sku() );
+		$crumbs = $this->product_breadcrumbs( $pid, $label, $permalink );
 
 		return array(
 			'title'        => $title,
@@ -321,9 +440,12 @@ final class SiteContextBuilder {
 			'og_image'     => $image,
 			'og_image_id'  => (int) $product->get_image_id(),
 			'product_meta' => array(
-				'price'        => is_numeric( $price ) ? (string) $price : '',
-				'currency'     => $curr,
-				'availability' => $avail,
+				'price'            => is_numeric( $price ) && (float) $price > 0 ? number_format( (float) $price, 2, '.', '' ) : '',
+				'currency'         => $curr,
+				'availability'     => $avail,
+				'brand'            => $brand,
+				'condition'        => 'new',
+				'retailer_item_id' => '' !== $sku ? $sku : (string) $pid,
 			),
 			'schema'       => array( $crumbs ),
 		);
@@ -340,19 +462,20 @@ final class SiteContextBuilder {
 		$modified  = self::has_catalog_modifiers();
 		$is_shop   = function_exists( 'is_shop' ) && is_shop();
 
-		$label     = '';
-		$desc      = '';
-		$base_url  = '';
-		$og_image  = '';
-		$robots    = $modified ? 'noindex,follow' : 'index,follow';
-		$trail     = array(
+		$label       = '';
+		$desc        = '';
+		$base_url    = '';
+		$og_image    = '';
+		$og_image_id = 0;
+		$robots      = $modified ? 'noindex,follow' : 'index,follow';
+		$trail       = array(
 			array(
 				'name' => __( 'Home', 'motored-core' ),
 				'url'  => home_url( '/' ),
 			),
 		);
-		$shop_url  = self::shop_url();
-		$shop_name = self::shop_title();
+		$shop_url    = self::shop_url();
+		$shop_name   = self::shop_title();
 
 		if ( $is_shop ) {
 			$shop_id  = function_exists( 'wc_get_page_id' ) ? (int) wc_get_page_id( 'shop' ) : 0;
@@ -363,7 +486,8 @@ final class SiteContextBuilder {
 				if ( '' !== $raw_excerpt ) {
 					$desc = self::trim_text( $raw_excerpt, 155 );
 				}
-				$og_image = self::post_image_url( $shop_id );
+				$og_image    = self::post_image_url( $shop_id );
+				$og_image_id = '' !== $og_image && function_exists( 'get_post_thumbnail_id' ) ? (int) get_post_thumbnail_id( $shop_id ) : 0;
 			}
 			if ( '' === $desc ) {
 				/* translators: %s: store name. */
@@ -391,8 +515,9 @@ final class SiteContextBuilder {
 			$thumb_id = function_exists( 'get_term_meta' ) ? (int) get_term_meta( $term->term_id, 'thumbnail_id', true ) : 0;
 			if ( $thumb_id > 0 && function_exists( 'wp_get_attachment_image_url' ) ) {
 				$img = wp_get_attachment_image_url( $thumb_id, 'large' );
-				if ( is_string( $img ) ) {
-					$og_image = $img;
+				if ( is_string( $img ) && '' !== $img ) {
+					$og_image    = $img;
+					$og_image_id = $thumb_id;
 				}
 			}
 			if ( 'product_tag' === $term->taxonomy && (int) $term->count < 2 ) {
@@ -430,17 +555,22 @@ final class SiteContextBuilder {
 			? sprintf( __( '%1$s — Page %2$d', 'motored-core' ), $label, $paged )
 			: $label;
 		$title     = self::compose_title( $title_base, $site_name );
-		$canonical = $modified ? $base_url : 'self';
+		$canonical = $modified ? '' : 'self';
+		$home_id   = trailingslashit( home_url( '/' ) );
+		$crumb_id  = $base_url . '#breadcrumb';
 
 		$schema = array(
 			array(
 				'@type'       => 'CollectionPage',
+				'@id'         => $base_url . '#webpage',
 				'name'        => $label,
 				'description' => $desc,
 				'url'         => $base_url,
 				'inLanguage'  => self::html_lang(),
+				'isPartOf'    => array( '@id' => $home_id . '#website' ),
+				'breadcrumb'  => array( '@id' => $crumb_id ),
 			),
-			self::breadcrumb_node( $trail ),
+			self::breadcrumb_node( $trail, $crumb_id ),
 		);
 
 		return array(
@@ -450,7 +580,66 @@ final class SiteContextBuilder {
 			'robots'      => $robots,
 			'og_type'     => 'website',
 			'og_image'    => $og_image,
+			'og_image_id' => $og_image_id,
 			'schema'      => $schema,
+		);
+	}
+
+	/**
+	 * Tire-size landing pages archive (`/medidas/`) SEO payload.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function build_size_archive(): array {
+		$site_name   = self::site_name();
+		$paged       = function_exists( 'get_query_var' ) ? max( 1, absint( get_query_var( 'paged', 1 ) ) ) : 1;
+		$archive_url = function_exists( 'get_post_type_archive_link' )
+			? (string) get_post_type_archive_link( SizePages::POST_TYPE )
+			: home_url( '/' . SizePages::BASE_SLUG . '/' );
+		$label       = __( 'Motorcycle tire sizes', 'motored-core' );
+		$title_base  = $paged > 1
+			/* translators: 1: archive title, 2: page number. */
+			? sprintf( __( '%1$s — Page %2$d', 'motored-core' ), $label, $paged )
+			: $label;
+		$desc = sprintf(
+			/* translators: %s: store name. */
+			__( 'Browse all motorcycle tire sizes with equivalents and compatible bikes at %s.', 'motored-core' ),
+			$site_name
+		);
+		$home_id  = trailingslashit( home_url( '/' ) );
+		$crumb_id = $archive_url . '#breadcrumb';
+
+		return array(
+			'title'       => self::compose_title( $title_base, $site_name ),
+			'description' => $desc,
+			'canonical'   => 'self',
+			'robots'      => 'index,follow',
+			'og_type'     => 'website',
+			'schema'      => array(
+				array(
+					'@type'       => 'CollectionPage',
+					'@id'         => $archive_url . '#webpage',
+					'name'        => $label,
+					'description' => $desc,
+					'url'         => $archive_url,
+					'inLanguage'  => self::html_lang(),
+					'isPartOf'    => array( '@id' => $home_id . '#website' ),
+					'breadcrumb'  => array( '@id' => $crumb_id ),
+				),
+				self::breadcrumb_node(
+					array(
+						array(
+							'name' => __( 'Home', 'motored-core' ),
+							'url'  => home_url( '/' ),
+						),
+						array(
+							'name' => $label,
+							'url'  => $archive_url,
+						),
+					),
+					$crumb_id
+				),
+			),
 		);
 	}
 
@@ -499,19 +688,36 @@ final class SiteContextBuilder {
 			'url'  => $permalink,
 		);
 
-		$schema = array( self::breadcrumb_node( $trail ) );
-		$extra  = array();
+		$home_id    = trailingslashit( home_url( '/' ) );
+		$webpage_id = $permalink . '#webpage';
+		$crumb_id   = $permalink . '#breadcrumb';
+		$schema     = array(
+			self::breadcrumb_node( $trail, $crumb_id ),
+			array(
+				'@type'       => 'WebPage',
+				'@id'         => $webpage_id,
+				'name'        => $name,
+				'description' => $desc,
+				'url'         => $permalink,
+				'inLanguage'  => self::html_lang(),
+				'isPartOf'    => array( '@id' => $home_id . '#website' ),
+				'breadcrumb'  => array( '@id' => $crumb_id ),
+			),
+		);
+		$extra      = array();
 		if ( $is_post ) {
 			$published = function_exists( 'get_post_time' ) ? (string) get_post_time( 'c', true, $post ) : '';
 			$modified  = function_exists( 'get_post_modified_time' ) ? (string) get_post_modified_time( 'c', true, $post ) : '';
 			$author    = function_exists( 'get_the_author_meta' ) ? self::plain( (string) get_the_author_meta( 'display_name', (int) $post->post_author ) ) : $site_name;
 			$article   = array(
 				'@type'            => 'Article',
+				'@id'              => $permalink . '#article',
+				'isPartOf'         => array( '@id' => $webpage_id ),
+				'mainEntityOfPage' => array( '@id' => $webpage_id ),
 				'headline'         => $name,
 				'description'      => $desc,
-				'mainEntityOfPage' => $permalink,
 				'inLanguage'       => self::html_lang(),
-				'publisher'        => array( '@id' => trailingslashit( home_url( '/' ) ) . '#organization' ),
+				'publisher'        => array( '@id' => $home_id . '#organization' ),
 			);
 			if ( '' !== $published ) {
 				$article['datePublished'] = $published;
@@ -532,14 +738,6 @@ final class SiteContextBuilder {
 			$extra    = array(
 				'published' => $published,
 				'modified'  => $modified,
-			);
-		} else {
-			$schema[] = array(
-				'@type'       => 'WebPage',
-				'name'        => $name,
-				'description' => $desc,
-				'url'         => $permalink,
-				'inLanguage'  => self::html_lang(),
 			);
 		}
 
@@ -566,16 +764,26 @@ final class SiteContextBuilder {
 		$paged     = function_exists( 'get_query_var' ) ? max( 1, absint( get_query_var( 'paged', 1 ) ) ) : 1;
 		$label     = '';
 		$desc      = '';
+		$base_url  = home_url( '/' );
+		$og_image  = '';
+		$image_id  = 0;
 
 		if ( function_exists( 'is_home' ) && is_home() ) {
-			$pid   = (int) get_option( 'page_for_posts', 0 );
-			$label = $pid > 0 ? self::plain( (string) get_the_title( $pid ) ) : __( 'Blog', 'motored-core' );
-			$desc  = $pid > 0 ? self::trim_text( self::plain( (string) get_post_field( 'post_excerpt', $pid ) ), 155 ) : '';
+			$pid      = (int) get_option( 'page_for_posts', 0 );
+			$label    = $pid > 0 ? self::plain( (string) get_the_title( $pid ) ) : __( 'Blog', 'motored-core' );
+			$desc     = $pid > 0 ? self::trim_text( self::plain( (string) get_post_field( 'post_excerpt', $pid ) ), 155 ) : '';
+			$base_url = $pid > 0 && function_exists( 'get_permalink' ) ? (string) get_permalink( $pid ) : home_url( '/' );
+			if ( $pid > 0 ) {
+				$og_image = self::post_image_url( $pid );
+				$image_id = '' !== $og_image && function_exists( 'get_post_thumbnail_id' ) ? (int) get_post_thumbnail_id( $pid ) : 0;
+			}
 		} else {
 			$term = function_exists( 'get_queried_object' ) ? get_queried_object() : null;
 			if ( $term instanceof \WP_Term ) {
-				$label = self::plain( $term->name );
-				$desc  = self::trim_text( self::plain( (string) $term->description ), 155 );
+				$label    = self::plain( $term->name );
+				$desc     = self::trim_text( self::plain( (string) $term->description ), 155 );
+				$link     = function_exists( 'get_term_link' ) ? get_term_link( $term ) : '';
+				$base_url = is_string( $link ) && '' !== $link ? $link : home_url( '/' );
 			}
 		}
 		if ( '' === $label ) {
@@ -585,6 +793,8 @@ final class SiteContextBuilder {
 			/* translators: 1: archive title, 2: page number. */
 			? sprintf( __( '%1$s — Page %2$d', 'motored-core' ), $label, $paged )
 			: $label;
+		$home_id  = trailingslashit( home_url( '/' ) );
+		$crumb_id = $base_url . '#breadcrumb';
 
 		return array(
 			'title'       => self::compose_title( $title_base, $site_name ),
@@ -592,6 +802,33 @@ final class SiteContextBuilder {
 			'canonical'   => 'self',
 			'robots'      => 'index,follow',
 			'og_type'     => 'website',
+			'og_image'    => $og_image,
+			'og_image_id' => $image_id,
+			'schema'      => array(
+				array(
+					'@type'       => 'CollectionPage',
+					'@id'         => $base_url . '#webpage',
+					'name'        => $label,
+					'description' => $desc,
+					'url'         => $base_url,
+					'inLanguage'  => self::html_lang(),
+					'isPartOf'    => array( '@id' => $home_id . '#website' ),
+					'breadcrumb'  => array( '@id' => $crumb_id ),
+				),
+				self::breadcrumb_node(
+					array(
+						array(
+							'name' => __( 'Home', 'motored-core' ),
+							'url'  => home_url( '/' ),
+						),
+						array(
+							'name' => $label,
+							'url'  => $base_url,
+						),
+					),
+					$crumb_id
+				),
+			),
 		);
 	}
 
@@ -599,7 +836,7 @@ final class SiteContextBuilder {
 	 * Builds product BreadcrumbList JSON-LD: Home -> Shop -> Category chain -> Product.
 	 *
 	 * @param int    $pid       Product ID.
-	 * @param string $name      Product name.
+	 * @param string $name      Product display label.
 	 * @param string $permalink Product URL.
 	 * @return array<string,mixed>
 	 */
@@ -650,17 +887,17 @@ final class SiteContextBuilder {
 			'name' => $name,
 			'url'  => $permalink,
 		);
-		return self::breadcrumb_node( $trail );
+		return self::breadcrumb_node( $trail, $permalink . '#breadcrumb' );
 	}
 
 	/**
-	 * Picks the most specific (non-uncategorized, deepest parent) product category term.
+	 * Picks the most specific (non-uncategorized, deepest ancestor chain) product category term.
 	 *
 	 * @param array<int,mixed> $terms WP_Term list.
 	 */
-	private static function pick_deepest_term( array $terms ): ?\WP_Term {
+	public static function pick_deepest_term( array $terms ): ?\WP_Term {
 		$best       = null;
-		$best_score = -1;
+		$best_depth = -1;
 		foreach ( $terms as $term ) {
 			if ( ! $term instanceof \WP_Term ) {
 				continue;
@@ -668,10 +905,15 @@ final class SiteContextBuilder {
 			if ( 'uncategorized' === $term->slug || 'sin-categorizar' === $term->slug ) {
 				continue;
 			}
-			$score = $term->parent > 0 ? 2 : 1;
-			if ( $score > $best_score ) {
+			$depth = 0;
+			if ( $term->parent > 0 ) {
+				$depth = function_exists( 'get_ancestors' )
+					? count( get_ancestors( $term->term_id, $term->taxonomy, 'taxonomy' ) )
+					: 1;
+			}
+			if ( $depth > $best_depth ) {
 				$best       = $term;
-				$best_score = $score;
+				$best_depth = $depth;
 			}
 		}
 		return $best;
@@ -681,9 +923,10 @@ final class SiteContextBuilder {
 	 * Builds a schema.org BreadcrumbList node.
 	 *
 	 * @param list<array{name:string,url:string}> $items Breadcrumb items.
+	 * @param string                              $id    Optional schema @id.
 	 * @return array<string,mixed>
 	 */
-	private static function breadcrumb_node( array $items ): array {
+	private static function breadcrumb_node( array $items, string $id = '' ): array {
 		$list = array();
 		$pos  = 1;
 		foreach ( $items as $item ) {
@@ -700,10 +943,14 @@ final class SiteContextBuilder {
 			}
 			$list[] = $entry;
 		}
-		return array(
+		$node = array(
 			'@type'           => 'BreadcrumbList',
 			'itemListElement' => $list,
 		);
+		if ( '' !== $id ) {
+			$node['@id'] = $id;
+		}
+		return $node;
 	}
 
 	/**

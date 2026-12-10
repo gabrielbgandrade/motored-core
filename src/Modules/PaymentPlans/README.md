@@ -36,13 +36,12 @@ WC session key `motored_plan` (plan id). No tables, no cache keys.
 
 ## Main flows
 - Calculation: `total = base + base * pct` (exact integer math, half up); installment = `total / N`, leftover cents on the last one (sum is exact).
-- Product cards (loop): `.motored-plans--loop` = list line + the best active cash plan with a discount as "$total X% OFF with transfer or account money" (`.motored-plans-cash*`, view key `c`) + the "See payment methods" button opening the dialog.
+- Product cards (loop): `.motored-plans--loop` = list line + the best active cash plan with a discount as "$total X% OFF with transfer or account money" (`.motored-plans-cash*`, view key `c`) + the "See payment methods" button opening the dialog. On phones the theme shows its compact label.
 - Storefront: base = `wc_get_price_to_display()` (variable: minimum price). The server formats every text; the link carries it in `data-motored-plans`
   (JSON); the JS only fills the shared `<dialog>` and swaps the data on `found_variation` / `reset_data`. Discounts: "$total (X% OFF)"; surcharges
   never show the percentage. No price / out of stock: nothing.
-- Dialog rows (contract 1.15, `Presenter::row()`): `[name, main, detail, kind, short name, tag]`. Kind `cash` (one payment: total + "X% OFF"),
-  `free` (installments, no surcharge) or `fixed` (surcharge). Installment rows always read "N cuotas de $X" / "Total $Y" (+ " · X% OFF") and
-  are named "N cuotas" + tag "Sin interés" / "Cuotas fijas"; the JS builds `tr.__row--{kind}` > `th.__name` (+ `span.__tag`) + `td.__amount`
+- Dialog rows (contract 2.2, `Presenter::row()`): `[name, main, detail, kind, short name, tag, optional discount]`. Kind `cash` (one payment: total + "X% OFF"),
+  `free` (installments, no surcharge) or `fixed` (surcharge). Installment rows always read "N cuotas de $X" / "Total $Y"; an optional discount is rendered separately before the installment amount in red. Plans are named "N cuotas" + tag "Sin interés" / "Cuotas fijas"; the JS builds `tr.__row--{kind}` > `th.__name` (+ `span.__tag`) + `td.__amount`
   (`span.__main`, `small.__detail`). The dialog has a corner close (`form.__dismiss` > `button.__x`) besides "Cerrar".
 - Checkout (classic): `update_order_review` stores the validated plan in the session only when the posted gateway is `woo-mercado-pago-basic`
   (default `c6`); other gateway clears it. `woocommerce_cart_calculate_fees` adds the untaxed fee (base = product lines after coupons + taxes, no shipping,

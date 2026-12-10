@@ -142,15 +142,6 @@ final class Events {
 						'search_term' => 'string',
 					)
 				),
-				'search_autocomplete_select'   => self::event(
-					'search',
-					array( 'type' => 'string' ),
-					array(
-						'source'      => 'string',
-						'product_id'  => 'int',
-						'search_term' => 'string',
-					)
-				),
 				'filter_apply'                 => self::event(
 					'filters',
 					array(

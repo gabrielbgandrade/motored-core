@@ -3,14 +3,19 @@ namespace Motored\Core\Tests\Unit\Modules\Seo;
 
 use Brain\Monkey\Functions;
 use Motored\Core\Modules\Seo\Config;
+use Motored\Core\Modules\Seo\CrawlCleanup;
 use Motored\Core\Modules\Seo\HeadRenderer;
+use Motored\Core\Modules\Seo\IndexNow;
+use Motored\Core\Modules\Seo\LlmsTxt;
 use Motored\Core\Modules\Seo\MerchantFeed;
+use Motored\Core\Modules\Seo\ProductSchemaEnhancer;
 use Motored\Core\Modules\Seo\Redirects;
 use Motored\Core\Modules\Seo\SeoContext;
 use Motored\Core\Modules\Seo\SeoMigration;
 use Motored\Core\Modules\Seo\SeoModule;
 use Motored\Core\Modules\Seo\SitemapFilters;
 use Motored\Core\Modules\Seo\SiteContextBuilder;
+use Motored\Core\Support\Cache;
 use Motored\Core\Support\Context;
 use Motored\Core\Support\Options;
 use Motored\Core\Tests\Unit\TestCase;
@@ -37,15 +42,21 @@ final class SeoModuleTest extends TestCase {
 		Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
 		Functions\when( 'get_bloginfo' )->justReturn( 'Motored' );
 		Functions\when( 'get_locale' )->justReturn( 'es_AR' );
-		foreach ( array( 'is_singular', 'is_tax', 'is_search', 'is_paged', 'is_cart', 'is_checkout', 'is_page', 'is_404' ) as $condition ) {
+		foreach ( array( 'is_singular', 'is_tax', 'is_search', 'is_paged', 'is_cart', 'is_checkout', 'is_account_page', 'is_page', 'is_404', 'is_shop', 'is_home', 'is_front_page', 'is_author', 'is_date', 'is_attachment', 'is_post_type_archive', 'is_product_category', 'is_product_taxonomy', 'is_product' ) as $condition ) {
 			Functions\when( $condition )->justReturn( false );
 		}
+		Functions\when( '_prime_post_caches' )->justReturn( null );
+		Functions\when( 'wc_get_price_to_display' )->alias( static fn( $product, $args = array() ) => is_array( $args ) && isset( $args['price'] ) ? (float) $args['price'] : (float) $product->get_price() );
+		Functions\when( 'is_email' )->alias( static fn( $email ) => false !== filter_var( (string) $email, FILTER_VALIDATE_EMAIL ) ? (string) $email : false );
 		Functions\when( 'get_query_var' )->justReturn( 0 );
 		Functions\when( 'home_url' )->alias( static fn( $p = '' ) => 'https://example.test' . $p );
+		Functions\when( 'trailingslashit' )->alias( static fn( $s ) => rtrim( (string) $s, '/' ) . '/' );
+		Functions\when( 'untrailingslashit' )->alias( static fn( $s ) => rtrim( (string) $s, '/' ) );
 	}
 
 	protected function tearDown(): void {
 		SeoContext::reset();
+		IndexNow::reset();
 		unset( $_GET['paged'], $GLOBALS['wpdb'] );
 		parent::tearDown();
 	}
@@ -278,6 +289,48 @@ final class SeoModuleTest extends TestCase {
 		$this->assertSame( array(), $saved );
 	}
 
+	public function test_redirect_rekey_migration_decodes_old_sources_and_drops_older_duplicates(): void {
+		Functions\when( 'wp_parse_url' )->alias( static fn( $url, $c ) => parse_url( (string) $url, (int) $c ) );
+		$wpdb         = \Mockery::mock( 'wpdb_fake' );
+		$wpdb->prefix = 'wp_';
+		$wpdb->shouldReceive( 'get_results' )->once()->andReturn(
+			array(
+				array( 'id' => 9, 'source_path' => '/neumáticos' ),        // Newest rule, already normalized.
+				array( 'id' => 7, 'source_path' => '/Producto/Viejo' ),    // Mixed case.
+				array( 'id' => 3, 'source_path' => '/neum%c3%a1ticos' ),   // Older duplicate of id 9 once decoded.
+				array( 'id' => 2, 'source_path' => '/ok' ),
+			)
+		);
+		$wpdb->shouldReceive( 'update' )->once()->with( 'wp_motored_seo_redirects', array( 'source_path' => '/producto/viejo' ), array( 'id' => 7 ), array( '%s' ), array( '%d' ) );
+		$wpdb->shouldReceive( 'delete' )->once()->with( 'wp_motored_seo_redirects', array( 'id' => 3 ), array( '%d' ) );
+		$GLOBALS['wpdb'] = $wpdb;
+
+		$this->assertTrue( \Motored\Core\Modules\Seo\SeoMigration::up_2026121001() );
+		$this->assertSame( '/neumáticos', Redirects::normalize_path( '/neum%C3%A1ticos/?utm_source=x' ) );
+	}
+
+	public function test_offer_price_specifications_get_valid_from(): void {
+		$offers = array(
+			array(
+				'@type'              => 'Offer',
+				'priceSpecification' => array(
+					array( '@type' => 'UnitPriceSpecification', 'price' => '90', 'validThrough' => '2027-01-31' ),
+					array( '@type' => 'UnitPriceSpecification', 'price' => '100', 'priceType' => 'https://schema.org/ListPrice' ),
+				),
+			),
+		);
+		$out   = \Motored\Core\Modules\Seo\ProductSchemaEnhancer::add_valid_from( $offers, array( 'regular' => '2026-12-01', 'sale' => '2026-12-05' ) );
+		$specs = $out[0]['priceSpecification'];
+		$this->assertSame( '2026-12-05', $specs[0]['validFrom'], 'running sale price starts with the sale' );
+		$this->assertSame( '2026-12-01', $specs[1]['validFrom'], 'list price starts at the last product save' );
+
+		$single = \Motored\Core\Modules\Seo\ProductSchemaEnhancer::add_valid_from(
+			array( '@type' => 'Offer', 'priceSpecification' => array( array( '@type' => 'UnitPriceSpecification', 'price' => '5', 'validFrom' => '2026-01-01' ) ) ),
+			array( 'regular' => '2026-12-01', 'sale' => '' )
+		);
+		$this->assertSame( '2026-01-01', $single['priceSpecification'][0]['validFrom'], 'an existing validFrom is kept' );
+	}
+
 	public function test_legacy_shop_alias_redirects_only_safe_methods(): void {
 		Functions\when( 'is_404' )->justReturn( true );
 		Functions\when( 'wp_parse_url' )->alias( static fn( $url, $component ) => parse_url( $url, $component ) );
@@ -404,7 +457,8 @@ final class SeoModuleTest extends TestCase {
 			$robots,
 			'rules inside the group, sitemap last'
 		);
-		$this->assertStringNotContainsString( 'product_brand', $robots, 'a single brand filter stays crawlable' );
+		$this->assertStringNotContainsString( '?product_brand', $robots, 'a single brand filter stays crawlable' );
+		$this->assertStringNotContainsString( '?*product_brand', $robots, 'a single brand filter stays crawlable' );
 		$woo = "User-agent: *\nDisallow: /*?*add-to-cart=\nDisallow: /wp-admin/\n\nSitemap: https://example.test/wp-sitemap.xml\n";
 		$this->assertSame( 1, substr_count( $sf->filter_robots_txt( $woo, true ), 'add-to-cart' ), 'no duplicate lines' );
 		$this->assertSame( $robots, $sf->filter_robots_txt( $robots, true ) );
@@ -539,6 +593,8 @@ final class SeoModuleTest extends TestCase {
 			'get_stock_status' => 'instock',
 			'get_permalink' => 'https://example.test/product/tire/',
 			'get_sku' => 'T-1',
+			'get_global_unique_id' => '',
+			'has_weight' => false,
 		) );
 		Functions\when( 'get_post_meta' )->justReturn( '' );
 		Functions\when( 'wp_get_attachment_image_url' )->justReturn( 'https://example.test/tire.jpg' );
@@ -575,5 +631,448 @@ final class SeoModuleTest extends TestCase {
 		$this->assertIsArray( $ship );
 		$this->assertSame( '0.00', $ship['shippingRate']['value'] );
 		$this->assertSame( 'AR', $ship['shippingDestination']['addressCountry'] );
+	}
+
+	public function test_search_with_product_post_type_stays_search_and_noindexed(): void {
+		Functions\when( 'is_search' )->justReturn( true );
+		Functions\when( 'is_shop' )->justReturn( true );
+		Functions\when( 'get_search_query' )->justReturn( 'pirelli 120' );
+
+		( new SiteContextBuilder() )->populate();
+		$ctx = SeoContext::get();
+
+		$this->assertSame( 'noindex,follow', $ctx['robots'] );
+		$this->assertArrayNotHasKey( 'canonical', $ctx );
+		$this->assertStringContainsString( 'pirelli 120', (string) $ctx['title'] );
+	}
+
+	public function test_noindex_views_suppress_canonical_and_strip_snippet_directives(): void {
+		SeoContext::set(
+			array(
+				'title'       => 'Filtered catalog',
+				'description' => 'Filtered view.',
+				'canonical'   => 'https://example.test/tienda/',
+				'robots'      => 'noindex,follow',
+			)
+		);
+
+		$renderer = new HeadRenderer();
+		$robots   = $renderer->filter_robots(
+			array(
+				'max-image-preview' => 'large',
+				'max-snippet'       => '-1',
+				'max-video-preview' => '-1',
+			)
+		);
+		$this->assertTrue( $robots['noindex'] );
+		$this->assertArrayNotHasKey( 'max-image-preview', $robots );
+		$this->assertArrayNotHasKey( 'max-snippet', $robots );
+		$this->assertArrayNotHasKey( 'max-video-preview', $robots );
+		$this->assertFalse( $renderer->filter_canonical_url( 'https://example.test/tienda/' ) );
+
+		ob_start();
+		$renderer->render_head();
+		$head = (string) ob_get_clean();
+		$this->assertStringNotContainsString( 'rel="canonical"', $head );
+	}
+
+	public function test_shop_page_meta_overrides_and_front_page_verification_tags(): void {
+		Functions\when( 'is_shop' )->justReturn( true );
+		Functions\when( 'wc_get_page_id' )->justReturn( 7 );
+		Functions\when( 'get_query_var' )->alias( static fn( $k ) => 'paged' === $k ? 2 : 0 );
+		Functions\when( 'get_post_meta' )->alias(
+			static fn( $id, $key ) => 7 === (int) $id && HeadRenderer::META_TITLE === $key ? 'Tienda Oficial de Cubiertas' : ''
+		);
+		SeoContext::set(
+			array(
+				'title'     => 'Default Shop',
+				'canonical' => 'self',
+				'robots'    => 'index,follow',
+			)
+		);
+
+		$renderer = new HeadRenderer();
+		$this->assertSame( 'Tienda Oficial de Cubiertas — Page 2', $renderer->filter_document_title( 'Old' ) );
+
+		// Verification meta tags rendered on front page (supports raw token or pasted full <meta> tag, discards malformed HTML).
+		Functions\when( 'is_shop' )->justReturn( false );
+		Functions\when( 'is_front_page' )->justReturn( true );
+		Options::update(
+			Config::OPTION_KEY,
+			array(
+				'verify_google'    => '<meta name="google-site-verification" content="abc123XYZ" />',
+				'verify_bing'      => 'BING999',
+				'verify_pinterest' => '<meta name="broken">',
+			)
+		);
+		$tags = Config::verification_tags();
+		$this->assertSame(
+			array(
+				'google-site-verification' => 'abc123XYZ',
+				'msvalidate.01'            => 'BING999',
+			),
+			$tags
+		);
+		SeoContext::reset();
+		ob_start();
+		$renderer->render_head();
+		$head = (string) ob_get_clean();
+		$this->assertStringContainsString( '<meta name="google-site-verification" content="abc123XYZ" />', $head );
+		$this->assertStringContainsString( '<meta name="msvalidate.01" content="BING999" />', $head );
+		$this->assertSame( 1, substr_count( $head, 'google-site-verification' ) );
+	}
+
+	public function test_review_fixes_paged_digits_term_canonical_redirect_chains_and_indexnow_guards(): void {
+		Functions\when( 'wp_parse_url' )->alias( static fn( $url, $c ) => parse_url( (string) $url, (int) $c ) );
+
+		// 1. Paged suffix is not suppressed when title merely contains the digit (e.g. "Rodado 17" on page 7).
+		Functions\when( 'is_shop' )->justReturn( true );
+		Functions\when( 'wc_get_page_id' )->justReturn( 7 );
+		Functions\when( 'get_query_var' )->alias( static fn( $k ) => 'paged' === $k ? 7 : 0 );
+		Functions\when( 'get_post_meta' )->alias(
+			static fn( $id, $key ) => 7 === (int) $id && HeadRenderer::META_TITLE === $key ? 'Cubiertas Rodado 17 | Motored' : ''
+		);
+		SeoContext::set( array( 'title' => 'Shop', 'robots' => 'index,follow' ) );
+		$renderer = new HeadRenderer();
+		$this->assertSame( 'Cubiertas Rodado 17 | Motored — Page 7', $renderer->filter_document_title( 'Old' ) );
+
+		// 2. Per-term canonical override is read and emitted by HeadRenderer.
+		if ( ! class_exists( 'WP_Term' ) ) {
+			eval( 'class WP_Term { public int $term_id = 0; public string $name = ""; public string $slug = ""; }' );
+		}
+		$term          = new \WP_Term();
+		$term->term_id = 15;
+		$term->name    = 'Pirelli';
+		Functions\when( 'is_shop' )->justReturn( false );
+		Functions\when( 'is_tax' )->justReturn( true );
+		Functions\when( 'get_queried_object' )->justReturn( $term );
+		Functions\when( 'get_term_meta' )->alias(
+			static fn( $tid, $key ) => 15 === (int) $tid && HeadRenderer::META_CANONICAL === $key ? 'https://example.test/marca/pirelli-oficial/' : ''
+		);
+		SeoContext::set( array( 'title' => 'Pirelli', 'canonical' => 'self', 'robots' => 'index,follow' ) );
+		$this->assertSame( 'https://example.test/marca/pirelli-oficial/', $renderer->filter_canonical_url( 'https://example.test/marca/pirelli/' ) );
+
+		// 3. Redirect chain flattening keeps intermediate rule `/old-b -> /final-c/` intact while rewriting `/old-a` to `/final-c/`.
+		$queries      = array();
+		$wpdb         = \Mockery::mock( 'wpdb_fake' );
+		$wpdb->prefix = 'wp_';
+		$wpdb->shouldReceive( 'prepare' )->andReturnUsing(
+			static function ( $sql, ...$args ) use ( &$queries ) {
+				$queries[] = array( $sql, $args );
+				return $sql;
+			}
+		);
+		$wpdb->shouldReceive( 'get_var' )->andReturnValues( array( 'https://example.test/final-c/', null ) );
+		$wpdb->shouldReceive( 'query' )->andReturn( 1 );
+		$GLOBALS['wpdb'] = $wpdb;
+
+		$this->assertTrue( Redirects::add( '/old-a/', '/old-b/', 301 ) );
+		$all_sql = implode( "\n", array_column( $queries, 0 ) );
+		$this->assertStringNotContainsString( 'DELETE FROM', $all_sql, 'valid intermediate rule /old-b must NOT be deleted' );
+		$insert_args = array();
+		foreach ( $queries as $q ) {
+			if ( str_contains( $q[0], 'INSERT INTO' ) ) {
+				$insert_args = $q[1];
+			}
+		}
+		$this->assertSame( '/old-a', $insert_args[0] );
+		$this->assertSame( 'https://example.test/final-c/', $insert_args[1] );
+
+		// 4. IndexNow reconstructs pre-trash canonical permalink and filters non-indexable posts.
+		$trashed = (object) array(
+			'ID'          => 88,
+			'post_type'   => 'product',
+			'post_status' => 'trash',
+			'post_name'   => 'pirelli-mt60__trashed',
+		);
+		Functions\when( 'get_post_meta' )->alias(
+			static fn( $id, $key ) => 88 === (int) $id && '_wp_desired_post_slug' === $key ? 'pirelli-mt60' : ''
+		);
+		Functions\when( 'get_permalink' )->alias(
+			static fn( $p ) => is_object( $p ) ? 'https://example.test/producto/' . $p->post_name . '/' : 'https://example.test/?p=' . (int) $p
+		);
+		$this->assertSame( 'https://example.test/producto/pirelli-mt60/', IndexNow::former_published_permalink( $trashed ) );
+
+		Functions\when( 'get_post' )->alias(
+			static fn( $id ) => 99 === (int) $id
+				? (object) array( 'ID' => 99, 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'secret' )
+				: null
+		);
+		$this->assertFalse( IndexNow::is_indexable_post( 99 ), 'password-protected posts must not be submitted to IndexNow' );
+	}
+
+	public function test_organization_schema_and_theme_logo_contract_filter(): void {
+		Functions\when( 'get_theme_mod' )->justReturn( 0 );
+		Functions\when( 'get_site_icon_url' )->justReturn( '' );
+		\Brain\Monkey\Filters\expectApplied( 'motored_seo_org_logo' )->andReturn( 'https://example.test/logo.png' );
+
+		$this->assertSame( 'https://example.test/logo.png', Config::org_logo() );
+
+		// Without street + postcode, emits Organization (not incomplete AutoPartsStore).
+		$org_only = SiteContextBuilder::organization_node();
+		$this->assertSame( 'Organization', $org_only['@type'] );
+		$this->assertSame( 'https://example.test/#organization', $org_only['@id'] );
+		$this->assertSame( 'https://example.test/logo.png', $org_only['logo']['url'] );
+
+		// Complete physical address upgrades to AutoPartsStore + Organization with geo, email and hours.
+		Options::update(
+			Config::OPTION_KEY,
+			array(
+				'org_street'   => 'Av. 7 1234',
+				'org_postcode' => 'B1900',
+				'org_city'     => 'La Plata',
+				'org_region'   => 'Buenos Aires',
+				'org_email'    => 'hola@example.test',
+				'org_lat'      => '-34.9214',
+				'org_lng'      => '-57.9544',
+				'org_hours'    => "Mo-Fr 09:00-18:00\nSa 09:00-13:00",
+			)
+		);
+		$local = SiteContextBuilder::organization_node();
+		$this->assertSame( array( 'AutoPartsStore', 'Organization' ), $local['@type'] );
+		$this->assertSame( 'Av. 7 1234', $local['address']['streetAddress'] );
+		$this->assertSame( 'B1900', $local['address']['postalCode'] );
+		$this->assertSame( 'hola@example.test', $local['email'] );
+		$this->assertSame( -34.9214, $local['geo']['latitude'] );
+		$this->assertSame( array( 'Mo-Fr 09:00-18:00', 'Sa 09:00-13:00' ), $local['openingHours'] );
+	}
+
+	public function test_redirects_utf8_normalization_export_and_404_filtering(): void {
+		Functions\when( 'wp_parse_url' )->alias( static fn( $url, $c ) => parse_url( (string) $url, (int) $c ) );
+		$this->assertSame( '/cubiertas-para/neumáticos-moto', Redirects::normalize_path( '/Cubiertas-Para/Neum%C3%A1ticos-Moto/' ) );
+
+		$wpdb         = \Mockery::mock( 'wpdb_fake' );
+		$wpdb->prefix = 'wp_';
+		$wpdb->shouldReceive( 'prepare' )->andReturnArg( 0 );
+		$wpdb->shouldReceive( 'get_results' )->once()->andReturn(
+			array(
+				array(
+					'source_path' => '/viejo',
+					'target_url'  => 'https://example.test/nuevo/',
+					'status_code' => 301,
+				),
+			)
+		);
+		$GLOBALS['wpdb'] = $wpdb;
+		$csv             = Redirects::export_csv();
+		$this->assertStringContainsString( "source,target,status\n", $csv );
+		$this->assertStringContainsString( '"/viejo","https://example.test/nuevo/",301', $csv );
+
+		// Static asset probes are never recorded in 404 monitor.
+		require_once dirname( __DIR__, 3 ) . '/stubs/object-cache.php';
+		Functions\when( 'wp_using_ext_object_cache' )->justReturn( true );
+		Redirects::clear_404s();
+		$record = new \ReflectionMethod( Redirects::class, 'record_404' );
+		$record->invoke( null, '/wp-content/uploads/missing.jpg' );
+		$record->invoke( null, '/xmlrpc.php' );
+		$record->invoke( null, '/producto/vieja-cubierta' );
+		$top = Redirects::top_404s();
+		$this->assertCount( 1, $top );
+		$this->assertSame( '/producto/vieja-cubierta', $top[0]['path'] );
+		$this->assertSame( 1, $top[0]['hits'] );
+		Redirects::clear_404s();
+	}
+
+	public function test_product_schema_enhancer_merges_seller_id_brand_url_and_gtin(): void {
+		$term = new class() extends \stdClass {
+			public string $name = 'Pirelli';
+		};
+		// Use a real WP_Term stub only if available; otherwise test pa_marca + seller + gtin directly.
+		$product = \Mockery::mock( 'WC_Product' );
+		$product->shouldReceive(
+			array(
+				'get_id'                => 42,
+				'get_name'              => '160/60 17 Pirelli MT60 RS',
+				'get_sku'               => 'PIR-160',
+				'get_global_unique_id'  => '8019227263602',
+				'get_image_id'          => 0,
+				'get_gallery_image_ids' => array(),
+				'get_attributes'        => array(),
+				'get_attribute'         => 'Pirelli',
+				'get_date_modified'     => new \DateTimeImmutable( '2026-12-01 10:00:00', new \DateTimeZone( 'UTC' ) ),
+				'get_date_created'      => null,
+				'is_on_sale'            => false,
+			)
+		);
+		Functions\when( 'get_the_terms' )->justReturn( false );
+		Functions\when( 'get_post_meta' )->justReturn( '' );
+
+		$markup = array(
+			'@type'       => 'Product',
+			'name'        => '160/60 17 Pirelli MT60 RS',
+			'description' => 'Cubierta radial.',
+			'offers'      => array(
+				array(
+					'@type'  => 'Offer',
+					'price'  => '500000',
+					'seller' => array(
+						'@type' => 'Organization',
+						'name'  => 'Motored',
+						'url'   => 'https://example.test',
+					),
+				),
+			),
+		);
+
+		$enhanced = ( new ProductSchemaEnhancer() )->enhance_product( $markup, $product );
+		$this->assertSame( '8019227263602', $enhanced['gtin'] );
+		$this->assertSame( 'PIR-160', $enhanced['mpn'] );
+		$this->assertSame( 'https://example.test/#organization', $enhanced['offers'][0]['seller']['@id'] );
+		$this->assertSame( 'https://schema.org/NewCondition', $enhanced['offers'][0]['itemCondition'] );
+		$this->assertSame( 'Pirelli', $enhanced['brand']['name'] );
+	}
+
+	public function test_merchant_feed_gtin_identifier_exists_sale_dates_and_shipping_times(): void {
+		$xml = MerchantFeed::build_xml(
+			array(
+				array(
+					'id'                        => '1',
+					'title'                     => 'Tire with GTIN',
+					'description'               => 'Desc',
+					'link'                      => 'https://example.test/p/1/',
+					'image_link'                => 'https://example.test/1.jpg',
+					'price'                     => '100.00 ARS',
+					'sale_price'                => '90.00 ARS',
+					'sale_price_effective_date' => '2026-12-01T00:00:00+00:00/2026-12-31T23:59:59+00:00',
+					'gtin'                      => '8019227263602',
+					'shipping_weight'           => '4.5 kg',
+					'shipping_country'          => 'AR',
+					'shipping_price'            => '0.00 ARS',
+					'shipping_handling_days'    => 1,
+					'shipping_transit_days'     => 4,
+				),
+				array(
+					'id'          => '2',
+					'title'       => 'Custom kit without identifiers',
+					'description' => 'Desc',
+					'link'        => 'https://example.test/p/2/',
+					'image_link'  => 'https://example.test/2.jpg',
+					'price'       => '200.00 ARS',
+				),
+			),
+			'Motored',
+			'https://example.test/'
+		);
+
+		$this->assertStringContainsString( '<g:gtin>8019227263602</g:gtin>', $xml );
+		$this->assertStringContainsString( '<g:sale_price_effective_date>2026-12-01T00:00:00+00:00/2026-12-31T23:59:59+00:00</g:sale_price_effective_date>', $xml );
+		$this->assertStringContainsString( '<g:shipping_weight>4.5 kg</g:shipping_weight>', $xml );
+		$this->assertStringContainsString( '<g:max_handling_time>1</g:max_handling_time>', $xml );
+		$this->assertStringContainsString( '<g:max_transit_time>4</g:max_transit_time>', $xml );
+		// Only item 2 (no GTIN and no brand+MPN) gets identifier_exists=no.
+		$this->assertSame( 1, substr_count( $xml, '<g:identifier_exists>no</g:identifier_exists>' ) );
+	}
+
+	public function test_sitemap_robots_group_isolation_product_image_xml_and_tag_toggle(): void {
+		$sf = new SitemapFilters();
+
+		// Rules stay strictly inside User-agent: * even when another User-agent group follows.
+		$multi = "User-agent: *\nDisallow: /wp-admin/\n\nUser-agent: GPTBot\nDisallow: /\n\nSitemap: https://example.test/wp-sitemap.xml\n";
+		$out   = $sf->filter_robots_txt( $multi, true );
+		$this->assertStringNotContainsString( 'Disallow: /*?*&', $out );
+		$this->assertLessThan( strpos( $out, 'User-agent: GPTBot' ), strpos( $out, 'Disallow: /*?*filter_' ) );
+		// Brand/motorcycle filters are blocked only when combined; short keys are anchored so `purpose=`/`instock=` stay crawlable.
+		foreach ( array( 'Disallow: /*&product_brand=', 'Disallow: /*&moto=', 'Disallow: /*?pos=', 'Disallow: /*&stock=' ) as $rule ) {
+			$this->assertContains( $rule, SitemapFilters::ROBOTS_RULES );
+		}
+		$this->assertNotContains( 'Disallow: /*?moto=', SitemapFilters::ROBOTS_RULES );
+		$this->assertNotContains( 'Disallow: /*?*pos=', SitemapFilters::ROBOTS_RULES );
+		$this->assertNotContains( 'Disallow: /*?*stock=', SitemapFilters::ROBOTS_RULES );
+
+		// product_tag excluded by default, included when opted in.
+		$taxes = array(
+			'product_cat' => (object) array( 'name' => 'product_cat' ),
+			'product_tag' => (object) array( 'name' => 'product_tag' ),
+			'post_format' => (object) array( 'name' => 'post_format' ),
+		);
+		$filtered = $sf->filter_taxonomies( $taxes );
+		$this->assertArrayNotHasKey( 'post_format', $filtered );
+		$this->assertArrayNotHasKey( 'product_tag', $filtered );
+
+		Options::update( Config::OPTION_KEY, array( 'product_tag_sitemap' => 'yes' ) );
+		$this->assertArrayHasKey( 'product_tag', $sf->filter_taxonomies( $taxes ) );
+
+		// Product image sitemap XML output.
+		$img_xml = SitemapFilters::build_product_image_xml(
+			array(
+				array(
+					'loc'     => 'https://example.test/producto/pirelli-mt60/',
+					'lastmod' => '2026-12-10T10:00:00+00:00',
+					'images'  => array(
+						array(
+							'loc'   => 'https://example.test/wp-content/uploads/mt60.jpg',
+							'title' => 'Pirelli MT60 & Trail',
+						),
+					),
+				),
+			)
+		);
+		$this->assertStringContainsString( 'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"', $img_xml );
+		$this->assertStringContainsString( '<image:loc>https://example.test/wp-content/uploads/mt60.jpg</image:loc>', $img_xml );
+		$this->assertStringContainsString( '<image:title>Pirelli MT60 &amp; Trail</image:title>', $img_xml );
+	}
+
+	public function test_crawl_cleanup_preserves_merchant_feed_and_redirects_comment_feeds(): void {
+		Functions\when( 'get_query_var' )->justReturn( MerchantFeed::FEED_SLUG );
+		Functions\when( 'is_comment_feed' )->justReturn( true );
+		$this->assertSame( '', CrawlCleanup::redundant_feed_redirect_target() );
+
+		Functions\when( 'get_query_var' )->justReturn( 'rss2' );
+		$this->assertSame( 'https://example.test/', CrawlCleanup::redundant_feed_redirect_target() );
+	}
+
+	public function test_indexnow_key_matching_and_batch_payload(): void {
+		Functions\when( 'wp_parse_url' )->alias( static fn( $url, $c ) => parse_url( (string) $url, (int) $c ) );
+		$key = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4';
+		$this->assertTrue( IndexNow::is_valid_key( $key ) );
+		$this->assertFalse( IndexNow::is_valid_key( 'bad!' ) );
+		$this->assertTrue( IndexNow::matches_key_request( '/' . $key . '.txt', $key, 'https://example.test/' ) );
+		$this->assertFalse( IndexNow::matches_key_request( '/other.txt', $key, 'https://example.test/' ) );
+
+		$payload = IndexNow::build_payload(
+			array(
+				'https://example.test/producto/a/',
+				'https://example.test/producto/a/',
+				'https://other-host.test/evil/',
+			),
+			$key,
+			'https://example.test/'
+		);
+		$this->assertIsArray( $payload );
+		$this->assertSame( 'example.test', $payload['host'] );
+		$this->assertSame( 'https://example.test/' . $key . '.txt', $payload['keyLocation'] );
+		$this->assertSame( array( 'https://example.test/producto/a/' ), $payload['urlList'] );
+	}
+
+	public function test_llms_txt_route_matching_and_markdown_rendering(): void {
+		Functions\when( 'wp_parse_url' )->alias( static fn( $url, $c ) => parse_url( (string) $url, (int) $c ) );
+		$this->assertTrue( LlmsTxt::matches_request( '/llms.txt', 'https://example.test/' ) );
+		$this->assertTrue( LlmsTxt::matches_request( '/shop/llms.txt', 'https://example.test/shop/' ) );
+		$this->assertFalse( LlmsTxt::matches_request( '/other.txt', 'https://example.test/' ) );
+
+		$md = LlmsTxt::build_markdown(
+			array(
+				'name'       => 'Motored Neumáticos',
+				'summary'    => 'Cubiertas para moto en Argentina.',
+				'location'   => 'La Plata, Buenos Aires, AR',
+				'links'      => array(
+					array(
+						'label' => 'Shop',
+						'url'   => 'https://example.test/tienda/',
+						'note'  => 'In-stock tires',
+					),
+				),
+				'categories' => array(
+					array(
+						'label' => 'Trail',
+						'url'   => 'https://example.test/categoria/trail/',
+					),
+				),
+			)
+		);
+		$this->assertStringContainsString( '# Motored Neumáticos', $md );
+		$this->assertStringContainsString( '> Cubiertas para moto en Argentina.', $md );
+		$this->assertStringContainsString( '- [Shop](https://example.test/tienda/): In-stock tires', $md );
+		$this->assertStringContainsString( '- [Trail](https://example.test/categoria/trail/)', $md );
 	}
 }

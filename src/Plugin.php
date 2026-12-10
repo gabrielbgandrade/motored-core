@@ -182,6 +182,8 @@ final class Plugin {
 			'2026120701' => \Closure::fromCallable( array( Modules\Stories\StoriesMigration::class, 'up' ) ),
 			// Recovery: index on email (order status changes look up the customer's cart by e-mail).
 			'2026120702' => \Closure::fromCallable( array( Modules\Recovery\RecoveryMigration::class, 'up' ) ),
+			// SEO redirects: re-key sources with the decoded + lowercase path normalization.
+			'2026121001' => \Closure::fromCallable( array( Modules\Seo\SeoMigration::class, 'up_2026121001' ) ),
 		);
 	}
 

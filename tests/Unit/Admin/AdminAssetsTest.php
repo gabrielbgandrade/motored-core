@@ -87,6 +87,16 @@ final class AdminAssetsTest extends TestCase {
 
 		$screen = (object) array( 'id' => 'dashboard' );
 		$this->assertSame( array(), $this->run_enqueue() );
+
+		// Managed taxonomy edit screens load motored-admin.css; unrelated taxonomies do not.
+		$screen = (object) array( 'id' => 'edit-product_cat', 'base' => 'term', 'taxonomy' => 'product_cat' );
+		$this->assertSame( $css, $this->run_enqueue(), 'product_cat edit screen' );
+		$screen = (object) array( 'id' => 'edit-product_brand', 'base' => 'term', 'taxonomy' => 'product_brand' );
+		$this->assertSame( $css, $this->run_enqueue(), 'product_brand edit screen' );
+		$screen = (object) array( 'id' => 'edit-motored_bike_brand', 'base' => 'term', 'taxonomy' => 'motored_bike_brand' );
+		$this->assertSame( $css, $this->run_enqueue(), 'motored_bike_brand edit screen' );
+		$screen = (object) array( 'id' => 'edit-post_tag', 'base' => 'term', 'taxonomy' => 'post_tag' );
+		$this->assertSame( array(), $this->run_enqueue(), 'unmanaged taxonomy edit screen' );
 	}
 
 	public function test_every_css_rule_is_namespaced_and_uses_no_own_colors_or_fonts(): void {

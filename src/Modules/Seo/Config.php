@@ -38,6 +38,7 @@ final class Config {
 		'home_description'          => '',
 		'noindex_paged'             => 'no',
 		'noindex_search'            => 'yes',
+		'noindex_author_date'       => 'yes',
 		'og_enabled'                => 'yes',
 		'schema_enabled'            => 'yes',
 		'enhance_wc_product_schema' => 'yes',
@@ -45,12 +46,21 @@ final class Config {
 		'org_name'                  => '',
 		'org_logo'                  => '',
 		'org_phone'                 => '',
+		'org_email'                 => '',
+		'org_street'                => '',
 		'org_city'                  => '',
 		'org_region'                => '',
+		'org_postcode'              => '',
 		'org_country'               => 'AR',
+		'org_lat'                   => '',
+		'org_lng'                   => '',
+		'org_hours'                 => '',
 		'social_profiles'           => '',
 		'robots_txt_enabled'        => 'yes',
 		'disable_user_sitemap'      => 'yes',
+		'product_tag_sitemap'       => 'no',
+		'product_image_sitemap'     => 'yes',
+		'head_cleanup'              => 'yes',
 		'auto_product_redirects'    => 'yes',
 		'merchant_feed_enabled'     => 'yes',
 		'merchant_google_category'  => '913',
@@ -58,6 +68,13 @@ final class Config {
 		'shipping_cost'             => '',
 		'shipping_handling_days'    => '1',
 		'shipping_transit_days'     => '5',
+		'verify_google'             => '',
+		'verify_bing'               => '',
+		'verify_pinterest'          => '',
+		'verify_meta'               => '',
+		'indexnow_enabled'          => 'no',
+		'indexnow_key'              => '',
+		'llms_txt_enabled'          => 'yes',
 	);
 
 	/**
@@ -108,6 +125,13 @@ final class Config {
 	 */
 	public static function noindex_search(): bool {
 		return self::enabled() && 'yes' === (string) Options::get( self::OPTION_KEY, 'noindex_search', 'yes' );
+	}
+
+	/**
+	 * Whether thin author, date and attachment archives emit noindex, follow.
+	 */
+	public static function noindex_author_date(): bool {
+		return self::enabled() && 'yes' === (string) Options::get( self::OPTION_KEY, 'noindex_author_date', 'yes' );
 	}
 
 	/**
@@ -162,7 +186,7 @@ final class Config {
 	}
 
 	/**
-	 * Organization logo URL for JSON-LD (falls back to site custom logo).
+	 * Organization logo URL for JSON-LD (option -> WP custom_logo -> theme contract filter -> site icon).
 	 */
 	public static function org_logo(): string {
 		$url = esc_url_raw( trim( (string) Options::get( self::OPTION_KEY, 'org_logo', '' ) ) );
@@ -178,6 +202,26 @@ final class Config {
 				}
 			}
 		}
+		if ( function_exists( 'apply_filters' ) ) {
+			/**
+			 * Lets the active theme supply its logo URL when neither Motored SEO nor WP custom_logo defines one (contract 1.32).
+			 *
+			 * @param string $logo_url Default empty string.
+			 */
+			$filtered = apply_filters( 'motored_seo_org_logo', '' );
+			if ( is_string( $filtered ) && '' !== trim( $filtered ) ) {
+				$clean = esc_url_raw( trim( $filtered ) );
+				if ( '' !== $clean ) {
+					return $clean;
+				}
+			}
+		}
+		if ( function_exists( 'get_site_icon_url' ) ) {
+			$icon = esc_url_raw( trim( (string) get_site_icon_url( 512 ) ) );
+			if ( '' !== $icon ) {
+				return $icon;
+			}
+		}
 		return '';
 	}
 
@@ -186,6 +230,21 @@ final class Config {
 	 */
 	public static function org_phone(): string {
 		return trim( (string) Options::get( self::OPTION_KEY, 'org_phone', '' ) );
+	}
+
+	/**
+	 * Public contact email for Organization JSON-LD.
+	 */
+	public static function org_email(): string {
+		$email = trim( (string) Options::get( self::OPTION_KEY, 'org_email', '' ) );
+		return '' !== $email && is_email( $email ) ? $email : '';
+	}
+
+	/**
+	 * Street address for LocalBusiness / AutoPartsStore PostalAddress JSON-LD.
+	 */
+	public static function org_street(): string {
+		return trim( (string) Options::get( self::OPTION_KEY, 'org_street', '' ) );
 	}
 
 	/**
@@ -203,11 +262,63 @@ final class Config {
 	}
 
 	/**
+	 * Postal code for LocalBusiness / AutoPartsStore PostalAddress JSON-LD.
+	 */
+	public static function org_postcode(): string {
+		return trim( (string) Options::get( self::OPTION_KEY, 'org_postcode', '' ) );
+	}
+
+	/**
 	 * Business ISO-2 country code (default AR).
 	 */
 	public static function org_country(): string {
 		$country = strtoupper( trim( (string) Options::get( self::OPTION_KEY, 'org_country', 'AR' ) ) );
 		return preg_match( '/^[A-Z]{2}$/', $country ) ? $country : 'AR';
+	}
+
+	/**
+	 * Optional GeoCoordinates latitude ('' when empty or invalid).
+	 */
+	public static function org_lat(): string {
+		$raw = trim( str_replace( ',', '.', (string) Options::get( self::OPTION_KEY, 'org_lat', '' ) ) );
+		if ( '' === $raw || ! is_numeric( $raw ) ) {
+			return '';
+		}
+		$val = (float) $raw;
+		return $val >= -90.0 && $val <= 90.0 ? (string) $val : '';
+	}
+
+	/**
+	 * Optional GeoCoordinates longitude ('' when empty or invalid).
+	 */
+	public static function org_lng(): string {
+		$raw = trim( str_replace( ',', '.', (string) Options::get( self::OPTION_KEY, 'org_lng', '' ) ) );
+		if ( '' === $raw || ! is_numeric( $raw ) ) {
+			return '';
+		}
+		$val = (float) $raw;
+		return $val >= -180.0 && $val <= 180.0 ? (string) $val : '';
+	}
+
+	/**
+	 * Optional opening hours lines (e.g. "Mo-Fr 09:00-18:00").
+	 *
+	 * @return list<string>
+	 */
+	public static function org_hours(): array {
+		$raw = trim( (string) Options::get( self::OPTION_KEY, 'org_hours', '' ) );
+		if ( '' === $raw ) {
+			return array();
+		}
+		$parts = preg_split( '/[\r\n;]+/', $raw );
+		$out   = array();
+		foreach ( is_array( $parts ) ? $parts : array() as $line ) {
+			$clean = trim( $line );
+			if ( '' !== $clean ) {
+				$out[] = $clean;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -243,6 +354,27 @@ final class Config {
 	 */
 	public static function disable_user_sitemap(): bool {
 		return self::enabled() && 'yes' === (string) Options::get( self::OPTION_KEY, 'disable_user_sitemap', 'yes' );
+	}
+
+	/**
+	 * Whether product_tag archives with >= 2 products are included in the XML sitemap.
+	 */
+	public static function product_tag_sitemap(): bool {
+		return self::enabled() && 'yes' === (string) Options::get( self::OPTION_KEY, 'product_tag_sitemap', 'no' );
+	}
+
+	/**
+	 * Whether the product XML sitemap includes <image:image> entries for Google Images.
+	 */
+	public static function product_image_sitemap(): bool {
+		return self::enabled() && 'yes' === (string) Options::get( self::OPTION_KEY, 'product_image_sitemap', 'yes' );
+	}
+
+	/**
+	 * Whether unnecessary <head> links (shortlink, generator, RSD, product comment feeds) are trimmed.
+	 */
+	public static function head_cleanup(): bool {
+		return self::enabled() && 'yes' === (string) Options::get( self::OPTION_KEY, 'head_cleanup', 'yes' );
 	}
 
 	/**
@@ -301,5 +433,76 @@ final class Config {
 	public static function shipping_transit_days(): int {
 		$raw = Options::get( self::OPTION_KEY, 'shipping_transit_days', '5' );
 		return max( 1, min( 60, is_scalar( $raw ) ? (int) $raw : 5 ) );
+	}
+
+	/**
+	 * Webmaster verification tokens keyed by meta tag name (only non-empty values; extracts `content="..."` if full meta tag pasted).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function verification_tags(): array {
+		$map = array(
+			'google-site-verification'     => 'verify_google',
+			'msvalidate.01'                => 'verify_bing',
+			'p:domain_verify'              => 'verify_pinterest',
+			'facebook-domain-verification' => 'verify_meta',
+		);
+		$out = array();
+		foreach ( $map as $meta => $key ) {
+			$token = self::extract_verification_token( (string) Options::get( self::OPTION_KEY, $key, '' ) );
+			if ( '' !== $token ) {
+				$out[ $meta ] = $token;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Extracts the raw verification token from either a plain code or a pasted `<meta name="..." content="...">` tag.
+	 *
+	 * @param string $raw Stored setting value.
+	 */
+	private static function extract_verification_token( string $raw ): string {
+		$val = trim( $raw );
+		if ( '' === $val ) {
+			return '';
+		}
+		if ( str_contains( $val, '<' ) || str_contains( $val, '>' ) ) {
+			if ( 1 === preg_match( '/\bcontent\s*=\s*(["\'])(.*?)\1/i', $val, $m ) ) {
+				$val = trim( $m[2] );
+			} else {
+				return '';
+			}
+		}
+		$clean = (string) preg_replace( '/[\x00-\x1F\x7F<>"\']+/', '', $val );
+		return trim( $clean );
+	}
+
+	/**
+	 * Whether asynchronous IndexNow notifications (Action Scheduler) are enabled.
+	 */
+	public static function indexnow_enabled(): bool {
+		return self::enabled() && 'yes' === (string) Options::get( self::OPTION_KEY, 'indexnow_enabled', 'no' );
+	}
+
+	/**
+	 * IndexNow verification key (prefers MOTORED_INDEXNOW_KEY constant, then stored option).
+	 */
+	public static function indexnow_key(): string {
+		if ( defined( 'MOTORED_INDEXNOW_KEY' ) && is_string( MOTORED_INDEXNOW_KEY ) ) {
+			$const = trim( MOTORED_INDEXNOW_KEY );
+			if ( 1 === preg_match( '/^[a-zA-Z0-9-]{8,128}$/', $const ) ) {
+				return $const;
+			}
+		}
+		$saved = trim( (string) Options::get( self::OPTION_KEY, 'indexnow_key', '' ) );
+		return 1 === preg_match( '/^[a-zA-Z0-9-]{8,128}$/', $saved ) ? $saved : '';
+	}
+
+	/**
+	 * Whether dynamic Markdown /llms.txt is enabled for AI search crawlers.
+	 */
+	public static function llms_txt_enabled(): bool {
+		return self::enabled() && 'yes' === (string) Options::get( self::OPTION_KEY, 'llms_txt_enabled', 'yes' );
 	}
 }

@@ -772,28 +772,40 @@
 			chip.hidden = !s.active || s.active !== chip.dataset.slug;
 		});
 		D.querySelectorAll('[data-motored-use-bike]').forEach(function (btn) {
+			// The active bike shows the "In your garage" chip instead of the save button (never both).
+			var hide = !!s.active && s.active === btn.dataset.motoredUseBike;
+			if (hide && D.activeElement === btn) {
+				// Keep keyboard focus on the result instead of dropping it to the page.
+				var chip = btn.parentNode && btn.parentNode.querySelector('[data-motored-bike-chip]');
+				btn.hidden = true;
+				if (chip) {
+					chip.focus();
+				}
+			}
+			btn.hidden = hide;
 			if (btn.dataset.bound === '1') {
 				return;
 			}
 			btn.dataset.bound = '1';
 			btn.addEventListener('click', function () {
 				var slug = btn.dataset.motoredUseBike || '';
-				if (!slug || !base) {
+				if (!slug || !base || btn.getAttribute('aria-disabled') === 'true') {
 					return;
 				}
-				btn.disabled = true;
+				// aria-disabled (not disabled) keeps focus on the button while the request runs.
+				btn.setAttribute('aria-disabled', 'true');
 				fetch(restUrl('/compat/bike/' + encodeURIComponent(slug)))
 					.then(function (r) {
 						return r.ok ? r.json() : null;
 					})
 					.then(function (p) {
-						btn.disabled = false;
+						btn.removeAttribute('aria-disabled');
 						if (p && p.slug) {
 							window.motoredGarageSave(p);
 						}
 					})
 					.catch(function () {
-						btn.disabled = false;
+						btn.removeAttribute('aria-disabled');
 					});
 			});
 		});

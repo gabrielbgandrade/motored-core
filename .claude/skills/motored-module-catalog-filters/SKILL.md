@@ -1,6 +1,6 @@
 ---
 name: motored-module-catalog-filters
-description: Context and invariants for the CatalogFilters module (home search, faceted sidebar filters, smart suggestions and upgraded Compatibility product list).
+description: Context and invariants for the CatalogFilters module (home search, faceted sidebar filters, full-screen tire finder and upgraded Compatibility product list).
 ---
 
 # Motored Module: CatalogFilters
@@ -16,7 +16,8 @@ description: Context and invariants for the CatalogFilters module (home search, 
 - `FacetEngine` — 1-SQL parent-product snapshot (`post_parent = 0`, excludes `exclude-from-catalog`), O(N) disjunctive counts across all 11 facets, `size_combinations()` for imperial (`p = null`) and metric unit tires. Kits (`Posición = Kit`) never enter `Ancho`/`Perfil`/`Rodado`/`Carga`/`Velocidad`. `on_sale` is NEVER stored in snapshot (`wc_get_product_ids_on_sale()` per request).
 - `SnapshotInvalidator` — anti-storm dirty flag with generation tracking and a 60s rebuild cooldown (`REBUILD_COOLDOWN = 60`) and `Cache::add()` lock (`LOCK_TTL = 30`). Never invalidates on price or stock-quantity updates.
 - `QueryFilter` — intersects `?oferta=1` with existing `post__in` (preserving `?moto=`; empty -> `[0]`) and sets `noindex, follow` via `wp_robots`.
-- `RestController` — public `GET motored/v1/filters/sizes` and `GET motored/v1/filters/suggest?q=` (0 DB `LIKE` queries, min 2 chars, max 8 items).
+- `RestController` — public `GET motored/v1/filters/sizes` and `GET motored/v1/finder/bikes?q=` (only with Compatibility on; cached grouped model index, `RateLimiter` `finder`, min 2 chars, max 40 models, public cache headers).
+- `SearchFinder` — the full-screen tire finder (contract 2.0): mounted by `[motored_buscador layout="smart"]` or `do_action( 'motored_search_trigger' )`, loads `search-finder.css/js` and prints `dialog#motored-finder` once in the footer; never on checkout, wc-ajax or after `wp_footer`. 2.1: kits by exact pair (`/filters/sizes` `kits`, `?kit_medida=A+B` via `FilterState::canonical_kit()` and `ProductIndexRepository::kit_ids_with_size()`), kept last search (`localStorage`, private key), self-typing placeholders, `span.__loading`.
 - `SearchShortcode` (`[motored_buscador layout="tabs|split"]`), `FilterRenderer` (`[motored_filtros]`), `FilterWidget` (`Motored: Catalog Filters`), `StorefrontAssets`, `CatalogFiltersAdmin`.
 
 ## Non-Negotiable Invariants

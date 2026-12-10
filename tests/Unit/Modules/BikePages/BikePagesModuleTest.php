@@ -13,6 +13,8 @@ use Motored\Core\Modules\BikePages\DemandPrivacy;
 use Motored\Core\Modules\BikePages\DemandRestController;
 use Motored\Core\Modules\BikePages\DemandStore;
 use Motored\Core\Modules\BikePages\HubLinks;
+use Motored\Core\Modules\BikePages\HubPage;
+use Motored\Core\Modules\BikePages\SizePages;
 use Motored\Core\Modules\BikePages\Signature;
 use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Support\Cache;
@@ -344,10 +346,7 @@ final class BikePagesModuleTest extends TestCase {
 	}
 
 	public function test_page_parts_render_alone_with_their_own_root_and_heading_override(): void {
-		Functions\when( 'esc_html__' )->returnArg();
-		Functions\when( 'esc_attr__' )->returnArg();
-		Functions\when( 'esc_html_e' )->alias( static function ( $t ): void { echo $t; } ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		Functions\when( 'esc_attr_e' )->alias( static function ( $t ): void { echo $t; } ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$this->stub_render_helpers();
 		$data   = array(
 			'slug'        => 'honda-xr300l-tornado',
 			'display'     => 'Honda XR300L Tornado',
@@ -370,6 +369,277 @@ final class BikePagesModuleTest extends TestCase {
 		$this->assertSame( '', $render->invoke( $r, $data, 'kits', '' ) );
 		$this->assertSame( '', $render->invoke( $r, $data, 'versions', '' ) );
 		$this->assertSame( 'hero', BikeRenderer::PARTS[0] );
+	}
+
+	/**
+	 * Escaping/i18n helpers the storefront parts call, as pass-throughs.
+	 */
+	private function stub_render_helpers(): void {
+		Functions\when( 'esc_html__' )->returnArg();
+		Functions\when( 'esc_attr__' )->returnArg();
+		Functions\when( 'esc_html_e' )->alias( static function ( $t ): void { echo $t; } ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		Functions\when( 'esc_attr_e' )->alias( static function ( $t ): void { echo $t; } ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		Functions\when( '_n' )->alias( static fn( $single, $plural, $n ) => 1 === (int) $n ? $single : $plural );
+		Functions\when( 'absint' )->alias( static fn( $v ) => abs( (int) $v ) );
+		Functions\when( 'sanitize_text_field' )->alias( static fn( $v ) => trim( strip_tags( (string) $v ) ) );
+		Functions\when( 'add_query_arg' )->alias( static fn( array $args, string $url ) => $url . '?' . http_build_query( $args ) );
+		Functions\when( 'wc_get_page_permalink' )->justReturn( 'https://example.test/tienda/' );
+	}
+
+	/**
+	 * Minimal page data for one motorcycle.
+	 *
+	 * @param array<string,mixed> $over Overrides.
+	 * @return array<string,mixed>
+	 */
+	private function bike_data( array $over = array() ): array {
+		return array_merge(
+			array(
+				'post_id'     => 0,
+				'slug'        => 'honda-cb500x-2023',
+				'display'     => 'Honda CB500X (2023)',
+				'profile'     => array(),
+				'siblings'    => array(),
+				'front_ids'   => array( 11, 12 ),
+				'rear_ids'    => array( 21 ),
+				'kit_ids'     => array(),
+				'faq'         => array(),
+				'years_label' => '2023',
+				'summary'     => array(
+					'in_stock_count' => 3,
+					'min_price'      => null,
+				),
+				'crumbs'      => array(
+					array(
+						'name' => 'Inicio',
+						'url'  => 'https://example.test/',
+					),
+					array(
+						'name' => 'Honda',
+						'url'  => 'https://example.test/cubiertas-para/honda/',
+					),
+					array(
+						'name' => 'Honda CB500X (2023)',
+						'url'  => 'https://example.test/cubiertas-para/honda-cb500x/',
+					),
+				),
+			),
+			$over
+		);
+	}
+
+	public function test_part_args_normalizes_pieces_layout_columns_and_text(): void {
+		$this->stub_render_helpers();
+		$args = BikeRenderer::part_args(
+			array(
+				'show'        => 'Stock, garage,,<b>shop</b>',
+				'layout'      => 'Slider',
+				'columns'     => '9',
+				'columns__md' => '-2',
+				'text'        => ' <em>Neumáticos para</em> ',
+			)
+		);
+		$this->assertSame( array( 'stock', 'garage', 'bshopb' ), $args['show'] );
+		$this->assertSame( 'slider', $args['layout'] );
+		$this->assertSame( 6, $args['columns'] );
+		$this->assertSame( 2, $args['columns__md'] );
+		$this->assertSame( 0, $args['columns__sm'] );
+		$this->assertSame( 'Neumáticos para', $args['text'] );
+		$this->assertNotContains( BikeRenderer::PART_HEAD, BikeRenderer::PARTS, 'The whole page never prints a second H1.' );
+	}
+
+	public function test_head_part_prints_breadcrumb_and_the_only_h1(): void {
+		$this->stub_render_helpers();
+		$render = new \ReflectionMethod( BikeRenderer::class, 'render_html' );
+		$r      = new BikeRenderer();
+
+		$head = (string) $render->invoke( $r, $this->bike_data(), 'head', '', array() );
+		$this->assertStringContainsString( 'motored-bike-page--head', $head );
+		$this->assertStringContainsString( '<nav class="motored-bike-crumbs" aria-label="Breadcrumb">', $head );
+		$this->assertStringContainsString( '<a href="https://example.test/cubiertas-para/honda/">Honda</a>', $head );
+		$this->assertStringContainsString( '<span aria-current="page">Honda CB500X (2023)</span>', $head );
+		$this->assertSame( 1, substr_count( $head, '<h1' ) );
+		$this->assertStringContainsString( '<span class="motored-bike-head__kicker">Tires for</span> Honda CB500X (2023)</h1>', $head );
+
+		// show="title" drops the trail; text replaces the kicker; an admin title loses its "Cubiertas para" lead.
+		Functions\when( 'get_post_field' )->justReturn( 'Cubiertas para Honda CB500X 2023 / 2024' );
+		$title = (string) $render->invoke( $r, $this->bike_data( array( 'post_id' => 9 ) ), 'head', '', array( 'show' => array( 'title' ), 'text' => 'Neumáticos para' ) );
+		$this->assertStringNotContainsString( 'motored-bike-crumbs', $title );
+		$this->assertStringContainsString( '<span class="motored-bike-head__kicker">Neumáticos para</span> Honda CB500X 2023 / 2024</h1>', $title );
+	}
+
+	public function test_hero_show_keeps_only_the_listed_pieces(): void {
+		$this->stub_render_helpers();
+		$render = new \ReflectionMethod( BikeRenderer::class, 'render_html' );
+		$r      = new BikeRenderer();
+		$data   = $this->bike_data();
+
+		$garage = (string) $render->invoke( $r, $data, 'hero', '', array( 'show' => array( 'garage' ) ) );
+		$this->assertStringContainsString( 'data-motored-use-bike="honda-cb500x-2023"', $garage );
+		$this->assertMatchesRegularExpression( '/data-motored-bike-chip[^>]*hidden>/', $garage );
+		$this->assertStringNotContainsString( 'motored-bike-hero__badges', $garage );
+		$this->assertStringNotContainsString( 'motored-bike-hero__shop', $garage );
+		$this->assertStringNotContainsString( 'motored-bike-hero__jumps', $garage );
+
+		$facts = (string) $render->invoke( $r, $data, 'hero', '', array( 'show' => array( 'stock', 'shop' ) ) );
+		$this->assertStringContainsString( 'motored-bike-hero__stat--stock"><strong class="motored-bike-hero__num">3</strong> tires in stock', $facts );
+		$this->assertStringContainsString( '<a class="motored-bike-hero__shop" href="https://example.test/tienda/?moto=honda-cb500x-2023">', $facts );
+		$this->assertStringNotContainsString( 'data-motored-use-bike', $facts );
+
+		// Jump links skip kits when the bike has none.
+		$jumps = (string) $render->invoke( $r, $data, 'hero', '', array( 'show' => array( 'jumps' ) ) );
+		$this->assertStringContainsString( 'href="#delanteras"', $jumps );
+		$this->assertStringContainsString( 'href="#traseras"', $jumps );
+		$this->assertStringNotContainsString( 'href="#kits"', $jumps );
+
+		// No stock: the catalog link alone has nothing to point at.
+		$none = $this->bike_data(
+			array(
+				'summary' => array(
+					'in_stock_count' => 0,
+					'min_price'      => null,
+				),
+			)
+		);
+		$this->assertSame( '', $render->invoke( $r, $none, 'hero', '', array( 'show' => array( 'shop' ) ) ) );
+	}
+
+	public function test_sizes_render_inline_by_default_and_as_a_table_on_request(): void {
+		$this->stub_render_helpers();
+		$render  = new \ReflectionMethod( BikeRenderer::class, 'render_html' );
+		$r       = new BikeRenderer();
+		$profile = array(
+			TireSpecs::POS_FRONT => array(
+				'110/80R19' => array(
+					'type'      => TireSpecs::FIT_OEM,
+					'desig'     => '110/80R19',
+					'req_const' => 'radial',
+				),
+				'100/90-19' => array( 'type' => 'alt' ),
+			),
+			TireSpecs::POS_REAR  => array(
+				'160/60R17' => array(
+					'type'  => TireSpecs::FIT_OEM,
+					'desig' => '160/60R17',
+				),
+			),
+		);
+		$data    = $this->bike_data( array( 'profile' => $profile ) );
+
+		$inline = (string) $render->invoke( $r, $data, 'sizes', 'Medidas de fábrica', array() );
+		$this->assertStringContainsString( 'motored-bike-sizes--inline', $inline );
+		$this->assertStringContainsString( '<h2 class="motored-bike-sizes__label">Medidas de fábrica</h2>', $inline );
+		$this->assertStringContainsString( '<strong class="motored-bike-sizes__size">110/80R19</strong>', $inline );
+		$this->assertStringContainsString( '<span class="motored-bike-sizes__meta">Radial</span>', $inline );
+		$this->assertStringNotContainsString( '100/90-19', $inline, 'Only factory (OEM) sizes are listed.' );
+
+		$table = (string) $render->invoke( $r, $data, 'sizes', '', array( 'layout' => 'table' ) );
+		$this->assertStringContainsString( '<table class="motored-bike-sizes__table">', $table );
+		$this->assertStringContainsString( '<th>Construction</th>', $table );
+		$this->assertStringNotContainsString( '<th>Minimum index</th>', $table, 'A column no row fills is left out.' );
+		$this->assertStringNotContainsString( 'motored-bike-sizes__hint', $table );
+
+		$this->assertSame( '', $render->invoke( $r, $this->bike_data(), 'sizes', '', array() ) );
+	}
+
+	public function test_head_answers_which_tires_fit_and_show_can_drop_it(): void {
+		$this->stub_render_helpers();
+		$render = new \ReflectionMethod( BikeRenderer::class, 'render_html' );
+		$r      = new BikeRenderer();
+		$data   = $this->bike_data(
+			array(
+				'oem_front' => array( '110/80R19' ),
+				'oem_rear'  => array( '150/70R17' ),
+			)
+		);
+
+		$head = (string) $render->invoke( $r, $data, 'head', '', array() );
+		$this->assertStringContainsString( '<p class="motored-bike-head__answer">The Honda CB500X (2023) uses a 110/80R19 front tire and a 150/70R17 rear tire from the factory.</p>', $head );
+
+		$plain = (string) $render->invoke( $r, $data, 'head', '', array( 'show' => array( 'crumbs', 'title' ) ) );
+		$this->assertStringNotContainsString( 'motored-bike-head__answer', $plain );
+
+		// Without factory sizes there is nothing to answer.
+		$this->assertStringNotContainsString( 'motored-bike-head__answer', (string) $render->invoke( $r, $this->bike_data(), 'head', '', array() ) );
+	}
+
+	public function test_faq_opens_with_the_fitment_and_stock_answer(): void {
+		$this->stub_render_helpers();
+		Functions\when( 'number_format_i18n' )->alias( static fn( $n ) => (string) $n );
+		$build = new \ReflectionMethod( BikeRenderer::class, 'build_faq' );
+		$faq   = $build->invoke(
+			null,
+			'Benelli TRK 502 (2017+)',
+			array( '120/70ZR17' ),
+			array( '160/60ZR17' ),
+			true,
+			false,
+			array(
+				'in_stock_count' => 4,
+				'min_price'      => null,
+				'brands'         => array( 'Pirelli', 'Michelin' ),
+			)
+		);
+		$this->assertSame( 'Which tires fit the Benelli TRK 502 (2017+)?', $faq[0]['q'] );
+		$this->assertSame(
+			'The Benelli TRK 502 (2017+) uses a 120/70ZR17 front tire and a 160/60ZR17 rear tire from the factory. We have 4 compatible tires in stock. Brands available: Pirelli, Michelin.',
+			$faq[0]['a']
+		);
+
+		$none = $build->invoke( null, 'Benelli TRK 502 (2017+)', array( '120/70ZR17' ), array(), false, false, array( 'in_stock_count' => 0 ) );
+		$this->assertStringContainsString( 'uses a 120/70ZR17 front tire from the factory. There are no compatible tires in stock right now', $none[0]['a'] );
+	}
+
+	public function test_hub_json_ld_nodes_skip_empty_lists(): void {
+		$this->assertNull( HubPage::item_list_node( 'https://example.test/cubiertas-para/marca/benelli/', array() ) );
+		$this->assertNull( HubPage::faq_node( 'https://example.test/x/', array() ) );
+
+		$list = HubPage::item_list_node(
+			'https://example.test/cubiertas-para/marca/benelli/',
+			array(
+				array(
+					'name' => 'Benelli TRK 502 (2017+)',
+					'url'  => 'https://example.test/cubiertas-para/benelli-trk-502/',
+				),
+				array(
+					'name' => 'Sin página',
+					'url'  => '',
+				),
+				array(
+					'name' => 'Benelli 302S (2021+)',
+					'url'  => 'https://example.test/cubiertas-para/benelli-302s/',
+				),
+			)
+		);
+		$this->assertSame( 'ItemList', $list['@type'] );
+		$this->assertSame( 2, $list['numberOfItems'] );
+		$this->assertSame( 2, $list['itemListElement'][1]['position'] );
+		$this->assertSame( 'https://example.test/cubiertas-para/benelli-302s/', $list['itemListElement'][1]['url'] );
+
+		$faq = HubPage::faq_node(
+			'https://example.test/x/',
+			array(
+				array(
+					'q' => '¿Qué medidas usan las motos Benelli?',
+					'a' => 'Depende del modelo.',
+				),
+			)
+		);
+		$this->assertSame( 'https://example.test/x/#faq', $faq['@id'] );
+		$this->assertSame( 'Depende del modelo.', $faq['mainEntity'][0]['acceptedAnswer']['text'] );
+
+		$this->assertSame( 'Benelli TRK 502', HubPage::model_name( 'Cubiertas para Benelli TRK 502' ) );
+		$this->assertSame( 'Benelli TRK 502', HubPage::model_name( 'Benelli TRK 502' ) );
+	}
+
+	public function test_size_meaning_explains_metric_imperial_and_unknown_sizes(): void {
+		$this->assertSame(
+			'A 120/70-17 tire is 120 mm wide, its sidewall height is 70% of the width (about 84 mm) and it fits a 17-inch rim.',
+			SizePages::meaning( '120/70-17' )
+		);
+		$this->assertStringContainsString( 'inches wide (about', SizePages::meaning( '3.00-18' ) );
+		$this->assertStringContainsString( 'fits a 18-inch rim', SizePages::meaning( '3.00-18' ) );
+		$this->assertSame( '', SizePages::meaning( 'not a size' ) );
 	}
 
 	public function test_demand_privacy_exports_and_erases_by_email(): void {

@@ -57,7 +57,7 @@ final class Presenter {
 	 * the tag ("Sin interés" / "Cuotas fijas") are empty for one-payment plans.
 	 *
 	 * @param Quote $quote Quote.
-	 * @return array{0:string,1:string,2:string,3:string,4:string,5:string}
+	 * @return array{0:string,1:string,2:string,3:string,4:string,5:string,6?:string}
 	 */
 	public static function row( Quote $quote ): array {
 		$total        = self::money( $quote->total );
@@ -71,13 +71,9 @@ final class Presenter {
 
 		/* translators: %s: total price */
 		$detail = sprintf( __( 'Total %s', 'motored-core' ), $total );
-		if ( '' !== $off ) {
-			/* translators: 1: Total amount. 2: Discount percentage. */
-			$detail = sprintf( __( '%1$s · %2$s', 'motored-core' ), $detail, $off );
-		}
-		$free = $quote->plan->pct <= 0;
+		$free   = $quote->plan->pct <= 0;
 
-		return array(
+		$row = array(
 			$quote->plan->name,
 			$installments,
 			$detail,
@@ -86,6 +82,10 @@ final class Presenter {
 			sprintf( _n( '%d installment', '%d installments', $quote->installments, 'motored-core' ), $quote->installments ),
 			$free ? __( 'Interest-free', 'motored-core' ) : __( 'Fixed installments', 'motored-core' ),
 		);
+		if ( '' !== $off ) {
+			$row[] = $off;
+		}
+		return $row;
 	}
 
 	/**

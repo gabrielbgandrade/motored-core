@@ -63,6 +63,7 @@ final class CatalogFiltersModule implements Module {
 		if ( $context->is_frontend() || $context->is_ajax() ) {
 			( new QueryFilter() )->register();
 			( new SearchShortcode() )->register();
+			( new SearchFinder() )->register();
 			( new FilterRenderer() )->register();
 		}
 

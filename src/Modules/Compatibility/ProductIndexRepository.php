@@ -481,29 +481,69 @@ final class ProductIndexRepository {
 	}
 
 	/**
-	 * Kits whose front OR rear tire has the given canonical size (Catalog Filters "kits with this size").
+	 * Kits whose front OR rear tire has the given canonical size (Catalog Filters "kits with this size"), or, for a
+	 * pair "120/80-18+90/90-21", only the kits made of exactly those two sizes (either axle).
 	 *
-	 * @param string $canonical Canonical size (e.g. "130/70-17").
+	 * @param string $canonical Canonical size (e.g. "130/70-17") or pair (e.g. "120/80-18+90/90-21").
 	 * @return array<int,bool> Product ID => in stock.
 	 */
 	public static function kit_ids_with_size( string $canonical ): array {
-		$size = CatalogRepository::find_size_by_canonical( $canonical );
-		if ( null === $size ) {
-			return array();
-		}
 		global $wpdb;
-		$idx  = self::table();
-		$rows = $wpdb->get_results(
-			$wpdb->prepare(
+		$idx = self::table();
+		if ( str_contains( $canonical, '+' ) ) {
+			$parts = explode( '+', $canonical, 2 );
+			$one   = CatalogRepository::find_size_by_canonical( $parts[0] );
+			$two   = CatalogRepository::find_size_by_canonical( $parts[1] );
+			if ( null === $one || null === $two ) {
+				return array();
+			}
+			$sql = $wpdb->prepare(
+				"SELECT product_id, in_stock FROM {$idx} WHERE position = 'kit'
+					AND ( ( front_size_id = %d AND rear_size_id = %d ) OR ( front_size_id = %d AND rear_size_id = %d ) )",
+				$one['id'],
+				$two['id'],
+				$two['id'],
+				$one['id']
+			);
+		} else {
+			$size = CatalogRepository::find_size_by_canonical( $canonical );
+			if ( null === $size ) {
+				return array();
+			}
+			$sql = $wpdb->prepare(
 				"SELECT product_id, in_stock FROM {$idx} WHERE position = 'kit' AND ( front_size_id = %d OR rear_size_id = %d )",
 				$size['id'],
 				$size['id']
-			),
+			);
+		}
+		$rows = $wpdb->get_results( $sql, ARRAY_A );
+		$out  = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$out[ (int) $row['product_id'] ] = 0 !== (int) $row['in_stock'];
+		}
+		return $out;
+	}
+
+	/**
+	 * Front and rear sizes of every indexed kit (the tire finder's kit list), in one query.
+	 *
+	 * @return array<int,array{0:string,1:string}> Product ID => [front canonical, rear canonical].
+	 */
+	public static function kit_size_pairs(): array {
+		global $wpdb;
+		$idx  = self::table();
+		$s    = CatalogRepository::sizes_table();
+		$rows = $wpdb->get_results(
+			"SELECT i.product_id, fs.canonical AS front_canonical, rs.canonical AS rear_canonical
+			FROM {$idx} i
+			INNER JOIN {$s} fs ON fs.id = i.front_size_id
+			INNER JOIN {$s} rs ON rs.id = i.rear_size_id
+			WHERE i.position = 'kit'",
 			ARRAY_A
 		);
 		$out  = array();
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
-			$out[ (int) $row['product_id'] ] = 0 !== (int) $row['in_stock'];
+			$out[ (int) $row['product_id'] ] = array( (string) $row['front_canonical'], (string) $row['rear_canonical'] );
 		}
 		return $out;
 	}

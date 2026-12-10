@@ -1,0 +1,903 @@
+/* Header search field ([motored_buscador layout="smart"]) and the full-screen tire finder (#motored-finder).
+ * Engine/skin contract (docs/THEME-CONTRACT.md): structure here; colors only through --motored-* tokens.
+ * Overlay tokens: --motored-overlay-color, --motored-on-overlay-color, --motored-overlay-accent-color,
+ * --motored-on-overlay-accent-color. Without them the finder is a neutral dark sheet with white accents. */
+
+/* ---------- header field (opens the finder) ---------- */
+.motored-search--smart {
+	position: relative;
+	width: 100%;
+}
+
+.motored-search__form--smart {
+	margin: 0;
+}
+
+.motored-search__smart-wrap {
+	position: relative;
+	min-width: 0;
+}
+
+.motored-search--smart .motored-search__icon {
+	position: absolute;
+	top: 50%;
+	left: 0.75em;
+	display: inline-flex;
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+
+.motored-search--smart .motored-search__input {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	margin: 0;
+	padding: 0.4em 0.75em 0.4em 2.4em;
+	border: 1px solid var(--motored-line-color, color-mix(in srgb, currentColor 20%, transparent));
+	border-radius: var(--motored-radius-size, 8px);
+	background: var(--motored-surface-color, transparent);
+	color: inherit;
+	font: inherit;
+	text-overflow: ellipsis;
+}
+
+[data-motored-search-open] .motored-search__input {
+	cursor: pointer;
+}
+
+.motored-search__smart-wrap.has-typed-placeholder .motored-search__input::placeholder {
+	color: transparent;
+}
+
+.motored-search__placeholder {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	padding: 0.4em 0.75em 0.4em 2.4em;
+	overflow: hidden;
+	color: var(--motored-ink-color, currentColor);
+	font: inherit;
+	white-space: nowrap;
+	pointer-events: none;
+	user-select: none;
+}
+
+.motored-search__placeholder[hidden] {
+	display: none;
+}
+
+.motored-search__placeholder-text {
+	display: block;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.motored-search__placeholder-typed {
+	color: color-mix(in srgb, currentColor 82%, transparent);
+}
+
+.motored-search__placeholder-rest {
+	color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.motored-search__placeholder-caret {
+	position: relative;
+	display: inline;
+}
+
+.motored-search__placeholder-caret::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0.08em;
+	bottom: 0.08em;
+	width: 1.5px;
+	border-radius: 1px;
+	background: color-mix(in srgb, currentColor 82%, transparent);
+}
+
+.motored-search__placeholder.is-holding .motored-search__placeholder-caret::after,
+.motored-finder__placeholder.is-holding .motored-finder__placeholder-caret::after {
+	animation: motored-caret-blink 0.9s steps(2, start) infinite;
+}
+
+@keyframes motored-caret-blink {
+	to {
+		opacity: 0;
+	}
+}
+
+/* ---------- the finder ---------- */
+.motored-finder {
+	--motored-fd-bg: var(--motored-overlay-color, rgb(30 30 30 / 96%));
+	--motored-fd-ink: var(--motored-on-overlay-color, #fff);
+	--motored-fd-accent: var(--motored-overlay-accent-color, var(--motored-fd-ink));
+	--motored-fd-on-accent: var(--motored-on-overlay-accent-color, #111);
+	--motored-fd-muted: color-mix(in srgb, var(--motored-fd-ink) 62%, transparent);
+	--motored-fd-line: color-mix(in srgb, var(--motored-fd-ink) 28%, transparent);
+	--motored-fd-hover: color-mix(in srgb, var(--motored-fd-on-accent) 86%, transparent);
+	--motored-fd-surface: color-mix(in srgb, var(--motored-fd-on-accent) 26%, transparent);
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	overflow: hidden auto;
+	border: 0;
+	background: var(--motored-fd-bg);
+	color: var(--motored-fd-ink);
+	-webkit-backdrop-filter: blur(10px);
+	backdrop-filter: blur(10px);
+	text-align: left;
+}
+
+.motored-finder:not([open]) {
+	display: none;
+}
+
+.motored-finder::backdrop {
+	background: transparent;
+}
+
+.motored-finder[open] {
+	animation: motored-finder-in 0.18s ease-out;
+}
+
+@keyframes motored-finder-in {
+	from {
+		opacity: 0;
+	}
+}
+
+html.motored-finder-lock {
+	overflow: hidden;
+}
+
+.motored-finder__inner {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	max-width: 1320px;
+	min-height: 100%;
+	margin: 0 auto;
+	padding: clamp(16px, 3vw, 40px) clamp(16px, 5vw, 64px) 32px;
+}
+
+.motored-finder__top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	min-height: 44px;
+}
+
+.motored-finder__logo {
+	display: block;
+	width: auto;
+	max-width: 200px;
+	height: auto;
+	max-height: 40px;
+}
+
+.motored-finder .motored-finder__title {
+	margin: 0;
+	color: var(--motored-fd-ink);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+
+.motored-finder__dismiss {
+	margin: 0 0 0 auto;
+}
+
+.motored-finder .motored-finder__x {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--motored-fd-ink);
+	cursor: pointer;
+	transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.motored-finder__x svg {
+	width: 30px;
+	height: 30px;
+}
+
+.motored-finder__x:hover {
+	background: color-mix(in srgb, var(--motored-fd-ink) 10%, transparent);
+	color: var(--motored-fd-accent);
+}
+
+/* Tabs: uppercase, flush-left, only the active one underlined in the accent. */
+.motored-finder__tabs {
+	display: flex;
+	gap: 24px;
+	margin: clamp(16px, 4vh, 40px) 0 0;
+}
+
+.motored-finder .motored-finder__tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	min-height: 0;
+	margin: 0;
+	padding: 10px 2px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	border-radius: 0;
+	background: transparent;
+	color: var(--motored-fd-ink);
+	font: inherit;
+	font-size: 0.9375rem;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	line-height: 1.2;
+	text-transform: uppercase;
+	cursor: pointer;
+	transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.motored-finder__tab-icon {
+	display: none;
+	width: 16px;
+	height: 16px;
+}
+
+.motored-finder .motored-finder__tab:hover {
+	color: var(--motored-fd-accent);
+}
+
+.motored-finder .motored-finder__tab.is-active {
+	border-bottom-color: var(--motored-fd-accent);
+	color: var(--motored-fd-accent);
+}
+
+.motored-finder__tab.is-active .motored-finder__tab-icon {
+	display: inline-block;
+}
+
+/* The big search line (stacked with a wrapping placeholder so long prompts never clip on phones). */
+.motored-finder__form {
+	margin: clamp(18px, 4vh, 36px) 0 0;
+}
+
+.motored-finder__field {
+	display: grid;
+	border-bottom: 1px solid var(--motored-fd-line);
+	transition: border-color 0.15s ease;
+}
+
+.motored-finder__field:focus-within {
+	border-bottom-color: color-mix(in srgb, var(--motored-fd-ink) 60%, transparent);
+}
+
+.motored-finder__placeholder {
+	grid-area: 1 / 1;
+	padding: 0.15em 0 0.35em;
+	font: inherit;
+	font-size: clamp(1.875rem, 4.4vw, 3rem);
+	font-weight: 400;
+	line-height: 1.2;
+	white-space: normal;
+	overflow-wrap: break-word;
+	pointer-events: none;
+	user-select: none;
+}
+
+.motored-finder__placeholder-typed {
+	color: color-mix(in srgb, var(--motored-fd-ink) 80%, transparent);
+}
+
+.motored-finder__placeholder-rest {
+	color: color-mix(in srgb, var(--motored-fd-ink) 26%, transparent);
+}
+
+.motored-finder__placeholder-caret {
+	position: relative;
+	display: inline;
+}
+
+.motored-finder__placeholder-caret::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0.08em;
+	bottom: 0.08em;
+	width: 2px;
+	border-radius: 1px;
+	background: color-mix(in srgb, var(--motored-fd-ink) 80%, transparent);
+}
+
+.motored-finder__field.has-value .motored-finder__placeholder {
+	display: none;
+}
+
+.motored-finder__field.has-wrap-placeholder:not(.has-value) .motored-finder__input {
+	caret-color: transparent;
+}
+
+.motored-finder .motored-finder__input {
+	grid-area: 1 / 1;
+	align-self: start;
+	box-sizing: border-box;
+	display: block;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	margin: 0;
+	padding: 0.15em 0 0.35em;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--motored-fd-ink);
+	font: inherit;
+	font-size: clamp(1.875rem, 4.4vw, 3rem);
+	font-weight: 500;
+	line-height: 1.2;
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.motored-finder .motored-finder__input::placeholder {
+	color: var(--motored-fd-muted);
+	font-weight: 400;
+	opacity: 1;
+}
+
+.motored-finder__field.has-wrap-placeholder .motored-finder__input::placeholder {
+	color: transparent;
+}
+
+/* Generic `input[type=search]:focus` rules (0,2,1) would paint a light field here. */
+.motored-finder .motored-finder__input:focus {
+	border: 0;
+	outline: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--motored-fd-ink);
+}
+
+.motored-finder__input::-webkit-search-cancel-button {
+	display: none;
+}
+
+/* Chips: Brand / Model / Year. */
+.motored-finder__body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	margin-top: 10px;
+}
+
+.motored-finder__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 0 0 22px;
+}
+
+.motored-finder__chips[hidden],
+.motored-finder__label[hidden],
+.motored-finder__list[hidden],
+.motored-finder__result[hidden] {
+	display: none;
+}
+
+.motored-finder .motored-finder__chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 0;
+	margin: 0;
+	padding: 9px 16px;
+	border: 1px solid var(--motored-fd-accent);
+	border-radius: var(--motored-pill-radius-size, 999px);
+	background: var(--motored-fd-surface);
+	color: var(--motored-fd-ink);
+	font: inherit;
+	font-size: 0.9375rem;
+	line-height: 1.2;
+	text-transform: none;
+	letter-spacing: 0;
+	cursor: pointer;
+	transition: background-color 0.15s ease;
+}
+
+.motored-finder .motored-finder__chip:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--motored-fd-accent) 14%, transparent);
+}
+
+.motored-finder .motored-finder__chip:disabled {
+	cursor: default;
+	opacity: 1;
+}
+
+.motored-finder__chip-value {
+	font-weight: 800;
+}
+
+.motored-finder__chip-x {
+	margin-left: 4px;
+	color: var(--motored-fd-accent);
+	font-size: 1.2em;
+	line-height: 1;
+}
+
+/* Section label, list and hint. */
+.motored-finder .motored-finder__label {
+	margin: 0 0 16px;
+	color: var(--motored-fd-muted);
+	font-size: 0.875rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.motored-finder .motored-finder__list {
+	max-height: min(56vh, 540px);
+	margin: 0;
+	padding: 0 14px 0 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	list-style: none;
+	scrollbar-color: var(--motored-fd-accent) var(--motored-fd-line);
+	scrollbar-width: thin;
+}
+
+.motored-finder .motored-finder__list::-webkit-scrollbar {
+	width: 5px;
+}
+
+.motored-finder .motored-finder__list::-webkit-scrollbar-track {
+	border-radius: 999px;
+	background: var(--motored-fd-line);
+}
+
+.motored-finder .motored-finder__list::-webkit-scrollbar-thumb {
+	border-radius: 999px;
+	background: var(--motored-fd-accent);
+}
+
+.motored-finder .motored-finder__option {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 0.45em;
+	margin: 2px 0;
+	padding: 13px 16px 13px 0;
+	border-radius: var(--motored-radius-size, 10px);
+	color: var(--motored-fd-ink);
+	font-size: clamp(1.0625rem, 1.7vw, 1.3125rem);
+	font-weight: 700;
+	line-height: 1.3;
+	cursor: pointer;
+	transition: background-color 0.15s ease, padding-left 0.15s ease, color 0.15s ease;
+}
+
+.motored-finder__option:hover,
+.motored-finder__option.is-active {
+	padding-left: 16px;
+	background: var(--motored-fd-hover);
+	color: var(--motored-fd-ink);
+}
+
+.motored-finder__option.is-bike .motored-finder__main {
+	text-transform: uppercase;
+}
+
+.motored-finder__meta {
+	color: var(--motored-fd-muted);
+	font-size: 0.85em;
+	font-weight: 600;
+}
+
+.motored-finder__option.is-bike .motored-finder__meta::before {
+	content: "(";
+}
+
+.motored-finder__option.is-bike .motored-finder__meta::after {
+	content: ")";
+}
+
+.motored-finder__option.is-search {
+	border-radius: 0;
+	padding-top: 16px;
+	color: var(--motored-fd-muted);
+	font-size: 1.0625rem;
+	font-weight: 600;
+}
+
+.motored-finder__option.is-search:hover,
+.motored-finder__option.is-search.is-active {
+	border-top-color: transparent;
+	border-radius: var(--motored-radius-size, 10px);
+	color: var(--motored-fd-ink);
+}
+
+.motored-finder__option.is-search .motored-finder__main::after {
+	content: " \2192";
+}
+
+.motored-finder__option.is-kit .motored-finder__main {
+	align-self: center;
+	padding: 3px 10px;
+	border: 1px solid var(--motored-fd-accent);
+	border-radius: var(--motored-pill-radius-size, 999px);
+	color: var(--motored-fd-accent);
+	font-size: 0.7em;
+	font-weight: 800;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+/* Loading: the line under the field pulses. */
+.motored-finder.is-loading .motored-finder__field {
+	animation: motored-finder-pulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes motored-finder-pulse {
+	to {
+		border-bottom-color: var(--motored-fd-accent);
+	}
+}
+
+.motored-finder__loading {
+	position: relative;
+	display: none;
+	width: 40px;
+	height: 40px;
+	margin: 16px auto 24px;
+	color: var(--motored-fd-ink);
+}
+
+.motored-finder.is-loading:not(.is-result) .motored-finder__loading {
+	display: block;
+	animation: motored-finder-show 0.2s 0.15s both;
+}
+
+.motored-finder.is-loading .motored-finder__list {
+	opacity: 0.35;
+}
+
+.motored-finder__loading::after,
+.motored-finder .motored-finder__show.is-pending::after {
+	position: absolute;
+	inset: 0;
+	box-sizing: border-box;
+	border: 2px solid currentColor;
+	border-inline-color: transparent;
+	border-radius: 50%;
+	animation: motored-finder-spin 0.75s linear infinite;
+	content: "";
+}
+
+@keyframes motored-finder-show {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes motored-finder-spin {
+	to {
+		transform: rotate(1turn);
+	}
+}
+
+/* Summary step: tabs, field and chips step aside. */
+.motored-finder.is-result .motored-finder__tabs,
+.motored-finder.is-result .motored-finder__form,
+.motored-finder.is-result .motored-finder__chips {
+	display: none;
+}
+
+.motored-finder.is-result .motored-finder__body {
+	margin-top: clamp(16px, 4vh, 40px);
+}
+
+.motored-finder__nav {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 24px;
+	margin: 0 0 28px;
+}
+
+.motored-finder .motored-finder__back {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	align-self: flex-start;
+	min-height: 0;
+	margin: 0;
+	padding: 4px 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: var(--motored-fd-ink);
+	font: inherit;
+	font-size: 0.9375rem;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	cursor: pointer;
+	transition: color 0.15s ease;
+}
+
+.motored-finder__back::before {
+	content: "\2190";
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	background: var(--motored-fd-accent);
+	color: var(--motored-fd-on-accent);
+	font-size: 1rem;
+	font-weight: 800;
+	line-height: 1;
+	transition: transform 0.15s ease;
+}
+
+.motored-finder .motored-finder__back:hover {
+	color: var(--motored-fd-accent);
+}
+
+.motored-finder .motored-finder__back:hover::before {
+	transform: translateX(-2px);
+}
+
+.motored-finder .motored-finder__new {
+	min-height: 0;
+	margin: 0;
+	padding: 6px 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: var(--motored-fd-muted);
+	font: inherit;
+	font-size: 0.9375rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	cursor: pointer;
+	transition: color 0.15s ease;
+}
+
+.motored-finder .motored-finder__new:hover {
+	color: var(--motored-fd-ink);
+}
+
+.motored-finder__result {
+	display: flex;
+	flex-direction: column;
+}
+
+.motored-finder .motored-finder__summary-title {
+	margin: 0 0 14px;
+	color: var(--motored-fd-accent);
+	font-size: 1.25rem;
+	font-weight: 800;
+}
+
+.motored-finder .motored-finder__facts {
+	display: grid;
+	gap: 10px;
+	margin: 0 0 clamp(28px, 6vh, 56px);
+	font-size: 1rem;
+	opacity: 1;
+	text-transform: none;
+}
+
+.motored-finder__fact {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 10px;
+	font-size: 1.125rem;
+	line-height: 1.45;
+}
+
+.motored-finder .motored-finder__fact dt {
+	margin: 0;
+	color: var(--motored-fd-muted);
+	font-weight: 500;
+	text-transform: none;
+}
+
+.motored-finder .motored-finder__fact dt::after {
+	content: ":";
+}
+
+.motored-finder .motored-finder__fact dd {
+	margin: 0;
+	font-weight: 700;
+	text-transform: none;
+}
+
+.motored-finder__cta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 20px 32px;
+	padding: clamp(24px, 3.2vw, 40px) clamp(22px, 3.2vw, 38px);
+	border: 1px solid var(--motored-fd-line);
+	border-radius: var(--motored-radius-size, 12px);
+	background: var(--motored-fd-surface);
+}
+
+.motored-finder .motored-finder__cta-text {
+	flex: 1 1 320px;
+	margin: 0;
+	color: var(--motored-fd-ink);
+	font-size: clamp(1.375rem, 2.5vw, 2.125rem);
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.motored-finder__cta.is-empty .motored-finder__cta-text {
+	font-size: clamp(1.125rem, 1.9vw, 1.5rem);
+}
+
+.motored-finder__count {
+	color: var(--motored-fd-accent);
+	font-weight: 800;
+}
+
+.motored-finder .motored-finder__show {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 200px;
+	padding: 20px 40px;
+	border: 0;
+	border-radius: var(--motored-radius-size, 10px);
+	background: var(--motored-fd-accent);
+	color: var(--motored-fd-on-accent);
+	font-size: 0.9375rem;
+	font-weight: 800;
+	letter-spacing: 0.12em;
+	line-height: 1;
+	text-decoration: none;
+	text-transform: uppercase;
+	transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.motored-finder .motored-finder__show:hover {
+	filter: brightness(1.06);
+	color: var(--motored-fd-on-accent);
+	transform: translateY(-1px);
+}
+
+.motored-finder .motored-finder__show.is-pending {
+	color: transparent;
+	cursor: wait;
+	transform: none;
+}
+
+.motored-finder .motored-finder__show.is-pending::after {
+	inset: 50% auto auto 50%;
+	width: 24px;
+	height: 24px;
+	margin: -12px 0 0 -12px;
+	border-color: var(--motored-fd-on-accent);
+	border-inline-color: transparent;
+}
+
+.motored-finder .motored-finder__page {
+	align-self: flex-start;
+	margin: 24px 0 0;
+	color: var(--motored-fd-ink);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	text-decoration: underline;
+	text-decoration-color: var(--motored-fd-accent);
+	text-underline-offset: 5px;
+}
+
+.motored-finder .motored-finder__page::after {
+	content: " \2192";
+}
+
+.motored-finder :focus-visible {
+	outline: 2px solid var(--motored-fd-accent);
+	outline-offset: 3px;
+}
+
+.motored-finder .motored-finder__input:focus-visible {
+	outline: 0;
+}
+
+@media (max-width: 549px) {
+	.motored-finder__nav {
+		flex-wrap: nowrap;
+		gap: 12px;
+	}
+	.motored-finder .motored-finder__back {
+		gap: 0;
+		min-width: 40px;
+		min-height: 40px;
+		padding: 0;
+		justify-content: flex-start;
+	}
+	.motored-finder__back::before {
+		width: 32px;
+		height: 32px;
+		font-size: 1.125rem;
+	}
+	.motored-finder .motored-finder__back-text {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.motored-finder .motored-finder__new {
+		margin-left: auto;
+		text-align: right;
+		white-space: nowrap;
+	}
+	.motored-finder__show {
+		width: 100%;
+	}
+	.motored-finder .motored-finder__list {
+		max-height: none;
+		padding-right: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.motored-finder[open],
+	.motored-finder.is-loading .motored-finder__field,
+	.motored-finder.is-loading:not(.is-result) .motored-finder__loading,
+	.motored-finder__loading::after,
+	.motored-finder .motored-finder__show.is-pending::after,
+	.motored-search__placeholder.is-holding .motored-search__placeholder-caret::after,
+	.motored-finder__placeholder.is-holding .motored-finder__placeholder-caret::after {
+		animation: none;
+	}
+	.motored-search__placeholder-caret,
+	.motored-finder__placeholder-caret {
+		display: none;
+	}
+	.motored-finder__placeholder-typed {
+		color: var(--motored-fd-muted);
+	}
+	.motored-finder__field.has-wrap-placeholder:not(.has-value) .motored-finder__input {
+		caret-color: auto;
+	}
+	.motored-finder .motored-finder__x,
+	.motored-finder .motored-finder__tab,
+	.motored-finder__field,
+	.motored-finder .motored-finder__chip,
+	.motored-finder .motored-finder__option,
+	.motored-finder .motored-finder__back,
+	.motored-finder__back::before,
+	.motored-finder .motored-finder__new,
+	.motored-finder .motored-finder__show {
+		transition: none;
+	}
+}

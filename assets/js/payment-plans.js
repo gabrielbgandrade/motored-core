@@ -12,7 +12,7 @@
 		return e;
 	}
 
-	// Row (contract 1.15): [name, main, detail, kind, short name, tag]; kind = cash | free | fixed.
+	// Row (contract 2.2): [name, main, detail, kind, short name, tag, optional discount].
 	function fill(v) {
 		var b = dlg().querySelector('tbody'), i, r, tr, th, td, k = 'motored-plans-dialog__';
 		b.textContent = '';
@@ -32,6 +32,10 @@
 			tr.appendChild(th);
 			td = tr.insertCell();
 			td.className = k + 'amount';
+			if (r[6]) {
+				td.appendChild(el('span', k + 'discount', r[6]));
+				td.appendChild(document.createElement('br'));
+			}
 			td.appendChild(el('span', k + 'main', r[1]));
 			if (r[2]) {
 				td.appendChild(document.createElement('br'));

@@ -1,6 +1,6 @@
 <?php
 /**
- * Core SEO head renderer: document title, meta description, canonical, wp_robots, OG/Twitter and JSON-LD.
+ * Core SEO head renderer: document title, meta description, canonical, wp_robots, OG/Twitter, verification, rel=prev/next and JSON-LD.
  *
  * @package Motored\Core
  */
@@ -55,6 +55,27 @@ final class HeadRenderer {
 	private const EXTERNAL_OWNED_SCHEMA = array( 'BreadcrumbList', 'WebPage', 'WebSite', 'Organization', 'AutoPartsStore', 'Article', 'CollectionPage' );
 
 	/**
+	 * Per-request memoized resolved context, invalidated whenever SeoContext::revision() advances.
+	 *
+	 * @var array<string,mixed>|null
+	 */
+	private ?array $memo_ctx = null;
+
+	/**
+	 * SeoContext revision captured when $memo_ctx was computed.
+	 *
+	 * @var int
+	 */
+	private int $memo_rev = -1;
+
+	/**
+	 * Whether filter_robots() observed a restrictive `noindex` directive from WordPress or another module.
+	 *
+	 * @var bool
+	 */
+	private bool $robots_noindexed = false;
+
+	/**
 	 * Whether a full SEO plugin is active. Then this module steps back to what those plugins do not produce for our
 	 * pages (robots rules + ItemList/FAQPage JSON-LD) so the head never carries two titles/descriptions/canonicals.
 	 * Checked lazily (at hook time), so plugin load order does not matter. Filter: `motored_seo_external_plugin`.
@@ -74,11 +95,21 @@ final class HeadRenderer {
 	 * Registers frontend head, robots, canonical and title hooks.
 	 */
 	public function register(): void {
+		add_action( 'wp', array( $this, 'sync_core_search_robots' ), 25 );
 		add_filter( 'pre_get_document_title', array( $this, 'filter_document_title' ), 20 );
 		add_filter( 'get_canonical_url', array( $this, 'filter_canonical_url' ), 20, 2 );
 		add_filter( 'wp_robots', array( $this, 'filter_robots' ), 25 );
 		add_action( 'template_redirect', array( $this, 'send_external_robots' ), 20 );
 		add_action( 'wp_head', array( $this, 'render_head' ), 2 );
+	}
+
+	/**
+	 * Allows the "Noindex search results" checkbox to actually disable WP core's built-in search noindex when turned off.
+	 */
+	public function sync_core_search_robots(): void {
+		if ( function_exists( 'is_search' ) && is_search() && Config::enabled() && ! Config::noindex_search() && function_exists( 'remove_filter' ) ) {
+			remove_filter( 'wp_robots', 'wp_robots_noindex_search' );
+		}
 	}
 
 	/**
@@ -99,7 +130,7 @@ final class HeadRenderer {
 	}
 
 	/**
-	 * Overrides canonical URL when SeoContext or per-post canonical override provides a target.
+	 * Overrides canonical URL (or suppresses WordPress's rel_canonical on noindex views so crawlers never receive conflicting signals).
 	 *
 	 * @param mixed $canonical Existing canonical URL.
 	 * @param mixed $post      Post object.
@@ -108,7 +139,13 @@ final class HeadRenderer {
 	public function filter_canonical_url( $canonical, $post = null ) {
 		unset( $post );
 		$ctx = $this->resolved_context();
-		if ( empty( $ctx ) || ! Config::enabled() || self::external_seo_plugin() ) {
+		if ( ! Config::enabled() || self::external_seo_plugin() ) {
+			return $canonical;
+		}
+		if ( $this->is_noindexed( $ctx ) ) {
+			return false;
+		}
+		if ( empty( $ctx ) ) {
 			return $canonical;
 		}
 		$raw = trim( (string) ( $ctx['canonical'] ?? '' ) );
@@ -137,22 +174,20 @@ final class HeadRenderer {
 		$ctx        = $this->resolved_context();
 		$ctx_robots = strtolower( trim( (string) ( $ctx['robots'] ?? '' ) ) );
 		$public     = (bool) get_option( 'blog_public', true );
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public pagination query arg.
-		$paged_get = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? absint( wp_unslash( $_GET['paged'] ) ) : 0;
-		$paged_qv  = function_exists( 'get_query_var' ) ? absint( get_query_var( 'paged', 0 ) ) : 0;
-		$is_paged  = ( function_exists( 'is_paged' ) && is_paged() ) || $paged_get > 1 || $paged_qv > 1;
-		$is_search = function_exists( 'is_search' ) && is_search();
-		$none      = ! $public || ! empty( $robots['none'] );
-		$no_index  = $none
+		$is_paged   = $this->is_paginated_request();
+		$is_search  = function_exists( 'is_search' ) && is_search();
+		$none       = ! $public || ! empty( $robots['none'] );
+		$no_index   = $none
 			|| ! empty( $robots['noindex'] )
 			|| ( $is_search && Config::noindex_search() )
 			|| ( $is_paged && Config::noindex_paged() )
 			|| str_contains( $ctx_robots, 'noindex' );
-		$no_follow = $none || ! empty( $robots['nofollow'] ) || str_contains( $ctx_robots, 'nofollow' );
+		$no_follow  = $none || ! empty( $robots['nofollow'] ) || str_contains( $ctx_robots, 'nofollow' );
+
+		$this->robots_noindexed = $no_index;
 
 		if ( $no_index ) {
-			unset( $robots['index'] );
+			unset( $robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview'] );
 			$robots['noindex'] = true;
 			$robots['follow']  = true;
 		} elseif ( str_contains( $ctx_robots, 'index' ) ) {
@@ -186,17 +221,28 @@ final class HeadRenderer {
 	}
 
 	/**
-	 * Outputs meta description, archive/home canonical (when singular rel_canonical does not run), OG/Twitter and JSON-LD.
+	 * Outputs meta description, webmaster verification tags, canonical, rel=prev/next, OG/Twitter and JSON-LD.
 	 */
 	public function render_head(): void {
-		$ctx = $this->resolved_context();
-		if ( empty( $ctx ) || ! Config::enabled() ) {
+		if ( ! Config::enabled() ) {
 			return;
 		}
+		$ctx = $this->resolved_context();
 		if ( self::external_seo_plugin() ) {
-			if ( Config::schema_enabled() && ! empty( $ctx['schema'] ) && is_array( $ctx['schema'] ) ) {
-				$this->render_schema( $ctx['schema'], self::EXTERNAL_OWNED_SCHEMA );
+			if ( ! empty( $ctx['schema'] ) && is_array( $ctx['schema'] ) && Config::schema_enabled() ) {
+				$this->render_schema( $ctx['schema'], self::EXTERNAL_OWNED_SCHEMA, false );
 			}
+			return;
+		}
+
+		// Webmaster ownership verification tags on the front page.
+		if ( function_exists( 'is_front_page' ) && is_front_page() ) {
+			foreach ( Config::verification_tags() as $name => $content ) {
+				echo '<meta name="' . esc_attr( $name ) . '" content="' . esc_attr( $content ) . '" />' . "\n";
+			}
+		}
+
+		if ( empty( $ctx ) ) {
 			return;
 		}
 
@@ -205,36 +251,76 @@ final class HeadRenderer {
 			echo '<meta name="description" content="' . esc_attr( $desc ) . '" />' . "\n";
 		}
 
+		$noindexed = $this->is_noindexed( $ctx );
 		$canonical = $this->resolve_output_canonical( $ctx );
-		if ( '' !== $canonical && ( ! function_exists( 'is_singular' ) || ! is_singular() ) ) {
+		if ( ! $noindexed && '' !== $canonical && ( ! function_exists( 'is_singular' ) || ! is_singular() ) ) {
 			echo '<link rel="canonical" href="' . esc_url( $canonical ) . '" />' . "\n";
 		}
 
+		if ( ! $noindexed ) {
+			$this->render_pagination_links();
+		}
+
 		if ( Config::og_enabled() ) {
-			$this->render_open_graph( $ctx, $canonical );
+			// WP's canonical is suppressed on noindex singulars: og:url still needs the clean page URL for shares.
+			$og_url = '' === $canonical && function_exists( 'is_singular' ) && is_singular() ? $this->clean_current_url() : $canonical;
+			$this->render_open_graph( $ctx, $og_url );
 		}
 
 		if ( Config::schema_enabled() && ! empty( $ctx['schema'] ) && is_array( $ctx['schema'] ) ) {
-			$this->render_schema( $ctx['schema'] );
+			$this->render_schema( $ctx['schema'], array(), ! $noindexed );
 		}
 	}
 
 	/**
-	 * Merges SeoContext with any per-post SEO override meta on managed public post types.
+	 * Removes WooCommerce's BreadcrumbList when this module already printed one (`woocommerce_structured_data_type_for_page`).
+	 *
+	 * @param mixed $types Structured data types WooCommerce will print.
+	 * @return mixed
+	 */
+	public static function drop_woocommerce_breadcrumb( $types ) {
+		return is_array( $types ) ? array_values( array_diff( $types, array( 'breadcrumblist' ) ) ) : $types;
+	}
+
+	/**
+	 * Removes WooCommerce's WebSite node when this module already printed one (`woocommerce_structured_data_type_for_page`).
+	 *
+	 * @param mixed $types Structured data types WooCommerce will print.
+	 * @return mixed
+	 */
+	public static function drop_woocommerce_website( $types ) {
+		return is_array( $types ) ? array_values( array_diff( $types, array( 'website' ) ) ) : $types;
+	}
+
+	/**
+	 * Merges SeoContext with any per-post / Shop / Blog / per-term SEO override meta (memoized per SeoContext revision).
 	 *
 	 * @return array<string,mixed>
 	 */
 	private function resolved_context(): array {
-		$ctx = SeoContext::get();
+		$rev = SeoContext::revision();
+		if ( null !== $this->memo_ctx && $this->memo_rev === $rev ) {
+			return $this->memo_ctx;
+		}
+
+		$ctx   = SeoContext::get();
+		$paged = $this->current_page_number();
+
 		if ( function_exists( 'is_singular' ) && is_singular( self::MANAGED_POST_TYPES ) && function_exists( 'get_queried_object_id' ) ) {
-			$pid = (int) get_queried_object_id();
-			if ( $pid > 0 && function_exists( 'get_post_meta' ) ) {
-				$meta_title = trim( (string) get_post_meta( $pid, self::META_TITLE, true ) );
-				$meta_desc  = trim( (string) get_post_meta( $pid, self::META_DESC, true ) );
-				$meta_bot   = trim( (string) get_post_meta( $pid, self::META_ROBOTS, true ) );
-				$meta_canon = trim( (string) get_post_meta( $pid, self::META_CANONICAL, true ) );
+			$ctx = self::apply_post_meta_overrides( $ctx, (int) get_queried_object_id(), 1 );
+		} elseif ( function_exists( 'is_shop' ) && is_shop() && ! ( function_exists( 'is_search' ) && is_search() ) && function_exists( 'wc_get_page_id' ) ) {
+			$ctx = self::apply_post_meta_overrides( $ctx, (int) wc_get_page_id( 'shop' ), $paged );
+		} elseif ( function_exists( 'is_home' ) && is_home() && ! ( function_exists( 'is_front_page' ) && is_front_page() ) ) {
+			$ctx = self::apply_post_meta_overrides( $ctx, (int) get_option( 'page_for_posts', 0 ), $paged );
+		} elseif ( function_exists( 'is_tax' ) && is_tax( self::MANAGED_TAXONOMIES ) && function_exists( 'get_queried_object' ) && function_exists( 'get_term_meta' ) ) {
+			$term = get_queried_object();
+			if ( $term instanceof \WP_Term ) {
+				$meta_title = trim( (string) get_term_meta( $term->term_id, self::META_TITLE, true ) );
+				$meta_desc  = trim( (string) get_term_meta( $term->term_id, self::META_DESC, true ) );
+				$meta_canon = trim( (string) get_term_meta( $term->term_id, self::META_CANONICAL, true ) );
+				$meta_bot   = trim( (string) get_term_meta( $term->term_id, self::META_ROBOTS, true ) );
 				if ( '' !== $meta_title ) {
-					$ctx['title'] = $meta_title;
+					$ctx['title'] = self::append_paged_suffix( $meta_title, $paged );
 				}
 				if ( '' !== $meta_desc ) {
 					$ctx['description'] = $meta_desc;
@@ -242,33 +328,146 @@ final class HeadRenderer {
 				if ( '' !== $meta_canon ) {
 					$ctx['canonical'] = esc_url_raw( $meta_canon );
 				}
-				// An explicit noindex always wins. Index cannot bypass availability/indexability policy.
-				if ( 'noindex,follow' === $meta_bot || 'noindex,nofollow' === $meta_bot ) {
-					$ctx['robots'] = $meta_bot;
-				} elseif ( 'index,follow' === $meta_bot && ! str_contains( (string) ( $ctx['robots'] ?? '' ), 'noindex' ) ) {
-					$ctx['robots'] = $meta_bot;
-				}
-			}
-		} elseif ( function_exists( 'is_tax' ) && is_tax( self::MANAGED_TAXONOMIES ) && function_exists( 'get_queried_object' ) && function_exists( 'get_term_meta' ) ) {
-			$term = get_queried_object();
-			if ( $term instanceof \WP_Term ) {
-				$meta_title = trim( (string) get_term_meta( $term->term_id, self::META_TITLE, true ) );
-				$meta_desc  = trim( (string) get_term_meta( $term->term_id, self::META_DESC, true ) );
-				$meta_bot   = trim( (string) get_term_meta( $term->term_id, self::META_ROBOTS, true ) );
-				if ( '' !== $meta_title ) {
-					$ctx['title'] = $meta_title;
-				}
-				if ( '' !== $meta_desc ) {
-					$ctx['description'] = $meta_desc;
-				}
-				if ( 'noindex,follow' === $meta_bot || 'noindex,nofollow' === $meta_bot ) {
-					$ctx['robots'] = $meta_bot;
-				} elseif ( 'index,follow' === $meta_bot && ! str_contains( (string) ( $ctx['robots'] ?? '' ), 'noindex' ) ) {
-					$ctx['robots'] = $meta_bot;
-				}
+				$ctx = self::merge_robots_override( $ctx, $meta_bot );
 			}
 		}
+
+		$this->memo_ctx = $ctx;
+		$this->memo_rev = $rev;
 		return $ctx;
+	}
+
+	/**
+	 * Applies per-post SEO override meta onto a context payload.
+	 *
+	 * @param array<string,mixed> $ctx   Base context.
+	 * @param int                 $pid   Post ID.
+	 * @param int                 $paged Current archive page number (1 on singular).
+	 * @return array<string,mixed>
+	 */
+	private static function apply_post_meta_overrides( array $ctx, int $pid, int $paged ): array {
+		if ( $pid <= 0 || ! function_exists( 'get_post_meta' ) ) {
+			return $ctx;
+		}
+		$meta_title = trim( (string) get_post_meta( $pid, self::META_TITLE, true ) );
+		$meta_desc  = trim( (string) get_post_meta( $pid, self::META_DESC, true ) );
+		$meta_bot   = trim( (string) get_post_meta( $pid, self::META_ROBOTS, true ) );
+		$meta_canon = trim( (string) get_post_meta( $pid, self::META_CANONICAL, true ) );
+		if ( '' !== $meta_title ) {
+			$ctx['title'] = self::append_paged_suffix( $meta_title, $paged );
+		}
+		if ( '' !== $meta_desc ) {
+			$ctx['description'] = $meta_desc;
+		}
+		if ( '' !== $meta_canon ) {
+			$ctx['canonical'] = esc_url_raw( $meta_canon );
+		}
+		return self::merge_robots_override( $ctx, $meta_bot );
+	}
+
+	/**
+	 * Appends `— Page N` to an overridden archive title on page 2+ unless already present.
+	 *
+	 * @param string $title Overridden title.
+	 * @param int    $paged Page number.
+	 */
+	private static function append_paged_suffix( string $title, int $paged ): string {
+		if ( $paged < 2 || 1 === preg_match( '/\b(?:page|p[aá]gina)\s+' . $paged . '\b/iu', $title ) ) {
+			return $title;
+		}
+		/* translators: 1: archive title, 2: page number. */
+		return sprintf( __( '%1$s — Page %2$d', 'motored-core' ), $title, $paged );
+	}
+
+	/**
+	 * Merges an explicit per-post/per-term robots meta override while preserving stricter policies.
+	 *
+	 * @param array<string,mixed> $ctx      Context.
+	 * @param string              $meta_bot Stored override string.
+	 * @return array<string,mixed>
+	 */
+	private static function merge_robots_override( array $ctx, string $meta_bot ): array {
+		// An explicit noindex always wins. Index cannot bypass availability/indexability policy.
+		if ( 'noindex,follow' === $meta_bot || 'noindex,nofollow' === $meta_bot ) {
+			$ctx['robots'] = $meta_bot;
+		} elseif ( 'index,follow' === $meta_bot && ! str_contains( (string) ( $ctx['robots'] ?? '' ), 'noindex' ) ) {
+			$ctx['robots'] = $meta_bot;
+		}
+		return $ctx;
+	}
+
+	/**
+	 * Whether the current request is marked `noindex` by site visibility, context, pagination, search or another filter.
+	 *
+	 * @param array<string,mixed> $ctx Resolved context.
+	 */
+	private function is_noindexed( array $ctx ): bool {
+		if ( $this->robots_noindexed ) {
+			return true;
+		}
+		if ( ! (bool) get_option( 'blog_public', true ) ) {
+			return true;
+		}
+		$ctx_robots = strtolower( trim( (string) ( $ctx['robots'] ?? '' ) ) );
+		if ( str_contains( $ctx_robots, 'noindex' ) ) {
+			return true;
+		}
+		if ( function_exists( 'is_search' ) && is_search() && Config::noindex_search() ) {
+			return true;
+		}
+		return $this->is_paginated_request() && Config::noindex_paged();
+	}
+
+	/**
+	 * Whether the current request is page 2+ of an archive (`paged` or WooCommerce `product-page`).
+	 */
+	private function is_paginated_request(): bool {
+		if ( function_exists( 'is_paged' ) && is_paged() ) {
+			return true;
+		}
+		return $this->current_page_number() > 1;
+	}
+
+	/**
+	 * Current archive page number (>= 1).
+	 */
+	private function current_page_number(): int {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public pagination query arg.
+		$paged_get = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? absint( wp_unslash( $_GET['paged'] ) ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public WooCommerce pagination query arg.
+		$prod_page = isset( $_GET['product-page'] ) && is_scalar( $_GET['product-page'] ) ? absint( wp_unslash( $_GET['product-page'] ) ) : 0;
+		$paged_qv  = function_exists( 'get_query_var' ) ? absint( get_query_var( 'paged', 0 ) ) : 0;
+		return max( 1, $paged_get, $prod_page, $paged_qv );
+	}
+
+	/**
+	 * Outputs `<link rel="prev">` / `<link rel="next">` on indexable paginated archives.
+	 */
+	private function render_pagination_links(): void {
+		if ( function_exists( 'is_singular' ) && is_singular() ) {
+			return;
+		}
+		global $wp_query;
+		if ( ! isset( $wp_query ) || ! is_object( $wp_query ) || ! isset( $wp_query->max_num_pages ) ) {
+			return;
+		}
+		$max_pages = (int) $wp_query->max_num_pages;
+		if ( $max_pages < 2 ) {
+			return;
+		}
+		$paged = max( 1, function_exists( 'get_query_var' ) ? absint( get_query_var( 'paged', 1 ) ) : 1 );
+		if ( $paged > 1 && function_exists( 'get_previous_posts_page_link' ) ) {
+			$prev = get_previous_posts_page_link();
+			if ( is_string( $prev ) && '' !== $prev ) {
+				echo '<link rel="prev" href="' . esc_url( $prev ) . '" />' . "\n";
+			}
+		}
+		if ( $paged < $max_pages && function_exists( 'get_next_posts_page_link' ) ) {
+			$next = get_next_posts_page_link( $max_pages );
+			if ( is_string( $next ) && '' !== $next ) {
+				echo '<link rel="next" href="' . esc_url( $next ) . '" />' . "\n";
+			}
+		}
 	}
 
 	/**
@@ -308,7 +507,7 @@ final class HeadRenderer {
 		$og_type   = trim( (string) ( $ctx['og_type'] ?? 'website' ) );
 		$image     = trim( (string) ( $ctx['og_image'] ?? '' ) );
 		$locale    = function_exists( 'get_locale' ) ? (string) get_locale() : 'es_AR';
-		$site_name = function_exists( 'get_bloginfo' ) ? trim( (string) get_bloginfo( 'name' ) ) : '';
+		$site_name = Config::org_name();
 		if ( '' === $image ) {
 			$image = Config::default_og_image();
 		}
@@ -336,10 +535,25 @@ final class HeadRenderer {
 					echo '<meta property="og:image:width" content="' . (int) $src[1] . '" />' . "\n";
 					echo '<meta property="og:image:height" content="' . (int) $src[2] . '" />' . "\n";
 				}
+				if ( function_exists( 'get_post_mime_type' ) ) {
+					$mime = (string) get_post_mime_type( $img_id );
+					if ( '' !== $mime && str_starts_with( $mime, 'image/' ) ) {
+						echo '<meta property="og:image:type" content="' . esc_attr( $mime ) . '" />' . "\n";
+					}
+				}
+				if ( function_exists( 'get_post_meta' ) ) {
+					$alt = trim( (string) get_post_meta( $img_id, '_wp_attachment_image_alt', true ) );
+					if ( '' === $alt ) {
+						$alt = $title;
+					}
+					if ( '' !== $alt ) {
+						echo '<meta property="og:image:alt" content="' . esc_attr( $alt ) . '" />' . "\n";
+					}
+				}
 			}
 		}
 
-		// Product social tags (WhatsApp / Facebook / Pinterest product previews).
+		// Product social & Meta Commerce catalog tags (WhatsApp / Facebook / Instagram / Pinterest).
 		if ( ! empty( $ctx['product_meta'] ) && is_array( $ctx['product_meta'] ) ) {
 			$pm = $ctx['product_meta'];
 			if ( '' !== (string) ( $pm['price'] ?? '' ) ) {
@@ -348,6 +562,15 @@ final class HeadRenderer {
 			}
 			if ( '' !== (string) ( $pm['availability'] ?? '' ) ) {
 				echo '<meta property="product:availability" content="' . esc_attr( (string) $pm['availability'] ) . '" />' . "\n";
+			}
+			if ( '' !== (string) ( $pm['brand'] ?? '' ) ) {
+				echo '<meta property="product:brand" content="' . esc_attr( (string) $pm['brand'] ) . '" />' . "\n";
+			}
+			if ( '' !== (string) ( $pm['condition'] ?? '' ) ) {
+				echo '<meta property="product:condition" content="' . esc_attr( (string) $pm['condition'] ) . '" />' . "\n";
+			}
+			if ( '' !== (string) ( $pm['retailer_item_id'] ?? '' ) ) {
+				echo '<meta property="product:retailer_item_id" content="' . esc_attr( (string) $pm['retailer_item_id'] ) . '" />' . "\n";
 			}
 		}
 
@@ -375,27 +598,22 @@ final class HeadRenderer {
 	}
 
 	/**
-	 * Removes WooCommerce's BreadcrumbList when this module already printed one (`woocommerce_structured_data_type_for_page`).
+	 * Outputs sanitized JSON-LD graph while enforcing landing-page schema guardrails and @id graph completeness.
 	 *
-	 * @param mixed $types Structured data types WooCommerce will print.
-	 * @return mixed
+	 * @param array<int|string,mixed> $nodes              Schema nodes.
+	 * @param string[]                $skip_types         Node types to leave out (owned by an external SEO plugin).
+	 * @param bool                    $include_site_nodes Whether to prepend Organization + WebSite nodes when absent.
 	 */
-	public static function drop_woocommerce_breadcrumb( $types ) {
-		return is_array( $types ) ? array_values( array_diff( $types, array( 'breadcrumblist' ) ) ) : $types;
-	}
-
-	/**
-	 * Outputs sanitized JSON-LD graph while enforcing landing-page schema guardrails.
-	 *
-	 * @param array<int|string,mixed> $nodes      Schema nodes.
-	 * @param string[]                $skip_types Node types to leave out (owned by an external SEO plugin).
-	 */
-	private function render_schema( array $nodes, array $skip_types = array() ): void {
+	private function render_schema( array $nodes, array $skip_types = array(), bool $include_site_nodes = false ): void {
 		$is_landing = ( function_exists( 'is_singular' ) && is_singular( self::LANDING_POST_TYPES ) )
 			|| ( function_exists( 'is_post_type_archive' ) && is_post_type_archive( self::LANDING_POST_TYPES ) )
 			|| ( function_exists( 'is_tax' ) && is_tax( 'motored_bike_brand' ) );
 
-		$clean = array();
+		$clean       = array();
+		$has_org     = false;
+		$has_website = false;
+		$has_crumb   = false;
+
 		foreach ( $nodes as $node ) {
 			if ( ! is_array( $node ) || empty( $node['@type'] ) ) {
 				continue;
@@ -412,15 +630,46 @@ final class HeadRenderer {
 			if ( in_array( 'FAQPage', $types, true ) && ( empty( $node['mainEntity'] ) || ! is_array( $node['mainEntity'] ) ) ) {
 				continue;
 			}
-			$clean[] = $node;
-			if ( in_array( 'BreadcrumbList', $types, true ) ) {
-				// WooCommerce prints its own BreadcrumbList in wp_footer: keep one trail per page.
-				add_filter( 'woocommerce_structured_data_type_for_page', array( self::class, 'drop_woocommerce_breadcrumb' ) );
+			if ( in_array( 'Organization', $types, true ) || in_array( 'AutoPartsStore', $types, true ) ) {
+				$has_org = true;
 			}
+			if ( in_array( 'WebSite', $types, true ) ) {
+				$has_website = true;
+			}
+			if ( in_array( 'BreadcrumbList', $types, true ) ) {
+				$has_crumb = true;
+			}
+			$clean[] = $node;
 		}
+
 		if ( empty( $clean ) ) {
 			return;
 		}
+
+		// Ensure `#organization` and `#website` exist in the graph on every indexable page so @id references resolve.
+		if ( $include_site_nodes && empty( $skip_types ) ) {
+			$prefix = array();
+			if ( ! $has_org ) {
+				$prefix[] = SiteContextBuilder::organization_node();
+			}
+			if ( ! $has_website ) {
+				$prefix[]    = SiteContextBuilder::website_node();
+				$has_website = true;
+			}
+			if ( array() !== $prefix ) {
+				$clean = array_merge( $prefix, $clean );
+			}
+		}
+
+		if ( $has_crumb ) {
+			// WooCommerce prints its own BreadcrumbList in wp_footer: keep one trail per page.
+			add_filter( 'woocommerce_structured_data_type_for_page', array( self::class, 'drop_woocommerce_breadcrumb' ) );
+		}
+		if ( $has_website ) {
+			// Prevent a duplicate WebSite node when Shop is set as the front page.
+			add_filter( 'woocommerce_structured_data_type_for_page', array( self::class, 'drop_woocommerce_website' ) );
+		}
+
 		$graph = array(
 			'@context' => 'https://schema.org',
 			'@graph'   => $clean,
@@ -432,7 +681,7 @@ final class HeadRenderer {
 	}
 
 	/**
-	 * Builds the current URL stripped of non-canonical query parameters (?pos, ?v, ?paged, ?moto, ?filter_*).
+	 * Builds the current URL stripped of non-canonical query parameters (?pos, ?v, ?moto, ?filter_*).
 	 */
 	private function clean_current_url(): string {
 		$base  = $this->clean_base_url();
@@ -481,8 +730,9 @@ final class HeadRenderer {
 			}
 		}
 		if ( function_exists( 'is_post_type_archive' ) && is_post_type_archive() && function_exists( 'get_post_type_archive_link' ) ) {
-			$pt   = (string) get_query_var( 'post_type', 'motored_bike' );
-			$link = get_post_type_archive_link( $pt );
+			$raw_pt = get_query_var( 'post_type', 'motored_bike' );
+			$pt     = is_array( $raw_pt ) ? (string) reset( $raw_pt ) : (string) $raw_pt;
+			$link   = '' !== $pt ? get_post_type_archive_link( $pt ) : false;
 			if ( is_string( $link ) && '' !== $link ) {
 				return $link;
 			}

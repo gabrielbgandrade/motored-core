@@ -9,6 +9,7 @@ namespace Motored\Core\Admin;
 
 use Motored\Core\Integration\WooCommerce\OrderHooks;
 use Motored\Core\Modules\ReviewPhotos\PhotoMeta;
+use Motored\Core\Modules\Seo\HeadRenderer;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -66,6 +67,15 @@ final class AdminAssets {
 		}
 		if ( is_object( $screen ) && in_array( (string) $screen->id, array( 'product', 'page', 'post', 'motored_bike', 'motored_tire_size' ), true ) ) {
 			return true; // Post edit screens with Motored meta boxes (Tire compatibility, InstallGallery, SEO).
+		}
+		if (
+			is_object( $screen )
+			&& ! empty( $screen->base )
+			&& 'term' === (string) $screen->base
+			&& ! empty( $screen->taxonomy )
+			&& in_array( (string) $screen->taxonomy, HeadRenderer::MANAGED_TAXONOMIES, true )
+		) {
+			return true; // Managed taxonomy edit screens with Motored SEO fields (product_cat, product_brand, motored_bike_brand).
 		}
 		if ( ! is_object( $screen ) || OrderHooks::order_screen_id() !== $screen->id ) {
 			return false;
