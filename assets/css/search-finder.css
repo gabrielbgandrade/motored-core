@@ -1,49 +1,8 @@
-/* Header search field ([motored_buscador layout="smart"]) and the full-screen tire finder (#motored-finder).
+/* The full-screen tire finder (#motored-finder). Fetched by search-finder.js on first intent (hover, focus, touch
+ * or idle), never enqueued; the header field styles live in search-trigger.css.
  * Engine/skin contract (docs/THEME-CONTRACT.md): structure here; colors only through --motored-* tokens.
  * Overlay tokens: --motored-overlay-color, --motored-on-overlay-color, --motored-overlay-accent-color,
  * --motored-on-overlay-accent-color. Without them the finder is a neutral dark sheet with white accents. */
-
-/* ---------- header field (opens the finder) ---------- */
-.motored-search--smart {
-	position: relative;
-	width: 100%;
-}
-
-.motored-search__form--smart {
-	margin: 0;
-}
-
-.motored-search__smart-wrap {
-	position: relative;
-	min-width: 0;
-}
-
-.motored-search--smart .motored-search__icon {
-	position: absolute;
-	top: 50%;
-	left: 0.75em;
-	display: inline-flex;
-	transform: translateY(-50%);
-	pointer-events: none;
-}
-
-.motored-search--smart .motored-search__input {
-	display: block;
-	width: 100%;
-	min-width: 0;
-	margin: 0;
-	padding: 0.4em 0.75em 0.4em 2.4em;
-	border: 1px solid var(--motored-line-color, color-mix(in srgb, currentColor 20%, transparent));
-	border-radius: var(--motored-radius-size, 8px);
-	background: var(--motored-surface-color, transparent);
-	color: inherit;
-	font: inherit;
-	text-overflow: ellipsis;
-}
-
-[data-motored-search-open] .motored-search__input {
-	cursor: pointer;
-}
 
 /* ---------- the finder ---------- */
 .motored-finder {
@@ -736,6 +695,29 @@ html.motored-finder-lock {
 
 .motored-finder .motored-finder__input:focus-visible {
 	outline: 0;
+}
+
+/* Focus rests on the dialog or the list while the keyboard is closed; the .is-active row is the indicator. */
+.motored-finder:focus,
+.motored-finder .motored-finder__list:focus {
+	outline: none;
+}
+
+/* Low-end phones: no blur over the whole screen; the same token is layered twice to stay readable. */
+@media (max-width: 549px) {
+	.motored-finder {
+		background: linear-gradient(var(--motored-fd-bg), var(--motored-fd-bg)), var(--motored-fd-bg);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.motored-finder {
+		background: linear-gradient(var(--motored-fd-bg), var(--motored-fd-bg)), var(--motored-fd-bg);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
 }
 
 @media (max-width: 549px) {

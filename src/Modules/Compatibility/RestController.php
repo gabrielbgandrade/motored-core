@@ -7,6 +7,8 @@
 
 namespace Motored\Core\Modules\Compatibility;
 
+use Motored\Core\Support\RestCache;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -113,15 +115,17 @@ final class RestController {
 
 	/**
 	 * Public GET /compat/brands.
+	 *
+	 * @param \WP_REST_Request $request Request.
 	 */
-	public function get_brands(): \WP_REST_Response {
+	public function get_brands( \WP_REST_Request $request ): \WP_REST_Response {
 		$items = CompatCache::remember(
 			'rest_brands',
 			static fn(): array => CatalogRepository::brands( true ),
 			CompatCache::BUCKET_CATALOG,
 			CompatCache::TTL_CATALOG
 		);
-		return self::public_response( array( 'brands' => $items ) );
+		return self::public_response( $request, array( 'brands' => $items ) );
 	}
 
 	/**
@@ -132,7 +136,7 @@ final class RestController {
 	public function get_models( \WP_REST_Request $request ): \WP_REST_Response {
 		$brand_id = absint( $request->get_param( 'brand_id' ) );
 		if ( $brand_id <= 0 ) {
-			return self::public_response( array( 'models' => array() ) );
+			return self::public_response( $request, array( 'models' => array() ) );
 		}
 		$items = CompatCache::remember(
 			'rest_models_' . $brand_id,
@@ -147,7 +151,7 @@ final class RestController {
 			CompatCache::BUCKET_CATALOG,
 			CompatCache::TTL_CATALOG
 		);
-		return self::public_response( array( 'models' => $items ) );
+		return self::public_response( $request, array( 'models' => $items ) );
 	}
 
 	/**
@@ -158,7 +162,7 @@ final class RestController {
 	public function get_years( \WP_REST_Request $request ): \WP_REST_Response {
 		$model_id = absint( $request->get_param( 'model_id' ) );
 		if ( $model_id <= 0 ) {
-			return self::public_response( array( 'versions' => array() ) );
+			return self::public_response( $request, array( 'versions' => array() ) );
 		}
 		$items = CompatCache::remember(
 			'rest_years_' . $model_id,
@@ -178,7 +182,7 @@ final class RestController {
 			CompatCache::BUCKET_CATALOG,
 			CompatCache::TTL_CATALOG
 		);
-		return self::public_response( array( 'versions' => $items ) );
+		return self::public_response( $request, array( 'versions' => $items ) );
 	}
 
 	/**
@@ -192,7 +196,7 @@ final class RestController {
 		if ( null === $profile ) {
 			return new \WP_REST_Response( array( 'error' => __( 'Motorcycle not found.', 'motored-core' ) ), 404 );
 		}
-		return self::public_response( self::client_profile( $profile ) );
+		return self::public_response( $request, self::client_profile( $profile ) );
 	}
 
 	/**
@@ -309,13 +313,10 @@ final class RestController {
 	/**
 	 * Returns a public cache-friendly REST response with short TTL and ETag for prompt catalog updates.
 	 *
-	 * @param array<string,mixed> $data Response payload.
+	 * @param \WP_REST_Request    $request Request (its If-None-Match gets a 304 when unchanged).
+	 * @param array<string,mixed> $data    Response payload.
 	 */
-	private static function public_response( array $data ): \WP_REST_Response {
-		$res  = new \WP_REST_Response( $data, 200 );
-		$etag = '"' . substr( md5( (string) wp_json_encode( $data ) ), 0, 16 ) . '"';
-		$res->header( 'Cache-Control', 'public, max-age=60, stale-while-revalidate=300' );
-		$res->header( 'ETag', $etag );
-		return $res;
+	private static function public_response( \WP_REST_Request $request, array $data ): \WP_REST_Response {
+		return RestCache::response( $request, $data, 60, 300 );
 	}
 }

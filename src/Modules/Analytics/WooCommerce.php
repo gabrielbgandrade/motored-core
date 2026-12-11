@@ -177,7 +177,7 @@ final class WooCommerce {
 			$raw  = (string) $wp_query->get( 's' );
 			$size = self::search_size( $raw );
 			$term = self::search_term( $raw );
-			$data = array();
+			$data = array( 'source' => 'search_page' );
 			if ( null !== $size ) {
 				$data['tire_size'] = $size;
 			}

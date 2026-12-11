@@ -21,6 +21,19 @@ if ( ! defined( 'ARRAY_N' ) ) {
 require_once dirname( __DIR__ ) . '/src/Autoloader.php';
 \Motored\Core\Autoloader::register( dirname( __DIR__ ) . '/src/' );
 
+// Plugin constants the sources read (the plugin main file defines them at runtime). Defined here so each test
+// file also passes when run alone; test files keep their own guarded defines, which become no-ops.
+// MOTORED_CORE_PATH is deliberately NOT defined here: several tests cover the fallback branch taken when it is absent.
+if ( ! defined( 'MOTORED_CORE_VERSION' ) ) {
+	define( 'MOTORED_CORE_VERSION', '0.0.0' );
+}
+if ( ! defined( 'MOTORED_CORE_URL' ) ) {
+	define( 'MOTORED_CORE_URL', 'https://example.test/wp-content/plugins/motored-core/' );
+}
+if ( ! defined( 'MOTORED_CORE_BASENAME' ) ) {
+	define( 'MOTORED_CORE_BASENAME', 'motored-core/motored-core.php' );
+}
+
 // Test classes (Motored\Core\Tests\...) are autoloaded by Composer (autoload-dev).
 
 // Minimal WP_Error for transport-failure tests.

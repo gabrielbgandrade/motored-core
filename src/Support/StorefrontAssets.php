@@ -90,7 +90,7 @@ final class StorefrontAssets {
 			self::HANDLE_UI,
 			MOTORED_CORE_URL . 'assets/js/motored-ui.js',
 			array(),
-			MOTORED_CORE_VERSION,
+			MOTORED_CORE_VERSION . '-ui1',
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,

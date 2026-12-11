@@ -11,6 +11,7 @@ use Motored\Core\Modules\Compatibility\CatalogRepository;
 use Motored\Core\Modules\Compatibility\ProductIndexRepository;
 use Motored\Core\Support\Cache;
 use Motored\Core\Support\RateLimiter;
+use Motored\Core\Support\RestCache;
 use Motored\Core\Support\SearchText;
 
 defined( 'ABSPATH' ) || exit;
@@ -24,13 +25,6 @@ final class RestController {
 	public const MAX_QUERY_CHARS = 60;  // Longer input is not a motorcycle name.
 	public const MAX_MODELS      = 40;  // Rows of the finder list (it scrolls).
 	public const FINDER_LIMIT    = 120; // Requests per minute per IP (the finder asks once per pause while typing).
-
-	/**
-	 * Registers REST routes.
-	 */
-	public function register(): void {
-		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
-	}
 
 	/**
 	 * Declares GET /filters/sizes and GET /finder/bikes.
@@ -83,8 +77,10 @@ final class RestController {
 
 	/**
 	 * Public GET /motored/v1/filters/sizes — compact versioned Ancho/Perfil/Rodado cascade JSON.
+	 *
+	 * @param \WP_REST_Request $request Request.
 	 */
-	public function get_sizes(): \WP_REST_Response|\WP_Error {
+	public function get_sizes( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		try {
 			$snapshot = FacetEngine::snapshot();
 		} catch ( \RuntimeException $exception ) {
@@ -96,11 +92,13 @@ final class RestController {
 		$pairs = \Motored\Core\Modules\Compatibility\Config::enabled()
 			? Cache::remember( 'kit_pairs_' . $version, array( ProductIndexRepository::class, 'kit_size_pairs' ), HOUR_IN_SECONDS, SnapshotInvalidator::BUCKET )
 			: array();
-		return self::public_response(
+		return RestCache::response(
+			$request,
 			array(
 				'version' => $version,
 				'sizes'   => $combos,
 				'kits'    => FacetEngine::kit_pairs( $snapshot, Config::only_in_stock(), is_array( $pairs ) ? $pairs : array() ),
+				'brands'  => FacetEngine::brand_counts( $snapshot, Config::only_in_stock() ),
 			),
 			300,
 			600
@@ -119,7 +117,8 @@ final class RestController {
 		}
 		$raw_q  = mb_substr( (string) $request->get_param( 'q' ), 0, self::MAX_QUERY_CHARS );
 		$result = self::find_models( $raw_q, CatalogRepository::finder_model_index() );
-		return self::public_response(
+		return RestCache::response(
+			$request,
 			array(
 				'q'      => SearchText::normalize( $raw_q ),
 				'models' => $result['models'],
@@ -149,9 +148,10 @@ final class RestController {
 			);
 		}
 		$compact = SearchText::compact( $raw_q );
+		$parts   = SearchText::query_parts( $raw_q );
 		$scored  = array();
 		foreach ( $index as $i => $row ) {
-			if ( ! SearchText::matches( (string) $row['h'], $raw_q ) ) {
+			if ( ! SearchText::matches_parts( (string) $row['h'], $parts ) ) {
 				continue;
 			}
 			$model_c  = SearchText::compact( (string) $row['m'] );
@@ -193,20 +193,5 @@ final class RestController {
 	 */
 	private static function snapshot_error(): \WP_Error {
 		return new \WP_Error( 'motored_catalog_unavailable', __( 'Action could not be completed.', 'motored-core' ), array( 'status' => 503 ) );
-	}
-
-	/**
-	 * Builds a public HTTP-cacheable REST response with ETag.
-	 *
-	 * @param array<string,mixed> $data   Payload.
-	 * @param int                 $max_age Max-age seconds.
-	 * @param int                 $swr    Stale-while-revalidate seconds.
-	 */
-	private static function public_response( array $data, int $max_age, int $swr ): \WP_REST_Response {
-		$res  = new \WP_REST_Response( $data, 200 );
-		$etag = '"' . substr( md5( (string) wp_json_encode( $data ) ), 0, 16 ) . '"';
-		$res->header( 'Cache-Control', 'public, max-age=' . $max_age . ', stale-while-revalidate=' . $swr );
-		$res->header( 'ETag', $etag );
-		return $res;
 	}
 }

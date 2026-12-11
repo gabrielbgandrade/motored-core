@@ -113,6 +113,7 @@ final class Events {
 					array(
 						'tire_size'   => 'string',
 						'search_term' => 'string',
+						'source'      => 'string',
 					)
 				),
 				'search_no_results'            => self::event(
@@ -121,6 +122,8 @@ final class Events {
 					array(
 						'tire_size'   => 'string',
 						'search_term' => 'string',
+						'source'      => 'string',
+						'moto'        => 'string',
 					)
 				),
 				'size_search'                  => self::event(
@@ -131,8 +134,12 @@ final class Events {
 						'profile'   => 'string',
 						'rim'       => 'string',
 						'tire_size' => 'string',
+						'source'    => 'string',
+						'kind'      => 'string',
+						'kit_sizes' => 'string',
 					)
 				),
+				'finder_open'                  => self::event( 'search', array( 'tab' => 'string' ) ),
 				'search_suggestion_select'     => self::event(
 					'search',
 					array( 'type' => 'string' ),
@@ -182,7 +189,8 @@ final class Events {
 					array(
 						'moto'   => 'string',
 						'source' => 'string',
-					)
+					),
+					array( 'position' => 'string' )
 				),
 				'garage_cta'                   => self::event( 'modules', array( 'moto' => 'string' ) ),
 				'garage_add'                   => self::event( 'modules', array( 'moto' => 'string' ) ),

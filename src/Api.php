@@ -22,7 +22,7 @@ final class Api {
 	 * Contract version. Bump the minor for additions, the major for breaking changes
 	 * (and update docs/THEME-CONTRACT.md plus the theme in the same change).
 	 */
-	public const CONTRACT = '2.2';
+	public const CONTRACT = '2.3';
 
 	/**
 	 * Whether the given contract major version is the one this plugin implements.
@@ -31,6 +31,16 @@ final class Api {
 	 */
 	public static function supports( string $major ): bool {
 		return strtok( self::CONTRACT, '.' ) === $major;
+	}
+
+	/**
+	 * Mounts the full-screen tire finder for a theme element carrying `[data-motored-search-open]` (2.3), exactly
+	 * like `do_action( 'motored_search_trigger' )`, and tells whether it is available. False where the plugin
+	 * mounts nothing (module off, checkout, AJAX fragments, after the footer): the theme then keeps its plain
+	 * search instead of a trigger for a dialog that does not exist. Idempotent within a request.
+	 */
+	public static function search_finder(): bool {
+		return \Motored\Core\Modules\CatalogFilters\SearchFinder::mount();
 	}
 
 	/**

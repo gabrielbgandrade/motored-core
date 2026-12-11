@@ -40,6 +40,8 @@ requests. If the PHP process was forcibly terminated and the lock remains, confi
 upgrade is running before removing `motored_schema_lock` with WP-CLI or the site's database
 administration tools. The next eligible admin request retries the pending migration.
 
+Public REST GETs (`filters/sizes`, `finder/bikes`, `compat/*`) go through `Support\RestCache::response()`: `Cache-Control: public` plus a content ETag, and a real bodyless 304 when `If-None-Match` matches (the `rest_pre_serve_request` filter, registered lazily on the first 304, stops WordPress echoing the JSON). Errors stay uncached.
+
 InstallGallery queues its upgrade backfill in 50-product slices. The pending option lets an
 interactive admin request restart an interrupted backfill. Action Scheduler jobs use a single
 `motored-core` group for deactivation and uninstall.

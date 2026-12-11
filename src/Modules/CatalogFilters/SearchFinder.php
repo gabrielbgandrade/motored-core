@@ -10,24 +10,30 @@ namespace Motored\Core\Modules\CatalogFilters;
 use Motored\Core\Integration\WooCommerce\ShippingHooks;
 use Motored\Core\Modules\Compatibility\AttributeInstaller;
 use Motored\Core\Modules\Compatibility\TireSpecs;
+use Motored\Core\Modules\MiGarage\GarageAssets;
 use Motored\Core\Support\StorefrontAssets as SharedAssets;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * One `<dialog>` printed in the footer the first time a trigger renders (`[motored_buscador layout="smart"]` or
- * `do_action( 'motored_search_trigger' )`), plus one small stylesheet and one deferred script. Nothing loads before
- * a trigger exists and nothing loads on checkout. Data comes on demand: `/finder/bikes?q=` while typing a
- * motorcycle (one cached array on the server), `/filters/sizes` once for sizes (filtered in the browser) and
- * `/compat/bike/{slug}` for the chosen motorcycle's counts and factory sizes.
+ * `do_action( 'motored_search_trigger' )`), plus the small header-field stylesheet (`search-trigger.css`, inlined
+ * when small) and one deferred script. The dialog stylesheet (`search-finder.css`) is never enqueued: its URL goes
+ * in the script config (`css`) and the script injects it on first intent (hover, focus, touch) or on idle, so pages
+ * where nobody opens the finder never pay for it. Nothing loads before a trigger exists and nothing loads on
+ * checkout. With Compatibility on, the Mi Garage script is enqueued too (it saves the chosen motorcycle and defines
+ * `window.Motored.garage`). Data comes on demand: `/finder/bikes?q=` while typing a motorcycle (one cached array on
+ * the server), `/filters/sizes` once for sizes and tire brands (filtered in the browser) and `/compat/bike/{slug}`
+ * for the chosen motorcycle's counts and factory sizes. Those public GET requests go without cookies so edge caches
+ * stay effective.
  */
 final class SearchFinder {
 
 	public const TRIGGER       = 'motored_search_trigger';
 	public const DIALOG_ID     = 'motored-finder';
-	public const STYLE_HANDLE  = 'motored-finder';
+	public const STYLE_HANDLE  = 'motored-finder-trigger';
 	public const SCRIPT_HANDLE = 'motored-finder';
-	private const ASSET_VER    = '-finder12';
+	private const ASSET_VER    = '-finder14';
 
 	/**
 	 * Whether the assets and the footer dialog are queued in this request.
@@ -62,8 +68,11 @@ final class SearchFinder {
 			return false;
 		}
 		self::$mounted = true;
-		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/search-finder.css', array(), MOTORED_CORE_VERSION . self::ASSET_VER );
-		SharedAssets::inline_when_small( self::STYLE_HANDLE, 'assets/css/search-finder.css' );
+		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/search-trigger.css', array(), MOTORED_CORE_VERSION . self::ASSET_VER );
+		SharedAssets::inline_when_small( self::STYLE_HANDLE, 'assets/css/search-trigger.css' );
+		if ( \Motored\Core\Modules\Compatibility\Config::enabled() ) {
+			GarageAssets::enqueue();
+		}
 		wp_enqueue_script(
 			self::SCRIPT_HANDLE,
 			MOTORED_CORE_URL . 'assets/js/search-finder.js',
@@ -94,20 +103,22 @@ final class SearchFinder {
 	public static function config(): array {
 		$constructions = AttributeInstaller::fixed_term_sets()[ TireSpecs::ATTR_CONSTRUCTION ] ?? array();
 		return array(
-			'bikes'  => \Motored\Core\Modules\Compatibility\Config::enabled() ? rest_url( RestController::NAMESPACE . '/finder/bikes' ) : '',
-			'bike'   => rest_url( RestController::NAMESPACE . '/compat/bike/' ),
-			'sizes'  => rest_url( RestController::NAMESPACE . '/filters/sizes' ),
-			'shop'   => Config::shop_url(),
-			'home'   => home_url( '/' ),
-			'attrs'  => array(
+			'bikes'      => \Motored\Core\Modules\Compatibility\Config::enabled() ? rest_url( RestController::NAMESPACE . '/finder/bikes' ) : '',
+			'bike'       => rest_url( RestController::NAMESPACE . '/compat/bike/' ),
+			'sizes'      => rest_url( RestController::NAMESPACE . '/filters/sizes' ),
+			'css'        => MOTORED_CORE_URL . 'assets/css/search-finder.css?ver=' . rawurlencode( MOTORED_CORE_VERSION . self::ASSET_VER ),
+			'shop'       => Config::shop_url(),
+			'home'       => home_url( '/' ),
+			'brandParam' => 'product_brand',
+			'attrs'      => array(
 				'w' => TireSpecs::ATTR_WIDTH,
 				'p' => TireSpecs::ATTR_PROFILE,
 				'r' => TireSpecs::ATTR_RIM,
 				'k' => TireSpecs::ATTR_CONSTRUCTION,
 			),
-			'kinds'  => $constructions,
-			'events' => \Motored\Core\Modules\Compatibility\Config::analytics_events(),
-			'i18n'   => array(
+			'kinds'      => $constructions,
+			'events'     => \Motored\Core\Modules\Compatibility\Config::analytics_events(),
+			'i18n'       => array(
 				'pickBike'  => __( 'Choose the brand or model of your motorcycle', 'motored-core' ),
 				'bikeHint'  => __( 'For example: Honda CB 190R, Yamaha FZ 25 or Benelli TRK 251', 'motored-core' ),
 				'noBikes'   => __( 'We could not find that motorcycle', 'motored-core' ),
@@ -154,6 +165,9 @@ final class SearchFinder {
 				'rimAll'    => __( 'Rim %s: all sizes', 'motored-core' ),
 				/* translators: %s: the typed search. */
 				'searchAll' => __( 'Search "%s" in the whole catalog', 'motored-core' ),
+				'pickBrand' => __( 'Tire brands', 'motored-core' ),
+				'options'   => __( 'Options', 'motored-core' ),
+				'tryAgain'  => __( 'Try again', 'motored-core' ),
 				'loading'   => __( 'Loading...', 'motored-core' ),
 				'error'     => __( 'Could not load options. Please try again.', 'motored-core' ),
 				/* translators: %d: number of options in the list. */
@@ -183,9 +197,9 @@ final class SearchFinder {
 				</div>
 				<div class="motored-finder__tabs" role="tablist" aria-label="<?php esc_attr_e( 'Search by', 'motored-core' ); ?>">
 					<?php if ( $moto ) : ?>
-						<button type="button" role="tab" class="motored-finder__tab is-active" aria-selected="true" aria-controls="<?php echo esc_attr( $id ); ?>-body" data-finder-tab="moto"><?php echo self::icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG. ?><?php esc_html_e( 'Motorcycle', 'motored-core' ); ?></button>
+						<button type="button" role="tab" class="motored-finder__tab is-active" id="<?php echo esc_attr( $id ); ?>-tab-moto" aria-selected="true" aria-controls="<?php echo esc_attr( $id ); ?>-body" data-finder-tab="moto"><?php echo self::icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG. ?><?php esc_html_e( 'Motorcycle', 'motored-core' ); ?></button>
 					<?php endif; ?>
-					<button type="button" role="tab" class="motored-finder__tab<?php echo $moto ? '' : ' is-active'; ?>" aria-selected="<?php echo $moto ? 'false' : 'true'; ?>" aria-controls="<?php echo esc_attr( $id ); ?>-body" data-finder-tab="size"><?php echo self::icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG. ?><?php esc_html_e( 'Tire size', 'motored-core' ); ?></button>
+					<button type="button" role="tab" class="motored-finder__tab<?php echo $moto ? '' : ' is-active'; ?>" id="<?php echo esc_attr( $id ); ?>-tab-size" aria-selected="<?php echo $moto ? 'false' : 'true'; ?>" aria-controls="<?php echo esc_attr( $id ); ?>-body" data-finder-tab="size"><?php echo self::icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG. ?><?php esc_html_e( 'Tire size', 'motored-core' ); ?></button>
 				</div>
 				<form class="motored-finder__form" role="search" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>" data-finder-form>
 					<input type="hidden" name="post_type" value="product" />
@@ -195,10 +209,10 @@ final class SearchFinder {
 						<input id="<?php echo esc_attr( $id ); ?>-q" class="motored-finder__input" type="search" name="s" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="<?php echo esc_attr( $id ); ?>-list" data-finder-input data-moto="<?php esc_attr_e( "Type your motorcycle's brand or model", 'motored-core' ); ?>" data-size="<?php esc_attr_e( 'Type your tire size, e.g. 120/70-17', 'motored-core' ); ?>" />
 					</div>
 				</form>
-				<div class="motored-finder__body" id="<?php echo esc_attr( $id ); ?>-body" role="tabpanel">
+				<div class="motored-finder__body" id="<?php echo esc_attr( $id ); ?>-body" role="tabpanel" aria-labelledby="<?php echo esc_attr( $id ); ?>-tab-<?php echo $moto ? 'moto' : 'size'; ?>">
 					<div class="motored-finder__chips" data-finder-chips hidden></div>
 					<p class="motored-finder__label" id="<?php echo esc_attr( $id ); ?>-label" data-finder-label hidden></p>
-						<span class="motored-finder__loading" aria-hidden="true" data-finder-loading></span>
+					<span class="motored-finder__loading" aria-hidden="true" data-finder-loading></span>
 					<ul class="motored-finder__list" id="<?php echo esc_attr( $id ); ?>-list" role="listbox" aria-labelledby="<?php echo esc_attr( $id ); ?>-label" data-finder-list hidden></ul>
 					<div class="motored-finder__result" data-finder-result hidden></div>
 					<p class="screen-reader-text" aria-live="polite" data-finder-live></p>

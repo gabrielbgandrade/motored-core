@@ -7,6 +7,8 @@ use Motored\Core\Support\Context;
 use Motored\Core\Tests\Unit\Fixtures\LoadingModule;
 use Motored\Core\Tests\Unit\Fixtures\SkippedModule;
 
+require_once dirname( __DIR__ ) . '/stubs/object-cache.php';
+
 final class PluginTest extends TestCase {
 
 	protected function setUp(): void {
@@ -121,9 +123,12 @@ final class PluginTest extends TestCase {
 		Functions\when( 'dbDelta' )->justReturn( array() );
 		Functions\when( 'get_comments' )->justReturn( array() );
 		Functions\when( 'as_schedule_single_action' )->justReturn( 1 );
+		// No WooCommerce attributes installed: the attribute migration is a no-op whether or not another test left
+		// this function defined, so the whole chain runs in any test order.
+		Functions\when( 'wc_attribute_taxonomy_id_by_name' )->justReturn( 0 );
 		Plugin::activate();
 		$this->assertFalse( $this->autoload['motored_general'] );
-		$this->assertSame( '2026112407', $this->options['motored_schema_version'] );
+		$this->assertSame( (string) array_key_last( Plugin::migrations() ), $this->options['motored_schema_version'] );
 	}
 
 	public function test_deactivation_removes_every_scheduled_job_and_keeps_data(): void {

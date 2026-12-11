@@ -101,6 +101,8 @@ final class ThemeContractTest extends TestCase {
 		$this->assertStringContainsString( 'Contract version: **' . Api::CONTRACT . '**', $doc );
 		$this->assertTrue( Api::supports( (string) strtok( Api::CONTRACT, '.' ) ) );
 		$this->assertFalse( Api::supports( '0' ) );
+		$this->assertStringContainsString( 'Api::search_finder()', $doc, '2.3 finder mount API is documented' );
+		$this->assertTrue( method_exists( Api::class, 'search_finder' ) );
 	}
 
 	/**

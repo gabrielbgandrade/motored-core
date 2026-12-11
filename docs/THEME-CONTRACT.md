@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **2.2** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **2.3** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -111,7 +111,15 @@ specificity), so a theme value always wins.
   exactly those sizes, either axle, and open `?kit_medida=90/90-21+120/80-18`; a complete single size also lists the
   kits that carry it after the unit tires. 2.1: the last summary is kept in this browser and shown again when the
   finder reopens without typed text; placeholders stay static and full-length (with multi-line wrapping inside the
-  finder on narrow screens). Never on checkout. Tokens: overlay, on-overlay, overlay-accent, on-overlay-accent, radius
+  finder on narrow screens). 2.3: `li.__option.is-brand` (tire brand suggestion: `span.__main` brand label + `span.__meta`
+  count) links to the shop filtered by `?product_brand=<slug>`; shown when the typed text matches a tire brand and no
+  motorcycle or size; a plain `li.__option` "Try again" (no modifier) shows when the motorcycle data fails to load. 2.3
+  lazy styles: the page loads only the small header-field stylesheet; the dialog stylesheet is added by the finder script
+  on first intent or idle, so a theme must not depend on the `motored-finder` style handle (its own CSS for
+  `.motored-finder*` keeps working). 2.3 accessibility: tabs have ids `motored-finder-tab-moto|size` and the tabpanel is
+  `aria-labelledby` the active tab; `ul.__list` has `tabindex="-1"` and takes focus after a motorcycle is chosen (the phone
+  keyboard closes) with `aria-activedescendant` on it; the dialog and list draw no focus outline, the `.is-active` row is
+  the indicator. 2.3 analytics: the finder emits the `finder_open` event. Never on checkout. Tokens: overlay, on-overlay, overlay-accent, on-overlay-accent, radius
   (result box and button), pill-radius (chips and the kit tag).
 - **Payment methods dialog rows (1.15, 2.2):** `.motored-plans-dialog` starts with `form.__dismiss` > `button.__x`
   (corner close, `aria-label` "Cerrar"; 1.20: the only close, the footer `form.__actions` > `button.__close` was
@@ -222,7 +230,8 @@ specificity), so a theme value always wins.
 | `\Motored\Core\Api::tire_card( $product )` | Technical card title of a tire (1.5): `size` "160/60R17 69H TL" (kits "120/70ZR17 + 160/60ZR17"), `model` "MT60 RS", `kit`; 1.9: `load` `{code:"69", kg:325}` and `speed` `{code:"H", kmh:210}` (empty arrays for kits or missing data); empty array for non-tires. The product name never changes |
 | `\Motored\Core\Api::active_bike_bar()` | Catalog motorcycle bar (1.7): with `?moto=` the `.motored-compat-bar` (`__actions` with `__change` "Elegir otra moto" opening the garage and `__clear` "Quitar moto", `__title`, `__count`, `__sizes`, `__positions` with `__tab`, `__switch`), otherwise the cache-safe `.motored-garage-cta` mount (`__lead`, `__link`); '' when it does not apply. Printed once per request: a theme that prints it above the catalog takes it from its default place above the grid. AJAX filters replace `.motored-compat-bar` wherever it sits, so do not wrap it in `[data-motored-swap]` |
 | `\Motored\Core\Api::active_filter_labels()` | Values of the active catalog filters for headings (1.4), e.g. `["Michelin", "Rodado 17", "En stock"]` |
-| `do_action( 'motored_search_trigger' )` | The theme fires it where it renders its own `[data-motored-search-open]` element (2.0); the plugin loads the finder assets and prints `#motored-finder` once (not on checkout) |
+| `\Motored\Core\Api::search_finder()` | 2.3: mounts the finder like the action below and returns whether it is available (`false`: module off, checkout, AJAX fragment, after `wp_footer`). A theme renders its `[data-motored-search-open]` trigger (with `aria-haspopup="dialog"`) only on `true`; guard with `method_exists` for older plugins |
+| `do_action( 'motored_search_trigger' )` | The theme fires it where it renders its own `[data-motored-search-open]` element (2.0); the plugin loads the finder assets and prints `#motored-finder` once (not on checkout). Still works; it cannot tell the theme whether the plugin mounted, so prefer `Api::search_finder()` |
 | `apply_filters( 'motored_finder_logo', '' )` | Plugin → theme (2.0): logo URL shown at the top of the tire finder (it sits on the dark overlay); `''` = the "Encontrá tus cubiertas" title |
 | `do_action( 'motored_location_trigger' )` | The theme fires it where it renders its own `[data-motored-location-open]` link (1.20); the plugin loads the shipping assets and mounts the location dialog once (not on checkout) |
 | `do_action( 'motored_garage_trigger' )` | The theme fires it where it renders a garage link; the plugin mounts the drawer once (not on checkout) |

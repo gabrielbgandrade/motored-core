@@ -1,0 +1,45 @@
+/* Header search field ([motored_buscador layout="smart"]): the trigger that opens the full-screen finder.
+ * Loaded wherever a trigger renders (small, inlined). The finder dialog itself lives in search-finder.css and is
+ * fetched on first intent by search-finder.js.
+ * Engine/skin contract (docs/THEME-CONTRACT.md): structure here; colors only through --motored-* tokens. */
+
+.motored-search--smart {
+	position: relative;
+	width: 100%;
+}
+
+.motored-search__form--smart {
+	margin: 0;
+}
+
+.motored-search__smart-wrap {
+	position: relative;
+	min-width: 0;
+}
+
+.motored-search--smart .motored-search__icon {
+	position: absolute;
+	top: 50%;
+	left: 0.75em;
+	display: inline-flex;
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+
+.motored-search--smart .motored-search__input {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	margin: 0;
+	padding: 0.4em 0.75em 0.4em 2.4em;
+	border: 1px solid var(--motored-line-color, color-mix(in srgb, currentColor 20%, transparent));
+	border-radius: var(--motored-radius-size, 8px);
+	background: var(--motored-surface-color, transparent);
+	color: inherit;
+	font: inherit;
+	text-overflow: ellipsis;
+}
+
+[data-motored-search-open] .motored-search__input {
+	cursor: pointer;
+}

@@ -109,3 +109,6 @@ Core-wide Cart and Checkout Blocks compatibility declaration is unchanged.
   for better full-page cache hit ratio, clean up option locks on write failure, pass validated grant host
   to Umami, and enrich Mi Garage, Shipping, CatalogFilters, and header tire finder instrumentation.
 - Unreleased — Stories / Reels events (`story_open`, `story_view`, `story_close`, `story_cta_click`, `story_upload`, group Modules) emitted by `stories.js` through the browser bridge; no free text.
+- Unreleased — Search events can be told apart: `size_search` gains `source`, `kind` (`size|rim|kit`) and `kit_sizes`;
+  `moto_select` gains `position`; `search`/`search_no_results` gain `source` (`search_page`), `search_no_results` also `moto`;
+  new `finder_open` (`tab`); `search_suggestion_select` `type` also `garage` and `brand`.

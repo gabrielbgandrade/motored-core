@@ -4,8 +4,16 @@
  * > front / rear / both / kit (counts from /compat/bike/{slug}) > summary with "Show tires" (?moto=…&pos=…, saved in
  * Mi Garage). Size tab: /filters/sizes (unit sizes + kit pairs) loads once and is filtered here > summary with the
  * catalog filter link; "120/80-18 + 90/90-21" lists only the kits made of exactly those sizes (?kit_medida=).
- * The last summary is kept in this browser and shown again when the finder reopens. Without `<dialog>` support the
- * trigger stays a plain product search form.
+ * The last summary is kept in this browser and shown again when the finder reopens (a kept motorcycle that no longer
+ * exists, HTTP 404, is forgotten and the first step shows). Text with no motorcycle or size match offers the tire
+ * brands from the sizes payload (?product_brand=) before the whole-catalog search.
+ * Loading: the dialog stylesheet (cfg.css) is injected on first intent (hover, focus, touch) or on idle and opening
+ * waits for it (max 1.5 s) when it is not in yet. The public GET endpoints go without cookies; typing fires fewer
+ * requests (size-looking text skips /finder/bikes, queries that extend a known empty one are answered locally, the
+ * previous in-flight request is aborted). Analytics: finder_open, search_suggestion_select, moto_select, size_search
+ * and search_no_results (a miss is reported once it stayed on screen 1.2 s, or when the finder closes or the visitor
+ * leaves for the catalog search). Focus after a choice rests on the listbox (aria-activedescendant on list and field).
+ * Without `<dialog>` support the trigger stays a plain product search form.
  */
 (function () {
 	'use strict';
@@ -36,10 +44,37 @@
 	var sizesPromise = null;
 	var sizes = null;
 	var kits = [];
+	var brands = []; // Tire brands { s, l, c } from the sizes payload (optional).
+	var body = dlg.querySelector('[role="tabpanel"]');
 	var pendingChoose = false; // Enter pressed while the list for the typed text was still loading.
+	var bikeCtl = null; // AbortController of the in-flight /finder/bikes request.
+	var bikeUrl = '';
+	var bikeBusy = false;
+	var dead = []; // Normalized queries that returned no model and nothing more: longer ones cannot match either.
+	var kbd = false; // Last interaction was the keyboard (not a pointer).
+	var cssPromise = null;
+	var cssReady = !C.css;
+	var opening = false;
+	var missTimer = 0;
+	var miss = null; // The "no results" screen waiting to be reported.
+	var missSeen = {};
 
 	if (fieldWrap && phBox) {
 		fieldWrap.classList.add('has-wrap-placeholder');
+	}
+	dlg.tabIndex = -1;
+	list.tabIndex = -1;
+
+	/** Takes focus off the field (closes the phone keyboard) onto the list, or the dialog when there is no list. */
+	function blurInput() {
+		input.blur();
+		if (!dlg.open) {
+			return;
+		}
+		var target = list.hidden ? dlg : list;
+		if (document.activeElement !== target) {
+			target.focus({ preventScroll: true });
+		}
 	}
 
 	function syncField() {
@@ -61,19 +96,55 @@
 		return node;
 	}
 
-	function getJson(url) {
+	/**
+	 * Public GET endpoints only: no cookies, so page and edge caches are not bypassed by login cookies. Rejects with
+	 * an Error carrying `.status` (HTTP code) for non-2xx answers. Failed (and aborted) requests are not memoized.
+	 */
+	function getJson(url, ctl) {
 		if (!memo[url]) {
-			memo[url] = fetch(url, { credentials: 'same-origin' }).then(function (r) {
+			var req = fetch(url, { credentials: 'omit', signal: ctl ? ctl.signal : undefined }).then(function (r) {
 				if (!r.ok) {
-					throw new Error('HTTP ' + r.status);
+					var err = new Error('HTTP ' + r.status);
+					err.status = r.status;
+					throw err;
 				}
 				return r.json();
 			});
-			memo[url].catch(function () {
-				delete memo[url];
+			memo[url] = req;
+			req.catch(function () {
+				if (memo[url] === req) {
+					delete memo[url];
+				}
 			});
 		}
 		return memo[url];
+	}
+
+	/** /finder/bikes for the typed text; the previous in-flight request is aborted when a newer one starts. */
+	function bikesJson(q) {
+		var url = link(C.bikes, { q: q });
+		if (memo[url]) {
+			return memo[url];
+		}
+		if (bikeCtl && bikeBusy) {
+			bikeCtl.abort();
+			delete memo[bikeUrl];
+		}
+		bikeCtl = typeof AbortController === 'function' ? new AbortController() : null;
+		bikeUrl = url;
+		bikeBusy = true;
+		var req = getJson(url, bikeCtl);
+		var settled = function () {
+			if (bikeUrl === url) {
+				bikeBusy = false;
+			}
+		};
+		req.then(settled, settled);
+		return req;
+	}
+
+	function isAbort(err) {
+		return !!err && err.name === 'AbortError';
 	}
 
 	function link(base, params) {
@@ -122,6 +193,59 @@
 		track('search_suggestion_select', data);
 	}
 
+	/* ---------- "no results" analytics: only once the miss stayed on screen, once per (tab, term) ---------- */
+
+	function flushMiss() {
+		clearTimeout(missTimer);
+		var m = miss;
+		miss = null;
+		if (m && !missSeen[m.key]) {
+			missSeen[m.key] = true;
+			track('search_no_results', { source: 'finder', search_term: m.term });
+		}
+	}
+
+	function cancelMiss() {
+		clearTimeout(missTimer);
+		miss = null;
+	}
+
+	/** A "nothing found" list is on screen for this tab and text; reported after 1200 ms without further input. */
+	function missPending(forTab, text) {
+		var t = term(text);
+		cancelMiss();
+		if (!t || missSeen[forTab + '|' + t]) {
+			return;
+		}
+		miss = { key: forTab + '|' + t, term: t };
+		missTimer = setTimeout(flushMiss, 1200);
+	}
+
+	/* ---------- the dialog stylesheet, fetched on first intent ---------- */
+
+	function ensureCss() {
+		if (!cssPromise) {
+			cssPromise = new Promise(function (resolve) {
+				var done = function () {
+					cssReady = true;
+					resolve();
+				};
+				if (!C.css || document.getElementById('motored-finder-css')) {
+					done();
+					return;
+				}
+				var sheet = document.createElement('link');
+				sheet.rel = 'stylesheet';
+				sheet.id = 'motored-finder-css';
+				sheet.href = C.css;
+				sheet.onload = done;
+				sheet.onerror = done;
+				document.head.appendChild(sheet);
+			});
+		}
+		return cssPromise;
+	}
+
 	function busy(on) {
 		dlg.classList.toggle('is-loading', !!on);
 		list.setAttribute('aria-busy', on ? 'true' : 'false');
@@ -155,6 +279,25 @@
 	function setLabel(text) {
 		label.textContent = text || '';
 		label.hidden = !text;
+		// The list is named by its visible label, or by a fixed name when there is none.
+		if (text) {
+			list.removeAttribute('aria-label');
+			list.setAttribute('aria-labelledby', label.id);
+		} else {
+			list.removeAttribute('aria-labelledby');
+			list.setAttribute('aria-label', T.options || '');
+		}
+	}
+
+	/** The active option is announced from whichever element holds focus: the field or the list. */
+	function setActive(id) {
+		[input, list].forEach(function (node) {
+			if (id) {
+				node.setAttribute('aria-activedescendant', id);
+			} else {
+				node.removeAttribute('aria-activedescendant');
+			}
+		});
 	}
 
 	function highlight(i) {
@@ -164,12 +307,12 @@
 			li.classList.toggle('is-active', on);
 			li.setAttribute('aria-selected', on ? 'true' : 'false');
 			if (on) {
-				input.setAttribute('aria-activedescendant', li.id);
+				setActive(li.id);
 				li.scrollIntoView({ block: 'nearest' });
 			}
 		});
 		if (i < 0) {
-			input.removeAttribute('aria-activedescendant');
+			setActive('');
 		}
 	}
 
@@ -198,8 +341,18 @@
 		list.hidden = !opts.length;
 		list.scrollTop = 0;
 		input.setAttribute('aria-expanded', opts.length ? 'true' : 'false');
-		input.removeAttribute('aria-activedescendant');
+		setActive('');
 		live.textContent = opts.length ? String(T.results || '').replace('%d', opts.length) : '';
+		// Focus left on the dialog (phone keyboard closed after a choice): move it to the list so screen readers follow.
+		var at = document.activeElement;
+		if (opts.length && dlg.open && (at === dlg || at === document.body || at === list)) {
+			if (at !== list) {
+				list.focus({ preventScroll: true });
+			}
+			if (kbd) {
+				highlight(0);
+			}
+		}
 	}
 
 	function chip(name, value, onRemove) {
@@ -269,6 +422,9 @@
 			b.classList.toggle('is-active', on);
 			b.setAttribute('aria-selected', on ? 'true' : 'false');
 			b.tabIndex = on ? 0 : -1;
+			if (on && body && b.id) {
+				body.setAttribute('aria-labelledby', b.id);
+			}
 		});
 		var ph = input.getAttribute(name === 'moto' ? 'data-moto' : 'data-size') || '';
 		input.placeholder = ph;
@@ -280,6 +436,7 @@
 
 	tabs.forEach(function (b, i) {
 		b.addEventListener('click', function () {
+			flushMiss();
 			setTab(b.getAttribute('data-finder-tab'));
 			restart();
 		});
@@ -297,6 +454,7 @@
 	/* ---------- refresh (the list for the current text) ---------- */
 
 	function refresh() {
+		cancelMiss();
 		if (tab === 'moto') {
 			motoList();
 		} else {
@@ -310,6 +468,7 @@
 			cls: 'is-search',
 			search: true,
 			act: function () {
+				flushMiss();
 				picked('search', '');
 				location.href = link(C.home, { s: q, post_type: 'product' });
 			},
@@ -330,10 +489,143 @@
 			.replace(/[^a-z0-9]/g, '');
 	}
 
+	/** Unmistakably a tire size ("120/70", "3.50-18", "rodado 17"): no model request needed. "120" alone is ambiguous. */
+	function isSizeText(q) {
+		return /^\d{2,3}\s*\/\s*\d{2,3}/.test(q) || /^\d{1,2}[.,]\d{2}\s*[-x\/r]?\s*\d{2}/i.test(q) || /^(?:rodado|aro)\s*\d{2}$/i.test(q);
+	}
+
+	function norm(q) {
+		return String(q || '').toLowerCase().replace(/\s+/g, ' ').trim();
+	}
+
+	/** The server needs every typed token inside a model: a text that starts with a known empty query is empty too. */
+	function knownEmpty(q) {
+		var n = norm(q);
+		return dead.some(function (d) {
+			return n.indexOf(d) === 0;
+		});
+	}
+
+	/** Tire brands whose name (or any word of it) starts with the typed text, accents, case and spaces ignored. */
+	function brandsFor(q) {
+		var sq = squash(q);
+		if (!sq) {
+			return [];
+		}
+		return brands
+			.filter(function (b) {
+				return (
+					squash(b.l).indexOf(sq) === 0 ||
+					String(b.l)
+						.split(/\s+/)
+						.some(function (w) {
+							return squash(w).indexOf(sq) === 0;
+						})
+				);
+			})
+			.slice(0, 8);
+	}
+
+	function brandOptions(found, q) {
+		var sq = squash(q);
+		return found.map(function (b) {
+			return {
+				main: b.l,
+				meta: tires(b.c),
+				cls: 'is-brand',
+				exact: squash(b.l) === sq,
+				act: function () {
+					flushMiss();
+					picked('brand', b.l);
+					var params = {};
+					params[C.brandParam || 'product_brand'] = b.s;
+					location.href = link(C.shop, params);
+				},
+			};
+		});
+	}
+
+	/** No model matched: offer the tire brands that do, else report the miss once it stayed on screen. */
+	function noBikes(q, mine) {
+		setLabel(T.noBikes);
+		setOptions([searchAll(q)]);
+		loadSizes()
+			.then(
+				function () {
+					return brandsFor(q);
+				},
+				function () {
+					return [];
+				}
+			)
+			.then(function (found) {
+				if (mine !== seq || tab !== 'moto' || state.model || state.garage) {
+					return;
+				}
+				if (found.length) {
+					setLabel(T.pickBrand);
+					setOptions(brandOptions(found, q).concat(searchAll(q)));
+				} else {
+					missPending('moto', q);
+				}
+				chooseIfPending();
+			});
+	}
+
+	function showBikes(d, q, mine) {
+		if (mine !== seq || tab !== 'moto' || state.model || state.garage) {
+			return;
+		}
+		busy(false);
+		var models = (d && d.models) || [];
+		if (!models.length && !(d && d.more) && !knownEmpty(q)) {
+			dead.push(norm(q));
+		}
+		if (!models.length && looksLikeSize(q)) {
+			setTab('size');
+			refresh();
+			if (sizes) {
+				chooseIfPending();
+			}
+			return;
+		}
+		if (!models.length) {
+			noBikes(q, mine);
+			return;
+		}
+		setLabel(T.pickBike);
+		var typed = squash(q);
+		var opts = models.map(function (m) {
+			return {
+				main: m.brand,
+				rest: m.model,
+				meta: m.years,
+				cls: 'is-bike',
+				exact: squash(m.model) === typed || squash(m.brand + m.model) === typed,
+				act: function () {
+					picked('moto', m.brand + ' ' + m.model);
+					pickModel(m);
+				},
+			};
+		});
+		opts.push(searchAll(q));
+		setOptions(opts);
+		chooseIfPending();
+	}
+
 	function motoList() {
 		var q = input.value.trim();
 		var mine = ++seq;
 		clearTimeout(timer);
+		if (q.length >= 2 && isSizeText(q)) {
+			setTab('size');
+			refresh();
+			return;
+		}
+		if (q.length >= 2 && knownEmpty(q)) {
+			showBikes({ models: [], more: 0 }, q, mine);
+			return;
+		}
 		if (q.length < 2) {
 			busy(false);
 			var garage = window.Motored && window.Motored.garage && window.Motored.garage.active ? window.Motored.garage.active() : null;
@@ -344,6 +636,7 @@
 						main: garage.label,
 						cls: 'is-bike is-garage',
 						act: function () {
+							picked('garage', garage.label);
 							state = { garage: garage };
 							pickVersion({ slug: garage.slug, years: '', variant: '' });
 						},
@@ -357,42 +650,12 @@
 		}
 		busy(true);
 		timer = setTimeout(function () {
-			getJson(link(C.bikes, { q: q }))
+			bikesJson(q)
 				.then(function (d) {
-					if (mine !== seq || tab !== 'moto' || state.model || state.garage) {
-						return;
-					}
-					busy(false);
-					var models = (d && d.models) || [];
-					if (!models.length && looksLikeSize(q)) {
-						setTab('size');
-						refresh();
-						if (sizes) {
-							chooseIfPending();
-						}
-						return;
-					}
-					setLabel(models.length ? T.pickBike : T.noBikes);
-					var typed = squash(q);
-					var opts = models.map(function (m) {
-						return {
-							main: m.brand,
-							rest: m.model,
-							meta: m.years,
-							cls: 'is-bike',
-							exact: squash(m.model) === typed || squash(m.brand + m.model) === typed,
-							act: function () {
-								picked('moto', m.brand + ' ' + m.model);
-								pickModel(m);
-							},
-						};
-					});
-					opts.push(searchAll(q));
-					setOptions(opts);
-					chooseIfPending();
+					showBikes(d, q, mine);
 				})
-				.catch(function () {
-					if (mine === seq) {
+				.catch(function (err) {
+					if (!isAbort(err) && mine === seq) {
 						busy(false);
 						setLabel(T.error);
 						setOptions([searchAll(q)]);
@@ -407,7 +670,7 @@
 		seq++;
 		input.value = m.brand + ' ' + m.model;
 		syncField();
-		input.blur();
+		blurInput();
 		if (m.versions.length === 1) {
 			pickVersion(m.versions[0]);
 			return;
@@ -432,7 +695,7 @@
 	function pickVersion(v, pos) {
 		state.version = v;
 		var mine = ++seq;
-		input.blur();
+		blurInput();
 		showList();
 		renderChips();
 		setLabel(T.loading);
@@ -447,11 +710,11 @@
 				state.bike = p;
 				var c = p.counts || {};
 				if (!c.all) {
-					motoResult('');
+					motoResult('', typeof pos === 'string');
 					return;
 				}
 				if (typeof pos === 'string' && pos && c[pos]) {
-					motoResult(pos);
+					motoResult(pos, true);
 					return;
 				}
 				var opts = [
@@ -472,11 +735,26 @@
 					})
 				);
 			})
-			.catch(function () {
-				if (mine === seq) {
-					busy(false);
-					setLabel(T.error);
+			.catch(function (err) {
+				if (mine !== seq) {
+					return;
 				}
+				busy(false);
+				if (err && err.status === 404 && (typeof pos === 'string' || state.garage)) {
+					// The kept (or garage) motorcycle no longer exists: forget it and show the normal first step.
+					forget();
+					restart();
+					return;
+				}
+				setLabel(T.error);
+				setOptions([
+					{
+						main: T.tryAgain,
+						act: function () {
+							pickVersion(v, pos);
+						},
+					},
+				]);
 			});
 	}
 
@@ -484,7 +762,8 @@
 		return { front: T.posFront, rear: T.posRear, kit: T.posKit }[key] || '';
 	}
 
-	function motoResult(pos) {
+	/** kept: the summary of a search kept from an earlier visit (its "no results" was reported back then). */
+	function motoResult(pos, kept) {
 		var p = state.bike || {};
 		var c = p.counts || {};
 		var n = (pos ? c[pos] : c.all) || 0;
@@ -504,8 +783,19 @@
 			facts.push([T.position, posLabel]);
 		}
 		save({ kind: 'moto', model: state.model || null, version: state.version || null, garage: state.garage || null, pos: pos || '' });
+		if (!n && p.slug && !kept) {
+			var key = 'moto|' + p.slug + '|' + (pos || '');
+			if (!missSeen[key]) {
+				missSeen[key] = true;
+				track('search_no_results', { source: 'finder', moto: String(p.slug) });
+			}
+		}
 		showResult(facts, n, link(C.shop, { moto: p.slug, pos: pos }), p.pageUrl || '', function () {
-			track('moto_select', { moto: String(p.slug || ''), source: 'finder' });
+			var data = { moto: String(p.slug || ''), source: 'finder' };
+			if (pos) {
+				data.position = pos;
+			}
+			track('moto_select', data);
 			return window.motoredGarageSave ? window.motoredGarageSave(p) : null;
 		});
 	}
@@ -531,6 +821,13 @@
 					kits = ((d && d.kits) || []).map(function (k) {
 						return { k: String(k.k), f: String(k.f), r: String(k.r), n: parseInt(k.c, 10) || 0, label: k.f + ' + ' + k.r, keys: [digits(k.f), digits(k.r)] };
 					});
+					brands = ((d && d.brands) || [])
+						.map(function (b) {
+							return { s: String(b.s || ''), l: String(b.l || ''), c: parseInt(b.c, 10) || 0 };
+						})
+						.filter(function (b) {
+							return b.s && b.l;
+						});
 					return sizes;
 				})
 				.catch(function (err) {
@@ -633,6 +930,9 @@
 			});
 			kitOpts.push(searchAll(q));
 			setOptions(kitOpts);
+			if (!found.length) {
+				missPending('size', q);
+			}
 			return;
 		}
 		var rim = /^(?:r|rodado|aro)?\s*(\d{2})$/i.exec(q);
@@ -688,11 +988,21 @@
 					})
 			);
 		}
+		// Letters and no size: the text may be a tire brand ("pirelli").
+		var brandHits = !opts.length && /[a-z]/i.test(q) ? brandsFor(q) : [];
+		if (brandHits.length) {
+			setLabel(T.pickBrand);
+			setOptions(brandOptions(brandHits, q).concat(searchAll(q)));
+			return;
+		}
 		setLabel(opts.length ? T.pickSize : T.noSizes);
 		if (q.length >= 2) {
 			opts.push(searchAll(q));
 		}
 		setOptions(opts);
+		if (!opts.length || (opts.length === 1 && opts[0].search)) {
+			missPending('size', q);
+		}
 	}
 
 	function sizeQuery(c, k) {
@@ -726,7 +1036,11 @@
 		state = { size: row };
 		save({ kind: 'size', l: row.label });
 		showResult(facts, row.n, link(C.shop, sizeQuery(c, row.multi ? row.k : '')), '', function () {
-			track('size_search', { width: String(c.w), profile: String(c.p || ''), rim: String(c.r), tire_size: c.w + (c.p ? '/' + c.p : '') + '-' + c.r });
+			var data = { source: 'finder', kind: 'size', width: String(c.w), rim: String(c.r), tire_size: c.w + (c.p ? '/' + c.p : '') + '-' + c.r };
+			if (c.p) {
+				data.profile = String(c.p);
+			}
+			track('size_search', data);
 		});
 	}
 
@@ -737,7 +1051,7 @@
 		state = { rim: r };
 		save({ kind: 'rim', r: r });
 		showResult([[T.rim, r]], n, link(C.shop, q), '', function () {
-			track('size_search', { width: '', profile: '', rim: String(r) });
+			track('size_search', { source: 'finder', kind: 'rim', rim: String(r) });
 		});
 	}
 
@@ -745,7 +1059,7 @@
 		state = { kit: kit };
 		save({ kind: 'kit', k: kit.k });
 		showResult([[T.kit, kit.label], [T.posFront, kit.f], [T.posRear, kit.r]], kit.n, link(C.shop, { kit_medida: kit.k }), '', function () {
-			track('size_search', { width: '', profile: '', rim: '', tire_size: kit.label });
+			track('size_search', { source: 'finder', kind: 'kit', kit_sizes: kit.label });
 		});
 	}
 
@@ -871,12 +1185,17 @@
 				e.preventDefault();
 				go.classList.add('is-pending');
 				go.setAttribute('aria-busy', 'true');
-				Promise.resolve()
-					.then(onGo)
-					.catch(function () {})
-					.then(function () {
-						location.href = href;
-					});
+				// Never hold the visitor on the Mi Garage POST: go after it ends or after 1.2 s, whichever comes first.
+				Promise.race([
+					Promise.resolve()
+						.then(onGo)
+						.catch(function () {}),
+					new Promise(function (resolve) {
+						setTimeout(resolve, 1200);
+					}),
+				]).then(function () {
+					location.href = href;
+				});
 			});
 		} else {
 			text.textContent = T.noMatch;
@@ -902,6 +1221,7 @@
 
 	input.addEventListener('input', function () {
 		pendingChoose = false;
+		cancelMiss();
 		syncField();
 		if (state.model || state.garage || state.bike || state.size || state.rim || state.kit) {
 			state = {};
@@ -911,8 +1231,8 @@
 		refresh();
 	});
 
-	dlg.addEventListener('keydown', function (e) {
-		if (dlg.classList.contains('is-result') || !rows.length) {
+	document.addEventListener('keydown', function (e) {
+		if (!dlg.open || dlg.classList.contains('is-result') || !rows.length) {
 			return;
 		}
 		var count = rows.length;
@@ -964,6 +1284,12 @@
 			(exact[0] || real[0]).act();
 			return;
 		}
+		if (state.model || state.garage) {
+			if (rows.length) {
+				highlight(0);
+			}
+			return;
+		}
 		var q = input.value.trim();
 		if (q.length >= 2) {
 			searchAll(q).act();
@@ -972,7 +1298,27 @@
 
 	/* ---------- open / close ---------- */
 
+	/** Opens at once when the stylesheet is in (keeps focus inside the click, so phone keyboards open); else waits for it. */
 	function open(which, text) {
+		if (dlg.open || opening) {
+			return;
+		}
+		if (cssReady) {
+			show(which, text);
+			return;
+		}
+		opening = true;
+		var go = function () {
+			if (opening) {
+				opening = false;
+				show(which, text);
+			}
+		};
+		ensureCss().then(go);
+		setTimeout(go, 1500);
+	}
+
+	function show(which, text) {
 		if (dlg.open) {
 			return;
 		}
@@ -995,10 +1341,12 @@
 			input.focus();
 			refresh();
 		}
+		track('finder_open', { tab: tab });
 		document.dispatchEvent(new CustomEvent('motored:finder-open', { detail: { tab: tab } }));
 	}
 
 	dlg.addEventListener('close', function () {
+		flushMiss();
 		seq++;
 		clearTimeout(timer);
 		busy(false);
@@ -1033,6 +1381,47 @@
 			open(h.getAttribute('data-motored-search-open'), e.target.value + e.key);
 		}
 	});
+
+	// First intent on a trigger (and idle time after load) fetches the dialog stylesheet; it is never render-blocking.
+	['pointerover', 'pointerdown', 'focusin', 'touchstart'].forEach(function (type) {
+		document.addEventListener(
+			type,
+			function (e) {
+				if (!cssPromise && host(e.target)) {
+					ensureCss();
+				}
+			},
+			{ passive: true }
+		);
+	});
+	function idleCss() {
+		if (typeof window.requestIdleCallback === 'function') {
+			window.requestIdleCallback(ensureCss, { timeout: 3000 });
+		} else {
+			setTimeout(ensureCss, 2000);
+		}
+	}
+	if (document.readyState === 'complete') {
+		idleCss();
+	} else {
+		window.addEventListener('load', idleCss);
+	}
+
+	// Keyboard or pointer: after a keyboard choice the first row of the next list is highlighted.
+	document.addEventListener(
+		'keydown',
+		function () {
+			kbd = true;
+		},
+		true
+	);
+	document.addEventListener(
+		'pointerdown',
+		function () {
+			kbd = false;
+		},
+		true
+	);
 
 	// The header field only opens the finder: no keyboard flash on phones, no half-typed text left behind.
 	var heads = Array.prototype.slice.call(document.querySelectorAll('[data-motored-search-open] input[type="search"]'));

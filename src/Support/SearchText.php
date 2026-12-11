@@ -80,22 +80,53 @@ final class SearchText {
 	}
 
 	/**
+	 * Prepares a query once so many haystacks can be tested without re-normalizing it.
+	 *
+	 * @param string $raw Raw user query.
+	 * @return array{norm:string,whole:string,tokens:list<array{0:string,1:string}>} Tokens as [ token, compact token ].
+	 */
+	public static function query_parts( string $raw ): array {
+		$norm   = self::normalize( $raw );
+		$tokens = array();
+		if ( '' !== $norm ) {
+			foreach ( explode( ' ', $norm ) as $tok ) {
+				if ( '' !== $tok ) {
+					$tokens[] = array( $tok, self::compact( $tok ) );
+				}
+			}
+		}
+		return array(
+			'norm'   => $norm,
+			'whole'  => self::compact( $norm ),
+			'tokens' => $tokens,
+		);
+	}
+
+	/**
 	 * Whether every whitespace token of the query appears in the haystack (normalized or compact).
 	 *
 	 * @param string $haystack Output of haystack().
 	 * @param string $query    Raw user query.
 	 */
 	public static function matches( string $haystack, string $query ): bool {
-		$q = self::normalize( $query );
-		if ( '' === $q ) {
+		return self::matches_parts( $haystack, self::query_parts( $query ) );
+	}
+
+	/**
+	 * Same as matches() with a query prepared by query_parts().
+	 *
+	 * @param string                                                                $haystack Output of haystack().
+	 * @param array{norm:string,whole:string,tokens:list<array{0:string,1:string}>} $parts    Output of query_parts().
+	 */
+	public static function matches_parts( string $haystack, array $parts ): bool {
+		if ( '' === $parts['norm'] ) {
 			return true;
 		}
-		$whole = self::compact( $query );
-		if ( '' !== $whole && str_contains( $haystack, $whole ) ) {
+		if ( '' !== $parts['whole'] && str_contains( $haystack, $parts['whole'] ) ) {
 			return true;
 		}
-		foreach ( explode( ' ', $q ) as $tok ) {
-			if ( '' !== $tok && ! str_contains( $haystack, $tok ) && ! str_contains( $haystack, self::compact( $tok ) ) ) {
+		foreach ( $parts['tokens'] as $tok ) {
+			if ( ! str_contains( $haystack, $tok[0] ) && ! str_contains( $haystack, $tok[1] ) ) {
 				return false;
 			}
 		}

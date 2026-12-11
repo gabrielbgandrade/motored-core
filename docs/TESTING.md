@@ -44,3 +44,7 @@ the real by-reference `$found` signature (Brain Monkey cannot propagate by-ref a
 
 ## PHP/JS parity (Compatibility)
 `node tests/js/compat-parity.test.js` runs `ev()` from `assets/js/compat-garage.js` over `tests/fixtures/compat-cases.json`; `FrontendFixesTest` runs `MatchEngine::evaluate_product()` over the same fixture (and the node script itself when `node` is installed, otherwise it is skipped). Add a case to the fixture whenever matching rules change.
+
+## Release build minification
+
+`bin/build-zip.sh` minifies the STAGED `assets/**/*.css` with `bin/minify-css.php` (covered by `tests/Unit/Build/MinifyCssTest.php`) and the JS with `esbuild` only when it is already installed; sources in the repo stay readable.

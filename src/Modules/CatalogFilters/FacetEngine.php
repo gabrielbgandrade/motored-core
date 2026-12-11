@@ -491,6 +491,50 @@ final class FacetEngine {
 	}
 
 	/**
+	 * Tire brands with their product counts, from the same snapshot and product rules as size_combinations()
+	 * (unit tires with width and rim, in stock when requested). Counts products, not variations.
+	 *
+	 * @param array{products:list<array<string,mixed>>,labels:array<string,array<string,string>>} $snapshot      Snapshot.
+	 * @param bool                                                                                $only_in_stock Filter to in-stock products.
+	 * @param int                                                                                 $limit         Max brands.
+	 * @return list<array{s:string,l:string,c:int}>
+	 */
+	public static function brand_counts( array $snapshot, bool $only_in_stock, int $limit = 60 ): array {
+		$labels = $snapshot['labels']['product_brand'] ?? array();
+		$counts = array();
+
+		foreach ( $snapshot['products'] as $p ) {
+			if ( ! empty( $p['is_kit'] ) ) {
+				continue;
+			}
+			if ( $only_in_stock && empty( $p['in_stock'] ) ) {
+				continue;
+			}
+			if ( empty( $p['attrs'][ TireSpecs::ATTR_WIDTH ] ) || empty( $p['attrs'][ TireSpecs::ATTR_RIM ] ) ) {
+				continue;
+			}
+			foreach ( array_unique( array_map( 'strval', $p['brands'] ?? array() ) ) as $slug ) {
+				$counts[ $slug ] = ( $counts[ $slug ] ?? 0 ) + 1;
+			}
+		}
+
+		$out = array();
+		foreach ( $counts as $slug => $count ) {
+			$slug  = (string) $slug;
+			$out[] = array(
+				's' => $slug,
+				'l' => (string) ( $labels[ $slug ] ?? $slug ),
+				'c' => $count,
+			);
+		}
+		usort(
+			$out,
+			static fn( array $a, array $b ): int => 0 !== ( $b['c'] <=> $a['c'] ) ? $b['c'] <=> $a['c'] : strnatcasecmp( $a['l'], $b['l'] )
+		);
+		return array_slice( $out, 0, max( 0, $limit ) );
+	}
+
+	/**
 	 * Builds the compact Ancho / Perfil / Rodado combinations list from real pa_* terms of unit tires.
 	 *
 	 * Imperial tires (no pa_perfil) emit `p => null` and `pl => ''` so the client cascade disables Perfil cleanly.

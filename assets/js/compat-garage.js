@@ -794,7 +794,7 @@
 				}
 				// aria-disabled (not disabled) keeps focus on the button while the request runs.
 				btn.setAttribute('aria-disabled', 'true');
-				fetch(restUrl('/compat/bike/' + encodeURIComponent(slug)))
+				fetch(restUrl('/compat/bike/' + encodeURIComponent(slug)), { credentials: 'omit' })
 					.then(function (r) {
 						return r.ok ? r.json() : null;
 					})
@@ -971,7 +971,7 @@
 			setItem(true, syncedKey, '1');
 		}).catch(function () {});
 	} else if (base && start.active && (!act || act.schema !== 2 || !act.ts || Date.now() - act.ts > PROFILE_TTL || !act.oem)) {
-		fetch(restUrl('/compat/bike/' + encodeURIComponent(start.active)))
+		fetch(restUrl('/compat/bike/' + encodeURIComponent(start.active)), { credentials: 'omit' })
 			.then(function (r) {
 				if (r.status === 404) {
 					// Bike was deleted or reverted to draft: drop the stale entry so the guest is not stuck.

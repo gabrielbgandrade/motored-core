@@ -68,6 +68,25 @@ done
 # Strip placeholders and dev-only leftovers from the shipped tree.
 find "$STAGE/$SLUG" \( -name '.gitkeep' -o -name '*.md' -o -name '*.po~' -o -name '*.pot~' \) -type f -delete
 
+# Build-time minification of the STAGED copies only (the source tree stays readable).
+# CSS: conservative in-repo minifier. JS: esbuild only when already installed (nothing is downloaded).
+if command -v php >/dev/null 2>&1; then
+  find "$STAGE/$SLUG/assets" -name '*.css' -type f -print0 | xargs -0 -r php "$ROOT/bin/minify-css.php" >/dev/null
+else
+  echo "notice: php not found; shipping CSS unminified" >&2
+fi
+ESBUILD=""
+if command -v esbuild >/dev/null 2>&1; then ESBUILD="esbuild"
+elif [ -x "$ROOT/node_modules/.bin/esbuild" ]; then ESBUILD="$ROOT/node_modules/.bin/esbuild"
+elif [ -x "$ROOT/node_modules/.bin/esbuild.cmd" ]; then ESBUILD="$ROOT/node_modules/.bin/esbuild.cmd"; fi
+if [ -n "$ESBUILD" ]; then
+  while IFS= read -r -d '' js; do
+    "$ESBUILD" "$js" --minify --target=es2017 --legal-comments=inline --allow-overwrite --outfile="$js" --log-level=warning
+  done < <(find "$STAGE/$SLUG/assets" -name '*.js' -type f -print0)
+else
+  echo "notice: esbuild not installed; shipping JS unminified" >&2
+fi
+
 OUT="$(cd "$OUT" && pwd)"
 rm -f "$OUT/$SLUG.zip"
 make_zip "$STAGE" "$SLUG" "$OUT/$SLUG.zip"

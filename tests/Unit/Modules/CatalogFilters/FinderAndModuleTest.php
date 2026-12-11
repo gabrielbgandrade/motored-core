@@ -23,6 +23,12 @@ final class FinderAndModuleTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+		if ( ! defined( 'MOTORED_CORE_URL' ) ) {
+			define( 'MOTORED_CORE_URL', 'https://example.test/wp-content/plugins/motored-core/' );
+		}
+		if ( ! defined( 'MOTORED_CORE_VERSION' ) ) {
+			define( 'MOTORED_CORE_VERSION', 'test' );
+		}
 		$this->fake_storage();
 		Functions\when( '__' )->returnArg();
 		Functions\when( 'wp_unslash' )->returnArg();
@@ -133,6 +139,112 @@ final class FinderAndModuleTest extends TestCase {
 		$this->assertStringContainsString( 'name="s"', $html, 'without JS the field still runs a product search' );
 		$this->assertStringNotContainsString( 'motored-suggest', $html );
 		$this->assertTrue( SearchFinder::mount(), 'a second header (mobile) reuses the same dialog' );
+	}
+
+	/**
+	 * Stubs what SearchFinder::mount() reads and returns the captured enqueue calls.
+	 *
+	 * @param bool $compat   Whether the Compatibility module is on.
+	 * @param bool $checkout Whether this is the checkout page.
+	 * @param bool $ajax     Whether this is an AJAX request.
+	 * @return \stdClass Captured `styles`, `scripts` and `inline` data keyed by handle.
+	 */
+	private function mount_env( bool $compat, bool $checkout = false, bool $ajax = false ): \stdClass {
+		SearchFinder::reset();
+		$garage = new \ReflectionProperty( \Motored\Core\Modules\MiGarage\GarageAssets::class, 'enqueued' );
+		$garage->setValue( null, false );
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		$this->options['motored_catalog_filters'] = array_merge( Config::DEFAULTS, array( 'enabled' => 'yes' ) );
+		Options::register_defaults( \Motored\Core\Modules\Compatibility\Config::OPTION_KEY, \Motored\Core\Modules\Compatibility\Config::DEFAULTS );
+		$this->options['motored_compatibility'] = array_merge( \Motored\Core\Modules\Compatibility\Config::DEFAULTS, array( 'enabled' => $compat ? 'yes' : 'no' ) );
+
+		Functions\when( 'is_checkout' )->justReturn( $checkout );
+		Functions\when( 'wp_doing_ajax' )->justReturn( $ajax );
+		Functions\when( 'did_action' )->justReturn( 0 );
+		Functions\when( 'home_url' )->alias( static fn( $path = '/' ) => 'https://example.test' . $path );
+		Functions\when( 'rest_url' )->alias( static fn( $path = '' ) => 'https://example.test/wp-json/' . $path );
+		Functions\when( 'wc_get_page_permalink' )->justReturn( 'https://example.test/tienda/' );
+		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+		Functions\when( 'wp_style_add_data' )->justReturn( true );
+		Functions\when( 'is_user_logged_in' )->justReturn( false );
+		Functions\when( 'untrailingslashit' )->alias( static fn( $s ) => rtrim( (string) $s, '/' ) );
+		Functions\when( 'wp_create_nonce' )->justReturn( 'nonce' );
+		Functions\when( 'wp_login_url' )->justReturn( 'https://example.test/wp-login.php' );
+
+		$calls          = new \stdClass();
+		$calls->styles  = array();
+		$calls->scripts = array();
+		$calls->inline  = array();
+		Functions\when( 'wp_enqueue_style' )->alias(
+			static function ( $handle, $src = '' ) use ( $calls ): void {
+				$calls->styles = array_merge( $calls->styles, array( $handle => $src ) );
+			}
+		);
+		Functions\when( 'wp_enqueue_script' )->alias(
+			static function ( $handle, $src = '' ) use ( $calls ): void {
+				$calls->scripts = array_merge( $calls->scripts, array( $handle => $src ) );
+			}
+		);
+		Functions\when( 'wp_add_inline_script' )->alias(
+			static function ( $handle, $data ) use ( $calls ): void {
+				$calls->inline = array_merge( $calls->inline, array( $handle => $data ) );
+			}
+		);
+		return $calls;
+	}
+
+	public function test_mount_enqueues_the_trigger_stylesheet_and_hands_the_dialog_stylesheet_to_the_script(): void {
+		$calls = $this->mount_env( true );
+		$this->assertTrue( SearchFinder::mount() );
+
+		$this->assertSame( array( 'motored-finder-trigger' ), array_keys( $calls->styles ) );
+		$this->assertStringEndsWith( 'assets/css/search-trigger.css', $calls->styles['motored-finder-trigger'] );
+		$this->assertArrayNotHasKey( 'motored-finder', $calls->styles, 'the dialog stylesheet is fetched by the script on first intent' );
+
+		$this->assertStringStartsWith( 'window.motoredFinderCfg=', $calls->inline['motored-finder'] );
+		$cfg = json_decode( substr( rtrim( $calls->inline['motored-finder'], ';' ), strlen( 'window.motoredFinderCfg=' ) ), true );
+		$this->assertStringContainsString( 'assets/css/search-finder.css?ver=', $cfg['css'] );
+		$this->assertStringContainsString( '-finder14', $cfg['css'] );
+		$this->assertSame( 'product_brand', $cfg['brandParam'] );
+		foreach ( array( 'pickBrand', 'options', 'tryAgain' ) as $key ) {
+			$this->assertNotEmpty( $cfg['i18n'][ $key ], $key );
+		}
+	}
+
+	public function test_mount_loads_the_mi_garage_script_with_compatibility(): void {
+		$calls = $this->mount_env( true );
+		$this->assertTrue( SearchFinder::mount() );
+		$this->assertArrayHasKey( 'motored-compat-garage', $calls->scripts );
+		$this->assertArrayHasKey( 'motored-finder', $calls->scripts );
+	}
+
+	public function test_mount_skips_the_mi_garage_script_without_compatibility(): void {
+		$calls = $this->mount_env( false );
+		$this->assertTrue( SearchFinder::mount() );
+		$this->assertArrayNotHasKey( 'motored-compat-garage', $calls->scripts );
+		$this->assertSame( array( 'motored-finder' ), array_keys( $calls->scripts ) );
+	}
+
+	public function test_mount_never_runs_on_checkout(): void {
+		$calls = $this->mount_env( true, true );
+		$this->assertFalse( SearchFinder::mount() );
+		$this->assertSame( array(), $calls->scripts );
+		$this->assertSame( array(), $calls->styles );
+	}
+
+	public function test_mount_never_runs_in_ajax(): void {
+		$calls = $this->mount_env( true, false, true );
+		$this->assertFalse( SearchFinder::mount() );
+		$this->assertSame( array(), $calls->scripts );
+		$this->assertSame( array(), $calls->styles );
+	}
+
+	public function test_mount_queues_once(): void {
+		$calls = $this->mount_env( true );
+		$this->assertTrue( SearchFinder::mount() );
+		$before = array( $calls->scripts, $calls->styles );
+		$this->assertTrue( SearchFinder::mount() );
+		$this->assertSame( $before, array( $calls->scripts, $calls->styles ), 'the second call queues nothing new' );
 	}
 
 	public function test_module_register_performs_zero_option_reads_and_zero_asset_enqueues(): void {

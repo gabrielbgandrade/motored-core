@@ -8,6 +8,8 @@ use Motored\Core\Modules\CatalogFilters\FilterState;
 use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Tests\Unit\TestCase;
 
+require_once dirname( __DIR__, 3 ) . '/stubs/object-cache.php';
+
 final class FacetEngineTest extends TestCase {
 
 	protected function setUp(): void {
@@ -265,5 +267,37 @@ final class FacetEngineTest extends TestCase {
 		$this->assertSame( $snap, FacetEngine::snapshot( true ) );
 		unset( $GLOBALS['wpdb'] );
 	}
-}
 
+	public function test_brand_counts_mirror_size_combinations_rules(): void {
+		$tire  = static fn( int $id, bool $stock, array $brands, bool $kit = false, bool $sized = true ): array => array(
+			'id'       => $id,
+			'in_stock' => $stock,
+			'is_kit'   => $kit,
+			'cats'     => array(),
+			'brands'   => $brands,
+			'attrs'    => $sized ? array( 'ancho' => array( '120' ), 'rodado' => array( '17' ) ) : array(),
+		);
+		$snap  = array(
+			'products' => array(
+				$tire( 1, true, array( 'pirelli' ) ),
+				$tire( 2, true, array( 'pirelli', 'metzeler' ) ),
+				$tire( 3, false, array( 'metzeler' ) ),
+				$tire( 4, true, array( 'kenda' ), true ),
+				$tire( 5, true, array( 'kenda' ), false, false ),
+				$tire( 6, true, array( 'avon' ) ),
+			),
+			'labels'   => array( 'product_brand' => array( 'pirelli' => 'Pirelli', 'metzeler' => 'Metzeler', 'avon' => 'Avon' ) ),
+		);
+		$this->assertSame(
+			array(
+				array( 's' => 'pirelli', 'l' => 'Pirelli', 'c' => 2 ),
+				array( 's' => 'avon', 'l' => 'Avon', 'c' => 1 ),
+				array( 's' => 'metzeler', 'l' => 'Metzeler', 'c' => 1 ),
+			),
+			FacetEngine::brand_counts( $snap, true )
+		);
+		$all = FacetEngine::brand_counts( $snap, false );
+		$this->assertSame( array( 'metzeler' => 2, 'pirelli' => 2, 'avon' => 1 ), array_column( $all, 'c', 's' ) );
+		$this->assertCount( 1, FacetEngine::brand_counts( $snap, true, 1 ) );
+	}
+}

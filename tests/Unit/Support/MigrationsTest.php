@@ -5,6 +5,8 @@ use Brain\Monkey\Functions;
 use Motored\Core\Support\Migrations;
 use Motored\Core\Tests\Unit\TestCase;
 
+require_once dirname( __DIR__, 2 ) . '/stubs/object-cache.php';
+
 final class MigrationsTest extends TestCase {
 
 	protected function setUp(): void {

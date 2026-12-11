@@ -72,7 +72,7 @@
 	}
 
 	function getJson(url) {
-		return fetch(url, { credentials: 'same-origin' }).then(function (r) {
+		return fetch(url, { credentials: 'omit' }).then(function (r) {
 			if (!r.ok) {
 				throw new Error('HTTP ' + r.status);
 			}

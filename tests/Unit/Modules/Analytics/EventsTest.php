@@ -158,6 +158,38 @@ final class EventsTest extends TestCase {
 		);
 	}
 
+	/** Search events carry source/kind/kit_sizes so finder, home box and search page can be told apart. */
+	public function test_search_events_distinguish_source_and_kind(): void {
+		self::assertSame(
+			array( 'tire_size' => '120/80-18 + 90/90-21', 'source' => 'finder', 'kind' => 'kit', 'kit_sizes' => '120/80-18 + 90/90-21' ),
+			Events::normalize(
+				'size_search',
+				array( 'source' => 'finder', 'kind' => 'kit', 'kit_sizes' => '120/80-18 + 90/90-21', 'tire_size' => '120/80-18 + 90/90-21', 'extra' => 'x' )
+			)
+		);
+		self::assertSame(
+			array( 'width' => '120', 'rim' => '18', 'source' => 'search', 'kind' => 'size' ),
+			Events::normalize( 'size_search', array( 'width' => '120', 'profile' => '', 'rim' => '18', 'source' => 'search', 'kind' => 'size' ) )
+		);
+		self::assertSame( array( 'source' => 'finder', 'kind' => 'kit' ), Events::normalize( 'size_search', array( 'source' => 'finder', 'kind' => 'kit', 'kit_sizes' => '+120/80-18' ) ) );
+		self::assertSame( array(), Events::normalize( 'size_search', array( 'tire_size' => '=120/80-18', 'kit_sizes' => '-1' ) ) );
+		self::assertSame(
+			array( 'moto' => 'honda-cb190r-2022', 'source' => 'finder', 'position' => 'rear' ),
+			Events::normalize( 'moto_select', array( 'moto' => 'honda-cb190r-2022', 'source' => 'finder', 'position' => 'rear', 'other' => 1 ) )
+		);
+		self::assertSame(
+			array( 'search_term' => 'xr 150', 'source' => 'finder', 'moto' => 'honda-xr150' ),
+			Events::normalize( 'search_no_results', array( 'search_term' => 'xr 150', 'source' => 'finder', 'moto' => 'honda-xr150', 'q' => 'x' ) )
+		);
+		self::assertSame(
+			array( 'results_count' => 0, 'source' => 'search_page' ),
+			Events::normalize( 'search', array( 'results_count' => 0, 'source' => 'search_page' ) )
+		);
+		self::assertSame( array( 'tab' => 'moto' ), Events::normalize( 'finder_open', array( 'tab' => 'moto', 'x' => 1 ) ) );
+		self::assertNull( Events::normalize( 'finder_open', array() ) );
+		self::assertNull( Events::normalize( 'finder_open', array( 'tab' => '' ) ) );
+	}
+
 	/** Sanitized search terms allow product/brand/size queries and scrub PII-like inputs. */
 	public function test_search_term_scrubs_pii_and_keeps_catalog_queries(): void {
 		self::assertSame( 'pirelli angel', WooCommerce::search_term( '  Pirelli   Angel ' ) );

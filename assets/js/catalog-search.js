@@ -205,9 +205,13 @@
 			}
 			ui.track('size_search', { width: ws.value, profile: ps.value, rim: rs.value });
 			if (ui.trackAnalytics) {
-				var sizePayload = { width: ws.value, profile: ps.disabled ? '' : ps.value, rim: rs.value };
+				var prof = ps.disabled ? '' : ps.value;
+				var sizePayload = { source: 'search', kind: 'size' };
+				if (ws.value) { sizePayload.width = ws.value; }
+				if (prof) { sizePayload.profile = prof; }
+				if (rs.value) { sizePayload.rim = rs.value; }
 				if (ws.value && rs.value) {
-					sizePayload.tire_size = ws.value + (sizePayload.profile ? '/' + sizePayload.profile : '') + '-' + rs.value;
+					sizePayload.tire_size = ws.value + (prof ? '/' + prof : '') + '-' + rs.value;
 				}
 				ui.trackAnalytics('size_search', sizePayload);
 			}
