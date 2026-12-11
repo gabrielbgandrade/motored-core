@@ -110,10 +110,9 @@ specificity), so a theme value always wins.
   size comes in several); 2.1: two sizes ("120/80-18 + 90/90-21", "," or a space also work) list only the kits made of
   exactly those sizes, either axle, and open `?kit_medida=90/90-21+120/80-18`; a complete single size also lists the
   kits that carry it after the unit tires. 2.1: the last summary is kept in this browser and shown again when the
-  finder reopens without typed text; the placeholders of the finder and of every header field type themselves letter
-  by letter (a `|` caret while the field is not focused, hold, clear, again; static with reduced motion; the original
-  text is kept in `data-placeholder`). Never on checkout. Tokens: overlay, on-overlay, overlay-accent,
-  on-overlay-accent, radius (result box and button), pill-radius (chips and the kit tag).
+  finder reopens without typed text; placeholders stay static and full-length (with multi-line wrapping inside the
+  finder on narrow screens). Never on checkout. Tokens: overlay, on-overlay, overlay-accent, on-overlay-accent, radius
+  (result box and button), pill-radius (chips and the kit tag).
 - **Payment methods dialog rows (1.15, 2.2):** `.motored-plans-dialog` starts with `form.__dismiss` > `button.__x`
   (corner close, `aria-label` "Cerrar"; 1.20: the only close, the footer `form.__actions` > `button.__close` was
   removed, and every storefront dialog close (plans, location, share cart, Mi Garage, shipping perk) holds the same

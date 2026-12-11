@@ -27,7 +27,7 @@ final class SearchFinder {
 	public const DIALOG_ID     = 'motored-finder';
 	public const STYLE_HANDLE  = 'motored-finder';
 	public const SCRIPT_HANDLE = 'motored-finder';
-	private const ASSET_VER    = '-finder11';
+	private const ASSET_VER    = '-finder12';
 
 	/**
 	 * Whether the assets and the footer dialog are queued in this request.
@@ -191,9 +191,7 @@ final class SearchFinder {
 					<input type="hidden" name="post_type" value="product" />
 					<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q"><?php esc_html_e( 'Search by motorcycle, size or brand', 'motored-core' ); ?></label>
 					<div class="motored-finder__field" data-finder-field>
-						<span class="motored-finder__placeholder" aria-hidden="true" data-finder-placeholder>
-							<span class="motored-finder__placeholder-typed" data-finder-placeholder-typed></span><span class="motored-finder__placeholder-caret" data-finder-placeholder-caret>&#8288;</span><span class="motored-finder__placeholder-rest" data-finder-placeholder-rest></span>
-						</span>
+						<span class="motored-finder__placeholder" aria-hidden="true" data-finder-placeholder></span>
 						<input id="<?php echo esc_attr( $id ); ?>-q" class="motored-finder__input" type="search" name="s" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="<?php echo esc_attr( $id ); ?>-list" data-finder-input data-moto="<?php esc_attr_e( "Type your motorcycle's brand or model", 'motored-core' ); ?>" data-size="<?php esc_attr_e( 'Type your tire size, e.g. 120/70-17', 'motored-core' ); ?>" />
 					</div>
 				</form>

@@ -45,71 +45,6 @@
 	cursor: pointer;
 }
 
-.motored-search__smart-wrap.has-typed-placeholder .motored-search__input::placeholder {
-	color: transparent;
-}
-
-.motored-search__placeholder {
-	position: absolute;
-	inset: 0;
-	display: flex;
-	align-items: center;
-	padding: 0.4em 0.75em 0.4em 2.4em;
-	overflow: hidden;
-	color: var(--motored-ink-color, currentColor);
-	font: inherit;
-	white-space: nowrap;
-	pointer-events: none;
-	user-select: none;
-}
-
-.motored-search__placeholder[hidden] {
-	display: none;
-}
-
-.motored-search__placeholder-text {
-	display: block;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.motored-search__placeholder-typed {
-	color: color-mix(in srgb, currentColor 82%, transparent);
-}
-
-.motored-search__placeholder-rest {
-	color: color-mix(in srgb, currentColor 30%, transparent);
-}
-
-.motored-search__placeholder-caret {
-	position: relative;
-	display: inline;
-}
-
-.motored-search__placeholder-caret::after {
-	content: "";
-	position: absolute;
-	left: 0;
-	top: 0.08em;
-	bottom: 0.08em;
-	width: 1.5px;
-	border-radius: 1px;
-	background: color-mix(in srgb, currentColor 82%, transparent);
-}
-
-.motored-search__placeholder.is-holding .motored-search__placeholder-caret::after,
-.motored-finder__placeholder.is-holding .motored-finder__placeholder-caret::after {
-	animation: motored-caret-blink 0.9s steps(2, start) infinite;
-}
-
-@keyframes motored-caret-blink {
-	to {
-		opacity: 0;
-	}
-}
-
 /* ---------- the finder ---------- */
 .motored-finder {
 	--motored-fd-bg: var(--motored-overlay-color, rgb(30 30 30 / 96%));
@@ -292,6 +227,7 @@ html.motored-finder-lock {
 .motored-finder__placeholder {
 	grid-area: 1 / 1;
 	padding: 0.15em 0 0.35em;
+	color: var(--motored-fd-muted);
 	font: inherit;
 	font-size: clamp(1.875rem, 4.4vw, 3rem);
 	font-weight: 400;
@@ -302,36 +238,8 @@ html.motored-finder-lock {
 	user-select: none;
 }
 
-.motored-finder__placeholder-typed {
-	color: color-mix(in srgb, var(--motored-fd-ink) 80%, transparent);
-}
-
-.motored-finder__placeholder-rest {
-	color: color-mix(in srgb, var(--motored-fd-ink) 26%, transparent);
-}
-
-.motored-finder__placeholder-caret {
-	position: relative;
-	display: inline;
-}
-
-.motored-finder__placeholder-caret::after {
-	content: "";
-	position: absolute;
-	left: 0;
-	top: 0.08em;
-	bottom: 0.08em;
-	width: 2px;
-	border-radius: 1px;
-	background: color-mix(in srgb, var(--motored-fd-ink) 80%, transparent);
-}
-
 .motored-finder__field.has-value .motored-finder__placeholder {
 	display: none;
-}
-
-.motored-finder__field.has-wrap-placeholder:not(.has-value) .motored-finder__input {
-	caret-color: transparent;
 }
 
 .motored-finder .motored-finder__input {
@@ -874,20 +782,8 @@ html.motored-finder-lock {
 	.motored-finder.is-loading .motored-finder__field,
 	.motored-finder.is-loading:not(.is-result) .motored-finder__loading,
 	.motored-finder__loading::after,
-	.motored-finder .motored-finder__show.is-pending::after,
-	.motored-search__placeholder.is-holding .motored-search__placeholder-caret::after,
-	.motored-finder__placeholder.is-holding .motored-finder__placeholder-caret::after {
+	.motored-finder .motored-finder__show.is-pending::after {
 		animation: none;
-	}
-	.motored-search__placeholder-caret,
-	.motored-finder__placeholder-caret {
-		display: none;
-	}
-	.motored-finder__placeholder-typed {
-		color: var(--motored-fd-muted);
-	}
-	.motored-finder__field.has-wrap-placeholder:not(.has-value) .motored-finder__input {
-		caret-color: auto;
 	}
 	.motored-finder .motored-finder__x,
 	.motored-finder .motored-finder__tab,

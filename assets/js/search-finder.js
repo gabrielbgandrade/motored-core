@@ -4,8 +4,8 @@
  * > front / rear / both / kit (counts from /compat/bike/{slug}) > summary with "Show tires" (?moto=…&pos=…, saved in
  * Mi Garage). Size tab: /filters/sizes (unit sizes + kit pairs) loads once and is filtered here > summary with the
  * catalog filter link; "120/80-18 + 90/90-21" lists only the kits made of exactly those sizes (?kit_medida=).
- * The last summary is kept in this browser and shown again when the finder reopens; the placeholders type
- * themselves (not with reduced motion). Without <dialog> support the trigger stays a plain product search form.
+ * The last summary is kept in this browser and shown again when the finder reopens. Without `<dialog>` support the
+ * trigger stays a plain product search form.
  */
 (function () {
 	'use strict';
@@ -18,8 +18,6 @@
 	var input = dlg.querySelector('[data-finder-input]');
 	var fieldWrap = dlg.querySelector('[data-finder-field]');
 	var phBox = dlg.querySelector('[data-finder-placeholder]');
-	var phTyped = dlg.querySelector('[data-finder-placeholder-typed]');
-	var phRest = dlg.querySelector('[data-finder-placeholder-rest]');
 	var form = dlg.querySelector('[data-finder-form]');
 	var chipsBox = dlg.querySelector('[data-finder-chips]');
 	var label = dlg.querySelector('[data-finder-label]');
@@ -28,7 +26,6 @@
 	var live = dlg.querySelector('[data-finder-live]');
 	var tabs = Array.prototype.slice.call(dlg.querySelectorAll('[data-finder-tab]'));
 	var STORE = 'motoredFinderLast';
-	var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 	var tab = C.bikes ? 'moto' : 'size';
 	var state = {};
 	var rows = [];
@@ -41,7 +38,7 @@
 	var kits = [];
 	var pendingChoose = false; // Enter pressed while the list for the typed text was still loading.
 
-	if (fieldWrap && phBox && phTyped && phRest) {
+	if (fieldWrap && phBox) {
 		fieldWrap.classList.add('has-wrap-placeholder');
 	}
 
@@ -275,9 +272,8 @@
 		});
 		var ph = input.getAttribute(name === 'moto' ? 'data-moto' : 'data-size') || '';
 		input.placeholder = ph;
-		if (phTyped && phRest) {
-			phTyped.textContent = reduceMotion ? ph : '';
-			phRest.textContent = reduceMotion ? '' : ph;
+		if (phBox) {
+			phBox.textContent = ph;
 		}
 		dlg.setAttribute('data-tab', name);
 	}
@@ -286,7 +282,6 @@
 		b.addEventListener('click', function () {
 			setTab(b.getAttribute('data-finder-tab'));
 			restart();
-			typing.kick();
 		});
 		b.addEventListener('keydown', function (e) {
 			var next = e.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : e.key === 'ArrowLeft' ? tabs[(i - 1 + tabs.length) % tabs.length] : null;
@@ -412,6 +407,7 @@
 		seq++;
 		input.value = m.brand + ' ' + m.model;
 		syncField();
+		input.blur();
 		if (m.versions.length === 1) {
 			pickVersion(m.versions[0]);
 			return;
@@ -430,13 +426,13 @@
 				};
 			})
 		);
-		input.focus();
 	}
 
 	/** pos (optional): go straight to that summary once the counts arrive (reopening a kept search). */
 	function pickVersion(v, pos) {
 		state.version = v;
 		var mine = ++seq;
+		input.blur();
 		showList();
 		renderChips();
 		setLabel(T.loading);
@@ -475,7 +471,6 @@
 						};
 					})
 				);
-				input.focus();
 			})
 			.catch(function () {
 				if (mine === seq) {
@@ -916,14 +911,23 @@
 		refresh();
 	});
 
-	input.addEventListener('keydown', function (e) {
+	dlg.addEventListener('keydown', function (e) {
+		if (dlg.classList.contains('is-result') || !rows.length) {
+			return;
+		}
 		var count = rows.length;
-		if (e.key === 'ArrowDown' && count) {
+		if (e.key === 'ArrowDown') {
 			e.preventDefault();
 			highlight((active + 1) % count);
-		} else if (e.key === 'ArrowUp' && count) {
+		} else if (e.key === 'ArrowUp') {
 			e.preventDefault();
 			highlight(active <= 0 ? count - 1 : active - 1);
+		} else if (e.key === 'Enter' && document.activeElement !== input && active >= 0 && rows[active]) {
+			var tag = document.activeElement ? document.activeElement.tagName : '';
+			if (tag !== 'BUTTON' && tag !== 'A') {
+				e.preventDefault();
+				rows[active].act();
+			}
 		}
 	});
 
@@ -984,14 +988,13 @@
 		renderChips();
 		document.documentElement.classList.add('motored-finder-lock');
 		dlg.showModal();
-		input.focus();
 		var last = typeof text === 'string' && text ? null : saved();
 		if (last && (!which || which === (last.kind === 'moto' ? 'moto' : 'size'))) {
 			restore(last);
 		} else {
+			input.focus();
 			refresh();
 		}
-		typing.kick();
 		document.dispatchEvent(new CustomEvent('motored:finder-open', { detail: { tab: tab } }));
 	}
 
@@ -1037,136 +1040,5 @@
 		field.readOnly = true;
 	});
 
-	/* ---------- placeholders that type themselves over the faint full text ---------- */
-
-	/**
-	 * Keeps the full placeholder always visible in a translucent tone while highlighting characters
-	 * letter by letter in stronger contrast with a gliding caret bar. One timer for every field;
-	 * idles while the tab is hidden and stays static with reduced motion.
-	 */
-	var typing = (function () {
-		function makeHeaderOverlay(f) {
-			var wrap = f.parentNode;
-			if (!wrap || !wrap.classList || !wrap.classList.contains('motored-search__smart-wrap')) {
-				return null;
-			}
-			var box = el('span', 'motored-search__placeholder');
-			box.setAttribute('aria-hidden', 'true');
-			var inner = el('span', 'motored-search__placeholder-text');
-			var typed = el('span', 'motored-search__placeholder-typed');
-			var caret = el('span', 'motored-search__placeholder-caret', '\u2060');
-			var rest = el('span', 'motored-search__placeholder-rest');
-			inner.appendChild(typed);
-			inner.appendChild(caret);
-			inner.appendChild(rest);
-			box.appendChild(inner);
-			wrap.appendChild(box);
-			wrap.classList.add('has-typed-placeholder');
-			return { wrap: wrap, box: box, typed: typed, rest: rest };
-		}
-
-		heads.forEach(function (f) {
-			f.setAttribute('data-placeholder', f.placeholder || '');
-		});
-		var fields = heads.map(function (f) {
-			var overlay = makeHeaderOverlay(f);
-			return {
-				el: f,
-				box: overlay ? overlay.box : null,
-				typed: overlay ? overlay.typed : null,
-				rest: overlay ? overlay.rest : null,
-				text: function () {
-					return f.getAttribute('data-placeholder') || '';
-				},
-			};
-		});
-		fields.push({
-			el: input,
-			finder: true,
-			box: phBox,
-			typed: phTyped,
-			rest: phRest,
-			text: function () {
-				return input.getAttribute(tab === 'moto' ? 'data-moto' : 'data-size') || '';
-			},
-		});
-		var step = 0;
-		var timer = 0;
-		function live(f) {
-			return f.finder ? dlg.open : !dlg.open && f.el.offsetParent !== null;
-		}
-		function setTwoTone(f, text, n, holding) {
-			f.el.placeholder = text;
-			if (!f.typed || !f.rest) {
-				var caret = document.activeElement === f.el ? '' : '|';
-				f.el.placeholder = n <= text.length ? text.slice(0, n) + (n < text.length ? caret : '') : '';
-				return;
-			}
-			var cut = Math.max(0, Math.min(n, text.length));
-			f.typed.textContent = text.slice(0, cut);
-			f.rest.textContent = text.slice(cut);
-			if (f.box) {
-				f.box.hidden = !!f.el.value;
-				f.box.classList.toggle('is-holding', !!holding);
-			}
-		}
-		function paint() {
-			var any = false;
-			var longest = 0;
-			fields.forEach(function (f) {
-				var text = f.text();
-				if (!live(f) || f.el.value) {
-					setTwoTone(f, text, f.el.value ? 0 : (reduceMotion ? text.length : 0), false);
-					return;
-				}
-				any = true;
-				longest = Math.max(longest, text.length);
-				setTwoTone(f, text, step, step >= text.length);
-			});
-			return { any: any, longest: longest };
-		}
-		function tick() {
-			timer = 0;
-			if (document.hidden) {
-				return;
-			}
-			var r = paint();
-			if (!r.any) {
-				timer = setTimeout(tick, 1500);
-				return;
-			}
-			var delay = 80;
-			if (step >= r.longest) {
-				delay = 1800; // hold with full phrase highlighted
-				step = -1;
-			}
-			step++;
-			timer = setTimeout(tick, delay);
-		}
-		function kick() {
-			if (reduceMotion) {
-				fields.forEach(function (f) {
-					setTwoTone(f, f.text(), f.text().length, false);
-				});
-				return;
-			}
-			clearTimeout(timer);
-			step = 0;
-			tick();
-		}
-		document.addEventListener('visibilitychange', function () {
-			if (!document.hidden && !timer) {
-				kick();
-			}
-		});
-		input.addEventListener('input', function () {
-			if (!input.value) {
-				kick();
-			}
-		});
-		return { kick: kick };
-	})();
-
 	setTab(tab);
-	typing.kick();
 })();
