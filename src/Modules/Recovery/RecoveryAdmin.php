@@ -10,6 +10,7 @@ namespace Motored\Core\Modules\Recovery;
 use Motored\Core\Admin\SectionRegistry;
 use Motored\Core\Admin\Ui;
 use Motored\Core\Integration\ActionScheduler;
+use Motored\Core\Integration\Waha\Result;
 use Motored\Core\Integration\Waha\WahaClient;
 use Motored\Core\Integration\WooCommerce\OrderHooks;
 use Motored\Core\Integration\WooCommerce\ProductLookup;
@@ -17,6 +18,7 @@ use Motored\Core\Modules\OrderNotifications\Renderer;
 use Motored\Core\Modules\Waha\ChatResolver;
 use Motored\Core\Modules\Waha\Config as WahaConfig;
 use Motored\Core\Modules\Waha\Phone;
+use Motored\Core\Modules\Waha\WahaAdmin;
 use Motored\Core\Support\Cache;
 use Motored\Core\Support\Options;
 
@@ -531,7 +533,7 @@ final class RecoveryAdmin {
 
 		$client   = new WahaClient();
 		$resolver = new ChatResolver( $client, WahaConfig::country_code() );
-		$resolved = $resolver->resolve( $norm );
+		$resolved = $resolver->resolve( $norm, true );
 		$result   = $resolved->ok
 			? $client->sendText( (string) ( $resolved->data['chat_id'] ?? '' ), $text )
 			: $resolved;
@@ -1150,8 +1152,11 @@ final class RecoveryAdmin {
 				break;
 			case 'wa_failed':
 				$class = 'notice-error';
-				/* translators: %s: failure code. */
-				$text = sprintf( __( 'WhatsApp message could not be sent: %s', 'motored-core' ), $code );
+				/* translators: %s: reason of the failure. */
+				$text = sprintf( __( 'WhatsApp message could not be sent: %s', 'motored-core' ), WahaAdmin::describe( Result::failure( $code, '' ) ) );
+				if ( 'no_whatsapp' === $code ) {
+					$text .= ' ' . __( 'WAHA could not find a WhatsApp account for this phone. Check the number with the customer or use "Open in WhatsApp Web".', 'motored-core' );
+				}
 				break;
 			case 'email_sent':
 				$text = __( 'Recovery email sent.', 'motored-core' );

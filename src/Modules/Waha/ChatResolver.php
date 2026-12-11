@@ -40,9 +40,13 @@ final class ChatResolver {
 	 * Resolves a chat id. Success `data['chat_id']`; failures: invalid_phone, no_whatsapp (both
 	 * not retryable) or the transport failure of check-exists.
 	 *
+	 * Argentine mobiles are asked as "549…" first and, when WhatsApp does not know that form, as
+	 * "54…" (without the mobile 9): some accounts are registered that way.
+	 *
 	 * @param string $raw_phone Phone in any common format.
+	 * @param bool   $fresh     Ignore a cached "not on WhatsApp" answer (manual admin actions).
 	 */
-	public function resolve( string $raw_phone ): Result {
+	public function resolve( string $raw_phone, bool $fresh = false ): Result {
 		$candidate = Phone::normalize( $raw_phone, $this->country_code );
 		if ( null === $candidate ) {
 			return Result::failure( 'invalid_phone', 'Phone number is not valid.' );
@@ -55,12 +59,23 @@ final class ChatResolver {
 			if ( is_string( $cached ) && '' !== $cached ) {
 				return Result::success( 0, array( 'chat_id' => $cached ) );
 			}
-			return Result::failure( 'no_whatsapp', 'Number is not on WhatsApp.' );
+			if ( ! $fresh ) {
+				return Result::failure( 'no_whatsapp', 'Number is not on WhatsApp.' );
+			}
 		}
 
-		$check = $this->client->checkExists( Phone::digits( $candidate ) );
+		$digits = Phone::digits( $candidate );
+		$check  = $this->client->checkExists( $digits );
 		if ( ! $check->ok ) {
 			return $check;
+		}
+		if ( true !== ( $check->data['exists'] ?? false ) && str_starts_with( $digits, '549' ) ) {
+			$alt_digits = '54' . substr( $digits, 3 );
+			$alt        = $this->client->checkExists( $alt_digits );
+			if ( $alt->ok && true === ( $alt->data['exists'] ?? false ) ) {
+				$check  = $alt;
+				$digits = $alt_digits;
+			}
 		}
 		if ( true !== ( $check->data['exists'] ?? false ) ) {
 			Cache::set( $key, false, self::NEGATIVE_TTL, self::BUCKET );
@@ -69,7 +84,7 @@ final class ChatResolver {
 
 		$chat_id = isset( $check->data['chat_id'] ) && is_string( $check->data['chat_id'] ) && '' !== $check->data['chat_id']
 			? $check->data['chat_id']
-			: Phone::chat_id( $candidate );
+			: $digits . '@c.us';
 		Cache::set( $key, $chat_id, self::POSITIVE_TTL, self::BUCKET );
 		return Result::success( 0, array( 'chat_id' => $chat_id ) );
 	}

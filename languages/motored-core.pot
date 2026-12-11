@@ -9285,3 +9285,7 @@ msgstr ""
 #: src/Modules/CatalogFilters/SearchFinder.php
 msgid "New search"
 msgstr ""
+
+#: src/Modules/Recovery/RecoveryAdmin.php:1158
+msgid "WAHA could not find a WhatsApp account for this phone. Check the number with the customer or use \"Open in WhatsApp Web\"."
+msgstr ""

@@ -64,7 +64,7 @@ http), phone (Argentine cases), sender (priority, daily cap, spacing, typing, se
 Staging: see the WAHA section of `docs/STAGING-CHECKLIST.md`.
 
 ## Known limitations
-Argentine normalization is heuristic (confirmed by check-exists). Rate/breaker/daily/spacing counters are best-effort when
+Argentine normalization is heuristic (confirmed by check-exists). When `549…` is unknown to WhatsApp the resolver also asks `54…` (without the mobile 9) and keeps the chat id WAHA returns. Manual admin actions (test message, Recovery "Send WhatsApp now") call `resolve( $phone, true )`, which ignores a cached "not on WhatsApp" answer. Rate/breaker/daily/spacing counters are best-effort when
 Redis is down (the cap and the spacing then simply do not apply; jitter still does). Test buttons use saved settings. Endpoints unverified until checked against the instance Swagger.
 
 ## Changelog

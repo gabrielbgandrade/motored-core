@@ -99,6 +99,10 @@ Each module stage delivers: module README, module skill (`motored-module-<name>`
 
 ## Review log
 
+### 2026-12-11 — Recovery manual WhatsApp send failed with `no_whatsapp`
+- Cause: `ChatResolver` got `numberExists:false` from WAHA check-exists for an Argentine mobile (`+549…`) and cached that answer 24 h, so every retry of "Enviar WhatsApp ahora" failed without asking WAHA again; the notice showed the raw code.
+- Fix: resolver retries `54…` (without the mobile 9) when `549…` is unknown and uses WAHA's chat id; `resolve( $phone, true )` skips the cached negative for manual admin actions (Recovery manual send, WAHA test message); the Recovery notice shows the translated reason and points to "Abrir en WhatsApp Web" (new es_AR string). `ChatResolverTest` added. Not verified against the production WAHA (no credentials locally): if WAHA still says the number does not exist in both forms, the number really has no WhatsApp account (or the session engine cannot see it).
+
 ### 2026-12-02 — Catalog search and tire auto-fill review
 
 - Reviewed the current plugin working-tree changes, including catalog-search fallback, AJAX catalog interactions, and compatibility tire auto-fill. The independent review's reported empty es_AR translation was already present as `Medida (%d)` in `languages/motored-core-es_AR.po`; no change was needed.

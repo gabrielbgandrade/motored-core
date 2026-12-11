@@ -383,7 +383,7 @@ final class WahaAdmin {
 		}
 
 		$client   = new WahaClient();
-		$resolved = ( new ChatResolver( $client, Config::country_code() ) )->resolve( $phone );
+		$resolved = ( new ChatResolver( $client, Config::country_code() ) )->resolve( $phone, true );
 		$result   = $resolved->ok
 			? $client->sendText( (string) ( $resolved->data['chat_id'] ?? '' ), __( 'Test message from Motored Core.', 'motored-core' ) )
 			: $resolved;
