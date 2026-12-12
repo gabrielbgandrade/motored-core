@@ -24,18 +24,17 @@ final class Config {
 	 * @var array<string,string>
 	 */
 	public const DEFAULTS = array(
-		'enabled'                 => 'no',
-		'max_garage_bikes'        => '5',
-		'strict_specs'            => 'no',
-		'show_incompatible_badge' => 'yes',
-		'garage_cta'              => 'yes',
-		'oem_first_sort'          => 'yes',
-		'analytics_events'        => 'no',
-		'rename_tech_tab'         => 'yes',
-		'show_compat_tab'         => 'yes',
-		'auto_fill_dimensions'    => 'no',
-		'disclaimer'              => '',
-		'shop_url'                => '',
+		'enabled'              => 'no',
+		'max_garage_bikes'     => '5',
+		'strict_specs'         => 'no',
+		'garage_cta'           => 'yes',
+		'oem_first_sort'       => 'yes',
+		'analytics_events'     => 'no',
+		'rename_tech_tab'      => 'yes',
+		'show_compat_tab'      => 'yes',
+		'auto_fill_dimensions' => 'no',
+		'disclaimer'           => '',
+		'shop_url'             => '',
 	);
 
 	/**
@@ -58,13 +57,6 @@ final class Config {
 	 */
 	public static function strict_specs(): bool {
 		return 'yes' === (string) Options::get( self::OPTION_KEY, 'strict_specs', 'no' );
-	}
-
-	/**
-	 * Whether catalog cards show a "does not match" badge for the active bike (the product page always does).
-	 */
-	public static function show_incompatible_badge(): bool {
-		return 'yes' === (string) Options::get( self::OPTION_KEY, 'show_incompatible_badge', 'yes' );
 	}
 
 	/**

@@ -94,14 +94,6 @@ final class CompatibilityAdmin {
 				'autoload' => false,
 			),
 			array(
-				'title'    => __( 'Show incompatible badge on catalog cards', 'motored-core' ),
-				'desc'     => __( 'Display "Does not match your bike" on shop cards when a tire does not fit the active garage bike. The product page always tells the truth about the active bike.', 'motored-core' ),
-				'id'       => 'motored_compatibility[show_incompatible_badge]',
-				'type'     => 'checkbox',
-				'default'  => Config::DEFAULTS['show_incompatible_badge'],
-				'autoload' => false,
-			),
-			array(
 				'title'    => __( 'Suggest filtering by the active motorcycle', 'motored-core' ),
 				'desc'     => __( 'On shop pages without a motorcycle filter, show "View only tires for my …" to shoppers with a bike in My Garage.', 'motored-core' ),
 				'id'       => 'motored_compatibility[garage_cta]',

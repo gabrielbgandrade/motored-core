@@ -1,0 +1,58 @@
+/** Executes the loop badge renderer with a minimal DOM to verify positive-only output and stale clearing. */
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '../../assets/js/compat-garage.js'), 'utf8');
+const start = source.indexOf('function drawLoopBadge(');
+const end = source.indexOf('\n\tfunction bikeIcon()', start);
+const renderer = vm.runInNewContext('(' + source.slice(start, end) + ')', {
+	BADGE: 'motored-compat-badge',
+	t: { compatLoop: 'Compatible with %s' },
+	el: (tag, className, text) => ({ tag, className, text, attrs: {}, children: [], setAttribute(k, v) { this.attrs[k] = v; }, appendChild(n) { this.children.push(n); }, remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(node => node !== this); } }),
+	ev: fit => ({ ok: fit.ok, ps: ['front'], m: 'oem', w: false, fr: '' }),
+	fmt: (s, v) => String(s).replace('%s', v),
+	positionText: () => 'Front',
+	detailText: () => 'Front details',
+	bikeIcon: () => ({ className: 'bike-icon' }),
+});
+
+function box() {
+	const result = {
+		children: [],
+		querySelector(selector) { return this.children.find(node => node.className.includes(selector.slice(1))) || null; },
+		appendChild(node) { this.children.push(node); node.parentNode = this; },
+		insertBefore(node) { this.children.push(node); node.parentNode = this; },
+	};
+	return result;
+}
+
+function marker(fit, slot) {
+	const holder = box();
+	const card = { querySelector: selector => selector === '[data-motored-fit-slot]' ? slot : null };
+	return { marker: { parentNode: holder, nextSibling: null, closest: () => card }, holder };
+}
+
+const profile = { label: 'Test Moto' };
+const slot = box();
+const slotCase = marker({}, slot);
+renderer(slotCase.marker, { ok: true }, profile);
+assert.equal(slot.children.length, 1, 'a fitting product gets one slot badge');
+assert.match(slot.children[0].className, /--ok/);
+renderer(slotCase.marker, { ok: false }, profile);
+assert.equal(slot.children.length, 0, 'a later non-fit removes the existing slot positive');
+renderer(slotCase.marker, { ok: true }, null);
+assert.equal(slot.children.length, 0, 'a missing active profile leaves the slot empty');
+
+const cardCase = marker({}, null);
+renderer(cardCase.marker, { ok: true }, profile);
+assert.equal(cardCase.holder.children.length, 1, 'a fitting product gets one fallback badge');
+assert.match(cardCase.holder.children[0].className, /--ok/);
+renderer(cardCase.marker, { ok: false }, profile);
+assert.equal(cardCase.holder.children.length, 0, 'initial non-fit produces no fallback badge');
+assert.doesNotMatch(cardCase.holder.children.map(node => node.className).join(' '), /--no/);
+
+console.log('Loop badge renderer behavior passed for slot and fallback cards.');

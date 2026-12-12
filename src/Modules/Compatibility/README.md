@@ -39,7 +39,7 @@ verify no worker is active before deleting `motored_compat_import_lock`.
 | `wp_privacy_personal_data_exporters`, `wp_privacy_personal_data_erasers` | admin / ajax | Export/erase `_motored_garage` user meta | unverified (#102) |
 
 ## Data model
-- Option `motored_compatibility` (`autoload = false`): `enabled`, `max_garage_bikes`, `strict_specs`, `show_incompatible_badge`, `garage_cta`, `oem_first_sort`, `analytics_events`, `rename_tech_tab`, `show_compat_tab`, `auto_fill_dimensions`, `disclaimer`, `shop_url`.
+- Option `motored_compatibility` (`autoload = false`): `enabled`, `max_garage_bikes`, `strict_specs`, `garage_cta`, `oem_first_sort`, `analytics_events`, `rename_tech_tab`, `show_compat_tab`, `auto_fill_dimensions`, `disclaimer`, `shop_url`.
 - Option `motored_compat_rewrite_ver` (`autoload = false`), `motored_compat_last_import`, `motored_compat_import_job_<id>` (temporary batch staging).
 - Tables (`Migration 2026112001`, updated `2026112201` for `notes text DEFAULT NULL`): `motored_compat_brands`, `motored_compat_models`, `motored_compat_versions` (`year_to = 0` sentinel for present, immutable `slug`), `motored_compat_sizes`, `motored_compat_fitments`, `motored_compat_equivalences`, `motored_compat_product_index` (`product_id` PK, no `variation_id`).
 - Meta keys: `_motored_garage` (`user_meta`), `_motored_full_size` (`product` post meta), `_motored_tire_spec` (`product` post meta: kit sheet `{v, front{size, designation, line, load, speed, construction, tube}, rear{...}}`; source of truth for each axle of a kit, kept on uninstall like the product attributes).
@@ -47,7 +47,7 @@ verify no worker is active before deleting `motored_compat_import_lock`.
 - Cache buckets (`CompatCache`, persistent object cache only): `compat_catalog` (TTL 6h), `compat_matches` (TTL 1h). Never writes transients to `wp_options` when Redis is inactive.
 
 ## Configuration keys
-Edited in **WooCommerce > Ajustes > Motored > Compatibilidad** (`enabled` default `no`; `max_garage_bikes` `5`; `strict_specs` `no`; `show_incompatible_badge` `yes` (catalog cards only; the product page always tells the truth about the active bike); `garage_cta` `yes` ("View only tires that fit it" on catalog pages); `oem_first_sort` `yes` (`?moto=` results OEM → alternative → equivalent when the shopper did not pick a sorting); `analytics_events` `no` (anonymous `window.dataLayer` events); `rename_tech_tab` `yes`; `show_compat_tab` `yes`; `auto_fill_dimensions` `no`; `disclaimer` empty -> translated default; `shop_url` empty -> WC shop URL). No secrets.
+Edited in **WooCommerce > Ajustes > Motored > Compatibilidad** (`enabled` default `no`; `max_garage_bikes` `5`; `strict_specs` `no`; `garage_cta` `yes` ("View only tires that fit it" on catalog pages); `oem_first_sort` `yes` (`?moto=` results OEM → alternative → equivalent when the shopper did not pick a sorting); `analytics_events` `no` (anonymous `window.dataLayer` events); `rename_tech_tab` `yes`; `show_compat_tab` `yes`; `auto_fill_dimensions` `no`; `disclaimer` empty -> translated default; `shop_url` empty -> WC shop URL). No secrets.
 
 ## Main flows
 1. **Product sync (ERP-safe):** Product save or `set_object_terms` on our 6 indexed taxonomies -> `ProductIndexSync::mark_dirty()` -> `shutdown` (<= 20) or AS `motored_compat_reindex` (> 20) computes MD5 `terms_hash` -> exits early if unchanged (ERP price/stock saves write 0 rows); otherwise updates `motored_compat_product_index` and optionally fills empty `ancho`/`perfil`/`rodado` on single tires (`never` on kits).

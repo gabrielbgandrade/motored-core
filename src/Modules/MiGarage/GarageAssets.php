@@ -93,7 +93,6 @@ final class GarageAssets {
 			'accountPhone'  => $logged_in && '' !== trim( (string) get_user_meta( get_current_user_id(), 'billing_phone', true ) ),
 			'accountId'     => $logged_in ? get_current_user_id() : 0,
 			'strict'        => Config::strict_specs(),
-			'showIncomp'    => Config::show_incompatible_badge(),
 			'maxBikes'      => Config::max_garage_bikes(),
 			'shopUrl'       => Config::shop_url(),
 			'garageUrl'     => $garage_url,
@@ -120,8 +119,6 @@ final class GarageAssets {
 				'compatWithKit'        => __( 'This kit fits your %s', 'motored-core' ),
 				/* translators: %s: active motorcycle label. */
 				'compatLoop'           => __( 'Compatible with your %s', 'motored-core' ),
-				/* translators: %s: active motorcycle label. */
-				'incompatWith'         => __( 'Does not match your %s', 'motored-core' ),
 				'seeCompat'            => __( 'View all tires for your motorcycle', 'motored-core' ),
 				/* translators: %d: matching tire count. */
 				'seeCompatCount'       => __( 'View all tires for your motorcycle (%d)', 'motored-core' ),

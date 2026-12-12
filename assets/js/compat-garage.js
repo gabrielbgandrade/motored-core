@@ -22,6 +22,9 @@
 	var D = document;
 	var memory = {};
 	var requestQueue = Promise.resolve();
+	var activePending = false;
+	var activeRequest = 0;
+	var confirmedGarage = null;
 
 	/* ---------- storage (works with storage disabled: in-memory fallback) ---------- */
 
@@ -295,15 +298,28 @@
 	}
 
 	function setActive(slug) {
-		var prev = read();
 		var next = read();
 		if (!next.profiles[slug]) {
 			return Promise.resolve();
 		}
+		if (!activePending) {
+			confirmedGarage = read();
+		}
 		next.active = slug;
+		var request = ++activeRequest;
+		activePending = true;
 		write(next);
-		return api('POST', '/garage', { action: 'set_active', slug: slug }).catch(function () {
-			write(prev);
+		return api('POST', '/garage', { action: 'set_active', slug: slug }).then(function () {
+			if (request === activeRequest) {
+				confirmedGarage = read();
+				activePending = false;
+				D.dispatchEvent(new Event(EVENT));
+			}
+		}).catch(function () {
+			if (request === activeRequest) {
+				activePending = false;
+				write(confirmedGarage || read());
+			}
 		});
 	}
 
@@ -467,13 +483,11 @@
 		}
 		var r = ev(fit, pf);
 		if (slot) {
-			if (!r.ok && !c.showIncomp) {
+			if (!r.ok) {
 				return;
 			}
-			var text = r.ok
-				? fmt(t.compatLoop || t.compatWith, pf.label) + ' · ' + positionText(r)
-				: fmt(t.incompatWith, pf.label);
-			var icon = el('span', BADGE + ' ' + BADGE + (r.ok ? '--ok ' : '--no ') + BADGE + '--loop ' + BADGE + '--icon');
+			var text = fmt(t.compatLoop || t.compatWith, pf.label) + ' · ' + positionText(r);
+			var icon = el('span', BADGE + ' ' + BADGE + '--ok ' + BADGE + '--loop ' + BADGE + '--icon');
 			icon.tabIndex = 0;
 			icon.setAttribute('role', 'img');
 			icon.setAttribute('aria-label', text);
@@ -488,8 +502,6 @@
 		if (r.ok) {
 			badge = el('p', BADGE + ' ' + BADGE + '--ok ' + BADGE + '--loop', '✓ ' + fmt(t.compatLoop || t.compatWith, pf.label) + ' · ' + positionText(r));
 			badge.title = detailText(r, fit);
-		} else if (c.showIncomp) {
-			badge = el('p', BADGE + ' ' + BADGE + '--no ' + BADGE + '--loop', fmt(t.incompatWith, pf.label));
 		}
 		if (badge) {
 			holder.insertBefore(badge, marker.nextSibling);
@@ -813,7 +825,7 @@
 
 	function draw() {
 		var s = read();
-		var pf = activeProfile();
+		var pf = activePending ? null : activeProfile();
 		D.querySelectorAll('.motored-fit-marker').forEach(function (marker) {
 			var fit;
 			try {
@@ -952,6 +964,7 @@
 	}
 
 	D.addEventListener(EVENT, draw);
+	D.addEventListener('motored:filters-updated', draw);
 	// Another tab changed the garage: re-render here too.
 	window.addEventListener('storage', function (e) {
 		if (e.key === KEY) {
