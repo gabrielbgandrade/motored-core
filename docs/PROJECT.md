@@ -99,6 +99,12 @@ Each module stage delivers: module README, module skill (`motored-module-<name>`
 
 ## Review log
 
+### 2026-12-12 — Validated pair registered (owner decision, local only)
+- Validated pair (local commits, not pushed, no tag): motored-core $mc, flatsome $fl.
+  WooCommerce 11.3.2, Mercado Pago Checkout Pro 8.11.1 (CheckoutPro::VALIDATED_VERSION), PHP 8.4.28 (web and CLI, sodium), WordPress 7.2, MariaDB 12.3.4, Api::CONTRACT 2.6.
+- Suite in wp-env: 1163 tests, 7211 assertions, 1 skip, 1 deprecation, no failures. Owner decisions: orders without a plan keep their current behaviour; a guest cart is cookie-only and is never adopted by a typed e-mail.
+- External blocker: Mercado Pago sandbox (live preference, IPN, refunds, Checkout Pro callbacks) was not exercised. VERIFY rows 77 and 80–86 keep their partial status until it runs.
+- Still open: staging checklist, LCP on a production-like server (the wp-env TTFB dominated LCP), and a real Store API request for the http_request_args filter.
 ### 2026-12-12 — Local hardening and runtime review (not staging sign-off)
 - [Reproduction, 158-ID matrix, checks, performance and restore](LOCAL-VERIFY-2026-12.md).
   Both packages started clean. Docker became unavailable during phase 0; runtime
