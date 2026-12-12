@@ -153,8 +153,11 @@ final class QuoteEndpoint {
 		// Classic checkout ships to the BILLING address unless "Ship to a different address" is ticked, and its
 		// refresh copies billing over shipping. A billing location the customer never typed (empty, or the one we
 		// set before) must follow, or checkout recalculates for another zone and drops the rate chosen in the cart.
+		// A billing address the customer has (street or city saved, e.g. a logged-in account) is never rewritten:
+		// quoting another postcode on a product page must not move it to another province with an empty city.
 		$billing = (string) $customer->get_billing_postcode();
-		if ( '' === $billing || $billing === $previous ) {
+		$typed   = '' !== trim( (string) $customer->get_billing_address_1() ) || '' !== trim( (string) $customer->get_billing_city() );
+		if ( '' === $billing || ( $billing === $previous && ! $typed ) ) {
 			$customer->set_billing_country( 'AR' );
 			$customer->set_billing_postcode( $postcode );
 			$customer->set_billing_state( $state );
