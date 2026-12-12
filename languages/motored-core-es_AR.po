@@ -1788,6 +1788,10 @@ msgstr "el cliente pagó %1$s pero el total del pedido es %2$s"
 msgid "Payment plan not verified: no Mercado Pago payment data was found on the order."
 msgstr "Plan de pago sin verificar: no se encontraron datos del pago de Mercado Pago en el pedido."
 
+#: src/Modules/PaymentPlans/Reconciler.php
+msgid "Payment plan not verified: Mercado Pago recorded the amount but not the payment type or installments."
+msgstr "Plan de pago sin verificar: Mercado Pago registró el monto pero no el tipo de pago ni las cuotas."
+
 #. translators: %s: list of divergences
 #: src/Modules/PaymentPlans/Reconciler.php:181
 #, php-format

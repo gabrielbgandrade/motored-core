@@ -55,6 +55,11 @@ final class PaymentPlansModule implements Module {
 		OrderHooks::register_status_changed( array( $reconciler, 'on_status_changed' ), 5 );
 		add_action( Reconciler::HOOK, array( $reconciler, 'run' ) );
 
+		// A preference may also be created from REST (Store API / Blocks checkout paying an order that has a saved plan):
+		// the saved plan must be enforced there too. Orders without a plan stay untouched (README "Mercado Pago limit").
+		if ( $context->is_rest() ) {
+			PreferenceFilter::register();
+		}
 		if ( ! $context->is_frontend() && ! $context->is_ajax() ) {
 			return;
 		}

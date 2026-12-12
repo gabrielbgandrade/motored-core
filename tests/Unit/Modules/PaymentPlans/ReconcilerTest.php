@@ -214,4 +214,56 @@ final class ReconcilerTest extends TestCase {
 		$this->assertSame( array(), $this->scheduled );
 		$this->assertArrayNotHasKey( '_motored_plan_recon', $this->meta );
 	}
+
+	/**
+	 * Merchant-order IPN line (MP 8.11.1 IpnNotification): no payment type, no installments meta, rejected attempts included.
+	 */
+	private function ipn_payment( string $id, float $amount, float $paid ): void {
+		$this->meta[ 'Mercado Pago - Payment ' . $id ] = "[Date 2026-12-12 10:00:00]/[Amount $amount]/[Paid $paid]/[Coupon 0]/[Refund 0]";
+	}
+
+	public function test_rejected_attempt_before_the_approved_payment_is_not_a_divergence(): void {
+		$this->plan( 3 );
+		$this->payment( '111', 'credit_card', 1000.0, 0.0, 3 );
+		$this->payment( '222', 'credit_card', 1000.0, 1000.0, 3 );
+		( new Reconciler() )->on_status_changed( 77, 'pending', 'processing', $this->order() );
+		$this->assertSame( 'ok', $this->meta['_motored_plan_recon'] );
+		$this->assertSame( array(), $this->status_changes, 'a paid order is never put on hold for a rejected attempt' );
+		$this->assertSame( array(), $this->mails );
+		$this->assertArrayNotHasKey( '_motored_plan_mismatch', $this->meta );
+	}
+
+	public function test_unpaid_attempt_does_not_count_for_installments_or_card_rules(): void {
+		$attempt = array( 'id' => '1', 'type' => 'credit_card', 'method' => 'visa', 'amount' => 10.0, 'paid' => 0.0, 'installments' => 12 );
+		$paid    = array( 'id' => '2', 'type' => 'account_money', 'method' => 'account_money', 'amount' => 10.0, 'paid' => 10.0, 'installments' => null );
+		$this->assertSame( array(), Reconciler::evaluate( 1, 'cash', 1000, array( $attempt, $paid ) ) );
+		$this->assertSame( array( $paid ), Reconciler::settled( array( $attempt, $paid ) ) );
+	}
+
+	public function test_ipn_payment_without_type_is_never_reported_as_verified(): void {
+		$this->plan( 1, 'cash' );
+		$this->ipn_payment( '111', 1000.0, 0.0 );
+		$this->ipn_payment( '222', 1000.0, 1000.0 );
+		$order = $this->order();
+		( new Reconciler() )->on_status_changed( 77, 'pending', 'processing', $order );
+		$this->assertArrayNotHasKey( '_motored_plan_recon', $this->meta, 'not ok on the first look' );
+		$this->assertCount( 1, $this->scheduled );
+
+		Functions\when( 'wc_get_order' )->justReturn( $order );
+		( new Reconciler() )->run( 77 );
+		$this->assertSame( 'unverified', $this->meta['_motored_plan_recon'] );
+		$this->assertCount( 1, $this->notes );
+		$this->assertSame( array(), $this->status_changes, 'unknown type is not a divergence' );
+		$this->assertSame( array(), $this->mails );
+
+		( new Reconciler() )->run( 77 );
+		$this->assertCount( 1, $this->notes, 'the note is written once' );
+	}
+
+	public function test_ipn_payment_without_type_still_diverges_on_the_amount(): void {
+		$this->plan( 3 );
+		$this->ipn_payment( '222', 900.0, 900.0 );
+		( new Reconciler() )->on_status_changed( 77, 'pending', 'processing', $this->order() );
+		$this->assertSame( array( 'on-hold' ), $this->status_changes );
+	}
 }

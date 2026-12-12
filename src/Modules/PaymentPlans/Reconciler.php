@@ -62,7 +62,7 @@ final class Reconciler {
 		$has_amt  = false;
 		$all_paid = true;
 
-		foreach ( $payments as $payment ) {
+		foreach ( self::settled( $payments ) as $payment ) {
 			$card = str_contains( $payment['type'], 'card' );
 			if ( $card && null !== $payment['installments'] && $payment['installments'] > $max ) {
 				$reasons[] = sprintf(
@@ -97,7 +97,7 @@ final class Reconciler {
 				Presenter::money( $total_cents )
 			);
 		}
-		if ( $all_paid && array() !== $payments && abs( $paid - $total_cents ) > 1 ) {
+		if ( $all_paid && array() !== self::settled( $payments ) && abs( $paid - $total_cents ) > 1 ) {
 			$reasons[] = sprintf(
 				/* translators: 1: amount paid by the customer, 2: order total */
 				__( 'the customer paid %1$s but the order total is %2$s', 'motored-core' ),
@@ -106,6 +106,38 @@ final class Reconciler {
 			);
 		}
 		return array_values( array_unique( $reasons ) );
+	}
+
+	/**
+	 * Payments that took money: drops the attempts recorded with "[Paid 0]" (rejected, cancelled or still pending).
+	 * The Checkout Pro merchant-order IPN (MP 8.11.1 `IpnNotification::getProcessedStatus`) writes one meta per payment
+	 * of the merchant order, rejected attempts included; summing them would double the amount of a paid order.
+	 * A payment without a "[Paid]" field (null) is kept, as before.
+	 *
+	 * @param list<array{id:string,type:string,method:string,amount:?float,paid:?float,installments:?int}> $payments Payments.
+	 * @return list<array{id:string,type:string,method:string,amount:?float,paid:?float,installments:?int}>
+	 */
+	public static function settled( array $payments ): array {
+		return array_values( array_filter( $payments, static fn( array $payment ): bool => null === $payment['paid'] || $payment['paid'] > 0 ) );
+	}
+
+	/**
+	 * Whether the plan rules can be checked: every settled payment records its payment type. The merchant-order IPN
+	 * line has no "[Payment Type]" nor the installments meta, so installments, card-on-cash and MP credit are unknown.
+	 *
+	 * @param list<array{id:string,type:string,method:string,amount:?float,paid:?float,installments:?int}> $payments Payments.
+	 */
+	public static function verifiable( array $payments ): bool {
+		$settled = self::settled( $payments );
+		if ( array() === $settled ) {
+			return false;
+		}
+		foreach ( $settled as $payment ) {
+			if ( '' === $payment['type'] ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -155,7 +187,7 @@ final class Reconciler {
 		}
 
 		$payments = CheckoutPro::payments( $order );
-		if ( array() === $payments ) {
+		if ( array() === self::settled( $payments ) ) {
 			if ( $last && self::STATE_UNVERIFIED !== $state ) {
 				$this->mark( $order, self::STATE_UNVERIFIED );
 				$order->add_order_note( __( 'Payment plan not verified: no Mercado Pago payment data was found on the order.', 'motored-core' ) );
@@ -170,6 +202,14 @@ final class Reconciler {
 			$payments,
 			'0' !== (string) $order->get_meta( CheckoutPlans::META_CREDIT )
 		);
+		if ( array() === $reasons && ! self::verifiable( $payments ) ) {
+			// The amounts match but the payment type is unknown (merchant-order IPN line): never report it as verified.
+			if ( $last && self::STATE_UNVERIFIED !== $state ) {
+				$this->mark( $order, self::STATE_UNVERIFIED );
+				$order->add_order_note( __( 'Payment plan not verified: Mercado Pago recorded the amount but not the payment type or installments.', 'motored-core' ) );
+			}
+			return '';
+		}
 		if ( array() === $reasons ) {
 			$this->mark( $order, self::STATE_OK );
 			return self::STATE_OK;

@@ -4525,6 +4525,10 @@ msgstr ""
 msgid "Payment plan not verified: no Mercado Pago payment data was found on the order."
 msgstr ""
 
+#: src/Modules/PaymentPlans/Reconciler.php
+msgid "Payment plan not verified: Mercado Pago recorded the amount but not the payment type or installments."
+msgstr ""
+
 #. translators: %s: list of divergences
 #: src/Modules/PaymentPlans/Reconciler.php:181
 #, php-format

@@ -19,7 +19,7 @@ final class CheckoutPro {
 	/**
 	 * Plugin version the preference/metadata adapters were validated against (source read in `reference/`).
 	 */
-	public const VALIDATED_VERSION = '8.10.2';
+	public const VALIDATED_VERSION = '8.11.1';
 
 	/**
 	 * Preference creation endpoint (`PreferencesClient::CREATE_PATH`) and the only host the plugin may call.

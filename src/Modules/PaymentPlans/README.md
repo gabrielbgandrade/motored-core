@@ -22,7 +22,7 @@ Part B limits the Mercado Pago Checkout Pro payment to the chosen plan (installm
 | `woocommerce_checkout_posted_data` | ajax (place order) | read the plan on submit | unverified (#76) |
 | `woocommerce_cart_calculate_fees`, `woocommerce_checkout_create_order` | frontend/ajax | fee, order meta | unverified (#76) |
 | `woocommerce_admin_field_motored_payment_plans_table`, `woocommerce_update_options_motored_payment_plans` | admin | plans table | unverified (#79) |
-| `http_request_args` (9999), `pre_http_request` (1) | frontend/ajax | rewrite / block the MP preference POST | partial (#80) |
+| `http_request_args` (9999), `pre_http_request` (1) | frontend/ajax/REST | rewrite / block the MP preference POST | partial (#80) |
 | `woocommerce_order_status_changed`, `motored_plans_reconcile` (Action Scheduler) | all loaded contexts incl. cron | reconciliation | unverified (#83, #84) |
 Names live in `Integration\WooCommerce\PlanHooks`; session/cart reading in `CheckoutState`; MP settings in `Integration\MercadoPago\CheckoutPro` (#77).
 
@@ -56,9 +56,9 @@ WC session key `motored_plan` (plan id). No tables, no cache keys.
 - Before sending it checks that the sum of `unit_price * quantity` equals the order total (1 cent).
 - FAIL CLOSED: plan present but body unreadable/unchangeable, bad plan meta, total mismatch -> the args get a flag and `pre_http_request` returns a `WP_Error` (es_AR message); log without PII + private order note.
   Order not identifiable: blocked while plans are enabled (a saved plan is enforced even if the module is disabled later).
-- Version guard: `CheckoutPro::VALIDATED_VERSION` (8.10.2); another active version only warns (Status row + section notice).
+- Version guard: `CheckoutPro::VALIDATED_VERSION` (8.11.1); another active version only warns (Status row + section notice).
 - `Reconciler`: on processing/completed and 120 s later, reads plain order meta (`Mercado Pago - <id> - installments`, `Mercado Pago - Payment <id>`): installments <= plan max, no card on cash plans,
-  no Mercado Pago credit payment (`consumer_credits`) on plans with max < 12, amount and paid ~ order total. Divergence: meta `_motored_plan_mismatch` (set first), private note, `on-hold`, e-mail to the admin, state meta `_motored_plan_recon`; never cancels or refunds. The flag pauses customer notices (OrderNotifications) and the Recovery sequence of that order. No data at the second look: note only.
+  no Mercado Pago credit payment (`consumer_credits`) on plans with max < 12, amount and paid ~ order total. Only payments that took money count: entries recorded with `[Paid 0]` (rejected or pending attempts the merchant-order IPN also writes) are ignored. When a paid payment has no `[Payment Type]` (the Checkout Pro IPN line), the order is never marked `ok`: the second look stores `unverified` with a note (an amount divergence still puts it on hold). Divergence: meta `_motored_plan_mismatch` (set first), private note, `on-hold`, e-mail to the admin, state meta `_motored_plan_recon`; never cancels or refunds. The flag pauses customer notices (OrderNotifications) and the Recovery sequence of that order. No data at the second look: note only.
 
 ## Performance and security notes
 Loads on frontend, ajax and admin only. `register()` reads no options. Public pages read the option only when a product price/cart is processed
