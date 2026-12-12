@@ -287,6 +287,13 @@ final class SeoModuleTest extends TestCase {
 		$this->assertSame( 1, $dry_run['added'] );
 		$this->assertSame( array( '2: source' ), $dry_run['failed'] );
 		$this->assertSame( array(), $saved );
+
+		// The same path is a loop only on the same host.
+		$csv = "/offers/,https://other.test/offers/\n/local/,https://example.test/local/\n";
+		$preview = Redirects::import_csv( $csv, true );
+		$this->assertSame( array(), $saved );
+		$this->assertSame( array( '2: /local/' ), $preview['failed'] );
+		$this->assertSame( $preview, Redirects::import_csv( $csv ) );
 	}
 
 	public function test_redirect_rekey_migration_decodes_old_sources_and_drops_older_duplicates(): void {

@@ -144,7 +144,7 @@ final class Redirects {
 			}
 			$target = (string) ( $cells[1] ?? '' );
 			$code   = isset( $cells[2] ) && ctype_digit( (string) $cells[2] ) ? (int) $cells[2] : 301;
-			$ok     = '' !== $source && '' !== $target && ( $dry_run ? self::resolves( $source, $target ) : self::add( $source, $target, $code, false, false ) );
+			$ok     = '' !== $source && '' !== $target && ( $dry_run ? '' !== self::destination( self::normalize_path( $source ), $target ) : self::add( $source, $target, $code, false, false ) );
 			if ( $ok ) {
 				++$out['added'];
 			} else {
@@ -202,15 +202,21 @@ final class Redirects {
 	}
 
 	/**
-	 * Whether a rule would be saved: its target resolves and does not point back to the source.
+	 * Resolve and sanitize exactly the same destination for previews and writes.
 	 *
-	 * @param string $source Source path.
+	 * @param string $source Normalized source path.
 	 * @param string $target Target URL, path or reference.
 	 */
-	private static function resolves( string $source, string $target ): bool {
-		$src = self::normalize_path( $source );
+	private static function destination( string $source, string $target ): string {
+		if ( '' === $source || '/' === $source ) {
+			return '';
+		}
 		$dst = self::resolve_target( $target );
-		return '/' !== $src && '' !== $dst && self::normalize_path( $dst ) !== $src;
+		if ( str_starts_with( $dst, '/' ) && function_exists( 'home_url' ) ) {
+			$dst = home_url( $dst );
+		}
+		$dst = esc_url_raw( $dst );
+		return self::normalize_path( $dst ) === $source && self::is_same_host( $dst ) ? '' : $dst;
 	}
 
 	/**
@@ -275,18 +281,11 @@ final class Redirects {
 	public static function add( string $source_path, string $target_url, int $status_code = 301, bool $invalidate = true, bool $flatten = true ): bool {
 		global $wpdb;
 		$src = self::normalize_path( $source_path );
-		$dst = self::resolve_target( $target_url );
-		if ( str_starts_with( $dst, '/' ) && function_exists( 'home_url' ) ) {
-			$dst = home_url( $dst );
-		}
-		$dst = esc_url_raw( $dst );
-		if ( '' === $src || '/' === $src || '' === $dst ) {
+		$dst = self::destination( $src, $target_url );
+		if ( '' === $dst ) {
 			return false;
 		}
 		$dst_path = self::normalize_path( $dst );
-		if ( $dst_path === $src && self::is_same_host( $dst ) ) {
-			return false;
-		}
 		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
 			return false;
 		}
