@@ -22,7 +22,7 @@ final class Api {
 	 * Contract version. Bump the minor for additions, the major for breaking changes
 	 * (and update docs/THEME-CONTRACT.md plus the theme in the same change).
 	 */
-	public const CONTRACT = '2.3';
+	public const CONTRACT = '2.6';
 
 	/**
 	 * Whether the given contract major version is the one this plugin implements.
@@ -73,6 +73,20 @@ final class Api {
 	public static function tire_card( $product ): array {
 		$product = is_numeric( $product ) && function_exists( 'wc_get_product' ) ? wc_get_product( (int) $product ) : $product;
 		return $product instanceof \WC_Product ? \Motored\Core\Modules\Compatibility\TireCard::for_product( $product ) : array();
+	}
+
+	/**
+	 * Display name of a product for cards and the product page (2.6): the same standardized name the SEO module
+	 * gives search engines, "Cubierta Pirelli 110/80-18 58T TT MT60" / "Kit de cubiertas Metzeler 120/70ZR17 +
+	 * 160/60ZR17 Roadtec SE 01" (front size first), built from the tire attributes whatever the catalog name looks
+	 * like. Products that are not indexed tires (or with compatibility off) get their plain name. Plain text: the
+	 * theme escapes it. The product name itself never changes. Call after init (it translates).
+	 *
+	 * @param \WC_Product|int $product Product or product ID.
+	 */
+	public static function product_title( $product ): string {
+		$product = is_numeric( $product ) && function_exists( 'wc_get_product' ) ? wc_get_product( (int) $product ) : $product;
+		return $product instanceof \WC_Product ? \Motored\Core\Modules\Seo\ProductLabel::label( $product ) : '';
 	}
 
 	/**

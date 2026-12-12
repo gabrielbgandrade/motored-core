@@ -103,6 +103,12 @@ final class ThemeContractTest extends TestCase {
 		$this->assertFalse( Api::supports( '0' ) );
 		$this->assertStringContainsString( 'Api::search_finder()', $doc, '2.3 finder mount API is documented' );
 		$this->assertTrue( method_exists( Api::class, 'search_finder' ) );
+		$this->assertStringContainsString( 'Google sign-in (2.4)', $doc, '2.4 Google sign-in surface is documented' );
+		$this->assertStringContainsString( '[motored_google_login]', $doc );
+		$this->assertStringContainsString( 'Compatibility slot (2.5)', $doc );
+		$this->assertStringContainsString( 'Api::product_title( $product )', $doc, '2.6 display name API is documented' );
+		$this->assertTrue( method_exists( Api::class, 'product_title' ) );
+		$this->assertSame( '2.6', Api::CONTRACT );
 	}
 
 	/**
