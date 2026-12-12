@@ -85,7 +85,7 @@ Format: date — decision — reason. Divergences from the original brief are ma
 | 4 | Recovery part A: tables, cart capture (checkout script + logged-in), conversion, cleanup job, admin screen, history, privacy exporter/eraser | **implemented** (see review log) |
 | 5 | Recovery part B: sending flows for abandoned carts (WhatsApp via `Sender`), recovery link/token, coupons, Mercado Pago return handling | **implemented** (see review log) |
 | 6 | Recovery part C: pending/failed/on-hold orders (`type = order`) | **implemented** (see review log; reporting deferred) |
-| 7 | Hardening: load/perf validation on staging, docs/skills final pass, release | planned |
+| 7 | Hardening: load/perf validation on staging, docs/skills final pass, release | in progress — [isolated local evidence](LOCAL-VERIFY-2026-12.md); staging and release open |
 | 8 | ReviewPhotos: photos on native product reviews | **implemented** (see decisions; VERIFY #60-#65 pending staging) |
 | 9 | ReviewRequests: one review request per order after N days | **implemented** (VERIFY #66-#70 pending staging) |
 | 10 | PaymentPlans part A: plans, calculator, storefront line + dialog, classic checkout selector and fee, admin warnings | **implemented** (VERIFY #73-#79 pending staging); part B (Mercado Pago limit, fail closed, reconciliation) **implemented** (VERIFY #80-#85 pending sandbox); Blocks planned |
@@ -98,6 +98,22 @@ Format: date — decision — reason. Divergences from the original brief are ma
 Each module stage delivers: module README, module skill (`motored-module-<name>`), VERIFY.md rows, tests, es_AR strings.
 
 ## Review log
+
+### 2026-12-12 — Local hardening and runtime review (not staging sign-off)
+- [Reproduction, 158-ID matrix, checks, performance and restore](LOCAL-VERIFY-2026-12.md).
+  Both packages started clean. Docker became unavailable during phase 0; runtime
+  results use PHP 8.4.28 (web and CLI) and MariaDB 12.3.4 with fresh synthetic data; PHP 8.5.13 was only a Windows fallback.
+- `Stories/StoryRepository.php:145`: on a cold transient cache, cache invalidation
+  could replace the newly inserted story ID. Captured it first; failing regression
+  reproduced and fixed, two IDs reloaded in MariaDB, expiry and purge verified.
+- `Seo/Redirects.php:210`: preview rejected same-path external migrations accepted
+  by import. Both now share destination normalization and the same-host loop check.
+- `Support/Options.php:130`: autoloaded rewrite registration primed other modules
+  before registration finished. Defer priming to non-autoloaded reads. The SQL
+  budget still fails without Redis; see the measured call sites before sign-off.
+- `bin/build-zip.sh:119`, `Backup/Scope.php:27`: keep CodeGraph databases out of
+  the paired theme archive and backup scanner. Shell sources use LF on Windows.
+  No contract, compatibility header or validated gateway version changes.
 
 ### 2026-12-11 — Standardized product name on cards and product page (contract 2.6)
 - New `Api::product_title( $product )`: the name the SEO module already gives `<title>`, JSON-LD and the Merchant feed (`Seo\ProductLabel::label()`): "Kit de cubiertas Metzeler 120/70ZR17 + 160/60ZR17 Roadtec SE 01", "Cubierta Pirelli 110/80-18 58T TT MT60". Front size first (from `Storefront::resolve_full_size_label()`), no "M+S" noise, whatever the ERP name says; the plain name for non-tires. Chosen with the owner over the technical two-line title (hard for a lay customer) and the raw catalog name (rear size first in kits, inconsistent codes). Renaming catalog products was ruled out: the name hardly reaches Google, the SEO module already standardizes it.

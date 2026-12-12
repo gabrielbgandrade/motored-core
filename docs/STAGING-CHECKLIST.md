@@ -3,6 +3,11 @@
 Environment: staging clone with WooCommerce, Flatsome fork, Mercado Pago (Checkout Pro), Redis, WAHA.
 Tick each item; record failures in `PROJECT.md` (Review log).
 
+**Local evidence, 2026-12-12:** [fixture, matrix and restore results](LOCAL-VERIFY-2026-12.md).
+Staging boxes remain independent. In WP 7.2, `off` is the non-autoloading value
+observed for options saved with `autoload=false`; interpret legacy `no` checks
+by semantics, not by an exact string comparison. Recheck the SQL budgets before release.
+
 ## Analytics / Umami
 
 Use an isolated Website ID and an online-gateway sandbox. Keep the production ID unset in this environment.
@@ -170,8 +175,8 @@ its own templates.
 - [ ] MP settings with discount/commission/low max installments: warning in the section.
 
 ## Payment plans x Mercado Pago sandbox (part B)
-Prerequisites: MP plugin 8.10.2, sandbox credentials, Checkout Pro enabled, plugin discount/commission = 0, installments >= 12; in the MP account confirm "cuotas sin interés" up to 12 is active; "Cuotas sin Tarjeta" (`consumer_credits`) is off in the account/plugin.
-- [ ] Motored > Status: "Integración con Mercado Pago: OK (plugin 8.10.2)".
+Prerequisites: MP plugin 8.11.1, sandbox credentials, Checkout Pro enabled, plugin discount/commission = 0, installments >= 12; in the MP account confirm "cuotas sin interés" up to 12 is active; "Cuotas sin Tarjeta" (`consumer_credits`) is off in the account/plugin.
+- [ ] Motored > Status: "Integración con Mercado Pago: OK (plugin 8.11.1)".
 - [ ] Cash plan: Checkout Pro offers no credit/debit card (account money, transfer, cash only); the order total in MP = order total.
 - [ ] "Cuotas sin Tarjeta" is not offered in any plan (VERIFY #86: real id, MP accepts the exclusion?).
 - [ ] Plan 3: account money and 1, 2 or 3 installments; NEVER 6 or more.
