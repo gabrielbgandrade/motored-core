@@ -72,7 +72,11 @@ final class ChatResolver {
 		if ( true !== ( $check->data['exists'] ?? false ) && str_starts_with( $digits, '549' ) ) {
 			$alt_digits = '54' . substr( $digits, 3 );
 			$alt        = $this->client->checkExists( $alt_digits );
-			if ( $alt->ok && true === ( $alt->data['exists'] ?? false ) ) {
+			if ( ! $alt->ok ) {
+				// The second form was not answered: no conclusion, so a valid number is never cached as negative.
+				return $alt;
+			}
+			if ( true === ( $alt->data['exists'] ?? false ) ) {
 				$check  = $alt;
 				$digits = $alt_digits;
 			}
