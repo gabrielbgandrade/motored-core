@@ -24,7 +24,7 @@ final class Scope {
 	/**
 	 * Entry names skipped at any depth.
 	 */
-	public const SKIP_NAMES = array( 'node_modules', '.git', '.svn', '.hg', '.DS_Store', 'Thumbs.db' );
+	public const SKIP_NAMES = array( 'node_modules', '.git', '.svn', '.hg', '.codegraph', '.DS_Store', 'Thumbs.db' );
 
 	/**
 	 * Paths under wp-content skipped in every backup: caches, update leftovers, other backup tools, logs and

@@ -118,16 +118,22 @@ THEME_SLUG="$(basename "$THEME_DIR")"
 # Dev-only entries of the theme: agent tooling, VCS, docs and local leftovers.
 THEME_EXCLUDE=(
   ".git" ".gitignore" ".gitattributes" ".github"
-  ".claude" ".agents" ".codex" ".opencode"
+  ".claude" ".agents" ".codex" ".opencode" ".codegraph"
   "docs" "AGENTS.md" "CLAUDE.md"
   "node_modules" "tests" "build"
 )
 
 mkdir -p "$STAGE/theme/$THEME_SLUG"
-cp -R "$THEME_DIR/." "$STAGE/theme/$THEME_SLUG/"
-for item in "${THEME_EXCLUDE[@]}"; do
-  rm -rf "${STAGE:?}/theme/$THEME_SLUG/$item"
-done
+# Skip live indexes and VCS files before copying: their contents can change mid-build.
+(
+  shopt -s dotglob nullglob
+  for src in "$THEME_DIR"/*; do
+    for item in "${THEME_EXCLUDE[@]}"; do
+      [[ "${src##*/}" == "$item" ]] && continue 2
+    done
+    cp -R "$src" "$STAGE/theme/$THEME_SLUG/"
+  done
+)
 find "$STAGE/theme/$THEME_SLUG" \( -name '*.zip' -o -name '*.log' -o -name '.DS_Store' -o -name 'Thumbs.db' -o -name '*.po~' -o -name '*.pot~' \) -type f -delete
 
 rm -f "$OUT/$THEME_SLUG.zip"
@@ -139,7 +145,7 @@ if ! grep -qx "$THEME_SLUG/style.css" <<<"$THEME_LIST"; then
   echo "error: $THEME_SLUG.zip has no $THEME_SLUG/style.css" >&2
   exit 1
 fi
-if grep -qE "^$THEME_SLUG/(\.git|\.claude|\.agents|\.codex|\.opencode|docs|node_modules|tests)/" <<<"$THEME_LIST"; then
+if grep -qE "^$THEME_SLUG/(\.git|\.claude|\.agents|\.codex|\.opencode|\.codegraph|docs|node_modules|tests)/" <<<"$THEME_LIST"; then
   echo "error: dev-only folders found in $THEME_SLUG.zip" >&2
   exit 1
 fi

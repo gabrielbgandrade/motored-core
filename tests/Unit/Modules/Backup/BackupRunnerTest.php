@@ -28,6 +28,7 @@ final class BackupRunnerTest extends TestCase {
 			array(
 				'plugins/motored-core/motored-core.php'  => '<?php // plugin',
 				'plugins/motored-core/node_modules/x.js' => 'skip me',
+				'themes/flatsome/.codegraph/index.db'   => 'skip me',
 				'themes/flatsome/style.css'              => '/* theme */',
 				'uploads/2026/12/tire.jpg'               => random_bytes( 3000 ),
 				'uploads/wc-logs/fatal.log'              => 'skip me',
