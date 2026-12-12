@@ -27,6 +27,36 @@ final class StoriesModuleTest extends TestCase {
 		Options::reset();
 	}
 
+	public function test_insert_returns_story_id_even_when_cache_bump_inserts_a_transient(): void {
+		$db = new class() {
+			public string $prefix = 'wp_';
+			public int $insert_id = 0;
+
+			public function insert(): int {
+				$this->insert_id = 41;
+				return 1;
+			}
+		};
+		Functions\when( 'sanitize_text_field' )->returnArg();
+		Functions\when( 'esc_url_raw' )->returnArg();
+		Functions\when( 'wp_using_ext_object_cache' )->justReturn( false );
+		Functions\when( 'set_transient' )->alias(
+			static function () use ( $db ) {
+				$db->insert_id = 109;
+				return true;
+			}
+		);
+		$previous        = $GLOBALS['wpdb'] ?? null;
+		$GLOBALS['wpdb'] = $db;
+		try {
+			$id = StoryRepository::insert( array( 'never_expires' => true, 'duration_sec' => 5 ) );
+			$this->assertSame( 109, $db->insert_id );
+			$this->assertSame( 41, $id );
+		} finally {
+			$GLOBALS['wpdb'] = $previous;
+		}
+	}
+
 	public function test_module_id_and_contexts(): void {
 		$module = new StoriesModule();
 		$this->assertSame( 'stories', $module->id() );

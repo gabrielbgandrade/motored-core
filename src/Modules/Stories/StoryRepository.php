@@ -142,8 +142,10 @@ final class StoryRepository {
 		if ( false === $ok ) {
 			return 0;
 		}
+		// The transient fallback can insert an option and replace wpdb's last insert ID.
+		$story_id = (int) $wpdb->insert_id;
 		self::flush_cache();
-		return (int) $wpdb->insert_id;
+		return $story_id;
 	}
 
 	/**
