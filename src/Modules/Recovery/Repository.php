@@ -324,8 +324,8 @@ final class Repository {
 	/**
 	 * Active cart row of the same shopper captured under another session, to continue instead of starting a second
 	 * sequence: first the row this browser session was tracking (guest who logged in, recovery link), then, for a
-	 * logged-in customer, the most recent guest or own row with the account e-mail (another device). A guest never
-	 * takes a row by e-mail (anyone can type any e-mail) nor a logged-in customer's row. One indexed query.
+	 * logged-in customer, its own row with the same e-mail (another device). Guest rows are reached only through the
+	 * tracked row of this browser: an e-mail typed by someone is never proof of identity. One indexed query.
 	 *
 	 * @param int    $tracked_id Row id remembered in the WooCommerce session (0 = none).
 	 * @param string $email      Validated e-mail ('' = none; ignored for guests).
@@ -343,7 +343,9 @@ final class Repository {
 			$args[] = max( 0, $user_id );
 		}
 		if ( '' !== $email && $user_id > 0 ) {
-			$or[]   = '(email = %s AND last_activity_gmt >= %s AND user_id IN (0, %d))';
+			// Only rows already owned by this account: an e-mail typed at checkout proves nothing, and a guest row
+			// (user_id 0) must never be taken over by whoever types its address.
+			$or[]   = '(email = %s AND last_activity_gmt >= %s AND user_id = %d)';
 			$args[] = strtolower( $email );
 			$args[] = $since_gmt;
 			$args[] = $user_id;

@@ -67,7 +67,7 @@ final class FakeRecoveryDb {
 					$this->rows,
 					fn( array $r ): bool => $r['type'] === $args[0] && $r['status'] === $args[1]
 						&& ( ( $tracked > 0 && $r['id'] === $tracked && $owner( $r, $t_user ) )
-							|| ( '' !== $email && $r['email'] === $email && $r['last_activity_gmt'] >= $since && $owner( $r, $e_user ) ) )
+							|| ( '' !== $email && $r['email'] === $email && $r['last_activity_gmt'] >= $since && $e_user > 0 && (int) ( $r['user_id'] ?? 0 ) === $e_user ) )
 				)
 			);
 			usort( $hits, fn( array $a, array $b ): int => array( $b['id'] === $tracked, $b['last_activity_gmt'] ) <=> array( $a['id'] === $tracked, $a['last_activity_gmt'] ) );

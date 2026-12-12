@@ -126,15 +126,17 @@ final class CaptureFlowTest extends TestCase {
 		$this->assertSame( 7, $this->db->rows[ $id ]['user_id'] );
 	}
 
-	public function test_a_logged_in_customer_on_another_device_continues_the_guest_row_of_the_account_email(): void {
+	public function test_a_guest_row_is_not_taken_over_by_an_account_with_the_same_typed_email(): void {
+		// Identity is not proven by a typed e-mail (2026-12-12 review): another browser's guest row stays untouched.
 		$id = CaptureService::capture( 't_guest', 0, self::CONTACT, 'checkout' );
 
 		$this->wc->session = new \WC_Session(); // Another browser: nothing tracked.
 		$this->user_id     = 7;
 		$second            = CaptureService::capture( '7', 7, self::CONTACT, 'account' );
 
-		$this->assertSame( $id, $second, 'One shopper, one recovery sequence.' );
-		$this->assertSame( '7', $this->db->rows[ $id ]['session_key'] );
+		$this->assertNotSame( $id, $second );
+		$this->assertSame( 't_guest', $this->db->rows[ $id ]['session_key'] );
+		$this->assertSame( 0, (int) $this->db->rows[ $id ]['user_id'] );
 	}
 
 	public function test_a_guest_typing_the_same_email_never_takes_over_another_cart(): void {
