@@ -1,0 +1,145 @@
+/* "Continue with Google": buttons in the login/register forms, the checkout card, the shortcode and the
+ * My Account panel. Engine/skin contract (docs/THEME-CONTRACT.md): structure here; the button itself follows
+ * Google's brand guidelines (white, grey border, dark label); everything else reads --motored-* tokens.
+ * Loaded only where one of these is printed (small, inlined by core). */
+
+.motored-google {
+	--motored-google-bg: var(--motored-google-bg-color, #fff);
+	--motored-google-border: var(--motored-google-border-color, #747775);
+	--motored-google-ink: var(--motored-google-ink-color, #1f1f1f);
+	--motored-google-hover: color-mix(in srgb, var(--motored-google-ink) 8%, var(--motored-google-bg));
+	--motored-google-focus: var(--motored-focus-color, #0b57d0);
+
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	min-height: 40px;
+	max-width: 100%;
+	margin: 0;
+	padding: 0 16px;
+	border: 1px solid var(--motored-google-border);
+	border-radius: var(--motored-radius-size, 8px);
+	background: var(--motored-google-bg);
+	color: var(--motored-google-ink);
+	font: 500 14px/20px Roboto, system-ui, sans-serif;
+	text-align: center;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background-color 0.15s ease;
+}
+
+.motored-google:hover {
+	background: var(--motored-google-hover);
+	color: var(--motored-google-ink);
+	text-decoration: none;
+}
+
+.motored-google:focus-visible {
+	outline: 2px solid var(--motored-google-focus);
+	outline-offset: 2px;
+}
+
+.motored-google__icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+}
+
+.motored-google__label {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Full width inside forms and the checkout card. */
+.motored-google-login--login .motored-google,
+.motored-google-login--register .motored-google,
+.motored-google-checkout .motored-google {
+	display: flex;
+	width: 100%;
+}
+
+.motored-google-login {
+	margin: 0 0 1em;
+}
+
+.motored-google-login__divider {
+	display: flex;
+	align-items: center;
+	gap: 0.75em;
+	margin: 1em 0 0;
+	color: var(--motored-muted-color, inherit);
+	font-size: 0.875em;
+	line-height: 1.2;
+}
+
+.motored-google-login__divider::before,
+.motored-google-login__divider::after {
+	content: "";
+	flex: 1 1 auto;
+	border-top: 1px solid var(--motored-line-color, currentColor);
+	opacity: 0.6;
+}
+
+/* Checkout card (guests). */
+.motored-google-checkout {
+	margin: 0 0 1.5em;
+	padding: 1em;
+	border: 1px solid var(--motored-line-color, currentColor);
+	border-radius: var(--motored-radius-size, 8px);
+	background: var(--motored-surface-color, transparent);
+}
+
+.motored-google-checkout__title {
+	margin: 0 0 0.25em;
+	font-weight: 600;
+}
+
+.motored-google-checkout__text {
+	margin: 0 0 0.75em;
+	color: var(--motored-muted-color, inherit);
+}
+
+.motored-google-checkout__trust {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.4em;
+	margin: 0.75em 0 0;
+	color: var(--motored-muted-color, inherit);
+	font-size: 0.8125em;
+	line-height: 1.4;
+}
+
+.motored-google-checkout__trust svg {
+	flex: 0 0 auto;
+	margin-top: 0.1em;
+}
+
+/* My Account: linked status and unlink. */
+.motored-google-account {
+	margin: 1.5em 0 0;
+}
+
+.motored-google-account__status {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0 0 0.75em;
+	font-weight: 600;
+}
+
+.motored-google-account__form {
+	margin: 0 0 0.5em;
+}
+
+.motored-google-account__note {
+	margin: 0;
+	color: var(--motored-muted-color, inherit);
+	font-size: 0.875em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.motored-google {
+		transition: none;
+	}
+}

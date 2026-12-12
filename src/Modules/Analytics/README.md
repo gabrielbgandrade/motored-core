@@ -41,6 +41,11 @@ browser stays out of pageviews, events, checkout and transactions also while log
 only known with a session). It runs even with analytics off, reads no option once the browser is marked and
 never touches storefront requests. To measure that browser again, delete the cookie and `umami.disabled`.
 
+**Google sign-in events:** `login` and `sign_up` (`method` = `google`, group `modules`, browser transport) are queued with
+`Events::publish()` by `GoogleLogin\ResultNotice` on `template_redirect` when the landing URL carries the module's result
+code, and reach the page through the normal bridge drain. They only travel on private documents (the customer is
+logged in), never carry identity data.
+
 ## Main flows
 
 - HTML: WordPress decides which requests can load the bridge. Its official tracker is initialized

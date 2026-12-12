@@ -49,6 +49,7 @@ final class Plugin {
 		Modules\Analytics\AnalyticsModule::class,
 		Modules\Stories\StoriesModule::class,
 		Modules\Invoicing\InvoicingModule::class,
+		Modules\GoogleLogin\GoogleLoginModule::class,
 	);
 
 	/**

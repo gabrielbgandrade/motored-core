@@ -290,3 +290,16 @@ Run on a classic theme (Flatsome or a fork) AND a block theme; see `docs/REVIEW-
 - [ ] Place an order with a DNI and one with factura A (CUIT + razón social): the order screen billing column shows DNI/CUIT and "Factura A"; the new-order e-mail and the order received page show them.
 - [ ] Logged-in customer: the next checkout comes prefilled.
 - [ ] WooCommerce > Settings > Motored > Facturación: turning "Pedir DNI o CUIT" off removes the field; "Obligatorio" off makes it optional.
+
+## Google sign-in (Motored > Ingreso con Google)
+- [ ] Setup: in Google Cloud the OAuth client ("Web application") lists exactly `https://motored.ar/wp-json/motored-core/v1/google/callback`; the "URL de callback" row in the settings shows the same URL. Paste the Client ID, then the Client Secret (it is never shown again), tick "Activar".
+- [ ] Easypanel/proxy: the site URL is https and `is_ssl()` or `wp_is_using_https()` is true (cookie `__Secure-motored_google_oauth` in DevTools during the flow); a REST-blocking security plugin is not on.
+- [ ] New customer: account lightbox "¿Sos nuevo?" > "Registrate con Google": account created (name + billing name filled), WooCommerce welcome e-mail arrives, notice "¡Bienvenido! Tu cuenta se creó con Google.", Umami `sign_up` (method google).
+- [ ] Existing customer with the same e-mail: "Continuar con Google" logs into that account and links it ("Cuenta vinculada con Google" in Mi cuenta > Detalles); a customer without paid orders gets the password rotated, a paying customer keeps it; Umami `login`.
+- [ ] Admin / shop manager / editor e-mail: blocked with "Esta cuenta tiene que ingresar con su contraseña…", no login.
+- [ ] Checkout as a guest with items in the cart: "Comprá más rápido" card > Google > back on checkout, logged in, cart intact, name/e-mail prefilled.
+- [ ] Invalid/expired state: open `/wp-json/motored-core/v1/google/callback?state=x&code=y` directly → back to Mi cuenta with "El ingreso con Google tardó demasiado…"; waiting >10 min on Google's screen gives the same.
+- [ ] Cancel on Google's account chooser → back to the page you came from with "Cancelaste el ingreso con Google…".
+- [ ] Mobile (320–414 px): account lightbox shows the Google button full width above "o con tu email"; checkout card readable; no horizontal scroll.
+- [ ] Mi cuenta > Detalles de la cuenta: "Desvincular Google" removes the link (notice), and the next Google login links again.
+- [ ] WooCommerce > Status > Logs, source `motored-google-login`: only result codes and user IDs, never code/token/secret/e-mail.

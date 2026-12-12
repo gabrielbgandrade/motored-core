@@ -42,6 +42,7 @@ if ( defined( 'WP_CONTENT_DIR' ) && is_string( $motored_backup_token ) && 1 === 
 
 // Remove the stored credential even if the general option discovery query fails.
 delete_option( 'motored_waha_secret' );
+delete_option( 'motored_google_login_secret' );
 
 // Options (motored_*) and transients used by the Cache fallback (motored_<md5>).
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Discover plugin-owned options for one-off removal.
@@ -93,6 +94,7 @@ if ( function_exists( 'get_posts' ) && function_exists( 'wp_delete_post' ) ) {
 
 if ( function_exists( 'delete_metadata' ) ) {
 	delete_metadata( 'user', 0, '_motored_garage', '', true );
+	delete_metadata( 'user', 0, 'motored_google_sub', '', true );
 	delete_metadata( 'post', 0, '_motored_install_photos', '', true );
 	delete_metadata( 'post', 0, '_motored_review_gallery', '', true );
 	delete_metadata( 'post', 0, '_motored_img_opt', '', true );

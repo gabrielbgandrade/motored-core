@@ -9297,3 +9297,180 @@ msgstr ""
 #: src/Modules/CatalogFilters/SearchFinder.php
 msgid "Options"
 msgstr ""
+
+#: src/Modules/GoogleLogin/AccountPanel.php
+msgid "Account linked with Google"
+msgstr ""
+
+#: src/Modules/GoogleLogin/AccountPanel.php
+msgid "Unlink Google"
+msgstr ""
+
+#: src/Modules/GoogleLogin/AccountPanel.php
+msgid "To keep logging in after unlinking, set a password with \"Lost your password?\"."
+msgstr ""
+
+#: src/Modules/GoogleLogin/Buttons.php
+msgid "Continue with Google"
+msgstr ""
+
+#: src/Modules/GoogleLogin/Buttons.php
+msgid "Sign up with Google"
+msgstr ""
+
+#: src/Modules/GoogleLogin/Buttons.php
+msgid "Buy faster"
+msgstr ""
+
+#: src/Modules/GoogleLogin/Buttons.php
+msgid "Use your Google account: we fill in your name and e-mail and keep your cart."
+msgstr ""
+
+#: src/Modules/GoogleLogin/Buttons.php
+msgid "We only receive your name and e-mail. We never see your Google password."
+msgstr ""
+
+#: src/Modules/GoogleLogin/Buttons.php
+msgid "or with your e-mail"
+msgstr ""
+
+#: src/Modules/GoogleLogin/Config.php src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Google sign-in"
+msgstr ""
+
+#: src/Modules/GoogleLogin/Config.php
+msgid "Lets customers sign in or create their account with Google (OpenID Connect with PKCE). Create a \"Web application\" OAuth client in Google Cloud, register the callback URL shown below and paste the Client ID and Client Secret."
+msgstr ""
+
+#: src/Modules/GoogleLogin/Config.php
+msgid "Show \"Continue with Google\" on login, registration and checkout."
+msgstr ""
+
+#: src/Modules/GoogleLogin/Config.php src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Client ID"
+msgstr ""
+
+#: src/Modules/GoogleLogin/Config.php
+msgid "From Google Cloud > APIs & Services > Credentials. Defining it in wp-config.php is also possible."
+msgstr ""
+
+#: src/Modules/GoogleLogin/Config.php
+msgid "Checkout card"
+msgstr ""
+
+#: src/Modules/GoogleLogin/Config.php
+msgid "Show a \"Buy faster with Google\" card at the top of checkout for guests"
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+#, php-format
+msgid "Defined in wp-config.php (%s). Read-only here."
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Callback URL"
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Copy it into \"Authorized redirect URIs\" of the OAuth client in Google Cloud. It must match the registered one exactly (https, no trailing slash)."
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Client Secret"
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Secret defined"
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "The saved Client Secret could not be read. Enter it again."
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Secret saved"
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "No secret saved."
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Delete secret"
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Yes, delete the saved secret"
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Stored encrypted and never shown again; leave the field empty to keep the current secret. Defining it in wp-config.php is preferred."
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "The Client Secret has invalid characters (no spaces or line breaks) or is too long. It was not saved."
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "The Client Secret could not be stored securely (libsodium is not available). Define it in wp-config.php instead."
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Ready"
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "On, but the Client ID or Client Secret is missing"
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Google Client Secret"
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "Client Secret deleted."
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "The secret was not deleted: tick the confirmation box first."
+msgstr ""
+
+#: src/Modules/GoogleLogin/GoogleAdmin.php
+msgid "The secret is defined in wp-config.php and cannot be deleted here."
+msgstr ""
+
+#: src/Modules/GoogleLogin/ResultNotice.php
+msgid "You cancelled signing in with Google. You can try again or log in with your e-mail."
+msgstr ""
+
+#: src/Modules/GoogleLogin/ResultNotice.php
+msgid "Signing in with Google took too long. Please try again."
+msgstr ""
+
+#: src/Modules/GoogleLogin/ResultNotice.php
+msgid "We could not sign you in with Google. Please try again or log in with your e-mail."
+msgstr ""
+
+#: src/Modules/GoogleLogin/ResultNotice.php
+msgid "Your Google e-mail is not verified. Verify it with Google or log in with your e-mail."
+msgstr ""
+
+#: src/Modules/GoogleLogin/ResultNotice.php
+msgid "This account must log in with its password. Google sign-in is not available for store staff."
+msgstr ""
+
+#: src/Modules/GoogleLogin/ResultNotice.php
+msgid "There is no account with that e-mail yet. Create one with your e-mail to continue."
+msgstr ""
+
+#: src/Modules/GoogleLogin/ResultNotice.php
+msgid "Google sign-in is not available right now. Please log in with your e-mail."
+msgstr ""
+
+#: src/Modules/GoogleLogin/ResultNotice.php
+msgid "Welcome! Your account was created with Google."
+msgstr ""
+
+#: src/Modules/GoogleLogin/ResultNotice.php
+msgid "Your account is no longer linked to Google."
+msgstr ""

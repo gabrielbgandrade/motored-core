@@ -119,6 +119,19 @@ final class EventsTest extends TestCase {
 		}
 	}
 
+	/** Google sign-in events carry only the method; identity data never passes the allowlist. */
+	public function test_google_sign_in_events_carry_only_the_method(): void {
+		foreach ( array( 'login', 'sign_up' ) as $name ) {
+			self::assertSame( 'browser', Events::catalog()[ $name ]['transport'] );
+			self::assertSame( 'modules', Events::catalog()[ $name ]['group'] );
+			self::assertSame(
+				array( 'method' => 'google' ),
+				Events::normalize( $name, array( 'method' => 'google', 'email' => 'someone@example.test', 'sub' => '123' ) )
+			);
+			self::assertNull( Events::normalize( $name, array() ) );
+		}
+	}
+
 	/** Enriched module events accept only allowlisted public catalog and coarse shipping dimensions. */
 	public function test_module_event_schemas_accept_public_dimensions(): void {
 		self::assertSame(

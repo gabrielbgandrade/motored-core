@@ -263,6 +263,9 @@ final class Events {
 					)
 				),
 				'payment_options_view'         => self::event( 'modules' ),
+				// Google sign-in (browser, published on the page that receives the result). Only the method is sent.
+				'login'                        => self::event( 'modules', array( 'method' => 'string' ) ),
+				'sign_up'                      => self::event( 'modules', array( 'method' => 'string' ) ),
 				'cart_link_open'               => self::event( 'modules' ),
 				'cart_link_restore'            => self::event( 'modules', array( 'items_count' => 'int' ) ),
 				// Stories / Reels (browser only). Story IDs are internal opaque references; captions,
