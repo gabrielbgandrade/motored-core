@@ -127,7 +127,10 @@ final class Options {
 			return self::$merged[ $module ];
 		}
 		if ( ! isset( self::$memo[ $module ] ) ) {
-			self::prime();
+			// Rewrite registration reads bike_pages on every request, before all modules register.
+			if ( ! self::autoload( $module ) ) {
+				self::prime();
+			}
 			$stored                = get_option( self::option_name( $module ), array() );
 			self::$memo[ $module ] = is_array( $stored ) ? $stored : array();
 		}
@@ -136,7 +139,7 @@ final class Options {
 	}
 
 	/**
-	 * On the first read of a request, loads every registered module option in one object-cache round trip (or one
+	 * On the first non-autoloaded read, loads registered module options in one object-cache round trip (or one
 	 * query), instead of one GET per module as pages read them.
 	 */
 	private static function prime(): void {
@@ -149,7 +152,7 @@ final class Options {
 		}
 		$names = array();
 		foreach ( array_keys( self::$defaults ) as $module ) {
-			if ( ! isset( self::$memo[ $module ] ) ) {
+			if ( ! self::autoload( $module ) && ! isset( self::$memo[ $module ] ) ) {
 				$names[] = self::option_name( $module );
 			}
 		}

@@ -23,6 +23,25 @@ final class OptionsTest extends TestCase {
 		$this->assertFalse( $this->autoload['motored_general'] );
 	}
 
+	public function test_rewrite_boot_does_not_prime_unrelated_options_before_registration_finishes(): void {
+		$this->fake_storage();
+		$batches = array();
+		Functions\when( 'wp_prime_option_caches' )->alias(
+			static function ( $names ) use ( &$batches ): void {
+				$batches[] = $names;
+			}
+		);
+		Options::register_defaults( 'general', array() );
+		Options::register_defaults( 'bike_pages', array( 'enabled' => 'yes' ) );
+		$this->assertSame( 'yes', Options::get( 'bike_pages', 'enabled' ) );
+		$this->assertSame( array(), $batches );
+
+		Options::register_defaults( 'shipping', array() );
+		Options::all( 'shipping' );
+		Options::all( 'general' );
+		$this->assertSame( array( array( 'motored_general', 'motored_shipping' ) ), $batches );
+	}
+
 	public function test_only_bike_pages_is_autoloaded_and_sync_flips_it_once(): void {
 		$this->fake_storage();
 		// The single documented exception: every other module stays autoload=false.
