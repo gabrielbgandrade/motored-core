@@ -687,7 +687,7 @@ final class StoryRepository {
 	 * @param string $pos Raw position.
 	 */
 	public static function sanitize_pos( string $pos ): string {
-		return in_array( $pos, array( 'top', 'center', 'bottom' ), true ) ? $pos : 'bottom';
+		return OverlayPosition::from_input( $pos )->value;
 	}
 
 	/**

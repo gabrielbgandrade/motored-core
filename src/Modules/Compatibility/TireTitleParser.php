@@ -5,6 +5,8 @@
  * @package Motored\Core
  */
 
+declare(strict_types=1);
+
 namespace Motored\Core\Modules\Compatibility;
 
 use Motored\Core\Support\SearchText;
