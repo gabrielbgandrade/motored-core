@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Local gate before each commit: phpcs on the staged PHP files, then PHPStan (level 8 + baseline).
+# The full PHPUnit + JS suite runs in CI (.github/workflows/check.yml) and with `composer check`.
+# Install once per clone:  git config core.hooksPath bin/hooks
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+mapfile -t files < <(git diff --cached --name-only --diff-filter=ACMR -- '*.php')
+if [ "${#files[@]}" -gt 0 ]; then
+  php vendor/bin/phpcs -q "${files[@]}"
+fi
+php vendor/bin/phpstan analyse --no-progress --memory-limit=1G >/dev/null || {
+  echo "PHPStan failed: run 'composer stan' for details." >&2
+  exit 1
+}

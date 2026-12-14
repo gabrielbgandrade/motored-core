@@ -86,7 +86,7 @@ composer install    # only downloads when composer.lock changed
 
 ```bash
 composer lint       # phpcs (WordPress-Extra + Docs)
-composer stan       # PHPStan level 6
+composer stan       # PHPStan level 8 (+ phpstan-baseline.neon)
 composer test       # PHPUnit (Brain Monkey; no WordPress required)
 composer check      # lint + stan + test
 

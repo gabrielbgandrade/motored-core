@@ -1,8 +1,9 @@
 includes:
   - vendor/szepeviktor/phpstan-wordpress/extension.neon
+  - phpstan-baseline.neon
 
 parameters:
-  level: 6
+  level: 8
   phpVersion: 80100
   # WooCommerce stubs type many properties via PHPDoc that can be null at runtime (e.g. WC()->session early).
   treatPhpDocTypesAsCertain: false

@@ -1,0 +1,14 @@
+{
+  "name": "motored-core-dev",
+  "private": true,
+  "description": "Dev-only tooling for motored-core: JS tests and the esbuild minifier used by bin/build-zip.sh. Nothing here ships in the plugin.",
+  "scripts": {
+    "test": "node --test \"tests/js/*.test.js\""
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

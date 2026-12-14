@@ -1,0 +1,829 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Parameter \#1 \$handle of function curl_setopt expects CurlHandle, object\|resource given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Integration/Waha/WahaClient.php
+
+		-
+			message: '#^Parameter \#1 \$array of function array_slice expects array, array\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/Analytics/Modules.php
+
+		-
+			message: '#^Offset int\<min, \-2\>\|int\<0, max\> might not exist on array\{60, 180, 600\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: src/Modules/Analytics/Transactions.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/Backup/BackupRunner.php
+
+		-
+			message: '#^Parameter \#2 \$length of function fread expects int\<1, max\>, int\<min, 1048576\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/Backup/BackupRunner.php
+
+		-
+			message: '#^Parameter \#2 \$size of function ftruncate expects int\<0, max\>, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/Backup/FileScanner.php
+
+		-
+			message: '#^Offset 0 might not exist on array\{string, string\}\|null\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: src/Modules/Backup/TarWriter.php
+
+		-
+			message: '#^Offset 1 might not exist on array\{string, string\}\|null\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: src/Modules/Backup/TarWriter.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_col\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/BikePages/BikePageSync.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/BikePages/BikePageSync.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_row\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/BikePages/BikePageSync.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_var\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/BikePages/BikePageSync.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 8
+			path: src/Modules/BikePages/BikePageSync.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\BikePages\\BikePageSync\:\:load_versions_for_model\(\) should return list\<array\<string, mixed\>\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/BikePages/BikePageSync.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/BikeRenderer.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/BikeRenderer.php
+
+		-
+			message: '#^Cannot call method get_image\(\) on WC_Product\|false\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Modules/BikePages/BikeRenderer.php
+
+		-
+			message: '#^Cannot call method get_image_id\(\) on WC_Product\|false\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Modules/BikePages/BikeRenderer.php
+
+		-
+			message: '#^Cannot call method get_name\(\) on WC_Product\|false\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Modules/BikePages/BikeRenderer.php
+
+		-
+			message: '#^Cannot cast array\<int\>\|int\|string to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Modules/BikePages/BikeRenderer.php
+
+		-
+			message: '#^Parameter \#1 \$product of function wc_get_price_to_display expects WC_Product, WC_Product\|false\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/BikePages/BikeRenderer.php
+
+		-
+			message: '#^Call to an undefined method object\:\:delete\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/DemandPrivacy.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/DemandPrivacy.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/DemandPrivacy.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$insert_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/BikePages/DemandStore.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/BikePages/DemandStore.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_var\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/BikePages/DemandStore.php
+
+		-
+			message: '#^Call to an undefined method object\:\:insert\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/DemandStore.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: src/Modules/BikePages/DemandStore.php
+
+		-
+			message: '#^Call to an undefined method object\:\:query\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/DemandStore.php
+
+		-
+			message: '#^Call to an undefined method object\:\:update\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/BikePages/DemandStore.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\BikePages\\DemandStore\:\:export_rows\(\) should return list\<array\<string, mixed\>\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/BikePages/DemandStore.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\BikePages\\DemandStore\:\:pending_ids\(\) should return list\<int\> but returns array\<int\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/BikePages/DemandStore.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_var\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/GoneHandler.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/GoneHandler.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/HubLinks.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_var\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/HubLinks.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/BikePages/HubLinks.php
+
+		-
+			message: '#^Cannot cast string\|WP_Error to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Modules/BikePages/HubLinks.php
+
+		-
+			message: '#^Parameter \#1 \$term of function get_term_link expects int\|string\|WP_Term, WP_Post\|WP_Post_Type\|WP_Term\|WP_User\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/BikePages/HubLinks.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\BikePages\\Signature\:\:group_model_versions\(\) should return list\<array\{sig_key\: string, sig_hash\: string, primary_version_id\: int, primary_slug\: string, version_ids\: list\<int\>, version_slugs\: list\<string\>, has_published\: bool, year_from\: int, \.\.\.\}\> but returns list\<array\<string, mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/BikePages/Signature.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$posts\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Modules/BikePages/SizePages.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_col\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/BikePages/SizePages.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: src/Modules/BikePages/SizePages.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_var\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/BikePages/SizePages.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: src/Modules/BikePages/SizePages.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$postmeta\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/CatalogFilters/FacetEngine.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$posts\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/CatalogFilters/FacetEngine.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$term_relationships\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/CatalogFilters/FacetEngine.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$term_taxonomy\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/CatalogFilters/FacetEngine.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$terms\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/CatalogFilters/FacetEngine.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/CatalogFilters/FacetEngine.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\CatalogFilters\\FacetEngine\:\:snapshot\(\) should return array\{products\: list\<array\<string, mixed\>\>, labels\: array\<string, array\<string, string\>\>\} but returns array\.$#'
+			identifier: return.type
+			count: 8
+			path: src/Modules/CatalogFilters/FacetEngine.php
+
+		-
+			message: '#^Parameter \#1 \$rows of static method Motored\\Core\\Modules\\CatalogFilters\\FacetEngine\:\:assemble_snapshot_rows\(\) expects list\<array\<string, mixed\>\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/CatalogFilters/FacetEngine.php
+
+		-
+			message: '#^Static property Motored\\Core\\Modules\\CatalogFilters\\FacetEngine\:\:\$memo_search_snapshot \(array\{products\: list\<array\<string, mixed\>\>, labels\: array\<string, array\<string, string\>\>\}\|null\) does not accept array\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Modules/CatalogFilters/FacetEngine.php
+
+		-
+			message: '#^Static property Motored\\Core\\Modules\\CatalogFilters\\FacetEngine\:\:\$memo_snapshot \(array\{products\: list\<array\<string, mixed\>\>, labels\: array\<string, array\<string, string\>\>\}\|null\) does not accept array\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Modules/CatalogFilters/FacetEngine.php
+
+		-
+			message: '#^Parameter \#1 \$callback of function array_map expects \(callable\(int\|WP_Post\)\: mixed\)\|null, ''intval'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/CatalogFilters/FilterRenderer.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$postmeta\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/CatalogFilters/ProductSearch.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$posts\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/CatalogFilters/ProductSearch.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$term_relationships\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/CatalogFilters/ProductSearch.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$term_taxonomy\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/CatalogFilters/ProductSearch.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$terms\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/CatalogFilters/ProductSearch.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/CatalogFilters/ProductSearch.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\CatalogFilters\\ProductSearch\:\:index\(\) should return list\<array\<string, mixed\>\> but returns array\<mixed, mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/CatalogFilters/ProductSearch.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\CatalogFilters\\ProductSearch\:\:index\(\) should return list\<array\<string, mixed\>\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/CatalogFilters/ProductSearch.php
+
+		-
+			message: '#^Static property Motored\\Core\\Modules\\CatalogFilters\\ProductSearch\:\:\$memo \(list\<array\<string, mixed\>\>\|null\) does not accept array\<mixed, mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Modules/CatalogFilters/ProductSearch.php
+
+		-
+			message: '#^Static property Motored\\Core\\Modules\\CatalogFilters\\ProductSearch\:\:\$memo \(list\<array\<string, mixed\>\>\|null\) does not accept array\<mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Modules/CatalogFilters/ProductSearch.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/Compatibility/CatalogRepository.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\Compatibility\\CatalogRepository\:\:export_all\(\) should return array\{brands\: list\<array\<string, mixed\>\>, models\: list\<array\<string, mixed\>\>, versions\: list\<array\<string, mixed\>\>, fitments\: list\<array\<string, mixed\>\>, equivalences\: list\<array\<string, mixed\>\>\} but returns array\{brands\: array\<mixed\>, models\: array\<mixed\>, versions\: array\<mixed\>, fitments\: array\<mixed\>, equivalences\: array\<mixed\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/Compatibility/CatalogRepository.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\Compatibility\\CatalogRepository\:\:list_equivalences\(\) should return array\{items\: list\<array\<string, mixed\>\>, total\: int\} but returns array\{items\: array\<mixed\>, total\: int\}\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/Compatibility/CatalogRepository.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\Compatibility\\CatalogRepository\:\:list_versions\(\) should return array\{items\: list\<array\<string, mixed\>\>, total\: int\} but returns array\{items\: array\<mixed\>, total\: int\}\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/Compatibility/CatalogRepository.php
+
+		-
+			message: '#^Offset 1 might not exist on array\{0\: int, 1\?\: int\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: src/Modules/Compatibility/CatalogRepository.php
+
+		-
+			message: '#^Parameter \#1 \$rows of static method Motored\\Core\\Modules\\Compatibility\\CatalogRepository\:\:map_brands\(\) expects list\<array\<string, mixed\>\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/Compatibility/CatalogRepository.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/Compatibility/CompatibilityMigration.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_var\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/Compatibility/CompatibilityMigration.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/Compatibility/CompatibilityMigration.php
+
+		-
+			message: '#^Call to an undefined method object\:\:query\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/Compatibility/CompatibilityMigration.php
+
+		-
+			message: '#^Call to an undefined method object\:\:update\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/Compatibility/CompatibilityMigration.php
+
+		-
+			message: '#^Parameter \#1 \$versions_chunk of static method Motored\\Core\\Modules\\Compatibility\\JsonImporter\:\:import_chunk\(\) expects list\<array\<string, mixed\>\>, array\<mixed, mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/Compatibility/ImportRunner.php
+
+		-
+			message: '#^Parameter \#2 \$equivs_chunk of static method Motored\\Core\\Modules\\Compatibility\\JsonImporter\:\:import_chunk\(\) expects list\<array\<string, mixed\>\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/Compatibility/ImportRunner.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\Compatibility\\ProductIndexRepository\:\:query_version_fitments_for_tire_size\(\) should return list\<array\<string, mixed\>\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/Compatibility/ProductIndexRepository.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$posts\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/Compatibility/ReadinessReport.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$term_relationships\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/Compatibility/ReadinessReport.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$term_taxonomy\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/Compatibility/ReadinessReport.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_var\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: src/Modules/Compatibility/ReadinessReport.php
+
+		-
+			message: '#^Cannot cast array\<int\>\|int\|string to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Modules/Compatibility/RestController.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\Compatibility\\SizeParser\:\:parse_all\(\) should return list\<array\{canonical\: string, notation\: string, width\: string, aspect\: int\|null, rim\: int\}\> but returns list\<non\-empty\-array\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/Compatibility/SizeParser.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\Compatibility\\Storefront\:\:intersect_post_in\(\) should return list\<int\> but returns non\-empty\-array\<int, int\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/Compatibility/Storefront.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$posts\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/Compatibility/TireAutofillService.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$term_relationships\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/Compatibility/TireAutofillService.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$term_taxonomy\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/Compatibility/TireAutofillService.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$terms\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/Compatibility/TireAutofillService.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: src/Modules/Compatibility/TireAutofillService.php
+
+		-
+			message: '#^Parameter \#1 \$product of static method Motored\\Core\\Modules\\Compatibility\\TireTitleParser\:\:parse_product\(\) expects array\{id\?\: int, title\: string, brand\?\: string, tags\?\: list\<string\>, categories\?\: list\<string\>, excerpt\?\: string\}, array\<string, mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/Compatibility/TireAutofillService.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_col\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/ImageOptimizer/BulkRunner.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_var\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: src/Modules/ImageOptimizer/BulkRunner.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 7
+			path: src/Modules/ImageOptimizer/BulkRunner.php
+
+		-
+			message: '#^Call to an undefined method object\:\:delete_meta_data\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/InstallGallery/GalleryAdmin.php
+
+		-
+			message: '#^Call to an undefined method object\:\:update_meta_data\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/InstallGallery/GalleryAdmin.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_col\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/InstallGallery/GalleryStore.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/InstallGallery/GalleryStore.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$excluded_payment_methods\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/PaymentPlans/PreferenceRewriter.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$excluded_payment_types\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/PaymentPlans/PreferenceRewriter.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$installments\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/PaymentPlans/PreferenceRewriter.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$payment_methods\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/PaymentPlans/PreferenceRewriter.php
+
+		-
+			message: '#^Offset ''channel'' might not exist on ''''\|''09\:00''\|''1''\|''21\:00''\|''3''\|''30''\|''60''\|''7''\|''no''\|''restore''\|''yes''\|''\{Hola\|Buenas\} …''\|array\{channel\: ''email'', delay\: ''1440'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''off'', delay\: ''2880'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''off'', delay\: ''4320'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''off'', delay\: 60, text\: ''''\}\|array\{channel\: ''whatsapp'', delay\: ''1440'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''whatsapp'', delay\: ''30'', text\: ''\{Hola\|Buenas\} …''\|''\{¡Hola\|¡Buenas\} …''\}\|array\{channel\: ''whatsapp'', delay\: ''60'', text\: ''\{¡Hola\|¡Buenas\} …''\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: src/Modules/Recovery/Config.php
+
+		-
+			message: '#^Offset ''delay'' might not exist on ''''\|''09\:00''\|''1''\|''21\:00''\|''3''\|''30''\|''60''\|''7''\|''no''\|''restore''\|''yes''\|''\{Hola\|Buenas\} …''\|array\{channel\: ''email'', delay\: ''1440'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''off'', delay\: ''2880'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''off'', delay\: ''4320'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''off'', delay\: 60, text\: ''''\}\|array\{channel\: ''whatsapp'', delay\: ''1440'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''whatsapp'', delay\: ''30'', text\: ''\{Hola\|Buenas\} …''\|''\{¡Hola\|¡Buenas\} …''\}\|array\{channel\: ''whatsapp'', delay\: ''60'', text\: ''\{¡Hola\|¡Buenas\} …''\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: src/Modules/Recovery/Config.php
+
+		-
+			message: '#^Offset ''text'' might not exist on ''''\|''09\:00''\|''1''\|''21\:00''\|''3''\|''30''\|''60''\|''7''\|''no''\|''restore''\|''yes''\|''\{Hola\|Buenas\} …''\|array\{channel\: ''email'', delay\: ''1440'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''off'', delay\: ''2880'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''off'', delay\: ''4320'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''off'', delay\: 60, text\: ''''\}\|array\{channel\: ''whatsapp'', delay\: ''1440'', text\: ''\{Hola\|Buenas\} …''\}\|array\{channel\: ''whatsapp'', delay\: ''30'', text\: ''\{Hola\|Buenas\} …''\|''\{¡Hola\|¡Buenas\} …''\}\|array\{channel\: ''whatsapp'', delay\: ''60'', text\: ''\{¡Hola\|¡Buenas\} …''\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: src/Modules/Recovery/Config.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\Recovery\\RecoveryAdmin\:\:summary\(\) should return array\{abandoned\: int, recovered\: int, recovered_link\: int, recovered_message\: int, recovered_value\: float\} but returns non\-empty\-array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/Recovery/RecoveryAdmin.php
+
+		-
+			message: '#^Cannot cast int\|WP_Comment to int\.$#'
+			identifier: cast.int
+			count: 3
+			path: src/Modules/ReviewPhotos/Privacy.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$comment_ID\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/ReviewPhotos/ReviewDisplay.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$comment_ID\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Modules/ReviewPhotos/ReviewPhotosAdmin.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$post_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/Seo/IndexNow.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$post_status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Modules/Seo/IndexNow.php
+
+		-
+			message: '#^Parameter \#1 \$post of function get_permalink expects int\|WP_Post, object given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/Seo/IndexNow.php
+
+		-
+			message: '#^Call to an undefined method object\:\:esc_like\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: src/Modules/Seo/Redirects.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: src/Modules/Seo/Redirects.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_row\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/Seo/Redirects.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_var\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: src/Modules/Seo/Redirects.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 13
+			path: src/Modules/Seo/Redirects.php
+
+		-
+			message: '#^Call to an undefined method object\:\:query\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: src/Modules/Seo/Redirects.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\Seo\\Redirects\:\:find\(\) should return array\{target_url\: string, status_code\: int\}\|null but returns array\<mixed, mixed\>\|null\.$#'
+			identifier: return.type
+			count: 2
+			path: src/Modules/Seo/Redirects.php
+
+		-
+			message: '#^Parameter \#1 \$callback of function array_map expects \(callable\(string\|null\)\: mixed\)\|null, ''trim'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/Seo/Redirects.php
+
+		-
+			message: '#^Parameter \#1 \$text of function esc_html expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/Seo/SeoAdmin.php
+
+		-
+			message: '#^Call to an undefined method object\:\:delete\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/Seo/SeoMigration.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/Seo/SeoMigration.php
+
+		-
+			message: '#^Call to an undefined method object\:\:update\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Modules/Seo/SeoMigration.php
+
+		-
+			message: '#^Cannot cast array\<int\>\|int\|string to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Modules/Seo/SiteContextBuilder.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_col\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: src/Modules/Seo/SitemapFilters.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/Seo/SitemapFilters.php
+
+		-
+			message: '#^Call to an undefined method object\:\:get_var\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Modules/Seo/SitemapFilters.php
+
+		-
+			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
+			identifier: method.notFound
+			count: 8
+			path: src/Modules/Seo/SitemapFilters.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\Stories\\AudioLibrary\:\:options\(\) should return array\<string, string\> but returns array\<int\|string, string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/Stories/AudioLibrary.php
+
+		-
+			message: '#^Parameter \#1 \$command of function proc_open expects list\<string\>\|string, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Modules/Stories/MediaProcessor.php
+
+		-
+			message: '#^Cannot cast array\<int\>\|int\|string to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Modules/Stories/Storefront.php
+
+		-
+			message: '#^Parameter \#1 \$text of function esc_html expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/Modules/Stories/StoriesAdmin.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\Stories\\StoryRepository\:\:find_due_for_purge\(\) should return list\<array\<string, mixed\>\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/Stories/StoryRepository.php
+
+		-
+			message: '#^Method Motored\\Core\\Modules\\Stories\\StoryRepository\:\:list_for_admin\(\) should return list\<array\<string, mixed\>\> but returns array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Modules/Stories/StoryRepository.php

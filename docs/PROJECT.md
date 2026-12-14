@@ -99,6 +99,12 @@ Each module stage delivers: module README, module skill (`motored-module-<name>`
 
 ## Review log
 
+### 2026-12-14 — Technical improvement pass (assets, rewrites, PHP 8.1, gates)
+- `Support\Assets::version()` (file mtime, memoized) versions every plugin asset; it replaced hand-written suffixes and six private copies of the same helper. `compat-tab.js`, `checkout-capture.js` and `review-photos.js` only carried `MOTORED_CORE_VERSION` (0.1.0) and never busted caches. `AssetsTest` blocks a return to hand-written versions.
+- `Support\RewriteFlush`: Mi Garage, motorcycle pages, size pages and merchant feed request one soft flush, run last on `admin_init` (it was up to four flushes on the first admin load after activation).
+- `strict_types` in `TireTitleParser`, `MatchEngine`, `KitSpec`, `TireSpecs`, `SearchText`; `Stories\OverlayPosition` backed enum behind `StoryRepository::sanitize_pos()`.
+- PHPStan level 8 with `phpstan-baseline.neon` (236 existing errors, to shrink); `package.json` pins esbuild 0.28.2 (the release zip shipped unminified JS because esbuild was not installed) and runs `npm test`; CI workflow and `bin/pre-commit` hook. No theme change, no contract change.
+- Checked, no change: storefront scripts only listen to WooCommerce jQuery events when jQuery exists (no dependency). Open: four modules read `REMOTE_ADDR` directly (BikePages notify, Recovery capture and link, ReviewPhotos) while `RateLimiter` trusts proxy headers; unify once the proxy setup in front of the VPS is confirmed.
 ### 2026-12-12 — Validated pair registered (owner decision, local only)
 - Validated pair (local commits, not pushed, no tag): motored-core $mc, flatsome $fl.
   WooCommerce 11.3.2, Mercado Pago Checkout Pro 8.11.1 (CheckoutPro::VALIDATED_VERSION), PHP 8.4.28 (web and CLI, sodium), WordPress 7.2, MariaDB 12.3.4, Api::CONTRACT 2.6.

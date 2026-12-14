@@ -54,7 +54,10 @@ Namespace `Motored\Core\`, PSR-4, one class per file; `motored`/`MOTORED` prefix
 `motored-core`; no translation calls before `init`; update `.pot`, es_AR `.po` and `.mo` together.
 
 ## Commands
-- `composer install`, then `composer check` (phpcs + phpstan level 6 + phpunit)
+- `composer install`, then `composer check` (phpcs + phpstan level 8 with `phpstan-baseline.neon` + phpunit); `npm test` for
+  the JS suite. `npm install` once adds the pinned esbuild that `bin/build-zip.sh` uses to minify JS. `git config
+  core.hooksPath bin/hooks` turns on the pre-commit gate (phpcs on staged files + phpstan). CI: `.github/workflows/check.yml`.
+  Never add to the baseline: fix new level-8 errors; shrink the baseline when touching a file it lists.
 - `bin/build-zip.sh` — runtime-only `build/motored-core.zip` AND the paired theme's `build/flatsome.zip` (dev files
   stripped; `MOTORED_THEME_DIR` to point elsewhere, `MOTORED_SKIP_THEME=1` for the plugin only); `bin/i18n.sh` — regenerate `.pot`/`.po`/`.mo`
 

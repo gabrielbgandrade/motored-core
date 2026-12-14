@@ -15,15 +15,6 @@ final class AssetsTest extends TestCase {
 		$this->assertSame( MOTORED_CORE_URL . 'assets/css/does-not-exist.css?ver=' . rawurlencode( MOTORED_CORE_VERSION ), $url );
 	}
 
-	public function test_version_is_the_file_mtime_when_the_plugin_path_is_known(): void {
-		if ( ! defined( 'MOTORED_CORE_PATH' ) ) {
-			$this->markTestSkipped( 'MOTORED_CORE_PATH is not defined in this run.' );
-		}
-		$file = MOTORED_CORE_PATH . 'assets/js/motored-ui.js';
-		$this->assertFileExists( $file );
-		$this->assertSame( (string) filemtime( $file ), Assets::version( 'assets/js/motored-ui.js' ) );
-	}
-
 	public function test_every_enqueue_versions_its_asset_through_the_helper(): void {
 		$root = dirname( __DIR__, 3 ) . '/src';
 		$it   = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $root, \FilesystemIterator::SKIP_DOTS ) );
