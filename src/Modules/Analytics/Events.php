@@ -107,23 +107,47 @@ final class Events {
 				'update_cart'                  => self::event( 'ecommerce', $line + array( 'previous_quantity' => 'int' ), self::PRODUCT ),
 				'apply_coupon'                 => self::event( 'ecommerce' ),
 				'remove_coupon'                => self::event( 'ecommerce' ),
+				// search_intent: what the text asked for (moto, size, kit, brand, usage or text); usage: the riding
+				// style read from it (dual = mixtas / doble propósito, knobby = con tacos); moto: the version slug the
+				// text named; bike_suggestions: motorcycles offered on the search page for it.
 				'search'                       => self::event(
 					'search',
 					$results,
 					array(
-						'tire_size'   => 'string',
-						'search_term' => 'string',
-						'source'      => 'string',
+						'tire_size'        => 'string',
+						'search_term'      => 'string',
+						'source'           => 'string',
+						'search_intent'    => 'string',
+						'usage'            => 'string',
+						'moto'             => 'string',
+						'bike_suggestions' => 'int',
+						'tab'              => 'string',
 					)
 				),
 				'search_no_results'            => self::event(
 					'search',
 					array(),
 					array(
-						'tire_size'   => 'string',
-						'search_term' => 'string',
-						'source'      => 'string',
-						'moto'        => 'string',
+						'tire_size'        => 'string',
+						'search_term'      => 'string',
+						'source'           => 'string',
+						'moto'             => 'string',
+						'search_intent'    => 'string',
+						'usage'            => 'string',
+						'bike_suggestions' => 'int',
+						'tab'              => 'string',
+					)
+				),
+				// The finder closed with typed text and nothing chosen: what was looked for and not followed.
+				'search_abandon'               => self::event(
+					'search',
+					array( 'source' => 'string' ),
+					array(
+						'search_term'   => 'string',
+						'search_intent' => 'string',
+						'usage'         => 'string',
+						'tab'           => 'string',
+						'results_count' => 'int',
 					)
 				),
 				'size_search'                  => self::event(
@@ -147,6 +171,7 @@ final class Events {
 						'value'       => 'string',
 						'source'      => 'string',
 						'search_term' => 'string',
+						'usage'       => 'string',
 					)
 				),
 				'filter_apply'                 => self::event(

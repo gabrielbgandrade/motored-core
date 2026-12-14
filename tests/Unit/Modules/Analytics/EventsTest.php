@@ -74,6 +74,31 @@ final class EventsTest extends TestCase {
 		self::assertNull( WooCommerce::search_size( '120/10-99' ) );
 	}
 
+	/** A search page event says what the text asked for, beyond the raw term. */
+	public function test_search_context_reads_the_intent_of_the_text(): void {
+		$this->fake_storage();
+		\Motored\Core\Modules\CatalogFilters\SearchBikeSuggest::reset();
+		self::assertSame( array( 'search_intent' => 'size' ), WooCommerce::search_context( 'cubierta 120/70-17' ) );
+		self::assertSame( array( 'search_intent' => 'kit' ), WooCommerce::search_context( '120/70-17 + 160/60-17' ) );
+		self::assertSame(
+			array(
+				'search_intent' => 'usage',
+				'usage'         => 'dual',
+			),
+			WooCommerce::search_context( 'cubiertas doble propósito' )
+		);
+		self::assertSame(
+			array(
+				'search_intent' => 'text',
+				'usage'         => 'knobby',
+			),
+			WooCommerce::search_context( 'interceptor con tacos' )
+		);
+		$schema = Events::catalog()['search_abandon'];
+		self::assertSame( array( 'source' => 'string' ), $schema['required'] );
+		self::assertArrayHasKey( 'search_intent', Events::catalog()['search']['optional'] );
+	}
+
 	/** Eligible browser events alone get a bounded, one-time queue; DNT and disabled groups do not. */
 	public function test_browser_queue_checks_privacy_and_group_and_drains_once(): void {
 		$this->fake_storage();

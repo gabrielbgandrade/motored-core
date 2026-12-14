@@ -177,7 +177,7 @@ final class WooCommerce {
 			$raw  = (string) $wp_query->get( 's' );
 			$size = self::search_size( $raw );
 			$term = self::search_term( $raw );
-			$data = array( 'source' => 'search_page' );
+			$data = array( 'source' => 'search_page' ) + self::search_context( $raw );
 			if ( null !== $size ) {
 				$data['tire_size'] = $size;
 			}
@@ -337,6 +337,43 @@ final class WooCommerce {
 			}
 		}
 		return $html;
+	}
+
+	/**
+	 * What a product search asked for: its intent (size, kit, moto, usage, brand-free text), the riding style it named
+	 * and the motorcycles the search page offered for it (CatalogFilters\SearchBikeSuggest, same request).
+	 *
+	 * @param string $raw Raw search query.
+	 * @return array<string,string|int>
+	 */
+	public static function search_context( string $raw ): array {
+		$pq   = \Motored\Core\Modules\CatalogFilters\ProductSearch::analyze_query( $raw );
+		$hits = \Motored\Core\Modules\CatalogFilters\ProductSearch::bike_hits( $raw );
+		$out  = array();
+		if ( count( $pq['sizes'] ) >= 2 || ( $pq['wants_kit'] && ( ! empty( $pq['sizes'] ) || ! empty( $pq['partials'] ) ) ) ) {
+			$out['search_intent'] = 'kit';
+		} elseif ( ! empty( $pq['sizes'] ) || ! empty( $pq['partials'] ) ) {
+			$out['search_intent'] = 'size';
+		} elseif ( ! empty( $hits ) ) {
+			$out['search_intent'] = 'moto';
+			$out['moto']          = $hits[0];
+		} elseif ( empty( $pq['tokens'] ) && '' !== $pq['usage'] ) {
+			$out['search_intent'] = 'usage';
+		} else {
+			$out['search_intent'] = 'text';
+		}
+		if ( '' !== $pq['usage'] ) {
+			$out['usage'] = $pq['usage'];
+		}
+		$suggest = \Motored\Core\Modules\CatalogFilters\SearchBikeSuggest::current();
+		if ( trim( $raw ) === $suggest['query'] && ! empty( $suggest['models'] ) ) {
+			$out['bike_suggestions'] = count( $suggest['models'] );
+			if ( ! isset( $out['moto'] ) ) {
+				$out['search_intent'] = 'moto';
+				$out['moto']          = (string) ( $suggest['models'][0]['versions'][0]['slug'] ?? '' );
+			}
+		}
+		return array_filter( $out, static fn( $v ): bool => '' !== $v );
 	}
 
 	/**

@@ -114,6 +114,11 @@ Core-wide Cart and Checkout Blocks compatibility declaration is unchanged.
   for better full-page cache hit ratio, clean up option locks on write failure, pass validated grant host
   to Umami, and enrich Mi Garage, Shipping, CatalogFilters, and header tire finder instrumentation.
 - Unreleased — Stories / Reels events (`story_open`, `story_view`, `story_close`, `story_cta_click`, `story_upload`, group Modules) emitted by `stories.js` through the browser bridge; no free text.
+- 2026-12-14 — What shoppers look for: `search` and `search_no_results` gain `search_intent` (`moto|size|kit|brand|usage|text`),
+  `usage` (`dual` = mixtas / doble propósito, `knobby` = con tacos), `moto` (the version slug the text named),
+  `bike_suggestions` (motorcycles offered on the search page) and `tab`; the finder now sends `search` once a list stayed
+  on screen 1.2 s (with `results_count`), and the new `search_abandon` when it closes with typed text and nothing chosen;
+  `search_suggestion_select` gains `usage` (type `usage` for the riding style row).
 - Unreleased — Search events can be told apart: `size_search` gains `source`, `kind` (`size|rim|kit`) and `kit_sizes`;
   `moto_select` gains `position`; `search`/`search_no_results` gain `source` (`search_page`), `search_no_results` also `moto`;
   new `finder_open` (`tab`); `search_suggestion_select` `type` also `garage` and `brand`.
