@@ -1,2 +1,7 @@
 *.php text eol=lf
 *.sh text eol=lf
+
+# Dev-only: never in release archives
+/graphify-out export-ignore
+/.graphifyignore export-ignore
+/.codegraph export-ignore

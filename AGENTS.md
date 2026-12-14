@@ -77,3 +77,16 @@ Claude Code uses `/team` and the profiles and skills in `.claude/`.
 New/changed module: follow `motored-add-module`. Each module needs a `README.md`, a skill in `.claude/skills/`,
 and a matching discovery entry under `.agents/skills/`. After any change run
 `composer check`, then `motored-review` and log findings in `docs/PROJECT.md`.
+
+## Graphify (structural map, optional, coexists with CodeGraph)
+Pinned tool: PyPI `graphifyy==0.9.115` (repo `Graphify-Labs/graphify`, Apache-2.0), installed in the user venv
+`~/.graphify-venv`, never inside this repo. Generated output lives in `graphify-out/` (git-ignored, `export-ignore`d,
+excluded from release ZIPs); `.graphifyignore` (tracked) scopes what is mapped. CodeGraph (`.codegraph/`) stays the
+first choice for symbol lookups; use Graphify for architecture questions and cross-module paths.
+- Read `graphify-out/GRAPH_REPORT.md` for god nodes and communities before broad refactors.
+- Query: `graphify explain "<Symbol>"`, `graphify path "<A>" "<B>"`, `graphify query "<question>"`
+  (add `--graph graphify-out/graph.json` if run elsewhere). Treat results as hints; confirm in source.
+- Refresh after code changes: `PYTHONUTF8=1 ~/.graphify-venv/Scripts/graphify update .` (local AST only, no LLM, no network).
+- Do NOT run `graphify claude install` or `graphify hook install` (they edit CLAUDE.md/settings and git hooks), and do
+  not run `/graphify` semantic extraction without owner approval (it sends file content to an LLM provider).
+- Never commit `graphify-out/`; do not add it to the plugin/theme ZIP.

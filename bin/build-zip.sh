@@ -91,7 +91,7 @@ OUT="$(cd "$OUT" && pwd)"
 rm -f "$OUT/$SLUG.zip"
 make_zip "$STAGE" "$SLUG" "$OUT/$SLUG.zip"
 # Guard: third-party reference copies and dev folders must never ship.
-if list_zip "$OUT/$SLUG.zip" | grep -E "/(reference|tests|docs|vendor|\.claude)/" >/dev/null; then
+if list_zip "$OUT/$SLUG.zip" | grep -E "/(reference|tests|docs|vendor|\.claude|graphify-out)/" >/dev/null; then
   echo "error: dev-only folders found in the zip" >&2
   exit 1
 fi
@@ -119,6 +119,7 @@ THEME_SLUG="$(basename "$THEME_DIR")"
 THEME_EXCLUDE=(
   ".git" ".gitignore" ".gitattributes" ".github"
   ".claude" ".agents" ".codex" ".opencode" ".codegraph"
+  "graphify-out" ".graphifyignore"
   "docs" "AGENTS.md" "CLAUDE.md"
   "node_modules" "tests" "build"
 )
@@ -145,7 +146,7 @@ if ! grep -qx "$THEME_SLUG/style.css" <<<"$THEME_LIST"; then
   echo "error: $THEME_SLUG.zip has no $THEME_SLUG/style.css" >&2
   exit 1
 fi
-if grep -qE "^$THEME_SLUG/(\.git|\.claude|\.agents|\.codex|\.opencode|\.codegraph|docs|node_modules|tests)/" <<<"$THEME_LIST"; then
+if grep -qE "^$THEME_SLUG/(\.git|\.claude|\.agents|\.codex|\.opencode|\.codegraph|graphify-out|docs|node_modules|tests)/" <<<"$THEME_LIST"; then
   echo "error: dev-only folders found in $THEME_SLUG.zip" >&2
   exit 1
 fi

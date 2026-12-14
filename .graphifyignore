@@ -1,0 +1,16 @@
+vendor/
+node_modules/
+build/
+reference/
+coverage/
+.codegraph/
+.claude/
+.codex/
+.agents/
+.opencode/
+*.min.js
+*.min.css
+*.zip
+*.po
+*.pot
+*.mo
