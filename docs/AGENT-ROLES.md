@@ -1,6 +1,6 @@
 # Motored team roles
 
-Read the repository's `AGENTS.md`, the hand-off and any relevant contract documents. The main session owns hand-offs and decisions. Stay within the assigned scope. Subagents do not delegate, commit, push, deploy, delete data or access credentials.
+Read the repository's `AGENTS.md`, the hand-off and any relevant contract documents. The main session owns hand-offs and decisions. Stay within the assigned scope. Subagents may commit locally (small commits) but never push; they do not delegate, deploy, delete data or access credentials.
 
 ## Engineer
 

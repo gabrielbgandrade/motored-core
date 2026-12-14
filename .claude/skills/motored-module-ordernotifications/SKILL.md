@@ -1,6 +1,6 @@
 ---
 name: motored-module-ordernotifications
-description: Rules for the OrderNotifications module (WhatsApp order status and customer-note messages via Waha\Sender). Use when touching src/Modules/OrderNotifications or src/Integration/WooCommerce.
+description: Rules for the OrderNotifications module (WhatsApp order status and customer-note messages via Waha\Sender). Use when touching src/Modules/OrderNotifications or src/Integration/WooCommerce/OrderHooks.php.
 ---
 
 # Module OrderNotifications

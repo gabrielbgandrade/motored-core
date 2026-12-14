@@ -10,7 +10,7 @@ Read `src/Modules/Waha/README.md` first (contracts, flows, keys).
   and register a handler per kind that returns `Message|null` at send time.
 - WAHA paths/payloads live ONLY in `src/Integration/Waha/Endpoints.php` (all unverified, VERIFY.md #21-#28, #59).
 - Only the two admin test buttons do sync HTTP. Everything else goes through Action Scheduler, never `sleep()`.
-- Job args = IDs only (kind, ref_id, step, attempt). Never put phone or text in AS args, logs or cache keys.
+- Job args are IDs and scalars only (full list under "Anti-block"). Never put phone or text in AS args, logs or cache keys.
 - Logs: `Logger::mask_phone()`; never message text, API key or response bodies. `Logger`/`Result` redact `X-Api-Key` and registered secrets centrally; only `Config` and `WahaClient` may read the key (a test enforces it).
 - API key: encrypted option `motored_waha_secret` via `Support\Secrets`, constant wins, write-only field (never render it, plain or encrypted, never repopulate), `manage_options` only (URL too), `KeyGuard` deletes the key when the URL host/port changes and rejects `user:pass@`. Audit with `Logger::info` (user id, no value). Keep VERIFY #88-#89.
 - Phone: `Phone::normalize()` is a pure candidate; always confirm with `ChatResolver` (check-exists + cache).

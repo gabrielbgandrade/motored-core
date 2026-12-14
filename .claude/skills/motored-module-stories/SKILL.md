@@ -5,7 +5,7 @@ description: Rules for the Stories module (24-hour Instagram-style stories/reels
 
 # Stories module (`stories`)
 
-Read `src/Modules/Stories/README.md` and `docs/THEME-CONTRACT.md` (section 1.23) before editing.
+Read `src/Modules/Stories/README.md` and `docs/THEME-CONTRACT.md` (section 2, "Stories / Reels") before editing.
 
 ## Invariants
 - Never store story media in the WordPress Media Library; keep them in `wp-content/uploads/motored-stories/` so `Purger` and `StoryRepository::delete()` delete files completely on expiration or deletion.

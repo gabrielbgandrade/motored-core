@@ -4,16 +4,16 @@ Code, comments and agent docs in ENGLISH. User-facing strings: English source + 
 translation (voseo). Details live in `docs/`; this file is the short version.
 
 ## Purpose
-Base WordPress/WooCommerce plugin for **Motored Neumáticos** (Argentina). Future modules (WAHA/WhatsApp,
-Notifications, Recovery) plug into it. The core registers the feature modules listed in `src/Plugin.php`. Keep external
+Base WordPress/WooCommerce plugin for **Motored Neumáticos** (Argentina). Feature modules plug into it; the registry is
+`src/Plugin.php`. Keep external
 calls out of customer requests. Must NOT depend on the theme (any classic or block theme; classic and Blocks cart/checkout).
 Motored is ONE product in two packages: this plugin is the **engine**, `themes/flatsome` ("Motored") is the **skin**;
 they meet only at `docs/THEME-CONTRACT.md`. A change to that surface updates both packages and the doc together.
 Infra: own VPS, Redis object cache, WAHA, Mercado Pago Checkout Pro. `Requires PHP 8.1`; stay 8.3-compatible.
 
 ## Paired package: the store theme (always check it)
-The skin checkout lives in `../../themes/motored-theme` (use `../../themes/flatsome` when installed under the
-Flatsome slug). Read the theme's `AGENTS.md` and `docs/MOTORED-CONTRACT.md`. Before finishing any task here, ask:
+The skin checkout lives in `../../themes/flatsome` (`../../themes/motored-theme` when installed under that slug;
+`bin/build-zip.sh` tries them in that order). Read the theme's `AGENTS.md` and `docs/MOTORED-CONTRACT.md`. Before finishing any task here, ask:
 does it change markup, a BEM class, a storefront style, a token, a shortcode, `Api`, `window.Motored` or a
 `motored:*` event? If yes, update the theme in the same task (its tokens/CSS/JS/templates and its contract file),
 bump `Api::CONTRACT` when the surface changes, and verify the storefront with both active. A visual request
