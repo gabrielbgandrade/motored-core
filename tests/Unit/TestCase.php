@@ -14,6 +14,7 @@ use Motored\Core\Admin\SectionRegistry;
 use Motored\Core\Support\Assets;
 use Motored\Core\Support\Cache;
 use Motored\Core\Support\Options;
+use Motored\Core\Support\RewriteFlush;
 use Motored\Core\Tests\Unit\Fixtures\LoadingModule;
 
 abstract class TestCase extends \PHPUnit\Framework\TestCase {
@@ -35,6 +36,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		Options::reset();
 		Cache::reset();
 		Assets::reset();
+		RewriteFlush::reset();
 		SectionRegistry::reset();
 		LoadingModule::$log = array();
 		$this->options        = array();

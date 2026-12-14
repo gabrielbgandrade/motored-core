@@ -115,9 +115,7 @@ final class SizePages {
 			return;
 		}
 		$this->register_post_type();
-		if ( function_exists( 'flush_rewrite_rules' ) ) {
-			flush_rewrite_rules( false );
-		}
+		\Motored\Core\Support\RewriteFlush::request();
 		update_option( self::REWRITE_VER_OPT, self::REWRITE_VERSION, false );
 	}
 
@@ -188,9 +186,7 @@ final class SizePages {
 		if ( function_exists( 'unregister_post_type' ) && post_type_exists( self::POST_TYPE ) ) {
 			unregister_post_type( self::POST_TYPE );
 		}
-		if ( function_exists( 'flush_rewrite_rules' ) ) {
-			flush_rewrite_rules( false );
-		}
+		\Motored\Core\Support\RewriteFlush::request();
 	}
 
 	/**

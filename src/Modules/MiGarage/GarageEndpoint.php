@@ -101,9 +101,7 @@ final class GarageEndpoint {
 			return;
 		}
 		$this->add_endpoint();
-		if ( function_exists( 'flush_rewrite_rules' ) ) {
-			flush_rewrite_rules( false );
-		}
+		\Motored\Core\Support\RewriteFlush::request();
 		update_option( self::REWRITE_OPT, self::REWRITE_VERSION, false );
 		if ( $missing_rule ) {
 			set_transient( self::REWRITE_HEAL_LOCK, '1', 300 );

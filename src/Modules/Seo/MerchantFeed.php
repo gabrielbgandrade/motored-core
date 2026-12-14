@@ -57,9 +57,7 @@ final class MerchantFeed {
 		if ( 'off' !== $expected && function_exists( 'add_feed' ) ) {
 			add_feed( self::FEED_SLUG, array( new self(), 'render' ) );
 		}
-		if ( function_exists( 'flush_rewrite_rules' ) ) {
-			flush_rewrite_rules( false );
-		}
+		\Motored\Core\Support\RewriteFlush::request();
 		update_option( self::REWRITE_VER_OPT, $expected, false );
 	}
 
