@@ -59,6 +59,7 @@ final class CatalogFiltersModule implements Module {
 
 		if ( $context->is_frontend() ) {
 			add_action( 'wp_enqueue_scripts', array( StorefrontAssets::class, 'preload' ), 15 );
+			( new SearchBikeSuggest() )->register();
 		}
 		if ( $context->is_frontend() || $context->is_ajax() ) {
 			( new QueryFilter() )->register();

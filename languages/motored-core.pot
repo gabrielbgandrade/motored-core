@@ -9478,3 +9478,35 @@ msgstr ""
 #: src/Modules/GoogleLogin/ResultNotice.php
 msgid "Your account is no longer linked to Google."
 msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Tire type"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Dual-purpose tires (mixed)"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Knobby tires (off-road)"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Looking for tires for your motorcycle?"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "We found these motorcycles"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Choose it and we show you only the tires that fit it."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "No tire has that text. Choose your motorcycle to see the tires that fit it."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "See the tires that fit"
+msgstr ""

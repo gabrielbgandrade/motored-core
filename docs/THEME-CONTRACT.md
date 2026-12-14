@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **2.6** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **2.7** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -83,7 +83,7 @@ specificity), so a theme value always wins.
   `.motored-install-gallery`, `.motored-ig-*`, `.motored-plans--loop` / `.motored-plans-cash*` (1.5, payment block on
   product cards: list line, transfer price, "See payment methods" button; 2.2: its `__label` / `__label-short` spans
   allow a compact mobile label while preserving the accessible full name; 1.8: the product page `.motored-plans`
-  also prints `.motored-plans-line__amount` and `.motored-plans-cash` after the line, kept in sync on variations), `.motored-finder*` (2.0). Renaming one
+  also prints `.motored-plans-line__amount` and `.motored-plans-cash` after the line, kept in sync on variations), `.motored-finder*` (2.0), `.motored-search-bikes` (2.7). Renaming one
   is a breaking change. 2.0 removed the smart-search dropdowns `.motored-suggest__*`, `.motored-trending__*`,
   `.motored-search__suggest*`, `.motored-search__option`, `.motored-search__clear` and `.motored-search__panel--smart`.
 - **Tire finder (2.0):** `[motored_buscador layout="smart"]` prints `div.motored-search.motored-search--smart[data-motored-search-open]` >
@@ -99,7 +99,8 @@ specificity), so a theme value always wins.
   `button.__chip` (`__chip-name` "Marca:", `strong.__chip-value`, `__chip-x`), `p.__label` (uppercase step title),
   2.1: `span.__loading[aria-hidden]` (a spinning ring shown while `.is-loading`; its `::before` is free for the
   theme's loading mark), `ul.__list[role=listbox][aria-busy]` > `li.__option` (`.is-bike`, `.is-garage`, 2.1
-  `.is-kit` with `span.__main` "Kit" as a tag, `.is-search`, `.is-active`) > `span.__main` + `span.__rest` +
+  `.is-kit` with `span.__main` "Kit" as a tag, `.is-search`, `.is-active`, 2.7 `.is-usage`: "Cubiertas doble propósito
+  (mixtas)" / "Cubiertas con tacos (off-road)", the catalog filtered by `filter_uso`) > `span.__main` + `span.__rest` +
   `span.__meta`, and `div.__result` > 2.1 `div.__nav` > `button.__back` (`span.__back-text` "Editar búsqueda",
   visually hidden on phones so only the arrow circle shows) + `button.__new` ("Nueva búsqueda", forgets the kept
   search), `p.__summary-title`, `dl.__facts` > `div.__fact` > `dt` + `dd`, `div.__cta` (`.is-empty`) > `p.__cta-text`
@@ -122,6 +123,18 @@ specificity), so a theme value always wins.
   keyboard closes) with `aria-activedescendant` on it; the dialog and list draw no focus outline, the `.is-active` row is
   the indicator. 2.3 analytics: the finder emits the `finder_open` event. Never on checkout. Tokens: overlay, on-overlay, overlay-accent, on-overlay-accent, radius
   (result box and button), pill-radius (chips and the kit tag).
+- **Search intent (2.7):** the finder and the store search read the riding style in the text ("mixtas", "doble propósito",
+  "doble terreno", "on/off" = dual purpose, `pa_uso` trail; "tacos", "taqueras" = knobby, trail / enduro / cross) and the
+  tube ("sin cámara" / "con cámara"), and ignore tire nouns and filler ("cubierta", "para", "moto"…) when matching a
+  motorcycle, so "cubierta royal enfield interceptor con tacos" finds the Interceptor. A riding style alone lists the
+  `li.__option.is-usage` row in the finder. No new token or markup the theme must style.
+- **Search page motorcycle suggestions (2.7):** on a product search (`?s=…&post_type=product`) whose text names a
+  motorcycle, when it found nothing or answered through that motorcycle, WooCommerce's `woocommerce_before_shop_loop` /
+  `woocommerce_no_products_found` (priority 5) print once `section.motored-search-bikes.motored-search-bikes--results|--empty`
+  > `p.__title` ("¿Buscás cubiertas para tu moto?" / "Encontramos estas motos"), `p.__lead`, `ul.__list` > `li.__item` >
+  `a.__link[data-moto]` (the motorcycle page, or the catalog `?moto=` without one) > `span.__name` > `strong.__brand` +
+  model, `span.__years`, `span.__cta` ("Ver cubiertas que le van"); at most 4. Structural CSS `assets/css/search-bikes.css`
+  (inlined, search pages with suggestions only). Tokens: line, soft, muted, link, focus, radius.
 - **Payment methods dialog rows (1.15, 2.2):** `.motored-plans-dialog` starts with `form.__dismiss` > `button.__x`
   (corner close, `aria-label` "Cerrar"; 1.20: the only close, the footer `form.__actions` > `button.__close` was
   removed, and every storefront dialog close (plans, location, share cart, Mi Garage, shipping perk) holds the same

@@ -108,7 +108,8 @@ final class ThemeContractTest extends TestCase {
 		$this->assertStringContainsString( 'Compatibility slot (2.5)', $doc );
 		$this->assertStringContainsString( 'Api::product_title( $product )', $doc, '2.6 display name API is documented' );
 		$this->assertTrue( method_exists( Api::class, 'product_title' ) );
-		$this->assertSame( '2.6', Api::CONTRACT );
+		$this->assertStringContainsString( 'Search page motorcycle suggestions (2.7)', $doc, '2.7 search suggestions are documented' );
+		$this->assertSame( '2.7', Api::CONTRACT );
 	}
 
 	/**

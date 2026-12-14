@@ -58,6 +58,13 @@
 	var missTimer = 0;
 	var miss = null; // The "no results" screen waiting to be reported.
 	var missSeen = {};
+	var I = C.intent || {};
+	var noiseSet = {};
+	(I.noise || []).forEach(function (w) {
+		noiseSet[w] = true;
+	});
+	var chose = false; // Something was chosen since the finder opened (then closing is not an abandon).
+	var lastList = null; // { text, n, intent } of the last reported list, for search_abandon.
 
 	if (fieldWrap && phBox) {
 		fieldWrap.classList.add('has-wrap-placeholder');
@@ -184,16 +191,21 @@
 	function picked(type, value) {
 		var data = { type: type, source: 'finder' };
 		var typed = term(input.value);
+		var usage = intentOf(input.value).usage;
+		chose = true;
 		if (value) {
 			data.value = String(value);
 		}
 		if (typed) {
 			data.search_term = typed;
 		}
+		if (usage) {
+			data.usage = usage;
+		}
 		track('search_suggestion_select', data);
 	}
 
-	/* ---------- "no results" analytics: only once the miss stayed on screen, once per (tab, term) ---------- */
+	/* ---------- search analytics: a list is reported once it stayed on screen, once per (event, tab, term) ---------- */
 
 	function flushMiss() {
 		clearTimeout(missTimer);
@@ -201,7 +213,7 @@
 		miss = null;
 		if (m && !missSeen[m.key]) {
 			missSeen[m.key] = true;
-			track('search_no_results', { source: 'finder', search_term: m.term });
+			track(m.name, m.data);
 		}
 	}
 
@@ -210,15 +222,43 @@
 		miss = null;
 	}
 
-	/** A "nothing found" list is on screen for this tab and text; reported after 1200 ms without further input. */
-	function missPending(forTab, text) {
+	/**
+	 * A list for this tab and text is on screen; reported after 1200 ms without further input. `search` carries what
+	 * was understood (search_intent: moto, size, kit, brand, usage; usage: dual or knobby) and how many options
+	 * showed; `search_no_results` the text nothing answered. The customer's own text is sent (term() scrubs it).
+	 */
+	function report(name, forTab, text, n, extra) {
 		var t = term(text);
 		cancelMiss();
-		if (!t || missSeen[forTab + '|' + t]) {
+		if (!t) {
 			return;
 		}
-		miss = { key: forTab + '|' + t, term: t };
+		var data = { source: 'finder', search_term: t, tab: forTab };
+		Object.keys(extra || {}).forEach(function (k) {
+			if (extra[k] !== '' && extra[k] !== undefined && extra[k] !== null) {
+				data[k] = extra[k];
+			}
+		});
+		if (name === 'search') {
+			data.results_count = n;
+		}
+		lastList = { text: t, n: n, intent: data.search_intent || '' };
+		var key = name + '|' + forTab + '|' + t;
+		if (missSeen[key]) {
+			return;
+		}
+		miss = { key: key, name: name, data: data };
 		missTimer = setTimeout(flushMiss, 1200);
+	}
+
+	/** Nothing found for this tab and text. */
+	function missPending(forTab, text, extra) {
+		report('search_no_results', forTab, text, 0, extra);
+	}
+
+	/** n options found for this tab and text. */
+	function hitPending(forTab, text, n, extra) {
+		report('search', forTab, text, n, extra);
 	}
 
 	/* ---------- the dialog stylesheet, fetched on first intent ---------- */
@@ -477,6 +517,67 @@
 
 	/* ---------- motorcycle ---------- */
 
+	/* ---------- what the text asks for (mirrors Support\SearchIntent: cfg.intent) ---------- */
+
+	function plain(q) {
+		return String(q || '')
+			.toLowerCase()
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f]/g, '')
+			.replace(/([a-z])[\/-](?=[a-z])/g, '$1 ')
+			.replace(/\s+/g, ' ')
+			.trim();
+	}
+
+	function cutPhrase(text, phrase) {
+		var re = new RegExp('(^|[^a-z0-9])' + phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[^a-z0-9]|$)', 'g');
+		return re.test(text) ? text.replace(re, '$1 ') : null;
+	}
+
+	/**
+	 * "cubierta royal enfield interceptor con tacos" > { bike: "royal enfield interceptor", usage: "knobby" }: riding
+	 * style phrases (mixtas, doble propósito, doble terreno = dual; tacos = knobby), tube phrases and filler words out.
+	 */
+	function intentOf(raw) {
+		var text = plain(raw);
+		var usage = '';
+		var tube = false;
+		Object.keys(I.usage || {}).forEach(function (phrase) {
+			var cut = cutPhrase(text, phrase);
+			if (cut !== null) {
+				text = cut;
+				usage = usage === 'knobby' ? usage : I.usage[phrase];
+			}
+		});
+		(I.tube || []).forEach(function (phrase) {
+			var cut = cutPhrase(text, phrase);
+			if (cut !== null) {
+				text = cut;
+				tube = true;
+			}
+		});
+		var words = text.split(/\s+/).filter(function (w) {
+			return w && !noiseSet[w];
+		});
+		return { bike: words.join(' '), usage: usage, tube: tube };
+	}
+
+	/** "Dual-purpose tires (mixed)" / "Knobby tires": the catalog filtered by the riding styles of that intent. */
+	function usageOption(usage) {
+		var q = {};
+		q['filter_' + C.attrs.u] = ((C.usageSlugs || {})[usage] || []).join(',');
+		q['query_type_' + C.attrs.u] = 'or';
+		return {
+			main: usage === 'knobby' ? T.usageKnobby : T.usageDual,
+			cls: 'is-usage',
+			act: function () {
+				flushMiss();
+				picked('usage', usage);
+				location.href = link(C.shop, q);
+			},
+		};
+	}
+
 	function looksLikeSize(q) {
 		return /^\d{2,3}(?:[\/\s.,x-]|$)/i.test(q) || /^(?:r|rodado|aro)\s*\d{2}$/i.test(q);
 	}
@@ -547,8 +648,11 @@
 
 	/** No model matched: offer the tire brands that do, else report the miss once it stayed on screen. */
 	function noBikes(q, mine) {
+		var raw = input.value.trim();
+		var usage = intentOf(raw).usage;
+		var tail = (usage ? [usageOption(usage)] : []).concat(searchAll(raw));
 		setLabel(T.noBikes);
-		setOptions([searchAll(q)]);
+		setOptions(tail);
 		loadSizes()
 			.then(
 				function () {
@@ -564,9 +668,10 @@
 				}
 				if (found.length) {
 					setLabel(T.pickBrand);
-					setOptions(brandOptions(found, q).concat(searchAll(q)));
+					setOptions(brandOptions(found, q).concat(tail));
+					hitPending('moto', raw, found.length, { search_intent: 'brand', usage: usage });
 				} else {
-					missPending('moto', q);
+					missPending('moto', raw, { search_intent: usage ? 'usage' : 'moto', usage: usage });
 				}
 				chooseIfPending();
 			});
@@ -608,18 +713,34 @@
 				},
 			};
 		});
-		opts.push(searchAll(q));
+		var raw = input.value.trim();
+		var usage = intentOf(raw).usage;
+		if (usage) {
+			opts.push(usageOption(usage));
+		}
+		opts.push(searchAll(raw));
 		setOptions(opts);
+		hitPending('moto', raw, models.length + ((d && d.more) || 0), { search_intent: 'moto', usage: usage });
 		chooseIfPending();
 	}
 
 	function motoList() {
-		var q = input.value.trim();
+		var raw = input.value.trim();
+		var it = intentOf(raw);
+		// The motorcycle words only; a text made only of filler ("moto") is searched as typed (Moto Guzzi).
+		var q = it.bike || (it.usage || it.tube ? '' : raw);
 		var mine = ++seq;
 		clearTimeout(timer);
 		if (q.length >= 2 && isSizeText(q)) {
 			setTab('size');
 			refresh();
+			return;
+		}
+		if (!q && it.usage) {
+			busy(false);
+			setLabel(T.pickUsage);
+			setOptions([usageOption(it.usage), searchAll(raw)]);
+			hitPending('moto', raw, 1, { search_intent: 'usage', usage: it.usage });
 			return;
 		}
 		if (q.length >= 2 && knownEmpty(q)) {
@@ -658,7 +779,7 @@
 					if (!isAbort(err) && mine === seq) {
 						busy(false);
 						setLabel(T.error);
-						setOptions([searchAll(q)]);
+						setOptions([searchAll(raw)]);
 						chooseIfPending();
 					}
 				});
@@ -931,7 +1052,9 @@
 			kitOpts.push(searchAll(q));
 			setOptions(kitOpts);
 			if (!found.length) {
-				missPending('size', q);
+				missPending('size', q, { search_intent: 'kit' });
+			} else {
+				hitPending('size', q, found.length, { search_intent: 'kit' });
 			}
 			return;
 		}
@@ -993,6 +1116,7 @@
 		if (brandHits.length) {
 			setLabel(T.pickBrand);
 			setOptions(brandOptions(brandHits, q).concat(searchAll(q)));
+			hitPending('size', q, brandHits.length, { search_intent: 'brand' });
 			return;
 		}
 		setLabel(opts.length ? T.pickSize : T.noSizes);
@@ -1000,8 +1124,13 @@
 			opts.push(searchAll(q));
 		}
 		setOptions(opts);
-		if (!opts.length || (opts.length === 1 && opts[0].search)) {
-			missPending('size', q);
+		var real = opts.filter(function (o) {
+			return !o.search;
+		}).length;
+		if (!real) {
+			missPending('size', q, { search_intent: 'size' });
+		} else if (q.length >= 2) {
+			hitPending('size', q, real, { search_intent: 'size' });
 		}
 	}
 
@@ -1330,6 +1459,8 @@
 		}
 		syncField();
 		state = {};
+		chose = false;
+		lastList = null;
 		showList();
 		renderChips();
 		document.documentElement.classList.add('motored-finder-lock');
@@ -1347,6 +1478,22 @@
 
 	dlg.addEventListener('close', function () {
 		flushMiss();
+		// Typed, saw a list, chose nothing: what was looked for and not followed.
+		var typed = term(input.value);
+		if (typed && !chose && !dlg.classList.contains('is-result')) {
+			var ab = { source: 'finder', search_term: typed, tab: tab };
+			var usage = intentOf(input.value).usage;
+			if (lastList && lastList.text === typed) {
+				ab.results_count = lastList.n;
+				if (lastList.intent) {
+					ab.search_intent = lastList.intent;
+				}
+			}
+			if (usage) {
+				ab.usage = usage;
+			}
+			track('search_abandon', ab);
+		}
 		seq++;
 		clearTimeout(timer);
 		busy(false);

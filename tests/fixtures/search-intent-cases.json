@@ -1,0 +1,121 @@
+{
+    "config": {
+        "noise": [
+            "cubierta",
+            "cubiertas",
+            "neumatico",
+            "neumaticos",
+            "goma",
+            "gomas",
+            "llanta",
+            "llantas",
+            "rueda",
+            "ruedas",
+            "moto",
+            "motos",
+            "motocicleta",
+            "motocicletas",
+            "para",
+            "de",
+            "del",
+            "con",
+            "sin",
+            "la",
+            "el",
+            "los",
+            "las",
+            "mi",
+            "un",
+            "una",
+            "y",
+            "o",
+            "e",
+            "en",
+            "busco",
+            "quiero",
+            "necesito",
+            "precio",
+            "precios",
+            "comprar",
+            "venta",
+            "delantera",
+            "delantero",
+            "trasera",
+            "trasero",
+            "kit",
+            "juego",
+            "par"
+        ],
+        "usage": {
+            "doble proposito": "dual",
+            "doble terreno": "dual",
+            "dual purpose": "dual",
+            "dual sport": "dual",
+            "doble uso": "dual",
+            "taqueadas": "knobby",
+            "taqueados": "knobby",
+            "taqueada": "knobby",
+            "taqueado": "knobby",
+            "taqueras": "knobby",
+            "taqueros": "knobby",
+            "tacudas": "knobby",
+            "taquera": "knobby",
+            "taquero": "knobby",
+            "mixtas": "dual",
+            "mixtos": "dual",
+            "on off": "dual",
+            "tacuda": "knobby",
+            "mixta": "dual",
+            "mixto": "dual",
+            "onoff": "dual",
+            "tacos": "knobby",
+            "taco": "knobby"
+        },
+        "tube": [
+            "sin camara",
+            "con camara"
+        ]
+    },
+    "cases": [
+        {
+            "q": "cubierta royal enfield interceptor con tacos",
+            "bike": "royal enfield interceptor",
+            "usage": "knobby"
+        },
+        {
+            "q": "Neumáticos para Interceptor MIXTAS",
+            "bike": "interceptor",
+            "usage": "dual"
+        },
+        {
+            "q": "doble propósito",
+            "bike": "",
+            "usage": "dual"
+        },
+        {
+            "q": "on/off honda xr",
+            "bike": "honda xr",
+            "usage": "dual"
+        },
+        {
+            "q": "Moto Guzzi V7",
+            "bike": "guzzi v7",
+            "usage": ""
+        },
+        {
+            "q": "cubierta sin cámara 17",
+            "bike": "17",
+            "usage": ""
+        },
+        {
+            "q": "trailmax mixtour",
+            "bike": "trailmax mixtour",
+            "usage": ""
+        },
+        {
+            "q": "Kit cubiertas doble terreno Benelli TRK 502",
+            "bike": "benelli trk 502",
+            "usage": "dual"
+        }
+    ]
+}

@@ -12,6 +12,7 @@ use Motored\Core\Modules\Compatibility\ProductIndexRepository;
 use Motored\Core\Support\Cache;
 use Motored\Core\Support\RateLimiter;
 use Motored\Core\Support\RestCache;
+use Motored\Core\Support\SearchIntent;
 use Motored\Core\Support\SearchText;
 
 defined( 'ABSPATH' ) || exit;
@@ -130,7 +131,7 @@ final class RestController {
 	}
 
 	/**
-	 * Pure finder matcher: every typed word must appear in the model's haystack (accent, case and spacing
+	 * Pure finder matcher: every typed word (filler and riding style words aside) must appear in the model's haystack (accent, case and spacing
 	 * insensitive). Best first: the model name starts with the query, then "brand model" starts with it, then the
 	 * rest, each alphabetical.
 	 *
@@ -140,15 +141,18 @@ final class RestController {
 	 * @return array{models:list<array{brand:string,model:string,cc:int,years:string,versions:list<array{slug:string,years:string,variant:string}>}>,more:int}
 	 */
 	public static function find_models( string $raw_q, array $index, int $limit = self::MAX_MODELS ): array {
-		$q = SearchText::normalize( $raw_q );
+		// "cubierta royal enfield interceptor con tacos" looks for "royal enfield interceptor" (SearchIntent); a text made
+		// only of filler ("moto") is matched as typed, so "Moto Guzzi" is still found.
+		$q = SearchIntent::bike_text( $raw_q );
+		$q = '' !== $q ? $q : SearchText::normalize( $raw_q );
 		if ( mb_strlen( $q ) < 2 ) {
 			return array(
 				'models' => array(),
 				'more'   => 0,
 			);
 		}
-		$compact = SearchText::compact( $raw_q );
-		$parts   = SearchText::query_parts( $raw_q );
+		$compact = SearchText::compact( $q );
+		$parts   = SearchText::query_parts( $q );
 		$scored  = array();
 		foreach ( $index as $i => $row ) {
 			if ( ! SearchText::matches_parts( (string) $row['h'], $parts ) ) {

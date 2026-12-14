@@ -20,6 +20,7 @@ use Motored\Core\Modules\Compatibility\SizeParser;
 use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Modules\Compatibility\Storefront as CompatStorefront;
 use Motored\Core\Support\Cache;
+use Motored\Core\Support\SearchIntent;
 use Motored\Core\Support\SearchText;
 
 defined( 'ABSPATH' ) || exit;
@@ -29,7 +30,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ProductSearch {
 
-	public const CACHE_KEY       = 'product_search_index_v4';
+	public const CACHE_KEY       = 'product_search_index_v5';
 	private const LOCK_KEY       = 'product_search_lock';
 	private const LOCK_TTL       = 30;
 	public const MAX_QUERY_CHARS = 80;
@@ -120,6 +121,20 @@ final class ProductSearch {
 	private static array $search_memo = array();
 
 	/**
+	 * Motorcycle version slugs a query named (bike_leftovers()), keyed by normalized query.
+	 *
+	 * @var array<string,list<string>>
+	 */
+	private static array $bike_hits = array();
+
+	/**
+	 * Slugs picked by the last bike_leftovers() run.
+	 *
+	 * @var list<string>
+	 */
+	private static array $picked_bikes = array();
+
+	/**
 	 * Returns the compact search index (per-request memo -> Support\Cache -> 2-3 batch SQL queries).
 	 *
 	 * @return list<array<string,mixed>>
@@ -166,8 +181,20 @@ final class ProductSearch {
 	 * Resets the per-request memo (tests / invalidation).
 	 */
 	public static function reset(): void {
-		self::$memo        = null;
-		self::$search_memo = array();
+		self::$memo         = null;
+		self::$search_memo  = array();
+		self::$bike_hits    = array();
+		self::$picked_bikes = array();
+	}
+
+	/**
+	 * Motorcycle version slugs whose compatible tires answered this query in this request (search() ran first).
+	 *
+	 * @param string $raw_q Raw user query.
+	 * @return list<string>
+	 */
+	public static function bike_hits( string $raw_q ): array {
+		return self::$bike_hits[ SearchText::normalize( mb_substr( $raw_q, 0, self::MAX_QUERY_CHARS ) ) ] ?? array();
 	}
 
 	/**
@@ -226,6 +253,11 @@ final class ProductSearch {
 
 		$parsed_query = self::analyze_query( $raw_q );
 		$tokens       = $parsed_query['tokens'];
+		$usage        = $parsed_query['usage'];
+		$tube         = $parsed_query['tube'];
+		// "mixtas", "sin cámara": nothing else to match, every tire of that kind answers.
+		$intent_only = ( '' !== $usage || '' !== $tube ) && empty( $tokens ) && empty( $parsed_query['sizes'] )
+			&& empty( $parsed_query['partials'] ) && ! $parsed_query['wants_kit'];
 
 		// Pass 1: how each word matches each product; words the catalog explains as a whole word somewhere.
 		$candidates = array();
@@ -245,13 +277,23 @@ final class ProductSearch {
 		}
 
 		// Words no product explains ("tornado", "klx 300") name a motorcycle: use its compatible tires.
-		$bike_leftovers = self::bike_leftovers( $parsed_query, $explained, $bikes );
+		self::$picked_bikes       = array();
+		$bike_leftovers           = self::bike_leftovers( $parsed_query, $explained, $bikes );
+		self::$bike_hits[ $norm ] = self::$picked_bikes;
 
-		$scored    = array();
-		$best_tier = 0;
+		$scored = array();
 		foreach ( $candidates as $cand ) {
-			list( $doc, $tm )     = $cand;
-			list( $score, $tier ) = self::score_document( $doc, $parsed_query, $tm, $bike_leftovers );
+			list( $doc, $tm ) = $cand;
+			$fits             = self::fits_intent( $doc, $usage, $tube );
+			if ( $intent_only ) {
+				if ( ! $fits ) {
+					continue;
+				}
+				$score = 100;
+				$tier  = self::TIER_EXACT;
+			} else {
+				list( $score, $tier ) = self::score_document( $doc, $parsed_query, $tm, $bike_leftovers );
+			}
 			if ( $score <= 0 ) {
 				continue;
 			}
@@ -259,13 +301,21 @@ final class ProductSearch {
 			if ( ! empty( $doc['in_stock'] ) ) {
 				$score += 5;
 			}
-			$best_tier = max( $best_tier, $tier );
-			$scored[]  = array(
+			$scored[] = array(
 				'id'         => (int) $doc['id'],
 				'score'      => $score,
 				'tier'       => $tier,
 				'menu_order' => (int) ( $doc['menu_order'] ?? 0 ),
+				'fits'       => $fits,
 			);
+		}
+
+		// A riding style or tube intent narrows the answer only when some tire has it ("interceptor con tacos" with
+		// no knobby tire for that bike still lists the tires that fit it).
+		$scored    = self::narrow_to_intent( $scored );
+		$best_tier = 0;
+		foreach ( $scored as $item ) {
+			$best_tier = max( $best_tier, $item['tier'] );
 		}
 
 		// Precision: when some products match every word exactly (or as the model phrase), drop the looser ones, so
@@ -291,10 +341,13 @@ final class ProductSearch {
 					$scored[] = array(
 						'id'         => (int) $doc['id'],
 						'score'      => $score,
+						'tier'       => self::TIER_PARTIAL,
 						'menu_order' => (int) ( $doc['menu_order'] ?? 0 ),
+						'fits'       => self::fits_intent( $doc, $usage, $tube ),
 					);
 				}
 			}
+			$scored = self::narrow_to_intent( $scored );
 		}
 
 		usort(
@@ -320,12 +373,16 @@ final class ProductSearch {
 	 * Parses a raw query into full sizes, partial size prefixes (e.g. "+ 120" or "+ 120/70"),
 	 * kit intent flag and normalized text tokens.
 	 *
+	 * Riding style and tube phrases ("mixtas", "doble propósito", "con tacos", "sin cámara") become `usage` / `tube`
+	 * intents (see SearchIntent) instead of words a product must contain.
+	 *
 	 * @param string $raw_q Raw query.
-	 * @return array{raw:string,norm:string,sizes:list<array<string,mixed>>,partials:list<string>,tokens:list<string>,wants_kit:bool}
+	 * @return array{raw:string,norm:string,sizes:list<array<string,mixed>>,partials:list<string>,tokens:list<string>,wants_kit:bool,usage:string,tube:string}
 	 */
 	public static function analyze_query( string $raw_q ): array {
+		$intent = SearchIntent::parse( $raw_q );
 		// Accept "120-80-18" and "120/80x18" in search without changing how compatibility data is parsed.
-		$size_query = self::normalize_size_separators( $raw_q );
+		$size_query = self::normalize_size_separators( $intent['text'] );
 		$norm       = SearchText::normalize( $raw_q );
 		$sizes      = SizeParser::parse_all( $size_query );
 		$wants_kit  = count( $sizes ) >= 2 || str_contains( $raw_q, '+' );
@@ -390,7 +447,8 @@ final class ProductSearch {
 		}
 
 		// Preserve single meaningful stopword when nothing else was typed (e.g. user literally searched "cubiertas").
-		if ( empty( $tokens ) && empty( $sizes ) && empty( $partials ) && ! $wants_kit && ! empty( $raw_tokens ) ) {
+		$has_intent = '' !== $intent['usage'] || '' !== $intent['tube'];
+		if ( empty( $tokens ) && empty( $sizes ) && empty( $partials ) && ! $wants_kit && ! $has_intent && ! empty( $raw_tokens ) ) {
 			foreach ( $raw_tokens as $tok ) {
 				$tok = trim( $tok, '-_.' );
 				if ( strlen( $tok ) >= 2 ) {
@@ -406,6 +464,8 @@ final class ProductSearch {
 			'partials'  => array_values( array_unique( $partials ) ),
 			'tokens'    => array_values( array_unique( $tokens ) ),
 			'wants_kit' => $wants_kit,
+			'usage'     => $intent['usage'],
+			'tube'      => $intent['tube'],
 		);
 	}
 
@@ -638,7 +698,8 @@ final class ProductSearch {
 			}
 		}
 
-		$out = array();
+		self::$picked_bikes = array_values( array_filter( array_column( $picked, 'slug' ) ) );
+		$out                = array();
 		foreach ( $picked as $bike ) {
 			$ids = isset( $bike['ids'] ) ? (array) $bike['ids'] : MatchEngine::matching_product_ids( $bike['slug'] );
 			foreach ( $ids as $pid ) {
@@ -665,6 +726,30 @@ final class ProductSearch {
 		$last  = (string) end( $tokens );
 		$re    = '/' . self::boundary_before( $first ) . implode( '[\s\-\/\.]*', $parts ) . self::boundary_after( $last ) . '/';
 		return 1 === preg_match( $re, $hay );
+	}
+
+	/**
+	 * Whether a product has the riding style and tube the query asked for (no intent = true).
+	 *
+	 * @param array<string,mixed> $doc   Product search document.
+	 * @param string              $usage SearchIntent usage key or ''.
+	 * @param string              $tube  'tl', 'tt' or ''.
+	 */
+	private static function fits_intent( array $doc, string $usage, string $tube ): bool {
+		$usages = is_array( $doc['usage'] ?? null ) ? array_map( 'strval', $doc['usage'] ) : array();
+		$tubes  = is_array( $doc['tube'] ?? null ) ? array_map( 'strval', $doc['tube'] ) : array();
+		return SearchIntent::usage_matches( $usage, array_values( $usages ) ) && SearchIntent::tube_matches( $tube, array_values( $tubes ) );
+	}
+
+	/**
+	 * Keeps the scored products that fit the query's intent when at least one does; otherwise keeps them all.
+	 *
+	 * @param list<array{id:int,score:int,tier:int,menu_order:int,fits:bool}> $scored Scored products.
+	 * @return list<array{id:int,score:int,tier:int,menu_order:int,fits:bool}>
+	 */
+	private static function narrow_to_intent( array $scored ): array {
+		$fitting = array_values( array_filter( $scored, static fn( array $item ): bool => $item['fits'] ) );
+		return ! empty( $fitting ) ? $fitting : $scored;
 	}
 
 	/**
@@ -1253,6 +1338,9 @@ final class ProductSearch {
 			'rear_desig'      => $rear_desig,
 			'sizes'           => $sizes,
 			'constructions'   => array_keys( $const_set ),
+			// pa_uso / pa_tubo slugs for "mixtas", "con tacos", "sin cámara" intents (SearchIntent).
+			'usage'           => array_values( array_unique( array_map( static fn( $t ): string => (string) ( $t['slug'] ?? '' ), $attrs[ TireSpecs::ATTR_USAGE ] ?? array() ) ) ),
+			'tube'            => array_values( array_unique( array_map( static fn( $t ): string => (string) ( $t['slug'] ?? '' ), $attrs[ TireSpecs::ATTR_TUBE ] ?? array() ) ) ),
 			'title_hay'       => SearchText::haystack( (string) ( $raw['title'] ?? '' ) ),
 			'sku_hay'         => SearchText::haystack( (string) ( $raw['sku'] ?? '' ) ),
 			// " | " keeps two kit lines from forming a phrase across each other.

@@ -9250,3 +9250,35 @@ msgstr "¡Bienvenido! Tu cuenta se creó con Google."
 #: src/Modules/GoogleLogin/ResultNotice.php
 msgid "Your account is no longer linked to Google."
 msgstr "Tu cuenta ya no está vinculada con Google."
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Tire type"
+msgstr "Tipo de cubierta"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Dual-purpose tires (mixed)"
+msgstr "Cubiertas doble propósito (mixtas)"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Knobby tires (off-road)"
+msgstr "Cubiertas con tacos (off-road)"
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Looking for tires for your motorcycle?"
+msgstr "¿Buscás cubiertas para tu moto?"
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "We found these motorcycles"
+msgstr "Encontramos estas motos"
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Choose it and we show you only the tires that fit it."
+msgstr "Elegila y te mostramos solo las cubiertas que le van."
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "No tire has that text. Choose your motorcycle to see the tires that fit it."
+msgstr "No encontramos cubiertas con ese texto. Elegí tu moto para ver las que le van."
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "See the tires that fit"
+msgstr "Ver cubiertas que le van"

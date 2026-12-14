@@ -99,6 +99,23 @@ Each module stage delivers: module README, module skill (`motored-module-<name>`
 
 ## Review log
 
+### 2026-12-14 — Smarter search: motorcycles in free text, riding style synonyms, richer search analytics
+- Problem: "cubierta royal enfield interceptor" in the finder answered "No encontramos esa moto" (every word had to be in
+  the model; "cubierta" was also cached as a dead query, so every longer text was answered locally), and the store
+  search for "… con tacos" found nothing ("tacos" is in no motorcycle, so the motorcycle path was dropped).
+- `Support\SearchIntent` (pure, shared by `ProductSearch`, `/finder/bikes`, `SearchBikeSuggest` and, through
+  `cfg.intent`, the finder script): riding style synonyms (dual: mixtas, doble propósito, doble terreno, on/off; knobby:
+  tacos, taqueras) and tube phrases become intents; tire nouns and filler are ignored when matching a motorcycle.
+  `ProductSearch` narrows to the matching `pa_uso` / `pa_tubo` only when some result has it (index v5 stores both).
+- Fixed: "sin cámara" / "con cámara" listed every tire (only "camara" was kept and both kinds contain it).
+- `SearchBikeSuggest` (contract 2.7): `section.motored-search-bikes` on store searches that name a motorcycle and found
+  nothing or answered through it; links to the motorcycle page. Zero cost elsewhere (search pages only, inlined CSS).
+- Analytics: `search_intent`, `usage`, `moto`, `bike_suggestions` on search events; finder `search` and `search_abandon`.
+  The Umami "Search events" setting must be on for any of them to be sent.
+- Theme untouched (owner's instruction): the new block uses tokens only; the theme can style it later.
+- Tests: `SearchIntentTest`, `SearchIntentSearchTest`, `EventsTest::test_search_context_reads_the_intent_of_the_text`,
+  PHP/JS parity `tests/js/search-intent-parity.test.js` on `tests/fixtures/search-intent-cases.json`.
+
 ### 2026-12-14 — Technical improvement pass (assets, rewrites, PHP 8.1, gates)
 - `Support\Assets::version()` (file mtime, memoized) versions every plugin asset; it replaced hand-written suffixes and six private copies of the same helper. `compat-tab.js`, `checkout-capture.js` and `review-photos.js` only carried `MOTORED_CORE_VERSION` (0.1.0) and never busted caches. `AssetsTest` blocks a return to hand-written versions.
 - `Support\RewriteFlush`: Mi Garage, motorcycle pages, size pages and merchant feed request one soft flush, run last on `admin_init` (it was up to four flushes on the first admin load after activation).
