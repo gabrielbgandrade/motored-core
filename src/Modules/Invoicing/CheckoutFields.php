@@ -19,7 +19,6 @@ defined( 'ABSPATH' ) || exit;
 final class CheckoutFields {
 
 	public const STYLE_HANDLE = 'motored-checkout-invoice';
-	private const ASSET_VER   = '-inv1';
 
 	/**
 	 * `woocommerce_checkout_fields` (10, before the theme lays them out): the fields after the name.
@@ -130,7 +129,7 @@ final class CheckoutFields {
 		if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) || ! Config::enabled() || ! Config::offers_invoice_a() ) {
 			return;
 		}
-		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/checkout-invoice.css', array(), MOTORED_CORE_VERSION . self::ASSET_VER );
+		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/checkout-invoice.css', array(), \Motored\Core\Support\Assets::version( 'assets/css/checkout-invoice.css' ) );
 		StorefrontAssets::inline_when_small( self::STYLE_HANDLE, 'assets/css/checkout-invoice.css' );
 	}
 

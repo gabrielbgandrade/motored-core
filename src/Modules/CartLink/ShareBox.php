@@ -19,8 +19,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ShareBox {
 
-	private const HANDLE    = 'motored-cart-link';
-	private const ASSET_VER = '-cl3';
+	private const HANDLE = 'motored-cart-link';
 
 	/**
 	 * CSS + one deferred script, cart page only.
@@ -29,13 +28,13 @@ final class ShareBox {
 		if ( ! CartLinkHooks::is_cart() ) {
 			return;
 		}
-		wp_enqueue_style( self::HANDLE, MOTORED_CORE_URL . 'assets/css/cart-link.css', array(), MOTORED_CORE_VERSION . self::ASSET_VER );
+		wp_enqueue_style( self::HANDLE, MOTORED_CORE_URL . 'assets/css/cart-link.css', array(), \Motored\Core\Support\Assets::version( 'assets/css/cart-link.css' ) );
 		\Motored\Core\Support\StorefrontAssets::inline_when_small( self::HANDLE, 'assets/css/cart-link.css' );
 		wp_enqueue_script(
 			self::HANDLE,
 			MOTORED_CORE_URL . 'assets/js/cart-link.js',
 			array(),
-			MOTORED_CORE_VERSION . self::ASSET_VER,
+			\Motored\Core\Support\Assets::version( 'assets/js/cart-link.js' ),
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',

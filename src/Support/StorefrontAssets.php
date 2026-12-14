@@ -35,7 +35,7 @@ final class StorefrontAssets {
 			self::HANDLE_COMPAT_CSS,
 			MOTORED_CORE_URL . 'assets/css/compat.css',
 			array(),
-			MOTORED_CORE_VERSION . '-compat22'
+			Assets::version( 'assets/css/compat.css' )
 		);
 		self::inline_when_small( self::HANDLE_COMPAT_CSS, 'assets/css/compat.css' );
 		$accent = (string) sanitize_hex_color( (string) apply_filters( 'motored_storefront_accent', '' ) );
@@ -60,7 +60,7 @@ final class StorefrontAssets {
 			self::HANDLE_GARAGE_CSS,
 			MOTORED_CORE_URL . 'assets/css/compat-garage.css',
 			array( self::HANDLE_COMPAT_CSS ),
-			MOTORED_CORE_VERSION . '-garage1'
+			Assets::version( 'assets/css/compat-garage.css' )
 		);
 		self::inline_when_small( self::HANDLE_GARAGE_CSS, 'assets/css/compat-garage.css' );
 	}
@@ -90,7 +90,7 @@ final class StorefrontAssets {
 			self::HANDLE_UI,
 			MOTORED_CORE_URL . 'assets/js/motored-ui.js',
 			array(),
-			MOTORED_CORE_VERSION . '-ui1',
+			Assets::version( 'assets/js/motored-ui.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,

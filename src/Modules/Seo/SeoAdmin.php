@@ -1114,21 +1114,11 @@ final class SeoAdmin {
 			return;
 		}
 
-		$ver = MOTORED_CORE_VERSION;
-		if ( defined( 'MOTORED_CORE_PATH' ) ) {
-			$path = MOTORED_CORE_PATH . 'assets/admin/motored-seo.js';
-			if ( is_file( $path ) ) {
-				$mtime = filemtime( $path );
-				if ( false !== $mtime ) {
-					$ver = (string) $mtime;
-				}
-			}
-		}
 		wp_enqueue_script(
 			self::SCRIPT_HANDLE,
 			MOTORED_CORE_URL . 'assets/admin/motored-seo.js',
 			array(),
-			$ver,
+			\Motored\Core\Support\Assets::version( 'assets/admin/motored-seo.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,

@@ -30,7 +30,7 @@ final class CheckoutScript {
 			self::HANDLE,
 			MOTORED_CORE_URL . 'assets/js/checkout-capture.js',
 			array(),
-			MOTORED_CORE_VERSION,
+			\Motored\Core\Support\Assets::version( 'assets/js/checkout-capture.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,

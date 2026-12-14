@@ -33,7 +33,6 @@ final class SearchFinder {
 	public const DIALOG_ID     = 'motored-finder';
 	public const STYLE_HANDLE  = 'motored-finder-trigger';
 	public const SCRIPT_HANDLE = 'motored-finder';
-	private const ASSET_VER    = '-finder14';
 
 	/**
 	 * Whether the assets and the footer dialog are queued in this request.
@@ -68,7 +67,7 @@ final class SearchFinder {
 			return false;
 		}
 		self::$mounted = true;
-		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/search-trigger.css', array(), MOTORED_CORE_VERSION . self::ASSET_VER );
+		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/search-trigger.css', array(), \Motored\Core\Support\Assets::version( 'assets/css/search-trigger.css' ) );
 		SharedAssets::inline_when_small( self::STYLE_HANDLE, 'assets/css/search-trigger.css' );
 		if ( \Motored\Core\Modules\Compatibility\Config::enabled() ) {
 			GarageAssets::enqueue();
@@ -77,7 +76,7 @@ final class SearchFinder {
 			self::SCRIPT_HANDLE,
 			MOTORED_CORE_URL . 'assets/js/search-finder.js',
 			array(),
-			MOTORED_CORE_VERSION . self::ASSET_VER,
+			\Motored\Core\Support\Assets::version( 'assets/js/search-finder.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,
@@ -106,7 +105,7 @@ final class SearchFinder {
 			'bikes'      => \Motored\Core\Modules\Compatibility\Config::enabled() ? rest_url( RestController::NAMESPACE . '/finder/bikes' ) : '',
 			'bike'       => rest_url( RestController::NAMESPACE . '/compat/bike/' ),
 			'sizes'      => rest_url( RestController::NAMESPACE . '/filters/sizes' ),
-			'css'        => MOTORED_CORE_URL . 'assets/css/search-finder.css?ver=' . rawurlencode( MOTORED_CORE_VERSION . self::ASSET_VER ),
+			'css'        => \Motored\Core\Support\Assets::versioned_url( 'assets/css/search-finder.css' ),
 			'shop'       => Config::shop_url(),
 			'home'       => home_url( '/' ),
 			'brandParam' => 'product_brand',

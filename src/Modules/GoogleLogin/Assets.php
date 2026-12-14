@@ -27,7 +27,7 @@ final class Assets {
 		if ( wp_style_is( self::STYLE, 'enqueued' ) ) {
 			return;
 		}
-		wp_enqueue_style( self::STYLE, MOTORED_CORE_URL . 'assets/css/google-login.css', array(), MOTORED_CORE_VERSION . '-google1' );
+		wp_enqueue_style( self::STYLE, MOTORED_CORE_URL . 'assets/css/google-login.css', array(), \Motored\Core\Support\Assets::version( 'assets/css/google-login.css' ) );
 		StorefrontAssets::inline_when_small( self::STYLE, 'assets/css/google-login.css' );
 	}
 }

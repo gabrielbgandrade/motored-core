@@ -43,7 +43,7 @@ final class ProductTireAdmin {
 				'motored-tire-box',
 				MOTORED_CORE_URL . 'assets/admin/motored-tire-box.js',
 				array(),
-				MOTORED_CORE_VERSION . '-af1',
+				\Motored\Core\Support\Assets::version( 'assets/admin/motored-tire-box.js' ),
 				array(
 					'in_footer' => true,
 					'strategy'  => 'defer',

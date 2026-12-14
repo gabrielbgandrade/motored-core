@@ -92,7 +92,7 @@ final class Tracker {
 		);
 		// phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- The operator owns the collector's script and cache policy; it is never enqueued.
 		wp_register_script( self::SCRIPT, $target['script'], array(), null, $args );
-		wp_register_script( self::BRIDGE, MOTORED_CORE_URL . 'assets/js/analytics.js', array(), MOTORED_CORE_VERSION . '-an2', $args );
+		wp_register_script( self::BRIDGE, MOTORED_CORE_URL . 'assets/js/analytics.js', array(), \Motored\Core\Support\Assets::version( 'assets/js/analytics.js' ), $args );
 		wp_enqueue_script( self::BRIDGE );
 		$config = wp_json_encode(
 			array(

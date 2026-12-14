@@ -294,7 +294,7 @@ final class GarageEndpoint {
 				'motored-compat-garage-page',
 				MOTORED_CORE_URL . 'assets/js/compat-garage-page.js',
 				array( GarageAssets::HANDLE ),
-				MOTORED_CORE_VERSION . '-garage15',
+				\Motored\Core\Support\Assets::version( 'assets/js/compat-garage-page.js' ),
 				array(
 					'strategy'  => 'defer',
 					'in_footer' => true,

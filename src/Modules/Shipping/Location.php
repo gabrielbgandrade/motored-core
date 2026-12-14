@@ -23,7 +23,6 @@ final class Location {
 	public const SHORTCODE     = 'motored_ubicacion';
 	public const STYLE_HANDLE  = 'motored-shipping';
 	public const SCRIPT_HANDLE = 'motored-shipping';
-	private const ASSET_VER    = '-ship7';
 
 	/**
 	 * Whether the assets and the footer dialog are queued.
@@ -96,13 +95,13 @@ final class Location {
 			return;
 		}
 		self::$queued = true;
-		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/shipping.css', array(), MOTORED_CORE_VERSION . self::ASSET_VER );
+		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/shipping.css', array(), \Motored\Core\Support\Assets::version( 'assets/css/shipping.css' ) );
 		\Motored\Core\Support\StorefrontAssets::inline_when_small( self::STYLE_HANDLE, 'assets/css/shipping.css' );
 		wp_enqueue_script(
 			self::SCRIPT_HANDLE,
 			MOTORED_CORE_URL . 'assets/js/shipping.js',
 			array(),
-			MOTORED_CORE_VERSION . self::ASSET_VER,
+			\Motored\Core\Support\Assets::version( 'assets/js/shipping.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,

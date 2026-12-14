@@ -28,17 +28,7 @@ final class AdminAssets {
 		if ( ! self::is_motored_screen() ) {
 			return;
 		}
-		$ver = MOTORED_CORE_VERSION;
-		if ( defined( 'MOTORED_CORE_PATH' ) ) {
-			$path = MOTORED_CORE_PATH . 'assets/admin/motored-admin.css';
-			if ( is_file( $path ) ) {
-				$mtime = filemtime( $path );
-				if ( false !== $mtime ) {
-					$ver = (string) $mtime;
-				}
-			}
-		}
-		wp_enqueue_style( self::HANDLE, MOTORED_CORE_URL . 'assets/admin/motored-admin.css', array(), $ver );
+		wp_enqueue_style( self::HANDLE, MOTORED_CORE_URL . 'assets/admin/motored-admin.css', array(), \Motored\Core\Support\Assets::version( 'assets/admin/motored-admin.css' ) );
 	}
 
 	/**

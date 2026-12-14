@@ -39,7 +39,7 @@ final class PlanDialog {
 			self::HANDLE,
 			MOTORED_CORE_URL . 'assets/js/payment-plans.js',
 			array(),
-			MOTORED_CORE_VERSION . '-plans5',
+			\Motored\Core\Support\Assets::version( 'assets/js/payment-plans.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,

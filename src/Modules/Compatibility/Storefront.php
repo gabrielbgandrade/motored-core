@@ -173,7 +173,7 @@ final class Storefront {
 			self::HANDLE_SELECTOR,
 			MOTORED_CORE_URL . 'assets/js/compat-selector.js',
 			array( StorefrontAssets::HANDLE_UI ),
-			MOTORED_CORE_VERSION . '-selector2',
+			\Motored\Core\Support\Assets::version( 'assets/js/compat-selector.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,

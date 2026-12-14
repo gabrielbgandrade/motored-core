@@ -57,7 +57,7 @@ final class FormScript {
 			self::HANDLE,
 			MOTORED_CORE_URL . 'assets/js/review-photos.js',
 			array(),
-			MOTORED_CORE_VERSION,
+			\Motored\Core\Support\Assets::version( 'assets/js/review-photos.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,

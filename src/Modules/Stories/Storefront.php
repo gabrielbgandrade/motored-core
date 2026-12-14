@@ -573,15 +573,6 @@ final class Storefront {
 	 * @param string $rel Relative asset path.
 	 */
 	private static function asset_version( string $rel ): string {
-		if ( defined( 'MOTORED_CORE_PATH' ) ) {
-			$path = MOTORED_CORE_PATH . $rel;
-			if ( is_file( $path ) ) {
-				$mtime = filemtime( $path );
-				if ( false !== $mtime ) {
-					return (string) $mtime;
-				}
-			}
-		}
-		return MOTORED_CORE_VERSION;
+		return \Motored\Core\Support\Assets::version( $rel );
 	}
 }

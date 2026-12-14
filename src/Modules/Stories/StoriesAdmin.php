@@ -104,19 +104,11 @@ final class StoriesAdmin {
 		if ( function_exists( 'wp_enqueue_media' ) ) {
 			wp_enqueue_media();
 		}
-		$ver  = MOTORED_CORE_VERSION;
-		$path = defined( 'MOTORED_CORE_PATH' ) ? MOTORED_CORE_PATH . 'assets/admin/motored-stories-admin.js' : '';
-		if ( '' !== $path && is_file( $path ) ) {
-			$mtime = filemtime( $path );
-			if ( false !== $mtime ) {
-				$ver = (string) $mtime;
-			}
-		}
 		wp_enqueue_script(
 			'motored-stories-admin',
 			MOTORED_CORE_URL . 'assets/admin/motored-stories-admin.js',
 			array(),
-			$ver,
+			\Motored\Core\Support\Assets::version( 'assets/admin/motored-stories-admin.js' ),
 			true
 		);
 	}

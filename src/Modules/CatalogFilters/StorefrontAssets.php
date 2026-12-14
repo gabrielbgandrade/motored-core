@@ -54,7 +54,7 @@ final class StorefrontAssets {
 				self::HANDLE_CSS,
 				MOTORED_CORE_URL . 'assets/css/catalog-filters.css',
 				array( SharedAssets::HANDLE_COMPAT_CSS ),
-				MOTORED_CORE_VERSION . '-filters12'
+				\Motored\Core\Support\Assets::version( 'assets/css/catalog-filters.css' )
 			);
 			SharedAssets::inline_when_small( self::HANDLE_CSS, 'assets/css/catalog-filters.css' );
 		}
@@ -74,7 +74,7 @@ final class StorefrontAssets {
 			self::HANDLE_SEARCH,
 			MOTORED_CORE_URL . 'assets/js/catalog-search.js',
 			array( SharedAssets::HANDLE_UI ),
-			is_file( $js_file ) ? (string) filemtime( $js_file ) : MOTORED_CORE_VERSION,
+			\Motored\Core\Support\Assets::version( 'assets/js/catalog-search.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,
@@ -121,7 +121,7 @@ final class StorefrontAssets {
 			self::HANDLE_FILTERS,
 			MOTORED_CORE_URL . 'assets/js/catalog-filters.js',
 			array(),
-			MOTORED_CORE_VERSION . '-quick2',
+			\Motored\Core\Support\Assets::version( 'assets/js/catalog-filters.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,

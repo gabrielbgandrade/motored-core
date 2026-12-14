@@ -323,21 +323,11 @@ final class GalleryAdmin {
 		}
 		// Load the WordPress media editor before the gallery script.
 		wp_enqueue_media( $post_id > 0 ? array( 'post' => $post_id ) : array() );
-		$script_ver = MOTORED_CORE_VERSION;
-		if ( defined( 'MOTORED_CORE_PATH' ) ) {
-			$script_path = MOTORED_CORE_PATH . 'assets/admin/motored-install-gallery.js';
-			if ( is_file( $script_path ) ) {
-				$mtime = filemtime( $script_path );
-				if ( false !== $mtime ) {
-					$script_ver = (string) $mtime;
-				}
-			}
-		}
 		wp_enqueue_script(
 			self::HANDLE,
 			MOTORED_CORE_URL . 'assets/admin/motored-install-gallery.js',
 			array( 'media-editor', 'media-views' ),
-			$script_ver,
+			\Motored\Core\Support\Assets::version( 'assets/admin/motored-install-gallery.js' ),
 			true
 		);
 		// Pass the current product ID to the media modal.

@@ -202,7 +202,7 @@ final class BannerAdmin {
 			return;
 		}
 		wp_enqueue_media();
-		wp_enqueue_script( self::HANDLE, MOTORED_CORE_URL . 'assets/admin/motored-product-banner.js', array( 'media-editor', 'media-views' ), MOTORED_CORE_VERSION . '-banner1', true );
+		wp_enqueue_script( self::HANDLE, MOTORED_CORE_URL . 'assets/admin/motored-product-banner.js', array( 'media-editor', 'media-views' ), \Motored\Core\Support\Assets::version( 'assets/admin/motored-product-banner.js' ), true );
 	}
 
 	/**

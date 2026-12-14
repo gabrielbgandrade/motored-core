@@ -204,7 +204,6 @@ final class FinderAndModuleTest extends TestCase {
 		$this->assertStringStartsWith( 'window.motoredFinderCfg=', $calls->inline['motored-finder'] );
 		$cfg = json_decode( substr( rtrim( $calls->inline['motored-finder'], ';' ), strlen( 'window.motoredFinderCfg=' ) ), true );
 		$this->assertStringContainsString( 'assets/css/search-finder.css?ver=', $cfg['css'] );
-		$this->assertStringContainsString( '-finder14', $cfg['css'] );
 		$this->assertSame( 'product_brand', $cfg['brandParam'] );
 		foreach ( array( 'pickBrand', 'options', 'tryAgain' ) as $key ) {
 			$this->assertNotEmpty( $cfg['i18n'][ $key ], $key );

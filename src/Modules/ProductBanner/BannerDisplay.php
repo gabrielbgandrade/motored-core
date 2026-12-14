@@ -17,7 +17,6 @@ final class BannerDisplay {
 
 	public const STYLE_HANDLE  = 'motored-product-banner';
 	public const SCRIPT_HANDLE = 'motored-product-banner';
-	private const ASSET_VER    = '-banner1';
 
 	/**
 	 * Hook callback.
@@ -59,7 +58,7 @@ final class BannerDisplay {
 			$img = '<a class="motored-promo-banner__link" href="' . esc_url( $banner['link'] ) . '">' . $img . '</a>';
 		}
 
-		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/product-banner.css', array(), MOTORED_CORE_VERSION . self::ASSET_VER );
+		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/product-banner.css', array(), \Motored\Core\Support\Assets::version( 'assets/css/product-banner.css' ) );
 		\Motored\Core\Support\StorefrontAssets::inline_when_small( self::STYLE_HANDLE, 'assets/css/product-banner.css' );
 		$countdown = '';
 		if ( $banner['countdown'] ) {
@@ -67,7 +66,7 @@ final class BannerDisplay {
 				self::SCRIPT_HANDLE,
 				MOTORED_CORE_URL . 'assets/js/product-banner.js',
 				array(),
-				MOTORED_CORE_VERSION . self::ASSET_VER,
+				\Motored\Core\Support\Assets::version( 'assets/js/product-banner.js' ),
 				array(
 					'strategy'  => 'defer',
 					'in_footer' => true,

@@ -43,7 +43,7 @@ final class CompatListRenderer {
 			Storefront::HANDLE_TAB,
 			MOTORED_CORE_URL . 'assets/js/compat-tab.js',
 			array( GarageAssets::HANDLE, StorefrontAssets::HANDLE_UI ),
-			MOTORED_CORE_VERSION,
+			\Motored\Core\Support\Assets::version( 'assets/js/compat-tab.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,
