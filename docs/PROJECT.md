@@ -125,6 +125,12 @@ Each module stage delivers: module README, module skill (`motored-module-<name>`
 
 ## Review log
 
+### 2026-12-21 — Finder, garage, shipping and catalog contract 2.16
+- Keep gaps in published motorcycle years. The Argentine ABS launch predates the first local ABS record, but no model-year fitments were inferred. Suggestions distinguish ABS from Sin ABS.
+- The filtered catalog owns its badges and heading. Clearing the filter restores the saved garage context. The paired theme consumes the new heading and memoized contact URL.
+- Pickup requires an actual quote. Review caught an in-flight quantity change losing the pending postcode. Fixed with a regression test and re-reviewed.
+- Local wp-env, both packages active. PHPCS, PHPStan level 8 (one worker on WSL), PHPUnit 1299 tests / 8205 assertions (existing RestCacheTest metadata deprecation), 12 Node test files passed. Chromium at 375 and 1366 px. Guest garage removal, selection, reload, history with a different saved motorcycle, CP 1900 product/cart/checkout, CP 5000, invalid CP and blocked response verified. External scripts blocked. No payment, live account, admin builder or production tests.
+
 ### 2026-12-16 — Managed admin experience and best sellers
 - Store decision: fix the full current layout in a standalone MU policy. The plugin ZIP stays portable. Preserve
   stored settings and permissions. No editable fields or restore actions while managed, even for administrators.

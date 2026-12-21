@@ -10172,3 +10172,24 @@ msgstr ""
 #: src/Modules/CatalogFilters/SearchFinder.php
 msgid "Clear last search"
 msgstr ""
+
+msgid "Tire kits for %s"
+msgstr ""
+
+msgid "Tires for %s"
+msgstr ""
+
+msgid "Kits %s"
+msgstr ""
+
+msgid "Choose a product option to calculate shipping."
+msgstr ""
+
+msgid "We don’t have that year for this model. Which year is your motorcycle?"
+msgstr ""
+
+msgid "One option available."
+msgstr ""
+
+msgid "Check years and versions"
+msgstr ""

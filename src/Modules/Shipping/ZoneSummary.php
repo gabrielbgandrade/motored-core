@@ -8,7 +8,6 @@
 namespace Motored\Core\Modules\Shipping;
 
 use Motored\Core\Integration\WooCommerce\ShippingHooks;
-use Motored\Core\Support\Cache;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -89,39 +88,6 @@ final class ZoneSummary {
 			'perk'       => $perk,
 			'expires'    => $expires,
 		);
-	}
-
-	/**
-	 * The shop's pickup (first enabled local pickup of any zone), shown on the product page before the postcode is
-	 * known. Cached until WooCommerce's shipping version changes (zones or methods saved); computed again when the
-	 * cache is empty.
-	 *
-	 * @return array{name:string,free:bool,benefit:string}|null
-	 */
-	public static function store_pickup(): ?array {
-		$cached = Cache::remember(
-			'pickup_' . ShippingHooks::shipping_version(),
-			static function (): array {
-				$method = ShippingHooks::store_pickup();
-				if ( null === $method ) {
-					return array( 'none' => true );
-				}
-				$settings = ShippingHooks::instance_settings( $method );
-				$cost     = isset( $settings['cost'] ) && is_scalar( $settings['cost'] ) ? trim( (string) $settings['cost'] ) : '';
-				return array(
-					'name'    => (string) $method->get_title(),
-					'free'    => '' === $cost || ( is_numeric( $cost ) && (float) $cost <= 0 ),
-					'benefit' => RateRules::benefit( $settings ),
-				);
-			},
-			DAY_IN_SECONDS,
-			'shipping'
-		);
-		return is_array( $cached ) && isset( $cached['name'] ) ? array(
-			'name'    => (string) $cached['name'],
-			'free'    => ! empty( $cached['free'] ),
-			'benefit' => (string) ( $cached['benefit'] ?? '' ),
-		) : null;
 	}
 
 	/**

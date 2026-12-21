@@ -752,9 +752,13 @@ final class ProductSearch {
 			return array();
 		}
 
+		$abs    = SearchIntent::abs_variant( $pq['norm'] );
 		$best   = 0;
 		$picked = array();
 		foreach ( null !== $bikes ? $bikes : CatalogRepository::published_bike_search_index() as $bk ) {
+			if ( '' !== $abs && SearchIntent::abs_variant( (string) ( $bk['label'] ?? '' ) ) !== $abs ) {
+				continue;
+			}
 			$hay = (string) ( $bk['haystack'] ?? '' );
 			$hit = array();
 			foreach ( $tokens as $tok ) {
@@ -993,6 +997,11 @@ final class ProductSearch {
 			return array();
 		}
 
+		/**
+		 * WordPress database connection.
+		 *
+		 * @var \wpdb $wpdb
+		 */
 		$posts    = $wpdb->posts;
 		$postmeta = $wpdb->postmeta;
 		$tr       = $wpdb->term_relationships;

@@ -133,7 +133,35 @@ final class SearchBikeSuggest {
 		if ( '' === $text ) {
 			return array();
 		}
-		return RestController::find_models( $text, $index, self::MAX_MODELS )['models'];
+		// Each link targets a version slug. Never imply that the first version covers the whole family.
+		$year    = preg_match( '/\b(?:19|20)\d{2}\b/', $raw, $match ) ? (int) $match[0] : 0;
+		$choices = array();
+		foreach ( RestController::find_models( $text, $index, self::MAX_MODELS )['models'] as $model ) {
+			$versions = $model['versions'];
+			$matching = array();
+			if ( $year ) {
+				foreach ( $versions as $version ) {
+					$from = $version['year_from'];
+					$to   = $version['year_to'] ? $version['year_to'] : max( $from, (int) gmdate( 'Y' ) );
+					if ( $from > 0 && $from <= $year && $year <= $to ) {
+						$matching[] = $version;
+					}
+				}
+			}
+			foreach ( $matching ? $matching : $versions as $version ) {
+				$choices[] = array(
+					'missing_year' => $year && ! $matching,
+					'brand'        => $model['brand'],
+					'model'        => trim( $model['model'] . ' ' . $version['variant'] ),
+					'years'        => $version['years'],
+					'versions'     => array( $version ),
+				);
+				if ( count( $choices ) >= self::MAX_MODELS ) {
+					return $choices;
+				}
+			}
+		}
+		return $choices;
 	}
 
 	/**
@@ -169,6 +197,9 @@ final class SearchBikeSuggest {
 		$lead  = $has_results
 			? __( 'Choose it and we show you only the tires that fit it.', 'motored-core' )
 			: __( 'No tire has that text. Choose your motorcycle to see the tires that fit it.', 'motored-core' );
+		if ( $models && ! in_array( false, array_column( $models, 'missing_year' ), true ) && ! empty( $models[0]['missing_year'] ) ) {
+			$lead = __( 'We don’t have that year for this model. Which year is your motorcycle?', 'motored-core' );
+		}
 		$html  = '<section class="motored-search-bikes motored-search-bikes--' . ( $has_results ? 'results' : 'empty' ) . '" aria-labelledby="motored-search-bikes-title">';
 		$html .= '<p class="motored-search-bikes__title" id="motored-search-bikes-title">' . esc_html( $title ) . '</p>';
 		$html .= '<p class="motored-search-bikes__lead">' . esc_html( $lead ) . '</p>';
@@ -183,7 +214,8 @@ final class SearchBikeSuggest {
 			if ( '' !== (string) ( $model['years'] ?? '' ) ) {
 				$html .= '<span class="motored-search-bikes__years">' . esc_html( (string) $model['years'] ) . '</span>';
 			}
-			$html .= '<span class="motored-search-bikes__cta">' . esc_html__( 'See the tires that fit', 'motored-core' ) . '</span>';
+			$cta   = ! empty( $model['missing_year'] ) ? __( 'Check years and versions', 'motored-core' ) : __( 'See the tires that fit', 'motored-core' );
+			$html .= '<span class="motored-search-bikes__cta">' . esc_html( $cta ) . '</span>';
 			$html .= '</a></li>';
 		}
 		return $html . '</ul></section>';

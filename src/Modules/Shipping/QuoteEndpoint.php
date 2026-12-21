@@ -37,22 +37,30 @@ final class QuoteEndpoint {
 			RateLimiter::reject();
 		}
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Public read-only quote (see class doc).
+		$include_zone = isset( $_POST['include_zone'] );
 		$product_id   = isset( $_POST['product_id'] ) && is_scalar( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
 		$variation_id = isset( $_POST['variation_id'] ) && is_scalar( $_POST['variation_id'] ) ? absint( $_POST['variation_id'] ) : 0;
-		$qty          = isset( $_POST['qty'] ) && is_scalar( $_POST['qty'] ) ? absint( $_POST['qty'] ) : 1;
+		$qty          = isset( $_POST['qty'] ) && is_scalar( $_POST['qty'] ) ? (int) $_POST['qty'] : 1;
 		$raw          = isset( $_POST['postcode'] ) && is_scalar( $_POST['postcode'] ) ? substr( sanitize_text_field( wp_unslash( (string) $_POST['postcode'] ) ), 0, 16 ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		$parsed = Postcode::parse( $raw );
 		if ( ! $parsed['valid'] ) {
-			wp_send_json_error( array( 'html' => QuoteRenderer::error( __( 'Enter a valid postcode: 4 numbers, e.g. 1425.', 'motored-core' ) ) ) );
+			$message = __( 'Enter a valid postcode: 4 numbers, e.g. 1425.', 'motored-core' );
+			wp_send_json_error(
+				array(
+					'message' => $message,
+					'html'    => QuoteRenderer::error( $message ),
+				)
+			);
 		}
 		$product = $this->product( $product_id, $variation_id );
-		if ( null === $product ) {
+		if ( null === $product || $qty < 1 || $qty > 99 ) {
 			wp_send_json_error( array( 'html' => QuoteRenderer::error( __( 'We could not calculate shipping right now. Try again in a moment.', 'motored-core' ) ) ) );
 		}
 
 		try {
+			$zone  = $include_zone ? ZoneSummary::build( $parsed['postcode'], $parsed['state'] ) : null;
 			$quote = Quote::build( $product, $qty, $parsed['postcode'], $parsed['state'] );
 		} catch ( \Throwable $e ) {
 			Logger::error( 'Shipping quote failed.', array( 'product' => $product->get_id() ) );
@@ -61,6 +69,7 @@ final class QuoteEndpoint {
 		self::remember( $parsed['postcode'], $parsed['state'] );
 		wp_send_json_success(
 			array(
+				'zone'    => $zone,
 				'html'    => QuoteRenderer::result( $quote ),
 				'trigger' => QuoteRenderer::trigger( $quote ),
 				'pickup'  => QuoteRenderer::pickup( $quote ),
@@ -118,9 +127,12 @@ final class QuoteEndpoint {
 		$product = $parent;
 		if ( $variation_id > 0 ) {
 			$variation = wc_get_product( $variation_id );
-			if ( $variation instanceof \WC_Product_Variation && $variation->get_parent_id() === $product_id ) {
-				$product = $variation;
+			if ( ! $variation instanceof \WC_Product_Variation || $variation->get_parent_id() !== $product_id || 'publish' !== $variation->get_status() ) {
+				return null;
 			}
+			$product = $variation;
+		} elseif ( $parent->is_type( 'variable' ) ) {
+			return null;
 		}
 		return $product->needs_shipping() ? $product : null;
 	}

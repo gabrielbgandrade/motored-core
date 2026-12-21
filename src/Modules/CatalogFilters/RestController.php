@@ -151,12 +151,24 @@ final class RestController {
 				'more'   => 0,
 			);
 		}
+		// An ABS alias can belong to the whole model, including its "Sin ABS" versions.
+		$abs     = SearchIntent::abs_variant( $q );
 		$compact = SearchText::compact( $q );
 		$parts   = SearchText::query_parts( $q );
 		$scored  = array();
 		foreach ( $index as $i => $row ) {
 			if ( ! SearchText::matches_parts( (string) $row['h'], $parts ) ) {
 				continue;
+			}
+			if ( '' !== $abs ) {
+				$versions = array_filter(
+					$row['v'],
+					static fn( array $version ): bool => SearchIntent::abs_variant( $row['m'] . ' ' . $version['x'] ) === $abs
+				);
+				if ( ! $versions ) {
+					continue;
+				}
+				$index[ $i ]['v'] = array_values( $versions );
 			}
 			$model_c  = SearchText::compact( (string) $row['m'] );
 			$full_c   = SearchText::compact( (string) $row['b'] . ' ' . (string) $row['m'] );
@@ -192,7 +204,7 @@ final class RestController {
 				'brand'    => (string) $row['b'],
 				'model'    => (string) $row['m'],
 				'cc'       => (int) $row['cc'],
-				'years'    => (string) $row['y'],
+				'years'    => implode( ', ', array_unique( array_column( $versions, 'years' ) ) ),
 				'versions' => $versions,
 			);
 		}

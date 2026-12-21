@@ -328,6 +328,30 @@ final class RestController {
 			? (string) apply_filters( 'motored_compat_bike_page_url', '', $slug )
 			: '';
 
+		$out = self::fit_profile( $profile );
+		if ( null !== $counts ) {
+			$out['counts'] = $counts;
+			// Compatible tires per riding style ("dual" = mixed, "knobby"), only the styles the bike has: the finder's
+			// "Tire type" choice after the position.
+			$usage = $counts['all'] > 0 ? MatchEngine::matching_usage_counts( $slug ) : array();
+			if ( ! empty( $usage ) ) {
+				$out['usageCounts'] = $usage;
+			}
+		}
+		if ( '' !== $page_url ) {
+			$out['pageUrl'] = $page_url;
+		}
+		return $out;
+	}
+
+	/**
+	 * Profile for catalog badges, without finder counts, URLs or extra lookups.
+	 *
+	 * @param array<string,mixed> $profile Output of MatchEngine::bike_profile().
+	 * @return array<string,mixed>
+	 */
+	public static function fit_profile( array $profile ): array {
+		$slug  = (string) ( $profile['slug'] ?? '' );
 		$label = (string) ( $profile['label'] ?? '' );
 		$short = (string) ( $profile['short_label'] ?? '' );
 		if ( '' === $short ) {
@@ -349,7 +373,7 @@ final class RestController {
 			);
 		}
 
-		$out = array(
+		return array(
 			'schema'     => 2,
 			'slug'       => $slug,
 			'label'      => $label,
@@ -359,19 +383,6 @@ final class RestController {
 			'front'      => self::compact_axis_map( is_array( $profile['front'] ?? null ) ? $profile['front'] : array() ),
 			'rear'       => self::compact_axis_map( is_array( $profile['rear'] ?? null ) ? $profile['rear'] : array() ),
 		);
-		if ( null !== $counts ) {
-			$out['counts'] = $counts;
-			// Compatible tires per riding style ("dual" = mixed, "knobby"), only the styles the bike has: the finder's
-			// "Tire type" choice after the position.
-			$usage = $counts['all'] > 0 ? MatchEngine::matching_usage_counts( $slug ) : array();
-			if ( ! empty( $usage ) ) {
-				$out['usageCounts'] = $usage;
-			}
-		}
-		if ( '' !== $page_url ) {
-			$out['pageUrl'] = $page_url;
-		}
-		return $out;
 	}
 
 	/**

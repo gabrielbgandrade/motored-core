@@ -9,7 +9,7 @@
  * brands from the sizes payload (?product_brand=) before the whole-catalog search.
  * Loading: the dialog stylesheet (cfg.css) is injected on first intent (hover, focus, touch) or on idle and opening
  * waits for it (max 1.5 s) when it is not in yet. The public GET endpoints go without cookies; typing fires fewer
- * requests (size-looking text skips /finder/bikes, queries that extend a known empty one are answered locally, the
+ * requests (size-looking text skips /finder/bikes, only identical requests reuse results, the
  * previous in-flight request is aborted). Analytics: finder_open, search_suggestion_select, moto_select, size_search
  * and search_no_results (a miss is reported once it stayed on screen 1.2 s, or when the finder closes or the visitor
  * leaves for the catalog search). Focus after a choice rests on the listbox (aria-activedescendant on list and field).
@@ -52,7 +52,6 @@
 	var bikeCtl = null; // AbortController of the in-flight /finder/bikes request.
 	var bikeUrl = '';
 	var bikeBusy = false;
-	var dead = []; // Normalized queries that returned no model and nothing more: longer ones cannot match either.
 	var kbd = false; // Last interaction was the keyboard (not a pointer).
 	var cssPromise = null;
 	var cssReady = !C.css;
@@ -474,7 +473,8 @@
 		list.scrollTop = 0;
 		input.setAttribute('aria-expanded', opts.length ? 'true' : 'false');
 		setActive('');
-		live.textContent = opts.length ? String(T.results || '').replace('%d', opts.length) : '';
+		live.textContent = opts.length === 1 && T.oneResult ? T.oneResult : String(T.results || '').replace('%d', opts.length);
+		if (!opts.length) { live.textContent = ''; }
 		// Focus left on the dialog (phone keyboard closed after a choice): move it to the list so screen readers follow.
 		var at = document.activeElement;
 		if (opts.length && dlg.open && (at === dlg || at === document.body || at === list)) {
@@ -769,10 +769,15 @@
 				tube = true;
 			}
 		});
-		var words = text.split(/\s+/).filter(function (w) {
-			return w && !noiseSet[w];
+		var year = '';
+		var words = text.replace(/(\d)-?abs\b/g, '$1 abs').split(/\s+/).filter(function (w, i, parts) {
+			if (/^(19|20)\d{2}$/.test(w)) {
+				year = w;
+				return false;
+			}
+			return w && (!noiseSet[w] || (w === 'sin' && parts[i + 1] === 'abs'));
 		});
-		return { bike: words.join(' '), usage: usage, tube: tube };
+		return { bike: words.join(' '), usage: usage, tube: tube, year: year };
 	}
 
 	/** "Dual-purpose tires (mixed)" / "Knobby tires": the catalog filtered by the riding styles of that intent. */
@@ -805,19 +810,7 @@
 
 	/** Unmistakably a tire size ("120/70", "3.50-18", "rodado 17"): no model request needed. "120" alone is ambiguous. */
 	function isSizeText(q) {
-		return /^\d{2,3}\s*\/\s*\d{2,3}/.test(q) || /^\d{1,2}[.,]\d{2}\s*[-x\/r]?\s*\d{2}/i.test(q) || /^(?:rodado|aro)\s*\d{2}$/i.test(q);
-	}
-
-	function norm(q) {
-		return String(q || '').toLowerCase().replace(/\s+/g, ' ').trim();
-	}
-
-	/** The server needs every typed token inside a model: a text that starts with a known empty query is empty too. */
-	function knownEmpty(q) {
-		var n = norm(q);
-		return dead.some(function (d) {
-			return n.indexOf(d) === 0;
-		});
+		return /^\d{6,8}(?:$|\s*[+,]\s*\d)/.test(q) || /^\d{2,3}[\s-]+\d{2,3}[\s-]+\d{2}\b/.test(q) || /^\d{2,3}\s*\/\s*\d{2,3}/.test(q) || /^\d{1,2}[.,]\d{2}\s*[-x\/r]?\s*\d{2}/i.test(q) || /^(?:rodado|aro)\s*\d{2}$/i.test(q);
 	}
 
 	/**
@@ -910,9 +903,6 @@
 		}
 		busy(false);
 		var models = (d && d.models) || [];
-		if (!models.length && !(d && d.more) && !knownEmpty(q)) {
-			dead.push(norm(q));
-		}
 		if (!models.length && looksLikeSize(q)) {
 			setTab('size');
 			refresh();
@@ -939,12 +929,13 @@
 					// "royal interceptor mixtas": the riding style is not a motorcycle; it preselects the tire type of
 					// this bike's summary (its compatible mixed tires), never the general mixed-tire listing.
 					wantUsage = usage;
-					pickModel(m);
+					pickModel(m, intent.year);
 				},
 			};
 		});
 		var raw = input.value.trim();
-		var usage = intentOf(raw).usage;
+		var intent = intentOf(raw);
+		var usage = intent.usage;
 		opts.push(searchAll(raw));
 		setOptions(opts);
 		hitPending('moto', raw, models.length + ((d && d.more) || 0), { search_intent: 'moto', usage: usage });
@@ -968,10 +959,6 @@
 			setLabel(T.pickUsage);
 			setOptions([usageOption(it.usage), searchAll(raw)]);
 			hitPending('moto', raw, 1, { search_intent: 'usage', usage: it.usage });
-			return;
-		}
-		if (q.length >= 2 && knownEmpty(q)) {
-			showBikes({ models: [], more: 0 }, q, mine);
 			return;
 		}
 		if (q.length < 2) {
@@ -1057,19 +1044,23 @@
 		return { slug: v.slug, years: String(year), variant: v.variant || '', year_from: v.year_from, year_to: v.year_to };
 	}
 
-	function pickModel(m) {
+	function pickModel(m, requestedYear) {
 		state = { model: m };
 		seq++;
 		input.value = m.brand + ' ' + m.model;
 		syncField();
 		blurInput();
 		var years = yearOptions(m.versions);
-		if (years.length === 1) {
+		if (requestedYear && years.includes(requestedYear)) {
+			pickYear(m, requestedYear);
+			return;
+		}
+		if (!requestedYear && years.length === 1) {
 			pickYear(m, years[0]);
 			return;
 		}
 		renderChips();
-		setLabel(T.pickYear);
+		setLabel(requestedYear ? T.missingYear : T.pickYear);
 		setOptions(
 			years.map(function (y) {
 				return {
@@ -1086,8 +1077,11 @@
 	/** One version covers the year: its tire step. Several (overlapping ranges, named variants): choose the version. */
 	function pickYear(m, year) {
 		var match = versionsForYear(m.versions, year);
-		if (match.length <= 1) {
-			pickVersion(withYear(match[0] || m.versions[0], year));
+		if (!match.length) {
+			return;
+		}
+		if (match.length === 1) {
+			pickVersion(withYear(match[0], year));
 			return;
 		}
 		state = { model: m, year: year };
@@ -1363,7 +1357,7 @@
 
 	/** "120/80-18 + 90/90-21", "120/80-18, 90" or two full sizes split by a space: the two typed parts. */
 	function kitQuery(q) {
-		var parts = q.split(/\s*[+,]\s*/).filter(Boolean);
+		var parts = q.replace(/\b(\d{1,2}),(\d{2})\s*(?=[-xr])/gi, '$1.$2').split(/\s*[+,]\s*/).filter(Boolean);
 		if (parts.length !== 2) {
 			var m = /^(\d\S*[\/.-]\S+)\s+(\d\S*[\/.-]\S+)$/.exec(q);
 			parts = m ? [m[1], m[2]] : null;
@@ -1371,8 +1365,8 @@
 		if (!parts || parts.length !== 2) {
 			return null;
 		}
-		var a = digits(parts[0]);
-		var b = digits(parts[1]);
+		var a = gluedKey(parts[0]) || digits(parts[0]);
+		var b = gluedKey(parts[1]) || digits(parts[1]);
 		return a && b ? [a, b] : null;
 	}
 
@@ -1401,7 +1395,7 @@
 
 	/** Text on the Size tab carrying non-size letters (e.g. "twister", "cb 190", "trk 502"): belongs on the Motorcycle tab. */
 	function isBikeTextInSize(q) {
-		if (!C.bikes || q.length < 2 || isSizeText(q) || looksLikeSize(q) || kitQuery(q) || knownEmpty(q)) {
+		if (!C.bikes || q.length < 2 || isSizeText(q) || looksLikeSize(q) || kitQuery(q)) {
 			return false;
 		}
 		var words = plain(q).match(/[a-z]{2,}/g) || [];
@@ -1411,7 +1405,9 @@
 	}
 
 	function sizeList() {
-		var q = input.value.trim();
+		var raw = input.value.trim();
+		var cleaned = intentOf(raw).bike;
+		var q = isSizeText(cleaned) || looksLikeSize(cleaned) ? cleaned : raw;
 		var mine = ++seq;
 		clearTimeout(timer);
 		if (!sizes) {
@@ -1428,7 +1424,7 @@
 					busy(false);
 					if (mine === seq) {
 						setLabel(T.error);
-						setOptions(q.length >= 2 ? [searchAll(q)] : []);
+						setOptions(q.length >= 2 ? [searchAll(raw)] : []);
 					}
 				});
 			return;
@@ -1453,12 +1449,12 @@
 			var kitOpts = found.slice(0, 40).map(function (k) {
 				return kitOption(k, pair);
 			});
-			kitOpts.push(searchAll(q));
+			kitOpts.push(searchAll(raw));
 			setOptions(kitOpts);
 			if (!found.length) {
-				missPending('size', q, { search_intent: 'kit' });
+				missPending('size', raw, { search_intent: 'kit' });
 			} else {
-				hitPending('size', q, found.length, { search_intent: 'kit' });
+				hitPending('size', raw, found.length, { search_intent: 'kit' });
 			}
 			return;
 		}
@@ -1525,12 +1521,12 @@
 		var brandHits = !opts.length && /[a-z]/i.test(q) ? brandsFor(q) : [];
 		if (brandHits.length) {
 			setLabel(T.pickBrand);
-			setOptions(brandOptions(brandHits, q).concat(searchAll(q)));
-			hitPending('size', q, brandHits.length, { search_intent: 'brand' });
+			setOptions(brandOptions(brandHits, q).concat(searchAll(raw)));
+			hitPending('size', raw, brandHits.length, { search_intent: 'brand' });
 			return;
 		}
 		// Single-letter + digits motorcycle models ("z900", "r3") that matched neither sizes nor tire brands.
-		if (!opts.length && C.bikes && q.length >= 2 && /[a-z]/i.test(q) && !isSizeText(q) && !looksLikeSize(q) && !knownEmpty(q)) {
+		if (!opts.length && C.bikes && q.length >= 2 && /[a-z]/i.test(q) && !isSizeText(q) && !looksLikeSize(q)) {
 			setTab('moto');
 			renderChips();
 			refresh();
@@ -1538,16 +1534,16 @@
 		}
 		setLabel(opts.length ? T.pickSize : T.noSizes);
 		if (q.length >= 2) {
-			opts.push(searchAll(q));
+			opts.push(searchAll(raw));
 		}
 		setOptions(opts);
 		var real = opts.filter(function (o) {
 			return !o.search;
 		}).length;
 		if (!real) {
-			missPending('size', q, { search_intent: 'size' });
+			missPending('size', raw, { search_intent: 'size' });
 		} else if (q.length >= 2) {
-			hitPending('size', q, real, { search_intent: 'size' });
+			hitPending('size', raw, real, { search_intent: 'size' });
 		}
 	}
 

@@ -131,6 +131,7 @@ final class SearchFinder {
 				/* translators: %s: motorcycle label. */
 				'removeGarage' => __( 'Remove %s from My Garage', 'motored-core' ),
 				'clearLast'    => __( 'Clear last search', 'motored-core' ),
+				'missingYear'  => __( 'We don’t have that year for this model. Which year is your motorcycle?', 'motored-core' ),
 				'pickYear'     => __( 'Which year is your motorcycle?', 'motored-core' ),
 				'pickVersion'  => __( 'Which version is your motorcycle?', 'motored-core' ),
 				'pickPos'      => __( 'Which tires are you looking for?', 'motored-core' ),
@@ -168,6 +169,7 @@ final class SearchFinder {
 				'tryAgain'     => __( 'Try again', 'motored-core' ),
 				'loading'      => __( 'Loading...', 'motored-core' ),
 				'error'        => __( 'Could not load options. Please try again.', 'motored-core' ),
+				'oneResult'    => __( 'One option available.', 'motored-core' ),
 				/* translators: %d: number of options in the list. */
 				'results'      => __( '%d options. Use the up and down arrows to browse.', 'motored-core' ),
 			),

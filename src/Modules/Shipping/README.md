@@ -48,7 +48,7 @@ zones (state `AR:B`) depend on the table; zones by postcode never do.
 | `woocommerce_package_rates` (20) | frontend, ajax, REST | No rates while the destination has no postcode (WooCommerce would quote the shop's own province); "Free from", hide paid, `Entrega` meta | verified (#139) |
 | `woocommerce_shipping_may_be_available_html`, `woocommerce_shipping_not_enabled_on_cart_html`, `woocommerce_cart_no_shipping_available_html`, `woocommerce_no_shipping_available_html` (20) | frontend, ajax | Without a postcode: `span.motored-ship-ask` "Ingresá tu código postal para ver las opciones de envío y retiro" (contract 1.29) | verified (WC 11.3 `cart/cart-shipping.php`) |
 | `woocommerce_cart_shipping_method_full_label` | frontend, ajax | Delivery time / benefit / hint under each rate | verified (#139) |
-| `woocommerce_single_product_summary` (35) | frontend | The shipping button below Add to cart (opens the dialog with the options) + the shop pickup line (`ZoneSummary::store_pickup()`, cached by WooCommerce's shipping version) | verified |
+| `woocommerce_single_product_summary` (35) | frontend | Inline postcode form below Add to cart, replaced by the quoted summary and optional pickup after calculation | verified |
 | `woocommerce_after_shop_loop_item_title` (10) | frontend | "Envío gratis" tag below the card price (not on the product page) | verified |
 | `motored_location_trigger` (own), `wp_footer` (15) | frontend | Location assets + dialog + floating benefit | own |
 | `wc_ajax_motored_shipping_quote`, `wc_ajax_motored_shipping_zone` | ajax | Quote (product) and zone (postcode only) endpoints | verified (#139, #140) |
@@ -56,7 +56,7 @@ zones (state `AR:B`) depend on the table; zones by postcode never do.
 ## Data model
 Option `motored_shipping` (autoload=false): `enabled`, `product_widget`, `loop_tags`, `hide_paid`, `geolocate`, `perk`,
 `perk_url` (page id), `perk_label`, `help_url`. Per method: the five instance fields above (WooCommerce's option). No
-tables. Browser: `localStorage.motored_ship_v2` = `{postcode, zone (ZoneSummary), exp, dismissed}` (v1 `{postcode}` is
+tables. Browser: `localStorage.motored_ship_v2` = `{postcode, input, zone (ZoneSummary), exp, dismissed}` (v1 `{postcode}` is
 migrated). Session: both endpoints set the visitor's shipping country/state/postcode in their WooCommerce customer, and
 the billing ones too while billing is empty or still the one we set: classic checkout ships to billing unless "ship to a
 different address" is ticked, so otherwise it would recalculate for another zone and drop the rate chosen in the cart.
@@ -75,11 +75,12 @@ did not (expired session, rates calculated without it); packages carry `motored_
 "Usar mi ubicación actual": browser geolocation (asks permission) → OpenStreetMap Nominatim reverse geocoding from the
 browser (only on that click, no coordinates reach this site) → `address.postcode` → same flow.
 
-Product page → `ProductWidget` prints the hidden box + `shipping.css` + `shipping.js` (defer) → the script shows it
+Product page → `ProductWidget` prints the postcode form (no preselected rate) + `shipping.css` + `shipping.js` (defer) → the script shows it
 and quotes the remembered postcode → `POST ?wc-ajax=motored_shipping_quote` → `QuoteEndpoint` parses the postcode,
 `Quote::build()` asks `WC_Shipping_Zones::get_zone_matching_package()` and lets each enabled method price a
-one-product package (`get_rates_for_package`), amount = product × qty + cart → `RateRules` applies "free from",
+product + current cart package (`get_rates_for_package`), amount = product × qty + cart → `RateRules` applies "free from",
 hides paid duplicates, sorts → `QuoteRenderer` HTML + `motored:shipping` summary.
+On postcode entry the same response includes the zone summary, preserving the CPA province. Reopening the dialog reuses the current page quote for up to five minutes, keyed by the cart hash, product, variation, quantity and destination and capped by the zone expiry.
 Cart/checkout → `CartRates` normalizes the destination, applies the same rules to WooCommerce's rates and adds the
 details to the label.
 

@@ -83,9 +83,9 @@ final class Postcode {
 	 * @return array{valid:bool,postcode:string,state:string}
 	 */
 	public static function parse( string $raw ): array {
-		$clean = strtoupper( (string) preg_replace( '/[^A-Za-z0-9]/', '', $raw ) );
+		$clean = strtoupper( (string) preg_replace( '/[\s-]/', '', $raw ) );
 
-		if ( 1 === preg_match( '/^([A-Z])(\d{4})([A-Z]{3})?$/', $clean, $m ) && in_array( $m[1], self::STATES, true ) ) {
+		if ( 1 === preg_match( '/^([A-Z])([1-9]\d{3})([A-Z]{3})?$/', $clean, $m ) && in_array( $m[1], self::STATES, true ) ) {
 			return array(
 				'valid'    => true,
 				'postcode' => $m[2],
@@ -132,8 +132,8 @@ final class Postcode {
 	 * @return array{postcode:string,state:string}
 	 */
 	public static function for_destination( string $postcode, string $state ): array {
-		$clean = strtoupper( (string) preg_replace( '/[^A-Za-z0-9]/', '', $postcode ) );
-		if ( 1 === preg_match( '/^([A-Z])(\d{4})([A-Z]{3})?$/', $clean, $m ) && in_array( $m[1], self::STATES, true ) ) {
+		$clean = strtoupper( (string) preg_replace( '/[\s-]/', '', $postcode ) );
+		if ( 1 === preg_match( '/^([A-Z])([1-9]\d{3})([A-Z]{3})?$/', $clean, $m ) && in_array( $m[1], self::STATES, true ) ) {
 			$cpa_state = self::is_caba( (int) $m[2] ) ? 'C' : $m[1];
 			return array(
 				'postcode' => $m[2],

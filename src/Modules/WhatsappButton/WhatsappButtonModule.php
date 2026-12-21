@@ -44,6 +44,7 @@ final class WhatsappButtonModule implements Module {
 		$context = new Context();
 		if ( $context->is_frontend() ) {
 			$button = new ButtonDisplay();
+			add_filter( 'motored_whatsapp_url', array( $button, 'link' ), 10, 0 );
 			add_action( 'wp_enqueue_scripts', array( $button, 'enqueue' ) );
 			add_action( 'wp_footer', array( $button, 'render' ), 20 );
 		}

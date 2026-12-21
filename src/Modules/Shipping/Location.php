@@ -133,6 +133,8 @@ final class Location {
 				'thou'     => wc_get_price_thousand_separator(),
 			),
 			'i18n'    => array(
+				'loading'  => __( 'Loading...', 'motored-core' ),
+				'choose'   => __( 'Choose a product option to calculate shipping.', 'motored-core' ),
 				'error'    => __( 'We could not calculate shipping right now. Try again in a moment.', 'motored-core' ),
 				'invalid'  => __( 'Enter a valid postcode: 4 numbers, e.g. 1425.', 'motored-core' ),
 				/* translators: %s: postcode. */

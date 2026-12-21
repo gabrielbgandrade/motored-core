@@ -8,6 +8,7 @@
 namespace Motored\Core\Modules\Seo;
 
 use Motored\Core\Modules\BikePages\SizePages;
+use Motored\Core\Modules\CatalogFilters\FilterRenderer;
 use Motored\Core\Modules\CatalogFilters\FilterState;
 
 defined( 'ABSPATH' ) || exit;
@@ -550,6 +551,11 @@ final class SiteContextBuilder {
 			);
 		}
 
+		// Reuse the same request-cached facet context as the archive header.
+		$heading = $modified && FilterState::from_query()->has_any_filter() ? FilterRenderer::catalog_subject()['heading'] : '';
+		if ( '' !== $heading ) {
+			$label = $heading;
+		}
 		$title_base = $paged > 1
 			/* translators: 1: archive title, 2: page number. */
 			? sprintf( __( '%1$s — Page %2$d', 'motored-core' ), $label, $paged )
@@ -574,14 +580,15 @@ final class SiteContextBuilder {
 		);
 
 		return array(
-			'title'       => $title,
-			'description' => $desc,
-			'canonical'   => $canonical,
-			'robots'      => $robots,
-			'og_type'     => 'website',
-			'og_image'    => $og_image,
-			'og_image_id' => $og_image_id,
-			'schema'      => $schema,
+			'title'           => $title,
+			'description'     => $desc,
+			'catalog_heading' => $heading,
+			'canonical'       => $canonical,
+			'robots'          => $robots,
+			'og_type'         => 'website',
+			'og_image'        => $og_image,
+			'og_image_id'     => $og_image_id,
+			'schema'          => $schema,
 		);
 	}
 

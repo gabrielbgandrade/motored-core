@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **2.15** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **2.16** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -136,9 +136,9 @@ specificity), so a theme value always wins.
   `small.__detail`. Installment rows name the plan by its count ("3 cuotas") + `span.__tag` ("Sin interés" /
   "Cuotas fijas") and show an optional `span.__discount` in red before the installment amount, then "Total $X" as
   the detail. The one-payment row shows the plan name, its total and "10% OFF" as the detail.
-- **Shipping button (1.19, 1.20):** below Add to cart (priority 35, or `[motored_envio]`) the product page prints
+- **Shipping calculator (2.16):** below Add to cart (priority 35, or `[motored_envio]`) the product page prints
   `.motored-ship[data-motored-ship][data-product]` (starts `[hidden]`, the script shows it; `.is-loading`,
-  `.has-result`, `.is-today|is-tomorrow|is-later`) > `button.__trigger[data-motored-ship-open][aria-haspopup=dialog]` >
+  `.has-result`, `.is-today|is-tomorrow|is-later`) > `form.__form` (postcode label, `input.__postcode`, `button.__calculate`), `p.__status[role=status]`, then the quoted `button.__trigger[data-motored-ship-open][aria-haspopup=dialog]` >
   `__icon` (pin) + `span.__text` > `__label` ("Calculá el envío", then the best option: "Envío gratis · Te llega hoy")
   + `__sub` ("Ingresá tu código postal", then "CP 1425 · CABA · Retiro en local gratis"), then `span.__more` ("Ver
   opciones", only `.has-result`) and `span.__chevron`. The click opens the location dialog in product mode
@@ -150,10 +150,9 @@ specificity), so a theme value always wins.
   `span.__hint` ("Comprando antes de las 13 h · Gratis desde $150.000"); then `p.__perk` > `__icon` + `__body` >
   `strong.__benefit` + optional `a.__perk-link`; `p.__note`, or `p.__empty` / `p.__error`. `__eta` and
   `.motored-ship-tag__when` are pills (ok background, `--motored-on-ok-color` text). With a free delivery the root gets
-  `.is-free` (button tinted ok). Under the button, fixed: `p.__pickup[data-motored-ship-pickup]` > `__pickup-icon`
+  `.is-free` (button tinted ok). Only when the quote includes delivery and pickup: `p.__pickup[data-motored-ship-pickup]` > `__pickup-icon`
   (store) + `__pickup-text` > `__pickup-head` (`__pickup-name` "Retiro en local", `__pickup-price` "Gratis",
-  `span.__eta.__pickup-eta` pill once a postcode is known) + `__pickup-detail` (benefit); the shop's first local pickup
-  before a postcode, the zone's pickup after (hidden when the zone has none). Cart and checkout rate labels (1.20) are
+  `span.__eta.__pickup-eta` pill once a postcode is known) + `__pickup-detail` (benefit); hidden before a postcode or without a matching pickup. Cart and checkout rate labels (1.20) are
   `span.motored-ship-rate__head` > `__name` + `__price` (WooCommerce's amount, or `span.motored-ship-rate__free`
   "Gratis"), then `small.motored-ship-rate` > `span.__eta` (arrival) + `span.__detail` > `__benefit`, `__hint` (joined by
   " · "); no plugin CSS loads there, so the theme styles them. 1.29: rates are listed only once the customer has a postcode (WooCommerce would otherwise quote the shop's own province); until then the rates cell holds `span.motored-ship-ask` ("Ingresá tu código postal para ver las opciones de envío y retiro"), and the theme places its `[data-motored-location-open]` trigger next to it. 1.31: on checkout the prompt starts with `label.motored-ship-ask__field[for="billing_postcode"]` ("Ingresá tu código postal"), which focuses WooCommerce's own postcode field; `[motored_ubicacion]` and `motored_location_trigger` also exist in wc-ajax requests (cart totals redrawn after a shipping method or quantity change), printing markup only. Tokens: line, muted, ok, on-ok,
@@ -274,7 +273,8 @@ specificity), so a theme value always wins.
   open (motocard.com); the technical facets inside "Más filtros técnicos" stay folded unless one is on. The quick bar
   title (`span.motored-quick__title`) reads "Filtros más usados"; with `motored-quick-in-sidebar` it sits inside the panel
   (see "Catalog bars (2.12)").
-- **Catalog heading (2.12):** `Api::catalog_subject()` (PHP table).
+- **Catalog heading (2.16):** `Api::catalog_subject()` adds `heading` for the resolved motorcycle, motorcycle kit, size or pair. SEO and the theme H1 share it. The catalog bar carries `data-fit-profile` for the validated `data-moto` so loop indicators follow the URL independently of the saved garage.
+- **Footer contact (2.16):** `Api::whatsapp_url()` returns the current WhatsApp button link or an empty string when hidden. The button and footer reuse the same memoized result.
 - **Riding style tiles (2.12):** `Api::usage_tiles()` (PHP table) gives the "Uso" values of the current results; a
   theme that prints them as tiles declares `add_theme_support( 'motored-usage-tiles' )` and the filter sidebar leaves
   out its own "Uso" group (catalog and product search). A product tag whose name equals an "Uso" value name
@@ -294,7 +294,7 @@ specificity), so a theme value always wins.
 | `\Motored\Core\Api::tire_card( $product )` | Technical card title of a tire (1.5): `size` "160/60R17 69H TL" (kits "120/70ZR17 + 160/60ZR17"), `model` "MT60 RS", `kit`; 1.9: `load` `{code:"69", kg:325}` and `speed` `{code:"H", kmh:210}` (empty arrays for kits or missing data); empty array for non-tires. The product name never changes |
 | `\Motored\Core\Api::product_title( $product )` | Display name of a product (2.6): the standardized name the SEO module also gives search engines, built from the tire attributes, front size first: "Cubierta Pirelli 110/80-18 58T TT MT60", "Kit de cubiertas Metzeler 120/70ZR17 + 160/60ZR17 Roadtec SE 01". Products that are not indexed tires get their plain name. Plain text (the theme escapes it); the product name never changes. The theme prints it on product cards and as the product page title |
 | `\Motored\Core\Api::active_bike_bar()` | Catalog motorcycle bar (1.7): with `?moto=` the `.motored-compat-bar` (`__actions` with `__change` "Elegir otra moto" opening the garage and `__clear` "Quitar moto", `__title`, `__count`, `__sizes`, `__positions` with `__tab`, `__switch`), otherwise the cache-safe `.motored-garage-cta` mount (`__lead`, `__link`); '' when it does not apply. Printed once per request: a theme that prints it above the catalog takes it from its default place above the grid. AJAX filters replace `.motored-compat-bar` wherever it sits, so do not wrap it in `[data-motored-swap]` |
-| `\Motored\Core\Api::catalog_subject()` | What the catalog shows, for its heading (2.12): `{ moto, size, kit, search, labels }`: motorcycle label, complete size ("110/70-17"), kit pair label, product search text, and the values of the other active filters ("Delantera", "Pirelli"; the motorcycle, kit and size parts are left out). Empty strings / array when nothing applies |
+| `\Motored\Core\Api::catalog_subject()` | What the catalog shows, for its heading (2.12): `{ moto, size, kit, search, labels, heading }`: motorcycle label, complete size ("110/70-17"), kit pair label, product search text, and the values of the other active filters ("Delantera", "Pirelli"; the motorcycle, kit and size parts are left out). Empty strings / array when nothing applies |
 | `\Motored\Core\Api::usage_tiles()` | Riding style tiles (2.12): `[{ slug, label, count, active, url }]`, the `pa_uso` values with products in the current catalog or product search results (moto, position, brand… applied; the other styles keep their counts while one is on), plus the active ones; `url` toggles the value (several can be on, `query_type_uso=or`). Empty when the catalog filters are off or elsewhere. Pair with `add_theme_support( 'motored-usage-tiles' )` (the sidebar then drops its "Uso" group) |
 | `\Motored\Core\Api::active_filter_labels()` | Values of the active catalog filters for headings (1.4), e.g. `["Michelin", "Rodado 17", "En stock"]` |
 | `\Motored\Core\Api::search_finder()` | 2.3: mounts the finder like the action below and returns whether it is available (`false`: module off, checkout, AJAX fragment, after `wp_footer`). A theme renders its `[data-motored-search-open]` trigger (with `aria-haspopup="dialog"`) only on `true`; guard with `method_exists` for older plugins |

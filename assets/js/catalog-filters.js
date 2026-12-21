@@ -196,6 +196,13 @@
 				if (nextDoc.title) {
 					document.title = nextDoc.title;
 				}
+				// Keep the server's metadata, including the absence of a canonical on filtered URLs.
+				['meta[property="og:title"]', 'meta[name="twitter:title"]', 'meta[name="robots"]', 'link[rel="canonical"]'].forEach(function (selector) {
+					var old = document.head.querySelector(selector);
+					var next = nextDoc.head.querySelector(selector);
+					if (old) old.remove();
+					if (next) document.head.appendChild(document.importNode(next, true));
+				});
 				if (pushHistory && window.history && typeof window.history.pushState === 'function') {
 					window.history.pushState({ motoredFilter: true }, '', targetUrl);
 				} else if (!pushHistory && targetUrl !== location.href) {

@@ -66,27 +66,28 @@ final class RateRules {
 	}
 
 	/**
-	 * How WooCommerce's own "Free shipping" method behaves for an amount, without a coupon.
+	 * How WooCommerce's own "Free shipping" method behaves for an amount, including existing coupons.
 	 *
 	 * - requires nothing: always free.
 	 * - "minimum amount" or "minimum amount OR coupon": free when the amount reaches it; below it the method is not
 	 *   offered, but its minimum is the "free from" hint of the paid options.
-	 * - needs a coupon ("coupon", "minimum AND coupon"): not shown on the product page.
+	 * - needs a coupon ("coupon", "minimum AND coupon"): requires a valid free-shipping coupon.
 	 *
 	 * @param array<string,mixed> $settings Instance settings.
 	 * @param float               $amount   Order amount.
+	 * @param bool                $coupon   Existing valid free-shipping coupon.
 	 * @return array{offered:bool,threshold:float}
 	 */
-	public static function free_shipping( array $settings, float $amount ): array {
+	public static function free_shipping( array $settings, float $amount, bool $coupon = false ): array {
 		$requires = isset( $settings['requires'] ) && is_string( $settings['requires'] ) ? $settings['requires'] : '';
 		$min      = self::money( $settings['min_amount'] ?? '' );
-		if ( '' === $requires ) {
+		if ( '' === $requires || ( $coupon && in_array( $requires, array( 'coupon', 'either' ), true ) ) ) {
 			return array(
 				'offered'   => true,
 				'threshold' => 0.0,
 			);
 		}
-		if ( in_array( $requires, array( 'min_amount', 'either' ), true ) ) {
+		if ( in_array( $requires, array( 'min_amount', 'either' ), true ) || ( $coupon && 'both' === $requires ) ) {
 			return array(
 				'offered'   => $amount >= $min,
 				'threshold' => $min,

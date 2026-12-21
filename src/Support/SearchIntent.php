@@ -94,6 +94,8 @@ final class SearchIntent {
 		'ruedas',
 		'moto',
 		'motos',
+		'modelo',
+		'ano',
 		'motocicleta',
 		'motocicletas',
 		'para',
@@ -169,12 +171,27 @@ final class SearchIntent {
 	public static function bike_text( string $raw ): string {
 		$noise = array_flip( self::NOISE_WORDS );
 		$words = array();
-		foreach ( explode( ' ', self::parse( $raw )['text'] ) as $word ) {
-			if ( '' !== $word && ! isset( $noise[ $word ] ) ) {
+		// Keep the year for the choice step, outside the family name. Preserve "sin ABS" as a variant.
+		$text  = (string) preg_replace( '/(\d)-?abs\b/', '$1 abs', self::parse( $raw )['text'] );
+		$parts = explode( ' ', $text );
+		foreach ( $parts as $i => $word ) {
+			if ( preg_match( '/^(?:19|20)\d{2}$/', $word ) ) {
+				continue;
+			}
+			if ( ( 'sin' === $word && 'abs' === ( $parts[ $i + 1 ] ?? '' ) ) || ( '' !== $word && ! isset( $noise[ $word ] ) ) ) {
 				$words[] = $word;
 			}
 		}
 		return implode( ' ', $words );
+	}
+
+	/**
+	 * A model alias may name ABS even on versions explicitly marked "Sin ABS".
+	 *
+	 * @param string $text Motorcycle query or published version label.
+	 */
+	public static function abs_variant( string $text ): string {
+		return preg_match( '/(?:\b|(?<=\d))(sin\s+)?abs\b/i', $text, $match ) ? ( empty( $match[1] ) ? 'abs' : 'sin abs' ) : '';
 	}
 
 	/**

@@ -98,7 +98,7 @@ final class FilterRenderer {
 				}
 			}
 			$prof     = MatchEngine::bike_profile( $state->moto() );
-			$moto_lbl = is_array( $prof ) && ! empty( $prof['label'] ) ? (string) $prof['label'] : $state->moto();
+			$moto_lbl = is_array( $prof ) && ! empty( $prof['label'] ) ? (string) $prof['label'] : '';
 		}
 
 		$kit_ids = null;
@@ -298,18 +298,19 @@ final class FilterRenderer {
 	 * the complete size ("110/70-17", from width + aspect ratio + rim), the kit size pair label, the product search text,
 	 * and the values of the other active filters (position, brand, riding style…, without the ones already named).
 	 *
-	 * @return array{moto:string,size:string,kit:string,search:string,labels:list<string>}
+	 * @return array{heading:string,moto:string,size:string,kit:string,search:string,labels:list<string>}
 	 */
 	public static function catalog_subject(): array {
 		$ctx    = self::context();
 		$search = function_exists( 'is_search' ) && is_search() ? trim( (string) get_search_query( false ) ) : '';
 		if ( null === $ctx ) {
 			return array(
-				'moto'   => '',
-				'size'   => '',
-				'kit'    => '',
-				'search' => $search,
-				'labels' => array(),
+				'heading' => '',
+				'moto'    => '',
+				'size'    => '',
+				'kit'     => '',
+				'search'  => $search,
+				'labels'  => array(),
 			);
 		}
 		$size   = (string) $ctx['size'];
@@ -323,12 +324,37 @@ final class FilterRenderer {
 		}
 		$state = $ctx['state'];
 		return array(
-			'moto'   => (string) $ctx['moto_label'],
-			'size'   => $size,
-			'kit'    => '' !== $state->kit_size() ? FilterState::kit_label( $state->kit_size() ) : '',
-			'search' => $search,
-			'labels' => $labels,
+			'heading' => self::catalog_heading( $state, (string) $ctx['moto_label'], $size ),
+			'moto'    => (string) $ctx['moto_label'],
+			'size'    => $size,
+			'kit'     => '' !== $state->kit_size() ? FilterState::kit_label( $state->kit_size() ) : '',
+			'search'  => $search,
+			'labels'  => $labels,
 		);
+	}
+
+	/**
+	 * Common heading for the archive H1 and SEO context. Never print a raw motorcycle slug.
+	 *
+	 * @param FilterState $state Validated filters.
+	 * @param string      $bike  Resolved motorcycle name.
+	 * @param string      $size  Canonical single size.
+	 */
+	public static function catalog_heading( FilterState $state, string $bike, string $size ): string {
+		if ( '' !== $bike ) {
+			if ( TireSpecs::POS_KIT === $state->pos() ) {
+				/* translators: %s: motorcycle. */
+				return sprintf( __( 'Tire kits for %s', 'motored-core' ), $bike );
+			}
+			/* translators: %s: motorcycle. */
+			return sprintf( __( 'Tires for %s', 'motored-core' ), $bike );
+		}
+		if ( '' !== $state->kit_size() ) {
+			/* translators: %s: pair of tire sizes. */
+			return sprintf( __( 'Kits %s', 'motored-core' ), FilterState::kit_label( $state->kit_size() ) );
+		}
+		/* translators: %s: tire size. */
+		return '' !== $size ? sprintf( __( 'Tires %s', 'motored-core' ), $size ) : '';
 	}
 
 	/**

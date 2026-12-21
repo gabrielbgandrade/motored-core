@@ -13,6 +13,8 @@
             "ruedas",
             "moto",
             "motos",
+            "modelo",
+            "ano",
             "motocicleta",
             "motocicletas",
             "para",
@@ -77,6 +79,16 @@
         ]
     },
     "cases": [
+        {
+            "q": "Cubiertas para mi moto YÁMAHA XTZ250ABS modelo 2025",
+            "bike": "yamaha xtz250 abs",
+            "usage": ""
+        },
+        {
+            "q": "XTZ-250 sin ABS año 2018",
+            "bike": "xtz-250 sin abs",
+            "usage": ""
+        },
         {
             "q": "cubierta royal enfield interceptor con tacos",
             "bike": "royal enfield interceptor",

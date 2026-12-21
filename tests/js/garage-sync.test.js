@@ -262,3 +262,66 @@ Promise.all([verifyGuestImport(), verifyGarageRemove()])
 		console.error(error);
 		process.exitCode = 1;
 	});
+
+const test = require('node:test');
+const page = fs.readFileSync(path.join(__dirname, '../../assets/js/compat-garage-page.js'), 'utf8');
+
+test('only an unresolved garage prompts for another bike across sync, undo and reload', async () => {
+	const sessionStorage = storage();
+	const localStorage = storage();
+	const bike = { slug: 'replacement', label: 'New bike', schema: 2, shortLabel: 'New', style: 'sport', oem: {} };
+	const empty = { bikes: [], unavailable: ['Old bike'] };
+	const valid = { active: bike.slug, bikes: [bike], profiles: { replacement: bike }, unavailable: ['Old bike'] };
+	let payload = empty;
+	sessionStorage.setItem('motored_garage_account_7_synced', '1');
+	function boot() {
+		const window = {
+			motoredCompatCfg: { accountId: 7, loggedIn: true, restBase: 'https://example.test/wp-json/motored/v1' },
+			motoredGaragePageI18n: { bikeUnavailable: '%s missing', actionFailed: 'Write failed', undo: 'Undo', removeBike: 'Remove' },
+			location: { href: 'https://example.test/' }, localStorage, sessionStorage, addEventListener() {},
+		};
+		const document = new EventTarget();
+		const buttons = {};
+		const notice = { hidden: true, append() {} };
+		const list = { closest: sel => sel === '.motored-garage-page--modal' ? list : null, appendChild() {} };
+		document.querySelector = document.getElementById = () => null;
+		document.querySelectorAll = sel => ({
+			'.motored-garage-list': [list], '.motored-garage-notice': [notice],
+		}[sel] || []);
+		document.createElement = () => ({
+			dataset: {}, appendChild() {}, append() {}, setAttribute() {},
+			addEventListener(type, fn) { buttons[this.textContent] = fn; },
+		});
+		const fetch = async () => ({ ok: true, json: async () => payload });
+		const context = { window, document, fetch, Event, CustomEvent, URL, setTimeout, clearTimeout };
+		vm.runInNewContext(source, context);
+		vm.runInNewContext(page, context);
+		return { window, document, buttons, notice, refresh: () => window.motoredGarageApi.api('GET', '/garage') };
+	}
+	const ui = boot();
+	await ui.refresh();
+	assert.equal(ui.notice.textContent, 'Old bike missing');
+	payload = { bikes: [], unavailable: [] };
+	await ui.refresh();
+	assert.equal(ui.notice.hidden, true);
+	payload = empty;
+	await ui.refresh();
+	payload = valid;
+	await ui.window.motoredGarageSave(bike);
+	assert.equal(ui.notice.hidden, true);
+	await ui.refresh();
+	assert.equal(ui.notice.hidden, true);
+	const fresh = boot();
+	await fresh.refresh();
+	assert.equal(fresh.notice.hidden, true);
+	assert.equal(fresh.window.Motored.garage.active().slug, 'replacement');
+	fresh.buttons.Remove();
+	assert.equal(fresh.window.Motored.garage.active(), null);
+	fresh.document.dispatchEvent(new Event('motored:garage'));
+	assert.equal(fresh.notice.hidden, false);
+	fresh.buttons.Undo();
+	assert.equal(fresh.window.Motored.garage.active().slug, 'replacement');
+	fresh.document.dispatchEvent(new CustomEvent('motored:garage-error', { detail: 'storage' }));
+	await fresh.refresh();
+	assert.equal(fresh.notice.textContent, 'Write failed');
+});

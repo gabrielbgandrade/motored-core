@@ -485,20 +485,23 @@ final class Storefront {
 		$base_url  = remove_query_arg( array( 'pos', 'paged', 'product-page', 'filter_' . TireSpecs::ATTR_POSITION, 'query_type_' . TireSpecs::ATTR_POSITION ) );
 		$total_cnt = (int) ( $counts['all'] ?? 0 );
 
+		$bike_attrs = ' data-moto="' . esc_attr( (string) $profile['slug'] ) . '" data-fit-profile="'
+			. esc_attr( (string) wp_json_encode( RestController::fit_profile( $profile ) ) ) . '"';
+
 		// 2.12: a theme with the position bar shows the bike in its title and the positions in that bar; the bar here
 		// keeps only the "no tires yet" notice (an empty, hidden mount otherwise, so AJAX filter changes still swap it).
 		if ( current_theme_supports( 'motored-position-bar' ) ) {
 			$active_cnt = '' === $active_pos ? $total_cnt : (int) ( $counts[ $active_pos ] ?? 0 );
 			if ( $active_cnt > 0 ) {
-				return '<div class="motored-compat-bar motored-compat-bar--compact" data-moto="' . esc_attr( (string) $profile['slug'] ) . '" hidden></div>';
+				return '<div class="motored-compat-bar motored-compat-bar--compact"' . $bike_attrs . ' hidden></div>';
 			}
-			return '<div class="motored-compat-bar motored-compat-bar--compact" data-moto="' . esc_attr( (string) $profile['slug'] ) . '">'
+			return '<div class="motored-compat-bar motored-compat-bar--compact"' . $bike_attrs . '>'
 				. '<p class="motored-compat-bar__empty">' . esc_html__( 'We do not have tires for this motorcycle yet. Leave your contact and we will notify you when they arrive.', 'motored-core' ) . '</p>'
 				. '<div class="motored-compat-bar__notify" data-motored-notify data-moto="' . esc_attr( (string) $profile['slug'] ) . '" data-pos="' . esc_attr( '' !== $active_pos ? $active_pos : 'all' ) . '" data-label="' . esc_attr( (string) $profile['label'] ) . '"></div>'
 				. '</div>';
 		}
 
-		$out = '<div class="motored-compat-bar" data-moto="' . esc_attr( (string) $profile['slug'] ) . '">';
+		$out = '<div class="motored-compat-bar"' . $bike_attrs . '>';
 		// Actions first (1.7): pick another motorcycle (opens Mi Garage) or drop the motorcycle filter.
 		$garage_url = GarageAssets::garage_url();
 		$out       .= '<p class="motored-compat-bar__actions">';

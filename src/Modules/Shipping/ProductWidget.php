@@ -1,6 +1,6 @@
 <?php
 /**
- * Storefront: the shipping button (+ fixed pickup line) on the product page and the [motored_envio] shortcode.
+ * Storefront: the shipping button on the product page and the [motored_envio] shortcode.
  *
  * @package Motored\Core
  */
@@ -68,6 +68,6 @@ final class ProductWidget {
 		}
 		$this->printed = true;
 		Location::enqueue();
-		return QuoteRenderer::box( $product_id, ZoneSummary::store_pickup() );
+		return QuoteRenderer::box( $product_id );
 	}
 }

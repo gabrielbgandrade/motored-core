@@ -255,27 +255,6 @@ final class ShippingHooks {
 	}
 
 	/**
-	 * First enabled local pickup of any zone (zone 0 last): the shop itself, shown before the postcode is known.
-	 */
-	public static function store_pickup(): ?\WC_Shipping_Method {
-		foreach ( self::all_zones() as $zone ) {
-			foreach ( $zone['methods'] as $method ) {
-				if ( 'local_pickup' === $method->id && $method->is_enabled() ) {
-					return $method;
-				}
-			}
-		}
-		return null;
-	}
-
-	/**
-	 * Version of WooCommerce's shipping cache (changes when zones or methods are saved).
-	 */
-	public static function shipping_version(): string {
-		return class_exists( \WC_Cache_Helper::class ) ? (string) \WC_Cache_Helper::get_transient_version( 'shipping' ) : '0';
-	}
-
-	/**
 	 * Admin description of one zone.
 	 *
 	 * @param \WC_Shipping_Zone $zone Zone.

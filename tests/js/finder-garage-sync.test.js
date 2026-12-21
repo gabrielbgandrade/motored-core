@@ -242,7 +242,7 @@ function setupHarness(initialStorage = {}, initialBikes = [], initialActiveSlug 
 			shop: 'https://example.test/tienda/',
 			home: 'https://example.test/',
 			attrs: { w: 'ancho', p: 'perfil', r: 'rodado', k: 'construccion', u: 'uso' },
-			intent: { usage: {}, tube: [], noise: [] },
+			intent: { usage: {}, tube: [], noise: ['modelo', 'moto', 'cubiertas', 'para'] },
 			usageSlugs: {},
 			i18n: {
 				yourBike: 'Tu moto',
@@ -256,6 +256,7 @@ function setupHarness(initialStorage = {}, initialBikes = [], initialActiveSlug 
 				moto: 'Moto',
 				size: 'Medida',
 				kit: 'Kit',
+				missingYear: 'Año no disponible',
 				rim: 'Rodado',
 				kind: 'Construcción',
 				loading: 'Cargando',
@@ -312,7 +313,7 @@ function setupHarness(initialStorage = {}, initialBikes = [], initialActiveSlug 
 						{ w: '120', p: '70', r: '17', wl: '120', pl: '70', rl: '17', c: 8, d: [] },
 						{ w: '190', p: '50', r: '17', wl: '190', pl: '50', rl: '17', c: 4, d: [] },
 					],
-					kits: [],
+					kits: [{ k: '120/70-17+190/50-17', f: '120/70-17', r: '190/50-17', c: 1 }],
 					brands: [{ s: 'pirelli', l: 'Pirelli', c: 22 }],
 				}),
 			};
@@ -322,7 +323,9 @@ function setupHarness(initialStorage = {}, initialBikes = [], initialActiveSlug 
 				ok: true,
 				status: 200,
 				json: async () => ({
-					models: [{ brand: 'Honda', model: 'CB300F Twister', years: '2023+', versions: [{ slug: 'honda-cb300f-twister-2023', years: '2023+' }] }],
+					models: url.includes('xtz') ? (url.endsWith('abs') ? [
+						{ brand: 'Yamaha', model: 'XTZ 250', years: '2026+', versions: [{ slug: 'xtz-abs', years: '2026+', year_from: 2026, year_to: 0, variant: 'ABS' }] },
+					] : []) : [{ brand: 'Honda', model: 'CB300F Twister', years: '2023+', versions: [{ slug: 'honda-cb300f-twister-2023', years: '2023+' }] }],
 					more: 0,
 				}),
 			};
@@ -570,4 +573,39 @@ test('MEDIDA tab auto-switches to MOTO for motorcycle queries (including alphanu
 	h.type('120/70-17');
 	assert.equal(h.tabSize.classList.contains('is-active'), true);
 	assert.equal(h.tabMoto.classList.contains('is-active'), false);
+});
+
+test('an empty prefix does not suppress the full query and a missing year requires a choice', async () => {
+	const h = setupHarness();
+	h.openFinder();
+	for (const q of ['yamaha xtz250 a', 'yamaha xtz250 abs modelo 2025', 'Yámaha XTZ250ABS 2025']) {
+		h.type(q);
+		await new Promise((r) => setTimeout(r, 230));
+	}
+	assert.equal(h.fetchedUrls.filter((u) => u.includes('/finder/bikes')).length, 2);
+	assert.match(h.list.textContent, /XTZ 250/);
+	h.list.children[0].click();
+	assert.equal(h.label.textContent, 'Año no disponible');
+	assert.doesNotMatch(h.list.textContent, /2025/);
+	assert.match(h.list.textContent, /2026/);
+	assert.equal(h.fetchedUrls.some((u) => u.includes('/compat/bike/')), false);
+	h.type('Yamaha XTZ250 ABS 2026');
+	await new Promise((r) => setTimeout(r, 230));
+	h.list.children[0].click();
+	assert.equal(h.fetchedUrls.filter((u) => u.includes('/compat/bike/xtz-abs')).length, 1);
+});
+
+test('pasted sizes and kits reuse the size snapshot without a bike request', async () => {
+	const h = setupHarness();
+	h.openFinder();
+	for (const q of ['1207017', '120/70ZR17', '120-70-17', '120 70 17', 'cubiertas para 120/70-17']) {
+		h.type(q);
+		await new Promise((r) => setImmediate(r));
+		assert.match(h.list.children[0].textContent, /120\/70-17/, q);
+	}
+	for (const q of ['120/70-17 + 190/50-17', '190/50R17 120/70R17', '1207017+1905017']) {
+		h.type(q);
+		assert.match(h.list.children[0].textContent, /Kit120\/70-17 \+ 190\/50-17/, q);
+	}
+	assert.equal(h.fetchedUrls.length, 1);
 });

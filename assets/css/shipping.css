@@ -12,6 +12,7 @@
 }
 
 .motored-ship[hidden],
+.motored-ship [hidden],
 .motored-ship-tag[hidden],
 .motored-ship-perk[hidden],
 .motored-loc-dialog [hidden] {
@@ -21,6 +22,26 @@
 /* Product button + its options (shown in the location dialog) ------------------------------------------ */
 .motored-ship {
 	margin: 0 0 1rem;
+}
+
+.motored-ship__form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	row-gap: 0.5rem;
+	margin: 0;
+}
+
+.motored-ship__form label {
+	grid-column: 1 / -1;
+}
+
+.motored-ship__postcode {
+	min-width: 0;
+}
+
+.motored-ship__status:empty {
+	display: none;
 }
 
 .motored-ship__trigger {

@@ -26,6 +26,7 @@
 	var activePending = false;
 	var activeRequest = 0;
 	var confirmedGarage = null;
+	var unavailable = [];
 
 	/* ---------- storage (works with storage disabled: in-memory fallback) ---------- */
 
@@ -270,9 +271,13 @@
 						}
 					}
 					var act = d.active && !pendingRemoves[d.active] ? d.active : (bikes[0] ? bikes[0].slug : '');
+					// Inactive unpublished versions stay in user meta in case they return.
+					var labels = !act && Array.isArray(d.unavailable) ? d.unavailable : [];
+					var changed = unavailable.length || labels.length;
+					unavailable = labels;
 					write({ active: act, bikes: bikes, profiles: p });
-					if (Array.isArray(d.unavailable) && d.unavailable.length) {
-						D.dispatchEvent(new CustomEvent('motored:garage-unavailable', { detail: d.unavailable }));
+					if (changed) {
+						D.dispatchEvent(new CustomEvent('motored:garage-unavailable', { detail: labels }));
 					}
 				}
 				return d;
@@ -843,10 +848,27 @@
 		});
 	}
 
+	// The server resolves ?moto= for this grid, including on back/forward and AJAX swaps.
+	// Never substitute an unrelated saved bike for an invalid or stale catalog filter.
+	function catalogProfile(active) {
+		var bar = D.querySelector('.motored-compat-bar');
+		if (!bar) {
+			return active;
+		}
+		try {
+			var profile = JSON.parse(bar.dataset.fitProfile);
+			return profile && profile.slug === bar.dataset.moto ? profile : null;
+		} catch (e) {
+			return null;
+		}
+	}
+
 	function draw() {
 		var s = read();
 		var pf = activePending ? null : activeProfile();
-		D.querySelectorAll('.motored-fit-marker').forEach(function (marker) {
+		var markers = D.querySelectorAll('.motored-fit-marker');
+		var loop = markers.length ? catalogProfile(pf) : null;
+		markers.forEach(function (marker) {
 			var fit;
 			try {
 				fit = JSON.parse(marker.dataset.motoredFit);
@@ -856,7 +878,7 @@
 			if (marker.dataset.ctx === 'single') {
 				drawBanner(marker, fit, pf);
 			} else {
-				drawLoopBadge(marker, fit, pf);
+				drawLoopBadge(marker, fit, loop);
 			}
 		});
 		drawCta(s);
@@ -960,6 +982,7 @@
 	window.motoredGarageActive = activeProfile;
 	window.motoredGarageApi = {
 		rd: read, wr: write, api: api, ev: ev, normalize: normalize, fmt: fmt,
+		unavailable: function () { return unavailable; },
 		syncGuest: syncGuest, guestSync: function () { return guestSync; },
 	};
 	window.motoredGarageSetActive = setActive;

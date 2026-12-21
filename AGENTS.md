@@ -19,6 +19,8 @@ does it change markup, a BEM class, a storefront style, a token, a shortcode, `A
 bump `Api::CONTRACT` when the surface changes, and verify the storefront with both active. A visual request
 ("make X look like Y") is usually a theme change, not a plugin one.
 
+Contract 2.16 shares the catalog heading, bar fit profile, postcode form and WhatsApp contact link.
+
 ## Decisions (see docs/PROJECT.md)
 No consent checkbox this phase (opt-out link lives in modules); WhatsApp text only; backend and
 frontend always `es_AR`; abandoned-cart AND pending/failed-order recovery are ONE module "Recovery".

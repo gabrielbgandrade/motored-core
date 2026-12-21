@@ -17,19 +17,20 @@ defined( 'ABSPATH' ) || exit;
 final class QuoteRenderer {
 
 	/**
-	 * The product-page entry: one button, like the header location trigger. It starts `hidden` and shipping.js shows
-	 * it, so a cached page never shows a control that cannot work without JavaScript. Once the visitor's postcode is
-	 * known the script quotes it and writes the best option on the button; the click opens the location dialog with
-	 * every option for this product (`result()`).
+	 * Postcode form and empty shells populated exclusively from a product quote.
 	 *
-	 * @param int                                              $product_id Product id.
-	 * @param array{name:string,free:bool,benefit:string}|null $pickup     Shop pickup (fixed line under the button).
+	 * @param int $product_id Product id.
 	 */
-	public static function box( int $product_id, ?array $pickup = null ): string {
+	public static function box( int $product_id ): string {
 		$label = __( 'Calculate shipping', 'motored-core' );
 		$sub   = __( 'Enter your postcode', 'motored-core' );
 		return '<div class="motored-ship" data-motored-ship data-product="' . esc_attr( (string) $product_id ) . '" hidden>'
-			. '<button type="button" class="motored-ship__trigger" data-motored-ship-open aria-haspopup="dialog">'
+			. '<form class="motored-ship__form" novalidate>'
+			. '<label for="motored-ship-pc">' . esc_html__( 'Shipping and pickup', 'motored-core' ) . '</label>'
+			. '<input type="text" id="motored-ship-pc" class="motored-ship__postcode" name="postcode" autocomplete="postal-code" inputmode="numeric" maxlength="10" required aria-label="' . esc_attr( $sub ) . '" placeholder="' . esc_attr( $sub ) . '" />'
+			. '<button class="motored-ship__calculate" type="submit">' . esc_html__( 'Calculate', 'motored-core' ) . '</button></form>'
+			. '<p class="motored-ship__status" role="status"></p>'
+			. '<button type="button" hidden class="motored-ship__trigger" data-motored-ship-open aria-haspopup="dialog">'
 			. '<span class="motored-ship__icon" aria-hidden="true">' . self::icon( 'pin' ) . '</span>'
 			. '<span class="motored-ship__text">'
 			. '<span class="motored-ship__label" data-empty="' . esc_attr( $label ) . '">' . esc_html( $label ) . '</span>'
@@ -38,34 +39,20 @@ final class QuoteRenderer {
 			. '<span class="motored-ship__more">' . esc_html__( 'See options', 'motored-core' ) . '</span>'
 			. '<span class="motored-ship__chevron" aria-hidden="true">' . self::icon( 'chevron' ) . '</span>'
 			. '</button>'
-			. self::pickup_line( $pickup )
-			. '</div>';
-	}
-
-	/**
-	 * Fixed pickup line under the button: "Retiro en local · Gratis" + the shop benefit; with a postcode
-	 * shipping.js fills the arrival pill from the quote (or hides the line when that zone has no pickup).
-	 *
-	 * @param array{name:string,free:bool,benefit:string}|null $pickup Store pickup.
-	 */
-	private static function pickup_line( ?array $pickup ): string {
-		$name    = null !== $pickup ? $pickup['name'] : '';
-		$price   = null !== $pickup && $pickup['free'] ? __( 'Free', 'motored-core' ) : '';
-		$benefit = null !== $pickup ? $pickup['benefit'] : '';
-		return '<p class="motored-ship__pickup" data-motored-ship-pickup' . ( null === $pickup ? ' hidden' : '' ) . '>'
+			. '<p class="motored-ship__pickup" data-motored-ship-pickup hidden>'
 			. '<span class="motored-ship__pickup-icon" aria-hidden="true">' . self::icon( 'store' ) . '</span>'
 			. '<span class="motored-ship__pickup-text">'
 			. '<span class="motored-ship__pickup-head">'
-			. '<span class="motored-ship__pickup-name">' . esc_html( $name ) . '</span> '
-			. '<span class="motored-ship__pickup-price"' . ( '' === $price ? ' hidden' : '' ) . '>' . esc_html( $price ) . '</span> '
+			. '<span class="motored-ship__pickup-name"></span> '
+			. '<span class="motored-ship__pickup-price"></span> '
 			. '<span class="motored-ship__eta motored-ship__pickup-eta" hidden></span>'
 			. '</span>'
-			. '<span class="motored-ship__pickup-detail"' . ( '' === $benefit ? ' hidden' : '' ) . '>' . esc_html( $benefit ) . '</span>'
-			. '</span></p>';
+			. '<span class="motored-ship__pickup-detail"></span>'
+			. '</span></p></div>';
 	}
 
 	/**
-	 * Pickup of the quoted zone for the fixed line, or null when that zone has no pickup.
+	 * Pickup of the quoted zone for the summary, or null when that zone has no pickup.
 	 *
 	 * @param array $quote Quote.
 	 * @phpstan-param ShipQuote $quote

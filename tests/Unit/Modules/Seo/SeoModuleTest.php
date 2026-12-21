@@ -701,6 +701,10 @@ final class SeoModuleTest extends TestCase {
 		$renderer = new HeadRenderer();
 		$this->assertSame( 'Tienda Oficial de Cubiertas — Page 2', $renderer->filter_document_title( 'Old' ) );
 
+		SeoContext::set( array( 'catalog_heading' => 'Cubiertas 150/70-17', 'title' => 'Cubiertas 150/70-17 - Motored', 'canonical' => '', 'robots' => 'noindex,follow' ) );
+		$this->assertSame( 'Cubiertas 150/70-17 - Motored', $renderer->filter_document_title( 'Old' ) );
+		$this->assertFalse( $renderer->filter_canonical_url( 'https://example.test/shop/' ) );
+
 		// Verification meta tags rendered on front page (supports raw token or pasted full <meta> tag, discards malformed HTML).
 		Functions\when( 'is_shop' )->justReturn( false );
 		Functions\when( 'is_front_page' )->justReturn( true );

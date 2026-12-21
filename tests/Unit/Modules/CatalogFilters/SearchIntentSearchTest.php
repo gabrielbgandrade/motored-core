@@ -73,6 +73,16 @@ final class SearchIntentSearchTest extends TestCase {
 		);
 	}
 
+	public function test_family_alias_never_overrides_brake_variant_or_missing_year(): void {
+		$bikes = array(
+			array( 'slug' => 'new', 'label' => 'Yamaha XTZ 250 ABS 2026+', 'haystack' => SearchText::haystack( 'Yamaha XTZ 250 XTZ250 ABS 2026+' ), 'ids' => array( 201 ) ),
+			array( 'slug' => 'old', 'label' => 'Yamaha XTZ 250 Sin ABS 2014–2018', 'haystack' => SearchText::haystack( 'Yamaha XTZ 250 XTZ250 ABS Sin ABS 2014–2018' ), 'ids' => array( 202 ) ),
+		);
+		$this->assertSame( array( 201 ), $this->search( 'yamaha xtz250 abs', $bikes ) );
+		$this->assertSame( array( 202 ), $this->search( 'xtz 250 sin abs', $bikes ) );
+		$this->assertSame( array(), $this->search( 'yamaha xtz250 abs modelo 2025', $bikes ) );
+	}
+
 	public function test_dual_purpose_synonyms_list_the_same_tires(): void {
 		foreach ( array( 'mixtas', 'cubiertas mixtas', 'doble propósito', 'doble terreno' ) as $q ) {
 			$this->assertSame( array( 201 ), $this->search( $q ), $q );

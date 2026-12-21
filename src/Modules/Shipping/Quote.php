@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Builds the options a customer would get for one product (plus what is already in the cart) at a postcode.
- * It asks WooCommerce for the matching zone and lets each native method price a one-product package, then applies
+ * It asks WooCommerce for the matching zone and lets each native method price a combined package, then applies
  * the Motored "free from" rule. No external calls; nothing is stored here.
  *
  * @phpstan-import-type ShipOption from RateRules
@@ -40,9 +40,24 @@ final class Quote {
 
 		// "Free shipping" below its minimum is not offered, but its minimum is the hint of the paid options.
 		$fs_threshold = 0.0;
+		$available    = array();
+		$coupon       = false;
+		$cart         = function_exists( 'WC' ) ? WC()->cart : null;
+		if ( $cart instanceof \WC_Cart && ! empty( $package['applied_coupons'] ) ) {
+			foreach ( $cart->get_coupons() as $discount ) {
+				if ( $discount->get_free_shipping() && $discount->is_valid() ) {
+					$coupon = true;
+					break;
+				}
+			}
+		}
 		foreach ( $methods as $method ) {
 			if ( 'free_shipping' === $method->id ) {
-				$fs = RateRules::free_shipping( ShippingHooks::instance_settings( $method ), $amount );
+				$settings                                = ShippingHooks::instance_settings( $method );
+				$total                                   = 'yes' === ( $settings['ignore_discounts'] ?? '' ) && $cart instanceof \WC_Cart
+					? self::product_amount( $product, $qty ) + (float) $cart->get_displayed_subtotal() : $amount;
+				$fs                                      = RateRules::free_shipping( $settings, round( $total, wc_get_price_decimals() ), $coupon );
+				$available[ $method->get_instance_id() ] = $fs['offered'];
 				if ( ! $fs['offered'] && $fs['threshold'] > 0 && ( 0.0 === $fs_threshold || $fs['threshold'] < $fs_threshold ) ) {
 					$fs_threshold = $fs['threshold'];
 				}
@@ -52,6 +67,9 @@ final class Quote {
 		$options = array();
 		$kinds   = array();
 		foreach ( $methods as $method ) {
+			if ( 'free_shipping' === $method->id && empty( $available[ $method->get_instance_id() ] ) ) {
+				continue;
+			}
 			foreach ( self::method_options( $method, $package, $amount, $fs_threshold ) as $option ) {
 				$options[ $option['id'] ] = $option;
 				$kinds[ $option['id'] ]   = array(
@@ -91,8 +109,7 @@ final class Quote {
 		$settings = ShippingHooks::instance_settings( $method );
 		$rate_id  = $method->id . ':' . $method->get_instance_id();
 		if ( 'free_shipping' === $method->id ) {
-			$fs = RateRules::free_shipping( $settings, $amount );
-			return $fs['offered'] ? array( self::with_arrival( RateRules::option( $rate_id, 'free_shipping', (string) $method->get_title(), 0.0, $settings, 0.0 ), $settings ) ) : array();
+			return array( self::with_arrival( RateRules::option( $rate_id, 'free_shipping', (string) $method->get_title(), 0.0, $settings, 0.0 ), $settings ) );
 		}
 		try {
 			$rates = $method->get_rates_for_package( $package );
@@ -133,7 +150,7 @@ final class Quote {
 	}
 
 	/**
-	 * One-product package as WooCommerce's cart would build it.
+	 * Build a quote without adding anything to the real cart.
 	 *
 	 * @param \WC_Product $product  Product.
 	 * @param int         $qty      Quantity.
@@ -143,6 +160,8 @@ final class Quote {
 	 * @return array<string,mixed>
 	 */
 	private static function package( \WC_Product $product, int $qty, string $postcode, string $state, float $amount ): array {
+		$cart = function_exists( 'WC' ) ? WC()->cart : null;
+		$base = $cart instanceof \WC_Cart ? ( $cart->get_shipping_packages()[0] ?? array() ) : array();
 		$line = (float) wc_get_price_excluding_tax( $product, array( 'qty' => $qty ) );
 		$is_v = $product instanceof \WC_Product_Variation;
 		return array(
@@ -159,9 +178,9 @@ final class Quote {
 					'line_subtotal'     => $line,
 					'line_subtotal_tax' => 0,
 				),
-			),
-			'contents_cost'   => $line,
-			'applied_coupons' => array(),
+			) + ( $base['contents'] ?? array() ),
+			'contents_cost'   => $line + (float) ( $base['contents_cost'] ?? 0 ),
+			'applied_coupons' => $base['applied_coupons'] ?? array(),
 			'user'            => array( 'ID' => get_current_user_id() ),
 			'destination'     => array(
 				'country'   => 'AR',
@@ -183,7 +202,13 @@ final class Quote {
 	 * @param int         $qty     Quantity.
 	 */
 	private static function product_amount( \WC_Product $product, int $qty ): float {
-		return (float) wc_get_price_to_display( $product, array( 'qty' => $qty ) );
+		return (float) wc_get_price_to_display(
+			$product,
+			array(
+				'qty'             => $qty,
+				'display_context' => 'cart',
+			)
+		);
 	}
 
 	/**

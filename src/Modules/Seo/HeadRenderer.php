@@ -319,7 +319,7 @@ final class HeadRenderer {
 				$meta_desc  = trim( (string) get_term_meta( $term->term_id, self::META_DESC, true ) );
 				$meta_canon = trim( (string) get_term_meta( $term->term_id, self::META_CANONICAL, true ) );
 				$meta_bot   = trim( (string) get_term_meta( $term->term_id, self::META_ROBOTS, true ) );
-				if ( '' !== $meta_title ) {
+				if ( '' !== $meta_title && empty( $ctx['catalog_heading'] ) ) {
 					$ctx['title'] = self::append_paged_suffix( $meta_title, $paged );
 				}
 				if ( '' !== $meta_desc ) {
@@ -353,7 +353,7 @@ final class HeadRenderer {
 		$meta_desc  = trim( (string) get_post_meta( $pid, self::META_DESC, true ) );
 		$meta_bot   = trim( (string) get_post_meta( $pid, self::META_ROBOTS, true ) );
 		$meta_canon = trim( (string) get_post_meta( $pid, self::META_CANONICAL, true ) );
-		if ( '' !== $meta_title ) {
+		if ( '' !== $meta_title && empty( $ctx['catalog_heading'] ) ) {
 			$ctx['title'] = self::append_paged_suffix( $meta_title, $paged );
 		}
 		if ( '' !== $meta_desc ) {

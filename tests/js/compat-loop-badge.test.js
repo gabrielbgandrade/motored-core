@@ -58,3 +58,19 @@ assert.equal(cardCase.holder.children.length, 0, 'initial non-fit produces no fa
 assert.doesNotMatch(cardCase.holder.children.map(node => node.className).join(' '), /--no/);
 
 console.log('Loop badge renderer behavior passed for slot and fallback cards.');
+
+// The catalog filter follows the rendered grid, not the previous account/guest selection.
+let bar = null;
+const catalogProfile = vm.runInNewContext('(' + source.slice(
+	source.indexOf('function catalogProfile('), source.indexOf('\n\tfunction draw()', source.indexOf('function catalogProfile('))
+) + ')', { D: { querySelector: sel => sel === '.motored-compat-bar' ? bar : null } });
+assert.equal(catalogProfile(profile), profile);
+bar = { dataset: { moto: 'other', fitProfile: JSON.stringify({ slug: 'other', label: 'Filtered' }) } };
+assert.equal(catalogProfile(profile).label, 'Filtered');
+assert.equal(catalogProfile(null).label, 'Filtered');
+bar.dataset.moto = 'stale';
+assert.equal(catalogProfile(profile), null);
+bar.dataset = {};
+assert.equal(catalogProfile(profile), null);
+bar = null;
+assert.equal(catalogProfile(profile), profile);

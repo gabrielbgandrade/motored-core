@@ -55,7 +55,7 @@ final class ShippingRulesTest extends TestCase {
 	}
 
 	public function test_postcode_rejects_garbage(): void {
-		foreach ( array( '', '12', '0999', '12345', 'abcd', 'I1900ABC' ) as $raw ) {
+		foreach ( array( '', '12', '0999', '12345', 'abcd', 'I1900ABC', 'B0000ABC', '19@00' ) as $raw ) {
 			$this->assertFalse( Postcode::parse( $raw )['valid'], $raw );
 		}
 	}
@@ -93,6 +93,9 @@ final class ShippingRulesTest extends TestCase {
 		$this->assertSame( array( 'offered' => true, 'threshold' => 0.0 ), RateRules::free_shipping( array( 'requires' => '' ), 10.0 ) );
 		$this->assertSame( array( 'offered' => false, 'threshold' => 150000.0 ), RateRules::free_shipping( array( 'requires' => 'min_amount', 'min_amount' => '150000' ), 100000.0 ) );
 		$this->assertSame( array( 'offered' => true, 'threshold' => 150000.0 ), RateRules::free_shipping( array( 'requires' => 'either', 'min_amount' => '150000' ), 150000.0 ) );
+		$this->assertTrue( RateRules::free_shipping( array( 'requires' => 'coupon' ), 0.0, true )['offered'] );
+		$this->assertFalse( RateRules::free_shipping( array( 'requires' => 'both', 'min_amount' => '100' ), 99.0, true )['offered'] );
+		$this->assertTrue( RateRules::free_shipping( array( 'requires' => 'both', 'min_amount' => '100' ), 100.0, true )['offered'] );
 		$this->assertFalse( RateRules::free_shipping( array( 'requires' => 'coupon' ), 1e9 )['offered'] );
 		$this->assertFalse( RateRules::free_shipping( array( 'requires' => 'both', 'min_amount' => '1' ), 1e9 )['offered'] );
 	}
@@ -195,6 +198,17 @@ final class ShippingRulesTest extends TestCase {
 		$this->assertSame( 'Pick it up tomorrow', $after['text'] );
 		$this->assertSame( '', $after['note'], 'no note once the cut-off passed' );
 		$this->assertNull( Arrival::for_settings( array(), false, new \DateTimeImmutable( '2026-12-02 10:00', $tz ) ) );
+	}
+
+	public function test_product_form_never_promises_a_rate_before_a_quote(): void {
+		Functions\stubTranslationFunctions();
+		Functions\when( 'esc_attr' )->returnArg();
+		Functions\when( 'esc_html' )->returnArg();
+		$html = QuoteRenderer::box( 123 );
+		$this->assertStringContainsString( 'name="postcode"', $html );
+		$this->assertStringContainsString( 'data-motored-ship-pickup hidden', $html );
+		$this->assertStringNotContainsString( 'Free', $html );
+		$this->assertStringContainsString( 'role="status"', $html );
 	}
 
 	public function test_button_text_names_the_best_option_and_the_pickup(): void {

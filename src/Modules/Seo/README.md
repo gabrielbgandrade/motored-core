@@ -59,3 +59,5 @@ Full-site, lightweight, Redis-compatible SEO engine (`Modules\Seo`) built direct
 - 2.1.0 — 2026-11-26 — Phase 2 SEO: native Redis-cached Google Merchant Center XML feed (`/feed/motored-merchant/` via `MerchantFeed`), `hasMerchantReturnPolicy` (10 days AR default) + optional `shippingDetails` in `ProductSchemaEnhancer`, and per-term SEO overrides (`_motored_seo_title`, `_motored_seo_desc`, `_motored_seo_robots`) for `product_cat`, `product_brand`, and `motored_bike_brand`.
 - 2.0.0 — 2026-11-26 — Full-site SEO upgrade: `SiteContextBuilder`, `ProductSchemaEnhancer`, XML sitemap `<lastmod>` + exclusions + Redis caching, `robots.txt` protection, Redis-cached 404 redirects + auto-301s, live Google SERP preview meta box.
 - 1.0.0 — 2026-11-24 — Initial core SEO module (`SeoContext`, `HeadRenderer`, `SitemapFilters`, `Redirects`, `SeoAdmin`).
+
+Filtered catalog titles use the resolved catalog heading (including motorcycle kits). Archive title overrides still apply on the base archive. Canonical and robots follow the original modifier policy.

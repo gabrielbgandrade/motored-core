@@ -11,6 +11,7 @@
 	var G = window.motoredGarageApi;
 	var UNDO_MS = 5000;
 	var pending = null;
+	var unavailableNotice = false;
 
 	if (!G) {
 		return;
@@ -32,7 +33,8 @@
 		return url + (url.indexOf('?') > -1 ? '&' : '?') + 'moto=' + encodeURIComponent(slug);
 	}
 
-	function notice(text, undo) {
+	function notice(text, undo, unavailable) {
+		unavailableNotice = !!unavailable;
 		D.querySelectorAll('.motored-garage-notice').forEach(function (box) {
 			box.textContent = text || '';
 			box.hidden = !text;
@@ -224,6 +226,9 @@
 
 	function draw() {
 		var s = G.rd();
+		if (unavailableNotice && s.active) {
+			notice('');
+		}
 		D.querySelectorAll('.motored-garage-list').forEach(function (wrap) {
 			drawList(wrap, s);
 			var state = G.guestSync ? G.guestSync() : '';
@@ -411,12 +416,20 @@
 	D.addEventListener('motored:garage-error', function (event) {
 		notice((event.detail === 'session' ? t.sessionExpired : t.actionFailed) || '');
 	});
-	D.addEventListener('motored:garage-unavailable', function (event) {
-		var labels = Array.isArray(event.detail) ? event.detail.join(', ') : '';
-		if (labels && t.bikeUnavailable) {
-			notice(t.bikeUnavailable.replace('%s', labels));
+	function syncUnavailable() {
+		var labels = G.unavailable().join(', ');
+		if (pending || G.rd().active || !labels) {
+			if (unavailableNotice) {
+				notice('');
+			}
+			return;
 		}
-	});
+		if (t.bikeUnavailable) {
+			notice(t.bikeUnavailable.replace('%s', labels), null, true);
+		}
+	}
+	D.addEventListener('motored:garage-unavailable', syncUnavailable);
+	syncUnavailable();
 	// Leaving the page inside the undo window still deletes (keepalive request).
 	window.addEventListener('pagehide', commitPending);
 	draw();

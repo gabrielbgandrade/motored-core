@@ -22,6 +22,13 @@ final class FacetEngineTest extends TestCase {
 		Functions\when( 'sanitize_text_field' )->returnArg();
 	}
 
+	public function test_catalog_heading_uses_only_resolved_motorcycle_and_canonical_sizes(): void {
+		$state = FilterState::from_query( array( 'moto' => 'yamaha-xtz-250-abs-2026-actual', 'pos' => 'kit' ) );
+		$this->assertSame( 'Tire kits for Yamaha XTZ 250 ABS 2026+', FilterRenderer::catalog_heading( $state, 'Yamaha XTZ 250 ABS 2026+', '' ) );
+		$this->assertSame( '', FilterRenderer::catalog_heading( $state, '', '' ) );
+		$this->assertSame( 'Tires 150/70-17', FilterRenderer::catalog_heading( FilterState::from_query( array() ), '', '150/70-17' ) );
+	}
+
 	public function test_disjunctive_counts_kits_exclusion_imperial_no_profile_and_etrto_order(): void {
 		$rows = array(
 			// Product 1: single front metric 120/70-17, Pirelli, speed W, in stock.

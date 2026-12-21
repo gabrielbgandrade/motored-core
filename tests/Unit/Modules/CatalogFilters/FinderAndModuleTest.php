@@ -9,6 +9,7 @@ use Motored\Core\Modules\CatalogFilters\FilterRenderer;
 use Motored\Core\Modules\CatalogFilters\ProductSearch;
 use Motored\Core\Modules\CatalogFilters\QueryFilter;
 use Motored\Core\Modules\CatalogFilters\RestController;
+use Motored\Core\Modules\CatalogFilters\SearchBikeSuggest;
 use Motored\Core\Modules\CatalogFilters\SearchFinder;
 use Motored\Core\Modules\CatalogFilters\SearchShortcode;
 use Motored\Core\Modules\CatalogFilters\StorefrontAssets;
@@ -88,6 +89,30 @@ final class FinderAndModuleTest extends TestCase {
 		$this->assertCount( 1, $capped['models'] );
 		$this->assertSame( 1, $capped['more'] );
 		$this->assertSame( array(), RestController::find_models( 'pirelli', $index )['models'] );
+	}
+
+	public function test_xtz_year_gap_stays_explicit_and_abs_alias_does_not_match_sin_abs(): void {
+		$family = array( 'model_id' => 42, 'model_name' => 'XTZ 250', 'brand_name' => 'Yamaha', 'aliases' => 'XTZ250 ABS, Lander 250' );
+		$index = CatalogRepository::group_finder_rows(
+			array(
+				$family + array( 'slug' => 'new', 'variant' => 'ABS', 'year_from' => 2026, 'year_to' => 0 ),
+				$family + array( 'slug' => 'old', 'variant' => 'Sin ABS', 'year_from' => 2014, 'year_to' => 2018 ),
+			)
+		);
+		foreach ( array( 'XTZ250', 'XTZ 250', 'XTZ-250', 'lander 250', 'cubiertas para mi moto YÁMAHA  XTZ-250 modelo 2025' ) as $q ) {
+			$model = RestController::find_models( $q, $index )['models'][0];
+			$this->assertSame( 'XTZ 250', $model['model'], $q );
+			$this->assertSame( '2026+, 2014–2018', $model['years'], $q );
+		}
+		foreach ( array( 'yamaha xtz250 abs modelo 2025', 'Yamaha XTZ 250 ABS', 'yamahaxtz250abs', 'xtz250abs año 2026' ) as $q ) {
+			$model = RestController::find_models( $q, $index )['models'][0];
+			$this->assertSame( array( 'new' ), array_column( $model['versions'], 'slug' ), $q );
+			$this->assertSame( '2026+', $model['years'] );
+		}
+		$this->assertTrue( SearchBikeSuggest::models_for( 'xtz 250 abs modelo 2025', $index )[0]['missing_year'] );
+		$this->assertSame( array( '2014–2018' ), array_column( SearchBikeSuggest::models_for( 'xtz 250 2017', $index ), 'years' ) );
+		$model = RestController::find_models( 'xtz 250 sin abs', $index )['models'][0];
+		$this->assertSame( array( 'old' ), array_column( $model['versions'], 'slug' ) );
 	}
 
 	public function test_size_queries_still_parse_any_separator(): void {
