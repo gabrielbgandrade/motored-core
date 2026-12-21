@@ -5991,7 +5991,14 @@ msgstr "Limpiar"
 
 #: src/Modules/CatalogFilters/FilterRenderer.php
 msgid "Quick filters"
-msgstr "Filtros rápidos"
+msgstr "Filtros más usados"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+#, php-format
+msgid "%d selected"
+msgid_plural "%d selected"
+msgstr[0] "%d seleccionado"
+msgstr[1] "%d seleccionados"
 
 #: src/Modules/PaymentPlans/Storefront.php
 msgid "%s%% OFF"

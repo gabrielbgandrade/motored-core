@@ -961,6 +961,14 @@ msgstr ""
 msgid "Quick filters"
 msgstr ""
 
+#: src/Modules/CatalogFilters/FilterRenderer.php
+#. translators: %d: number of selected values in this filter.
+#, php-format
+msgid "%d selected"
+msgid_plural "%d selected"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/Modules/CatalogFilters/FilterRenderer.php:386
 #: src/Modules/CatalogFilters/FilterRenderer.php:518
 #: src/Modules/CatalogFilters/SearchShortcode.php:157

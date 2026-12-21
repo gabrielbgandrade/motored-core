@@ -352,13 +352,16 @@ final class FilterRenderer {
 		$total          = $ctx['total'];
 		$labels         = self::facet_titles();
 
-		// 2.12: a theme that moved the quick filters into the sidebar gets them right above the panel (own swap region).
+		// 2.12 / 2.15: a theme that moved the quick filters into the sidebar gets them inside the panel, at its top (above the head)
+		// (own swap region, so they follow every AJAX change like the bar above the grid).
 		$quick = current_theme_supports( 'motored-quick-in-sidebar' ) ? self::render_quick() : '';
+		// 2.15: a theme that wants every main group open (motocard.com) declares it; technical facets stay folded.
+		$expanded = current_theme_supports( 'motored-filters-expanded' );
 
 		ob_start();
-		echo $quick; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in render_quick().
 		?>
 		<aside class="motored-filters" data-motored-filters data-base-url="<?php echo esc_url( FilterState::strip_query_and_pagination( $base_url ) ); ?>" data-extra="<?php echo esc_attr( (string) wp_json_encode( $state->extra() ) ); ?>" data-moto="<?php echo esc_attr( $state->moto() ); ?>" data-pos="<?php echo esc_attr( $state->pos() ); ?>" data-kit="<?php echo esc_attr( $state->kit_size() ); ?>" data-stock="<?php echo $state->in_stock() ? '1' : ''; ?>" data-operators="<?php echo esc_attr( (string) wp_json_encode( $state->operators() ) ); ?>">
+			<?php echo $quick; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in render_quick(). ?>
 			<div class="motored-filters__head">
 				<?php if ( '' !== $title ) : ?>
 					<h3 class="motored-filters__title">
@@ -431,11 +434,16 @@ final class FilterRenderer {
 						<?php
 					endif;
 					$facet_action = TireSpecs::ATTR_POSITION === $facet_key && ! empty( $moto_positions ) ? 'pos' : $facet_key;
-					$has_active   = in_array( true, array_column( $items, 'active' ), true );
+					$items        = self::active_first( $items );
+					$active_count = count( array_filter( array_column( $items, 'active' ) ) );
+					$is_open      = $active_count > 0 || ( $expanded && ! in_array( $facet_key, Config::ADVANCED_FACETS, true ) );
 					?>
-					<details class="motored-acc" data-facet-group="<?php echo esc_attr( $facet_key ); ?>"<?php echo $has_active ? ' open' : ''; ?>>
+					<details class="motored-acc" data-facet-group="<?php echo esc_attr( $facet_key ); ?>"<?php echo $is_open ? ' open' : ''; ?>>
 						<summary class="motored-acc__btn">
-							<span><?php echo esc_html( $labels[ $facet_key ] ?? $facet_key ); ?></span>
+							<span class="motored-acc__name"><?php echo esc_html( $labels[ $facet_key ] ?? $facet_key ); ?></span>
+							<?php if ( $active_count > 0 ) : ?>
+								<span class="motored-acc__count" aria-label="<?php echo esc_attr( sprintf( /* translators: %d: number of selected values in this filter. */ _n( '%d selected', '%d selected', $active_count, 'motored-core' ), $active_count ) ); ?>"><?php echo esc_html( (string) $active_count ); ?></span>
+							<?php endif; ?>
 							<span class="motored-acc__icon" aria-hidden="true"></span>
 						</summary>
 						<div class="motored-acc__panel">
@@ -473,6 +481,25 @@ final class FilterRenderer {
 		</aside>
 		<?php
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * A facet's options with the active ones first (2.15, motocard.com), each part in its own order.
+	 *
+	 * @param list<array<string,mixed>> $items Facet options.
+	 * @return list<array<string,mixed>>
+	 */
+	public static function active_first( array $items ): array {
+		$on  = array();
+		$off = array();
+		foreach ( $items as $item ) {
+			if ( ! empty( $item['active'] ) ) {
+				$on[] = $item;
+			} else {
+				$off[] = $item;
+			}
+		}
+		return array_merge( $on, $off );
 	}
 
 	/**

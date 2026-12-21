@@ -378,6 +378,23 @@
 	display: none;
 }
 
+/* 2.15: name, then the count of selected values and the +/- icon on the right. */
+.motored-acc__name {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.motored-acc__count {
+	flex: none;
+	margin-inline: 0.5rem;
+	padding: 0 0.5em;
+	border-radius: var(--motored-pill);
+	background: var(--motored-accent);
+	color: var(--motored-on-accent);
+	font-size: 0.75em;
+	line-height: 1.5;
+}
+
 .motored-acc__icon::before {
 	content: "+";
 }

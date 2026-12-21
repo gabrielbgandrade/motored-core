@@ -5,6 +5,15 @@
 - 2026-12-16 — `dashboard_type=motored` opts authorized operators into a full-width commercial section before
   the native WordPress widget columns. No migration, theme API change, SPA or new role. Ticket is net revenue
   per included order after refunds. See [definitions](../src/Modules/AdminExperience/README.md#commercial-dashboard).
+- 2026-12-17 — `.mo` compiled by `bin/po2mo.py` (used by `bin/i18n.sh` when `msgfmt` is missing). The earlier ad hoc
+  writer dropped `msgctxt`, so every `_x()` string (position "Delantera / Trasera / Delantera / Trasera" on the catalog
+  position bar) showed in English in production, and contextless "Front"/"Rear" were overwritten by the contextual
+  ones. Verified with Python `gettext.pgettext`. — Production bug report.
+- 2026-12-17 — Contract 2.15: filter groups get `span.motored-acc__name` + `span.motored-acc__count` (selected values),
+  active values first (`FilterRenderer::active_first()`), theme support `motored-filters-expanded` (main groups open),
+  quick bar title "Filtros más usados", printed inside `aside.motored-filters` (first child, above the head) with
+  `motored-quick-in-sidebar` (panel JS now binds only `.motored-opt[data-facet]`). Catalog bar bands that overflow use
+  motocard.com's ‹ › arrows. — Align filters with motocard.com.
 Format: date — decision — reason. Divergences from the original brief are marked **DIVERGENCE**.
 
 - 2026-11-17 — No consent checkbox in this phase; opt-out link in commercial messages (module-level). — Product decision.

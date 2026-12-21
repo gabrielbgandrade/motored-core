@@ -7,10 +7,7 @@
 # Fallbacks when a tool is missing:
 #   - No xgettext and no WP-CLI: edit languages/motored-core.pot by hand and keep it in sync
 #     with every __() / esc_html__() call (grep for "motored-core").
-#   - No msgfmt: compile with Python's bundled script, e.g.
-#       python3 /usr/lib/python3*/Tools/i18n/msgfmt.py -o languages/motored-core-es_AR.mo languages/motored-core-es_AR.po
-#     or any equivalent .po -> .mo compiler. The repo's .mo was generated with a small Python
-#     implementation of the GNU .mo format (see docs/PROJECT.md).
+#   - No msgfmt: bin/po2mo.py compiles it (keeps msgctxt and plurals; run automatically below).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -45,7 +42,11 @@ fi
 if have msgfmt; then
   msgfmt --check --output-file="$MO" "$PO"
   echo "Compiled $MO"
+elif have python3; then
+  # Keeps msgctxt (_x) and plurals; an older ad hoc writer dropped the context and left _x() strings in English.
+  python3 -I "$ROOT/bin/po2mo.py" "$PO" "$MO"
+  echo "Compiled $MO (bin/po2mo.py)"
 else
-  echo "warn: msgfmt not found; compile $PO to $MO with the fallback in this script's header." >&2
+  echo "warn: neither msgfmt nor python3 found; $MO not compiled." >&2
   exit 1
 fi

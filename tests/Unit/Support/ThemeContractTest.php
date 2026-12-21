@@ -113,7 +113,8 @@ final class ThemeContractTest extends TestCase {
 		$this->assertStringContainsString( "'motored_admin_experience_menu_items'", $doc );
 		$this->assertStringContainsString( 'shortLabel', $doc, '2.13 garage shortLabel is documented' );
 		$this->assertStringContainsString( 'style', $doc, '2.14 garage style is documented' );
-		$this->assertSame( '2.14', Api::CONTRACT );
+		$this->assertStringContainsString( 'motored-filters-expanded', $doc, '2.15 filter groups are documented' );
+		$this->assertSame( '2.15', Api::CONTRACT );
 	}
 
 	/**

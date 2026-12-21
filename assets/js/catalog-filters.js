@@ -257,7 +257,8 @@
 			extra = JSON.parse(box.dataset.extra || '{}') || {};
 		} catch (e) {}
 
-		var opts = box.querySelectorAll('.motored-opt');
+		// Facet options only: the quick filters inside the panel (2.15) are plain links handled by AJAX_LINK_SEL.
+		var opts = box.querySelectorAll('.motored-opt[data-facet]');
 		opts.forEach(function (a) {
 			initial[a.dataset.facet + ':' + a.dataset.slug] = a.classList.contains('is-active');
 		});

@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **2.14** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **2.15** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -258,7 +258,8 @@ specificity), so a theme value always wins.
   prints that bar: the sidebar leaves out its "Position" group, and `Api::active_bike_bar()` / the default bar become
   `div.motored-compat-bar.motored-compat-bar--compact`, `[hidden]` while the bike has tires there, otherwise only
   `p.__empty` + the `__notify` mount); `motored-quick-in-sidebar` (the sidebar shortcode/widget prints the quick bar,
-  `div.motored-quick[data-motored-quick]`, right before `aside.motored-filters`).
+  `div.motored-quick[data-motored-quick]`; 2.15: inside `aside.motored-filters`, as its first child, above
+  `div.motored-filters__head`; its links apply at once, also in the mobile panel).
 - **Riding style bar and quick suggestions (2.12):** `[motored_filtros layout="usage"]` prints the `Api::usage_tiles()`
   values as `div.motored-quick.motored-quick--usage[data-motored-quick][data-motored-swap="motored-usage"]` (same
   children as the position bar, several can be on); the position bar is left out when there is a single position and
@@ -267,6 +268,12 @@ specificity), so a theme value always wins.
   shoppers use them (persistent object cache counters, 60 days; by product count without one), at most 2 per filter and
   5 in all, active ones first (an active width / aspect ratio / rim is left out: the size is the heading). Usage names
   ("Trail / Adventure", "Sport / Pista"…) come from the plugin, whatever the stored term names say.
+- **Filter groups (2.15):** each `details.motored-acc` summary is `span.motored-acc__name` + `span.motored-acc__count`
+  (only while values of that filter are on: their number, `aria-label` "N seleccionados") + `span.motored-acc__icon`;
+  the active values are listed first in every group. Theme support `motored-filters-expanded`: every main group starts
+  open (motocard.com); the technical facets inside "Más filtros técnicos" stay folded unless one is on. The quick bar
+  title (`span.motored-quick__title`) reads "Filtros más usados"; with `motored-quick-in-sidebar` it sits inside the panel
+  (see "Catalog bars (2.12)").
 - **Catalog heading (2.12):** `Api::catalog_subject()` (PHP table).
 - **Riding style tiles (2.12):** `Api::usage_tiles()` (PHP table) gives the "Uso" values of the current results; a
   theme that prints them as tiles declares `add_theme_support( 'motored-usage-tiles' )` and the filter sidebar leaves
