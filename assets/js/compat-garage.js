@@ -501,6 +501,8 @@
 			icon.tabIndex = 0;
 			icon.setAttribute('role', 'img');
 			icon.setAttribute('aria-label', text);
+			// Same style slug as the header Mi Garage icon (docs/THEME-CONTRACT.md 1.6): the theme maps it to the shared bike mask.
+			icon.setAttribute('data-bike-style', cleanStyle(pf.style));
 			icon.appendChild(bikeIcon());
 			var tip = el('span', BADGE + '__tip', text);
 			tip.setAttribute('aria-hidden', 'true');

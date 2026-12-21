@@ -246,7 +246,7 @@ specificity), so a theme value always wins.
   AJAX filter change the plugin replaces it with the element of the same key in the new page; `[data-motored-ajax]` (1.18) on a catalog link or container opts same-origin links into the plugin's AJAX catalog swap and loading events (`motored:filters-loading` / `motored:filters-updated`), alongside the motorcycle bar tabs/clear/switch and Mi Garage CTA links.
 - **Compatibility slot (2.5):** a confirmed match for the active motorcycle fills the theme's
   `[data-motored-fit-slot]` inside a loop product (`.product`) with `.motored-compat-badge--icon.motored-compat-badge--ok`.
-  The badge holds the bike icon (`__icon`) and a tooltip (`__tip`) shown on hover, keyboard focus or tap
+  The badge carries `data-bike-style="sport|touring|trail|scooter|custom|motocross"` (style of the active motorcycle, same slugs as the Mi Garage API `style`) so the theme draws the same icon as its header Mi Garage item; it holds a fallback inline bike icon (`__icon`) and a tooltip (`__tip`) shown on hover, keyboard focus or tap
   (`.is-open`; tap elsewhere or Escape closes it). Its text is also the badge's `aria-label`. The slot stays empty
   without a confirmed match. Themes can place the slot over the image, outside the product link.
 - **Catalog bars (2.12):** `[motored_filtros layout="positions"]` prints the position bar in the quick bar's markup:

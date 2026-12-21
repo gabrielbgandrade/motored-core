@@ -18,6 +18,7 @@ const renderer = vm.runInNewContext('(' + source.slice(start, end) + ')', {
 	positionText: () => 'Front',
 	detailText: () => 'Front details',
 	bikeIcon: () => ({ className: 'bike-icon' }),
+	cleanStyle: style => (style === 'trail' ? 'trail' : 'sport'),
 });
 
 function box() {
@@ -36,12 +37,13 @@ function marker(fit, slot) {
 	return { marker: { parentNode: holder, nextSibling: null, closest: () => card }, holder };
 }
 
-const profile = { label: 'Test Moto' };
+const profile = { label: 'Test Moto', style: 'trail' };
 const slot = box();
 const slotCase = marker({}, slot);
 renderer(slotCase.marker, { ok: true }, profile);
 assert.equal(slot.children.length, 1, 'a fitting product gets one slot badge');
 assert.match(slot.children[0].className, /--ok/);
+assert.equal(slot.children[0].attrs['data-bike-style'], 'trail', 'the slot badge carries the active bike style for the theme icon');
 renderer(slotCase.marker, { ok: false }, profile);
 assert.equal(slot.children.length, 0, 'a later non-fit removes the existing slot positive');
 renderer(slotCase.marker, { ok: true }, null);
