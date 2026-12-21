@@ -98,8 +98,10 @@
 	}
 	list.tabIndex = -1;
 
+	// Keep the focused search session alive even when there is nothing to display.
+	var inlineOpen = false;
 	function isOpen() {
-		return inline ? !panel.hidden : dlg.open;
+		return inline ? inlineOpen : dlg.open;
 	}
 
 	function navigate(url) {
@@ -647,6 +649,34 @@
 		return node;
 	}
 
+	function garageRemoveButton(bike) {
+		var button = el('button', 'motored-search__garage-remove', '×');
+		button.type = 'button';
+		button.setAttribute('aria-label', String(T.removeGarage || T.remove || '%s').replace('%s', bike.label));
+		button.addEventListener('click', async function (event) {
+			event.stopPropagation();
+			if (button.disabled) { return; }
+			button.disabled = true;
+			button.setAttribute('aria-busy', 'true');
+			// The garage event can replace this row before the request settles.
+			input.focus({ preventScroll: true });
+			var removed = false;
+			try {
+				removed = await window.motoredGarageRemove(bike.slug);
+			} catch (e) {
+				// Handle rejected requests like a rolled-back removal.
+			}
+			if (!isOpen() || input.value.trim() || state.model || state.garage) { return; }
+			// Avoid invalidating the new active bike request started by motored:garage.
+			if (list.contains(button)) { syncGarage(); }
+			if (!removed) {
+				setLabel(T.error);
+				live.textContent = T.error;
+			}
+		});
+		return button;
+	}
+
 	/** Options: { main, rest, meta, cls, search, act }. grid: short options (years) as a grid of buttons. */
 	function setOptions(opts, grid) {
 		var clean = (opts || []).filter(function (o) {
@@ -661,7 +691,12 @@
 		clean.forEach(function (o, i) {
 			var li = el('li', 'motored-finder__option' + (o.cls ? ' ' + o.cls : ''));
 			var content = li;
-			if (o.url) {
+			if (o.garageBike) {
+				li.setAttribute('role', 'presentation');
+				content = el('span', 'motored-search__garage-pick');
+				li.appendChild(content);
+				li.appendChild(garageRemoveButton(o.garageBike));
+			} else if (o.url) {
 				li.setAttribute('role', 'presentation');
 				content = el('a', 'motored-search__option-link');
 				content.href = o.url;
@@ -705,7 +740,7 @@
 		list.hidden = !clean.length;
 		list.scrollTop = 0;
 		if (inline) { panel.scrollTop = 0; }
-		input.setAttribute('aria-expanded', (inline ? isOpen() : clean.length) ? 'true' : 'false');
+		input.setAttribute('aria-expanded', (inline ? !panel.hidden : clean.length) ? 'true' : 'false');
 		setActive('');
 		live.textContent = clean.length === 1 && T.oneResult ? T.oneResult : String(T.results || '').replace('%d', clean.length);
 		if (!clean.length) { live.textContent = inline ? label.textContent : ''; }
@@ -984,6 +1019,7 @@
 			addGroup(options, T.myGarage, bikes.map(function (bike) {
 				return {
 					main: bike.label,
+					garageBike: bike,
 					cls: bike.active ? 'is-garage-active' : 'is-garage',
 					act: function () {
 						picked('garage', bike.label);
@@ -1014,11 +1050,8 @@
 				}], 1);
 			}
 		}
-		if (!active) {
-			setLabel(T.globalChooseBike || T.globalEmpty);
-		} else {
-			setLabel(options.length ? '' : T.globalEmpty);
-		}
+		setLabel('');
+		panel.hidden = !options.length;
 		setOptions(options);
 	}
 
@@ -1072,6 +1105,7 @@
 	}
 
 	function globalList() {
+		panel.hidden = false;
 		var raw = input.value.trim();
 		var mine = ++seq;
 		clearTimeout(timer);
@@ -2288,6 +2322,7 @@
 		lastList = null;
 		renderChips();
 		if (inline) {
+			inlineOpen = true;
 			panel.hidden = false;
 			input.setAttribute('aria-expanded', 'true');
 			fitPanel();
@@ -2323,6 +2358,7 @@
 
 	function closeInline() {
 		if (!isOpen()) { return; }
+		inlineOpen = false;
 		panel.hidden = true;
 		input.setAttribute('aria-expanded', 'false');
 		setOptions([]);
@@ -2377,7 +2413,9 @@
 		}
 		document.addEventListener('pointerdown', outside);
 		document.addEventListener('focusin', outside);
-		list.addEventListener('mousedown', function (event) { event.preventDefault(); });
+		list.addEventListener('mousedown', function (event) {
+			if (!event.target.closest('.motored-search__garage-remove')) { event.preventDefault(); }
+		});
 		if (window.visualViewport) {
 			window.visualViewport.addEventListener('resize', fitPanel);
 			window.visualViewport.addEventListener('scroll', fitPanel);

@@ -269,6 +269,7 @@ function createHarness(opts = {}) {
 	};
 
 	const windowObj = {
+		motoredGarageRemove: opts.remove,
 		innerHeight: 800,
 		location: { href: 'http://localhost:8888/' },
 		addEventListener() {},
@@ -295,6 +296,8 @@ function createHarness(opts = {}) {
 				myGarage: 'Mi Garage',
 				globalBikeSizes: 'Medidas de tu moto',
 				globalChooseBike: 'Elegí tu moto',
+				removeGarage: 'Quitar %s',
+				error: 'Error',
 				globalRecent: 'Búsquedas recientes',
 				globalAvailableSizes: 'Medidas disponibles',
 				globalSuggestions: 'Sugerencias',
@@ -446,12 +449,83 @@ test('switching or removing active bike updates MEDIDAS DE TU MOTO immediately',
 
 	h.setGarage([]);
 	await flush();
-	assert.equal(h.label.textContent, 'Elegí tu moto');
+	assert.equal(h.label.textContent, '');
 	assert.ok(!h.groups().includes('Medidas de tu moto'));
 	assert.ok(!h.groups().includes('Medidas disponibles'));
 });
 
-test('empty garage with history keeps BÚSQUEDAS RECIENTES and shows Elegí tu moto', async () => {
+test('empty garage without history stays collapsed until typing', async () => {
+	const h = createHarness();
+	h.focus();
+	assert.equal(h.panel.hidden, true);
+	assert.equal(h.input.getAttribute('aria-expanded'), 'false');
+	h.type('110/70-17');
+	await new Promise((r) => setTimeout(r, 230));
+	assert.equal(h.panel.hidden, false);
+	assert.equal(h.input.getAttribute('aria-expanded'), 'true');
+	assert.ok(h.options().length);
+	h.type('');
+	assert.equal(h.panel.hidden, true);
+	assert.equal(h.input.getAttribute('aria-expanded'), 'false');
+});
+
+test('garage remove button is separate from selection and removes inactive and last bikes', async () => {
+	let garage = [TRK_502, TRK_251];
+	const calls = [];
+	const h = createHarness({
+		garage,
+		remove: async (slug) => {
+			calls.push(slug);
+			garage = garage.filter((bike) => bike.slug !== slug);
+			h.setGarage(garage);
+			return true;
+		},
+	});
+	h.focus();
+	await flush();
+	for (const bike of [TRK_251, TRK_502]) {
+		const button = h.list.querySelectorAll('.motored-search__garage-remove').pop();
+		assert.equal(button.parentNode.getAttribute('role'), 'presentation');
+		assert.equal(button.getAttribute('aria-label'), 'Quitar ' + bike.label);
+		let stopped = false;
+		button.dispatchEvent({ type: 'click', stopPropagation() { stopped = true; } });
+		assert.ok(stopped);
+		assert.ok(button.disabled);
+		await flush();
+		assert.equal(h.list.querySelectorAll('.motored-search__garage-remove').length, garage.length);
+	}
+	assert.deepEqual(calls, [TRK_251.slug, TRK_502.slug]);
+	assert.equal(h.panel.hidden, true);
+	assert.equal(h.input.getAttribute('aria-expanded'), 'false');
+});
+
+test('removing the active bike keeps the next bike’s pending size request', async () => {
+	const h = createHarness({
+		garage: [TRK_502, TRK_251],
+		remove: async () => {
+			h.setGarage([TRK_251]);
+			return true;
+		},
+	});
+	h.focus();
+	await flush();
+	h.list.querySelector('.motored-search__garage-remove').dispatchEvent({ type: 'click', stopPropagation() {} });
+	await flush();
+	assert.ok(h.options().some((o) => o.main === 'Delantera · 110/70R17'));
+	assert.ok(!h.options().some((o) => o.main === 'Delantera · 120/70ZR17'));
+});
+
+test('failed garage removal reports the error and allows retry', async () => {
+	const h = createHarness({ garage: [TRK_502], remove: async () => false });
+	h.focus();
+	await flush();
+	h.list.querySelector('.motored-search__garage-remove').dispatchEvent({ type: 'click', stopPropagation() {} });
+	await flush();
+	assert.equal(h.label.textContent, 'Error');
+	assert.ok(!h.list.querySelector('.motored-search__garage-remove').disabled);
+});
+
+test('empty garage with history keeps BÚSQUEDAS RECIENTES without a generic prompt', async () => {
 	const h = createHarness({
 		garage: [],
 		storage: {
@@ -460,7 +534,7 @@ test('empty garage with history keeps BÚSQUEDAS RECIENTES and shows Elegí tu m
 	});
 	h.focus();
 	await flush();
-	assert.equal(h.label.textContent, 'Elegí tu moto');
+	assert.equal(h.label.textContent, '');
 	assert.deepEqual(h.groups(), ['Búsquedas recientes']);
 	assert.equal(h.options()[0].main, '110/70-17');
 });
