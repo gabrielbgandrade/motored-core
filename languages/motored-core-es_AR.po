@@ -9992,8 +9992,8 @@ msgid "Search %s"
 msgstr "Buscar en %s"
 
 #: src/Modules/CatalogFilters/SearchFinder.php
-msgid "Categories"
-msgstr "Categorías"
+msgid "Brands and categories"
+msgstr "Marcas y categorías"
 
 #: src/Modules/CatalogFilters/SearchFinder.php
 msgid "Recent searches"

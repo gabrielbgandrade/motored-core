@@ -139,7 +139,7 @@ final class SearchFinder {
 				'globalSizes'          => __( 'Sizes', 'motored-core' ),
 				'globalProducts'       => __( 'Products', 'motored-core' ),
 				'globalAvailableSizes' => __( 'Available tire sizes', 'motored-core' ),
-				'globalCategories'     => __( 'Categories', 'motored-core' ),
+				'globalCategories'     => __( 'Brands and categories', 'motored-core' ),
 				'globalRecent'         => __( 'Recent searches', 'motored-core' ),
 				'globalAll'            => __( 'See all results', 'motored-core' ),
 				'globalEmpty'          => __( 'Search for tires by model, size or brand.', 'motored-core' ),

@@ -336,7 +336,7 @@ specificity), so a theme value always wins.
 | `document` event `motored:location` | plugin → theme | The customer's postcode changed (1.20). `detail` = `Motored.shipping.get()` or `null` when removed |
 | `document` event `motored:shipping` | plugin → theme | A shipping quote was shown (1.19). `detail`: `{ postcode, state, zone, free, options: [{ name, free, pickup, eta, benefit }] }` (`free` = a delivery, not pickup, is free). The postcode is remembered in this browser and quoted again on the next product page. The theme may show the benefit elsewhere |
 | `document` event `motored:finder-open` / `motored:finder-close` | plugin → theme | The full-screen tire finder opened (`detail.tab`: `moto` or `size`) or closed (2.0). The theme may pause its own sticky or floating elements |
-| `document` event `motored:global-search-open` / `motored:global-search-close` | plugin → theme | The anchored search panel opened or closed (2.17). A theme can close other visible panels on open |
+| `document` event `motored:global-search-open` / `motored:global-search-close` | plugin → theme | The anchored search panel opened or closed (2.17). The paired theme keeps its navigation and filter panels independent |
 | `document` event `motored:global-search-focus` / `motored:global-search-dismiss` | theme → plugin | Focus the visible global search (optional `detail.tab` hint), or close its suggestions (2.17) |
 | `document` event `motored:stories-open` / `motored:stories-close` | plugin → theme | The fullscreen story viewer opened (`detail.index`) or closed (1.23) |
 

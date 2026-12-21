@@ -500,7 +500,15 @@
 
 	function optionText(cls, text) {
 		var node = el('span', cls);
-		appendMatched(node, text);
+		// Permit line breaks between tires while keeping each metric designation together.
+		if (inline && /\d\/\d/.test(text)) {
+			String(text).split(/(\d{2,3}\/\d{2,3}(?:ZR|VR|R|B|D|-)?\d{1,2})/i).forEach(function (part, index) {
+				var target = index % 2 ? node.appendChild(el('span', 'motored-search__measure')) : node;
+				appendMatched(target, part);
+			});
+		} else {
+			appendMatched(node, text);
+		}
 		return node;
 	}
 
@@ -525,13 +533,6 @@
 			content.id = inline ? list.id + '-o' + i : 'motored-finder-o' + i;
 			content.setAttribute('role', 'option');
 			content.setAttribute('aria-selected', 'false');
-			if (o.image) {
-				var image = el('img', 'motored-search__thumbnail');
-				image.src = o.image;
-				image.alt = '';
-				image.loading = 'lazy';
-				content.appendChild(image);
-			}
 			if (o.main) {
 				content.appendChild(optionText('motored-finder__main', o.main));
 			}
@@ -565,6 +566,7 @@
 		});
 		list.hidden = !opts.length;
 		list.scrollTop = 0;
+		if (inline) { panel.scrollTop = 0; }
 		input.setAttribute('aria-expanded', (inline ? isOpen() : opts.length) ? 'true' : 'false');
 		setActive('');
 		live.textContent = opts.length === 1 && T.oneResult ? T.oneResult : String(T.results || '').replace('%d', opts.length);
@@ -862,7 +864,6 @@
 				main: item.label,
 				url: url.href,
 				meta: item.meta,
-				image: item.image,
 				act: function () {
 					picked(kind, item.label);
 					navigate(url.href);

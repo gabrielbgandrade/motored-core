@@ -125,6 +125,11 @@ Each module stage delivers: module README, module skill (`motored-module-<name>`
 
 ## Review log
 
+### 2026-12-21 — Global search interaction review
+
+- The dropdown follows the visible viewport and keeps metric tire designations together. Product suggestions use text links. Menu mode, submenus, filters and panel scroll persist through search focus and dismissal.
+- Chromium verified the Benelli TRK 502 kit catalog at 1366, 1600, 375 and 390px, including the nine product links, panel dimensions and expanded states. A reduced viewport simulated the keyboard. PHPCS, PHPStan and 1304 PHPUnit tests passed. The two existing JavaScript analytics failures remain.
+
 ### 2026-12-21 — Anchored global search (contract 2.17)
 
 - The header uses the existing product ranking, size snapshot, compatibility lookups and garage state. A short-lived shared snapshot covers preview requests without Redis. Query text is excluded from the preview's server-side cache keys.

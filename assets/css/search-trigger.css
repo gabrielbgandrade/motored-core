@@ -78,8 +78,8 @@
 	z-index: 10;
 	inset-inline: 0;
 	top: 100%;
-	max-height: min(var(--motored-search-space, 55vh), 28rem);
-	max-height: min(var(--motored-search-space, 55dvh), 28rem);
+	max-height: var(--motored-search-space, 55vh);
+	max-height: calc(var(--motored-search-space, 55dvh) - env(safe-area-inset-bottom, 0px));
 	overflow: auto;
 	overscroll-behavior: contain;
 }
@@ -96,12 +96,6 @@
 
 .motored-search--global .motored-finder__option {
 	cursor: pointer;
-}
-
-.motored-search__thumbnail {
-	width: 2rem;
-	height: 2rem;
-	object-fit: contain;
 }
 
 .motored-search__option-link {

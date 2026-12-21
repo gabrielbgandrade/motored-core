@@ -10195,7 +10195,7 @@ msgid "Check years and versions"
 msgstr ""
 
 #: src/Modules/CatalogFilters/SearchFinder.php
-msgid "Categories"
+msgid "Brands and categories"
 msgstr ""
 
 #: src/Modules/CatalogFilters/SearchFinder.php
