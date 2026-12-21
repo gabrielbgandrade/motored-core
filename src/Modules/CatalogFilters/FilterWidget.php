@@ -22,7 +22,8 @@ final class FilterWidget extends \WP_Widget {
 			'motored_catalog_filters',
 			__( 'Motored: Catalog Filters', 'motored-core' ),
 			array(
-				'description' => __( 'Theme-agnostic faceted tire filters with active chips and motorcycle-aware counts.', 'motored-core' ),
+				'description'           => __( 'Theme-agnostic faceted tire filters with active chips and motorcycle-aware counts.', 'motored-core' ),
+				'show_instance_in_rest' => true,
 			)
 		);
 	}

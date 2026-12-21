@@ -1,11 +1,13 @@
 <?php
 namespace Motored\Core\Tests\Unit\Modules\CatalogFilters;
 
+use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
 use Motored\Core\Modules\CatalogFilters\CatalogFiltersModule;
 use Motored\Core\Modules\CatalogFilters\Config;
 use Motored\Core\Modules\CatalogFilters\FacetEngine;
 use Motored\Core\Modules\CatalogFilters\FilterRenderer;
+use Motored\Core\Modules\CatalogFilters\FilterWidget;
 use Motored\Core\Modules\CatalogFilters\ProductSearch;
 use Motored\Core\Modules\CatalogFilters\QueryFilter;
 use Motored\Core\Modules\CatalogFilters\RestController;
@@ -19,6 +21,7 @@ use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Support\Context;
 use Motored\Core\Support\Options;
 use Motored\Core\Tests\Unit\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class FinderAndModuleTest extends TestCase {
 
@@ -287,6 +290,73 @@ final class FinderAndModuleTest extends TestCase {
 		$this->assertSame( 'catalog_filters', $mod->id() );
 		$this->assertTrue( $mod->should_load( new Context() ) );
 		$mod->register();
+	}
+
+	#[DataProvider( 'non_frontend_non_admin_contexts' )]
+	public function test_module_registers_widget_in_rest_cron_and_wc_ajax_contexts( bool $doing_cron, string $request_uri, string $wc_ajax ): void {
+		$prev_uri = $_SERVER['REQUEST_URI'] ?? null;
+		$prev_get = $_GET;
+		try {
+			$_SERVER['REQUEST_URI'] = $request_uri;
+			$_GET                   = '' !== $wc_ajax ? array( 'wc-ajax' => $wc_ajax ) : array();
+
+			Functions\when( 'is_admin' )->justReturn( false );
+			Functions\when( 'wp_doing_ajax' )->justReturn( false );
+			Functions\when( 'wp_doing_cron' )->justReturn( $doing_cron );
+			Functions\when( 'rest_get_url_prefix' )->justReturn( 'wp-json' );
+			Functions\when( 'sanitize_text_field' )->returnArg();
+			Functions\when( 'add_shortcode' )->justReturn( null );
+			Functions\expect( 'get_option' )->never();
+			Functions\expect( 'wp_enqueue_script' )->never();
+			Functions\expect( 'wp_enqueue_style' )->never();
+
+			$mod = new CatalogFiltersModule();
+			Actions\expectAdded( 'widgets_init' )->once()->with( array( $mod, 'register_widget' ) );
+
+			$this->assertTrue( $mod->should_load( new Context() ) );
+			$mod->register();
+		} finally {
+			if ( null === $prev_uri ) {
+				unset( $_SERVER['REQUEST_URI'] );
+			} else {
+				$_SERVER['REQUEST_URI'] = $prev_uri;
+			}
+			$_GET = $prev_get;
+		}
+	}
+
+	/**
+	 * @return array<string,array{bool,string,string}>
+	 */
+	public static function non_frontend_non_admin_contexts(): array {
+		return array(
+			'rest'    => array( false, '/wp-json/wp/v2/sidebars', '' ),
+			'cron'    => array( true, '/wp-cron.php', '' ),
+			'wc-ajax' => array( false, '/?wc-ajax=get_refreshed_fragments', 'get_refreshed_fragments' ),
+		);
+	}
+
+	public function test_filter_widget_exposes_instance_in_rest(): void {
+		if ( ! class_exists( 'WP_Widget' ) ) {
+			eval(
+				'class WP_Widget {
+					public string $id_base = "";
+					public string $name = "";
+					public array $widget_options = array();
+					public array $control_options = array();
+					public function __construct( $id_base, $name, $widget_options = array(), $control_options = array() ) {
+						$this->id_base         = (string) $id_base;
+						$this->name            = (string) $name;
+						$this->widget_options  = (array) $widget_options;
+						$this->control_options = (array) $control_options;
+					}
+				}'
+			);
+		}
+
+		$widget = new FilterWidget();
+		$this->assertSame( 'motored_catalog_filters', $widget->id_base );
+		$this->assertTrue( $widget->widget_options['show_instance_in_rest'] ?? false );
 	}
 
 	public function test_compat_list_renderer_groups_by_brand_and_formats_entries(): void {

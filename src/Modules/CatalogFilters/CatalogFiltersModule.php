@@ -69,9 +69,10 @@ final class CatalogFiltersModule implements Module {
 			( new FilterRenderer() )->register();
 		}
 
-		if ( $context->is_frontend() || $context->is_admin() ) {
-			add_action( 'widgets_init', array( $this, 'register_widget' ) );
-		}
+		// Register in every request context (including REST, Cron, CLI and AJAX) so WordPress's block
+		// widgets editor (/wp/v2/sidebars, /wp/v2/widgets) and retrieve_widgets() never treat saved
+		// instances as unregistered and strip them from sidebars_widgets.
+		add_action( 'widgets_init', array( $this, 'register_widget' ) );
 		if ( $context->is_admin() ) {
 			// Admin: remove the native widgets from the picker. Frontend: hide them only when one actually renders,
 			// so pages without that widget never read the option (widgets_init runs on every request).
