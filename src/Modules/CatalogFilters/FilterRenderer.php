@@ -75,7 +75,6 @@ final class FilterRenderer {
 
 		$state    = FilterState::from_query();
 		$base_url = self::current_base_url();
-		FilterPopularity::record( $state );
 		try {
 			$snapshot = FacetEngine::snapshot( function_exists( 'is_search' ) && is_search() );
 		} catch ( \RuntimeException $exception ) {
@@ -83,6 +82,7 @@ final class FilterRenderer {
 			$cache[ $key ] = null;
 			return null;
 		}
+		FilterPopularity::record( $state, $snapshot['labels'] );
 
 		$moto_ids       = null;
 		$moto_lbl       = '';
