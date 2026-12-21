@@ -145,15 +145,33 @@ final class ProductSearch {
 	/**
 	 * Returns the compact search index (per-request memo -> Support\Cache -> 2-3 batch SQL queries).
 	 *
+	 * @param bool $preview Allow a short-lived shared snapshot for live requests without an object cache.
 	 * @return list<array<string,mixed>>
 	 */
-	public static function index(): array {
+	public static function index( bool $preview = false ): array {
 		if ( null !== self::$memo ) {
 			return self::$memo;
 		}
 
 		if ( ! Cache::is_persistent() ) {
-			self::$memo = self::build_index_from_db();
+			// One catalog snapshot for all previews. Never persist search text or per-query results.
+			if ( $preview ) {
+				$key = self::CACHE_KEY . '_' . SnapshotInvalidator::version();
+				/**
+				 * Cached preview documents.
+				 *
+				 * @var list<array<string,mixed>>|null $cached
+				 */
+				$cached = Cache::get( $key, SnapshotInvalidator::BUCKET );
+				if ( null !== $cached ) {
+					self::$memo = $cached;
+					return self::$memo;
+				}
+				self::$memo = self::build_index_from_db();
+				Cache::set( $key, self::$memo, 60, SnapshotInvalidator::BUCKET );
+			} else {
+				self::$memo = self::build_index_from_db();
+			}
 			return self::$memo;
 		}
 		// One key holding {ver, docs}: a new catalog version does not orphan the old blob, and while one request
@@ -161,7 +179,12 @@ final class ProductSearch {
 		$ver    = SnapshotInvalidator::version();
 		$found  = false;
 		$cached = Cache::get( self::CACHE_KEY, SnapshotInvalidator::BUCKET, $found );
-		$stale  = $found && is_array( $cached ) && isset( $cached['docs'] ) && is_array( $cached['docs'] ) ? $cached['docs'] : null;
+		/**
+		 * Last known document list for this catalog.
+		 *
+		 * @var list<array<string,mixed>>|null $stale
+		 */
+		$stale = $found && is_array( $cached ) && isset( $cached['docs'] ) && is_array( $cached['docs'] ) ? $cached['docs'] : null;
 		if ( null !== $stale && ( $cached['ver'] ?? '' ) === $ver ) {
 			self::$memo = $stale;
 			return self::$memo;

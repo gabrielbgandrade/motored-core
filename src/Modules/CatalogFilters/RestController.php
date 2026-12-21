@@ -9,6 +9,10 @@ namespace Motored\Core\Modules\CatalogFilters;
 
 use Motored\Core\Modules\Compatibility\CatalogRepository;
 use Motored\Core\Modules\Compatibility\ProductIndexRepository;
+use Motored\Core\Modules\Compatibility\Storefront as CompatStorefront;
+use Motored\Core\Modules\Compatibility\TireCard;
+use Motored\Core\Modules\Seo\ProductLabel;
+use Motored\Core\Modules\Seo\ProductSchemaEnhancer;
 use Motored\Core\Support\Cache;
 use Motored\Core\Support\RateLimiter;
 use Motored\Core\Support\RestCache;
@@ -28,7 +32,7 @@ final class RestController {
 	public const FINDER_LIMIT    = 120; // Requests per minute per IP (the finder asks once per pause while typing).
 
 	/**
-	 * Declares GET /filters/sizes and GET /finder/bikes.
+	 * Declares the public size and suggestion endpoints.
 	 */
 	public function register_routes(): void {
 		if ( ! Config::enabled() ) {
@@ -55,6 +59,23 @@ final class RestController {
 			)
 		);
 
+		register_rest_route(
+			self::NAMESPACE,
+			'/finder/products',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_finder_products' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'q' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+
 		if ( ! \Motored\Core\Modules\Compatibility\Config::enabled() ) {
 			return;
 		}
@@ -74,6 +95,103 @@ final class RestController {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Returns a small preview from the same ranked search used by the full catalog.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 */
+	public function get_finder_products( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( ! RateLimiter::allow( 'finder_products', self::FINDER_LIMIT ) ) {
+			return RateLimiter::rest_error();
+		}
+		$query   = trim( mb_substr( (string) $request->get_param( 'q' ), 0, ProductSearch::MAX_QUERY_CHARS ) );
+		$payload = array(
+			'products'    => array(),
+			'suggestions' => array(),
+			'categories'  => array(),
+		);
+		if ( mb_strlen( $query ) < 2 ) {
+			return RestCache::response( $request, $payload, 60, 60 );
+		}
+
+		$in_stock = Config::grid_hides_out_of_stock();
+		$ids      = ProductSearch::search( $query, $in_stock, 5, ProductSearch::index( true ) );
+		if ( $ids ) {
+			_prime_post_caches( $ids );
+			CompatStorefront::prime_product_ids( $ids );
+		}
+		$parts = SearchText::query_parts( $query );
+		foreach ( $ids as $id ) {
+			$product = wc_get_product( $id );
+			if ( ! $product instanceof \WC_Product || 'publish' !== $product->get_status() || post_password_required( $id ) ||
+				in_array( $product->get_catalog_visibility(), array( 'catalog', 'hidden' ), true ) ||
+				( $in_stock && ! $product->is_in_stock() )
+			) {
+				continue;
+			}
+			$card                  = TireCard::for_product( $product );
+			$size                  = $card['size'] ?? '';
+			$model                 = $card['model'] ?? '';
+			$brand                 = ProductSchemaEnhancer::resolve_brand( $product );
+			$image                 = $product->get_image_id();
+			$payload['products'][] = array(
+				'label' => html_entity_decode( '' === $size ? wp_strip_all_tags( $product->get_name() ) : ProductLabel::compose( $card['kit'] ?? false, $brand, $size, $model ), ENT_QUOTES, 'UTF-8' ),
+				'url'   => $product->get_permalink(),
+				'image' => $image ? (string) wp_get_attachment_image_url( (int) $image, 'thumbnail' ) : '',
+			);
+			$label                 = trim( str_starts_with( SearchText::normalize( $model ), SearchText::normalize( $brand ) . ' ' ) ? $model : $brand . ' ' . $model );
+			if ( '' !== $model && SearchText::matches_parts( SearchText::haystack( $label ), $parts ) ) {
+				$payload['suggestions'][ $label ] = array(
+					'label' => $label,
+					'url'   => add_query_arg(
+						array(
+							's'                     => rawurlencode( $label ),
+							'post_type'             => 'product',
+							'motored_search_source' => 'header',
+						),
+						home_url( '/' )
+					),
+				);
+			}
+		}
+		$payload['suggestions'] = array_slice( array_values( $payload['suggestions'] ), 0, 3 );
+		$payload['categories']  = self::search_categories( $query );
+		return RestCache::response( $request, $payload, 60, 60 );
+	}
+
+	/**
+	 * Looks up real product category archives using the term query cache.
+	 *
+	 * @param string $query Typed search.
+	 * @return list<array{label:string,url:string}>
+	 */
+	private static function search_categories( string $query ): array {
+		$terms = get_terms(
+			array(
+				'taxonomy'   => 'product_cat',
+				'hide_empty' => true,
+				'search'     => $query,
+				'number'     => 3,
+				'orderby'    => 'count',
+				'order'      => 'DESC',
+			)
+		);
+		$rows  = array();
+		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+			if ( ! $term instanceof \WP_Term ) {
+				continue;
+			}
+			$url = get_term_link( $term );
+			if ( is_string( $url ) ) {
+				$rows[] = array(
+					'label' => html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' ),
+					'url'   => $url,
+				);
+			}
+		}
+		return $rows;
 	}
 
 	/**

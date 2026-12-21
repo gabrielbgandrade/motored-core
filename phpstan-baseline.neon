@@ -343,30 +343,6 @@ parameters:
 			path: src/Modules/CatalogFilters/FilterRenderer.php
 
 		-
-			message: '#^Method Motored\\Core\\Modules\\CatalogFilters\\ProductSearch\:\:index\(\) should return list\<array\<string, mixed\>\> but returns array\<mixed, mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Modules/CatalogFilters/ProductSearch.php
-
-		-
-			message: '#^Method Motored\\Core\\Modules\\CatalogFilters\\ProductSearch\:\:index\(\) should return list\<array\<string, mixed\>\> but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Modules/CatalogFilters/ProductSearch.php
-
-		-
-			message: '#^Static property Motored\\Core\\Modules\\CatalogFilters\\ProductSearch\:\:\$memo \(list\<array\<string, mixed\>\>\|null\) does not accept array\<mixed, mixed\>\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/Modules/CatalogFilters/ProductSearch.php
-
-		-
-			message: '#^Static property Motored\\Core\\Modules\\CatalogFilters\\ProductSearch\:\:\$memo \(list\<array\<string, mixed\>\>\|null\) does not accept array\<mixed\>\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/Modules/CatalogFilters/ProductSearch.php
-
-		-
 			message: '#^Call to an undefined method object\:\:get_results\(\)\.$#'
 			identifier: method.notFound
 			count: 2

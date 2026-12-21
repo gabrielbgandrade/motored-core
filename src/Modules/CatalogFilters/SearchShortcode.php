@@ -1,6 +1,6 @@
 <?php
 /**
- * Storefront search shortcode [motored_buscador layout="tabs|split|smart" show="both|moto|size"].
+ * Storefront search shortcode [motored_buscador layout="tabs|split|smart|global" show="both|moto|size"].
  *
  * @package Motored\Core
  */
@@ -27,7 +27,7 @@ final class SearchShortcode {
 	}
 
 	/**
-	 * Shortcode callback for [motored_buscador layout="tabs|split|smart" show="both|moto|size"].
+	 * Shortcode callback for [motored_buscador layout="tabs|split|smart|global" show="both|moto|size"].
 	 *
 	 * @param mixed $atts Shortcode attributes.
 	 */
@@ -45,7 +45,7 @@ final class SearchShortcode {
 		);
 
 		// Contract 2.0: the old smart="yes" tab is gone (the header finder replaced it); the attribute is ignored.
-		$layout        = in_array( $atts['layout'], array( 'split', 'smart' ), true ) ? (string) $atts['layout'] : 'tabs';
+		$layout        = in_array( $atts['layout'], array( 'split', 'smart', 'global' ), true ) ? (string) $atts['layout'] : 'tabs';
 		$compat_active = \Motored\Core\Modules\Compatibility\Config::enabled();
 		$shop_url      = Config::shop_url();
 		$uid           = 'motored-busc-' . wp_unique_id();
@@ -60,6 +60,10 @@ final class SearchShortcode {
 		$with_size = 'moto' !== $show;
 		$with_tabs = 'tabs' === $layout && 'both' === $show;
 		$size_wait = $with_tabs && $with_moto; // The size panel waits behind its tab.
+
+		if ( 'global' === $layout ) {
+			return self::render_global( $uid );
+		}
 
 		if ( 'smart' === $layout ) {
 			return self::render_trigger( $uid );
@@ -164,6 +168,41 @@ final class SearchShortcode {
 
 			</div>
 		</section>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The unified header form and its anchored suggestions. Without scripts the form goes to the product search.
+	 *
+	 * @param string $uid Unique ID prefix.
+	 */
+	private static function render_global( string $uid ): string {
+		$enhanced = SearchFinder::mount( false );
+		ob_start();
+		?>
+		<div class="motored-search motored-search--global"<?php echo $enhanced ? ' data-motored-global-search' : ''; ?>>
+			<form class="motored-search__form motored-search__form--global" role="search" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>" data-finder-form>
+				<input type="hidden" name="post_type" value="product" />
+				<input type="hidden" name="motored_search_source" value="header" />
+				<div class="motored-search__global-field" data-finder-field>
+					<label class="screen-reader-text" for="<?php echo esc_attr( $uid ); ?>-q"><?php esc_html_e( 'Search tires, sizes or your motorcycle', 'motored-core' ); ?></label>
+					<input id="<?php echo esc_attr( $uid ); ?>-q" class="motored-search__input" type="search" name="s" value="<?php echo esc_attr( get_search_query( false ) ); ?>" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="<?php esc_attr_e( 'Search tires, sizes or your motorcycle', 'motored-core' ); ?>" data-finder-input />
+					<button class="motored-search__submit" type="submit" aria-label="<?php esc_attr_e( 'Search', 'motored-core' ); ?>">
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+					</button>
+				</div>
+			</form>
+			<?php if ( $enhanced ) : ?>
+				<div class="motored-search__dropdown" data-finder-panel hidden>
+					<div class="motored-finder__chips" data-finder-chips hidden></div>
+					<p class="motored-finder__label" id="<?php echo esc_attr( $uid ); ?>-label" data-finder-label hidden></p>
+					<ul class="motored-finder__list" id="<?php echo esc_attr( $uid ); ?>-list" role="listbox" aria-label="<?php esc_attr_e( 'Options', 'motored-core' ); ?>" data-finder-list hidden></ul>
+					<a class="motored-search__help" data-finder-help hidden></a>
+				</div>
+				<p class="screen-reader-text" role="status" data-finder-live></p>
+			<?php endif; ?>
+		</div>
 		<?php
 		return (string) ob_get_clean();
 	}

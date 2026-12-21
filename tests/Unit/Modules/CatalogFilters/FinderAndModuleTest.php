@@ -32,6 +32,7 @@ final class FinderAndModuleTest extends TestCase {
 		}
 		$this->fake_storage();
 		Functions\when( '__' )->returnArg();
+		Functions\when( 'esc_url_raw' )->returnArg();
 		Functions\when( 'wp_unslash' )->returnArg();
 		Functions\when( 'sanitize_title' )->alias( static fn( $s ) => strtolower( trim( (string) preg_replace( '/[^a-z0-9\-]+/i', '-', trim( (string) $s ) ), '-' ) ) );
 		Functions\when( 'add_query_arg' )->alias(
@@ -330,7 +331,7 @@ final class FinderAndModuleTest extends TestCase {
 		$_GET = array();
 	}
 
-	public function test_rest_controller_registers_sizes_and_finder_routes_without_suggestions(): void {
+	public function test_rest_controller_registers_sizes_and_finder_routes(): void {
 		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
 		$this->options['motored_catalog_filters'] = array_merge( Config::DEFAULTS, array( 'enabled' => 'yes' ) );
 		Options::register_defaults( \Motored\Core\Modules\Compatibility\Config::OPTION_KEY, \Motored\Core\Modules\Compatibility\Config::DEFAULTS );
@@ -347,6 +348,7 @@ final class FinderAndModuleTest extends TestCase {
 		$this->assertContains( 'motored/v1/filters/sizes/(?P<ver>[a-zA-Z0-9_-]+)', $routes );
 		$this->assertContains( 'motored/v1/filters/sizes', $routes );
 		$this->assertContains( 'motored/v1/finder/bikes', $routes );
+		$this->assertContains( 'motored/v1/finder/products', $routes );
 		$this->assertNotContains( 'motored/v1/filters/suggest', $routes );
 		$this->assertNotContains( 'motored/v1/filters/trending', $routes );
 	}

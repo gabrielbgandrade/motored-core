@@ -1,12 +1,13 @@
 <?php
 /**
- * Full-screen tire finder: the dark overlay the header search opens (motorcycle or tire size, step by step).
+ * Shared tire finder assets and the standalone motorcycle/size dialog.
  *
  * @package Motored\Core
  */
 
 namespace Motored\Core\Modules\CatalogFilters;
 
+use Motored\Core\Api;
 use Motored\Core\Integration\WooCommerce\ShippingHooks;
 use Motored\Core\Modules\Compatibility\AttributeInstaller;
 use Motored\Core\Modules\Compatibility\TireSpecs;
@@ -16,16 +17,10 @@ use Motored\Core\Support\StorefrontAssets as SharedAssets;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * One `<dialog>` printed in the footer the first time a trigger renders (`[motored_buscador layout="smart"]` or
- * `do_action( 'motored_search_trigger' )`), plus the small header-field stylesheet (`search-trigger.css`, inlined
- * when small) and one deferred script. The dialog stylesheet (`search-finder.css`) is never enqueued: its URL goes
- * in the script config (`css`) and the script injects it on first intent (hover, focus, touch) or on idle, so pages
- * where nobody opens the finder never pay for it. Nothing loads before a trigger exists and nothing loads on
- * checkout. With Compatibility on, the Mi Garage script is enqueued too (it saves the chosen motorcycle and defines
- * `window.Motored.garage`). Data comes on demand: `/finder/bikes?q=` while typing a motorcycle (one cached array on
- * the server), `/filters/sizes` once for sizes and tire brands (filtered in the browser) and `/compat/bike/{slug}`
- * for the chosen motorcycle's counts and factory sizes. Those public GET requests go without cookies so edge caches
- * stay effective.
+ * The global field and standalone dialog share one deferred script and the finder services. The footer
+ * dialog mounts only when a standalone caller needs it. Its stylesheet loads on demand. Checkout uses
+ * the native product search form. Data comes from the ranked product preview, the cached motorcycle
+ * and size lookups, and the selected motorcycle's catalog counts. Requests omit cookies to allow HTTP caching.
  */
 final class SearchFinder {
 
@@ -42,6 +37,13 @@ final class SearchFinder {
 	private static bool $mounted = false;
 
 	/**
+	 * Whether the standalone dialog is queued for this request.
+	 *
+	 * @var bool
+	 */
+	private static bool $dialog_mounted = false;
+
+	/**
 	 * Hooks the theme trigger (no option reads, no enqueues).
 	 */
 	public function register(): void {
@@ -56,15 +58,23 @@ final class SearchFinder {
 	}
 
 	/**
-	 * Queues the assets and the footer dialog once. False where the finder cannot run (module off, checkout,
-	 * AJAX fragments, after the footer), so the caller keeps its plain search form.
+	 * Queues the shared assets and, if requested, the standalone dialog once.
+	 *
+	 * @param bool $dialog Whether this caller needs a standalone dialog.
 	 */
-	public static function mount(): bool {
-		if ( self::$mounted ) {
+	public static function mount( bool $dialog = true ): bool {
+		if ( self::$mounted && ( ! $dialog || self::$dialog_mounted ) ) {
 			return true;
 		}
 		if ( ! Config::enabled() || ShippingHooks::is_checkout() || wp_doing_ajax() || did_action( 'wp_footer' ) ) {
 			return false;
+		}
+		if ( $dialog ) {
+			self::$dialog_mounted = true;
+			add_action( 'wp_footer', array( self::class, 'render_dialog' ), 20 );
+		}
+		if ( self::$mounted ) {
+			return true;
 		}
 		self::$mounted = true;
 		wp_enqueue_style( self::STYLE_HANDLE, MOTORED_CORE_URL . 'assets/css/search-trigger.css', array(), \Motored\Core\Support\Assets::version( 'assets/css/search-trigger.css' ) );
@@ -83,7 +93,6 @@ final class SearchFinder {
 			)
 		);
 		wp_add_inline_script( self::SCRIPT_HANDLE, 'window.motoredFinderCfg=' . wp_json_encode( self::config() ) . ';', 'before' );
-		add_action( 'wp_footer', array( self::class, 'render_dialog' ), 20 );
 		return true;
 	}
 
@@ -91,7 +100,8 @@ final class SearchFinder {
 	 * Resets the per-request guard (unit tests).
 	 */
 	public static function reset(): void {
-		self::$mounted = false;
+		self::$mounted        = false;
+		self::$dialog_mounted = false;
 	}
 
 	/**
@@ -105,6 +115,8 @@ final class SearchFinder {
 			'bikes'      => \Motored\Core\Modules\Compatibility\Config::enabled() ? rest_url( RestController::NAMESPACE . '/finder/bikes' ) : '',
 			'bike'       => rest_url( RestController::NAMESPACE . '/compat/bike/' ),
 			'sizes'      => rest_url( RestController::NAMESPACE . '/filters/sizes' ),
+			'products'   => rest_url( RestController::NAMESPACE . '/finder/products' ),
+			'help'       => esc_url_raw( Api::whatsapp_url() ),
 			'css'        => \Motored\Core\Support\Assets::versioned_url( 'assets/css/search-finder.css' ),
 			'shop'       => Config::shop_url(),
 			'home'       => home_url( '/' ),
@@ -122,56 +134,67 @@ final class SearchFinder {
 			'usageSlugs' => \Motored\Core\Support\SearchIntent::USAGE_SLUGS,
 			'events'     => \Motored\Core\Modules\Compatibility\Config::analytics_events(),
 			'i18n'       => array(
-				'pickBike'     => __( 'Choose the brand or model of your motorcycle', 'motored-core' ),
-				'bikeHint'     => __( 'For example: Honda CB 190R, Yamaha FZ 25 or Benelli TRK 251', 'motored-core' ),
-				'noBikes'      => __( 'We could not find that motorcycle', 'motored-core' ),
-				'yourBike'     => __( 'Your motorcycle', 'motored-core' ),
-				'myGarage'     => __( 'My Garage', 'motored-core' ),
-				'lastSearch'   => __( 'Last search', 'motored-core' ),
+				'globalSuggestions'    => __( 'Suggestions', 'motored-core' ),
+				'globalMotos'          => __( 'Motorcycles', 'motored-core' ),
+				'globalSizes'          => __( 'Sizes', 'motored-core' ),
+				'globalProducts'       => __( 'Products', 'motored-core' ),
+				'globalAvailableSizes' => __( 'Available tire sizes', 'motored-core' ),
+				'globalCategories'     => __( 'Categories', 'motored-core' ),
+				'globalRecent'         => __( 'Recent searches', 'motored-core' ),
+				'globalAll'            => __( 'See all results', 'motored-core' ),
+				'globalEmpty'          => __( 'Search for tires by model, size or brand.', 'motored-core' ),
+				'globalNoResults'      => __( 'We found no suggestions. Try a different brand, model or size.', 'motored-core' ),
+				'globalHelp'           => __( 'Ask for help', 'motored-core' ),
+				'pickBike'             => __( 'Choose the brand or model of your motorcycle', 'motored-core' ),
+				'bikeHint'             => __( 'For example: Honda CB 190R, Yamaha FZ 25 or Benelli TRK 251', 'motored-core' ),
+				'noBikes'              => __( 'We could not find that motorcycle', 'motored-core' ),
+				'yourBike'             => __( 'Your motorcycle', 'motored-core' ),
+				'myGarage'             => __( 'My Garage', 'motored-core' ),
+				'lastSearch'           => __( 'Last search', 'motored-core' ),
 				/* translators: %s: motorcycle label. */
-				'removeGarage' => __( 'Remove %s from My Garage', 'motored-core' ),
-				'clearLast'    => __( 'Clear last search', 'motored-core' ),
-				'missingYear'  => __( 'We don’t have that year for this model. Which year is your motorcycle?', 'motored-core' ),
-				'pickYear'     => __( 'Which year is your motorcycle?', 'motored-core' ),
-				'pickVersion'  => __( 'Which version is your motorcycle?', 'motored-core' ),
-				'pickPos'      => __( 'Which tires are you looking for?', 'motored-core' ),
-				'posFront'     => __( 'Front', 'motored-core' ),
-				'posRear'      => __( 'Rear', 'motored-core' ),
-				'posKit'       => __( 'Front and rear (kit)', 'motored-core' ),
-				'kit'          => __( 'Kit', 'motored-core' ),
-				'pickKit'      => __( 'Choose your front + rear kit', 'motored-core' ),
-				'noKits'       => __( 'We could not find a kit with those sizes', 'motored-core' ),
-				'brand'        => __( 'Brand', 'motored-core' ),
-				'model'        => __( 'Model', 'motored-core' ),
-				'year'         => __( 'Year', 'motored-core' ),
+				'removeGarage'         => __( 'Remove %s from My Garage', 'motored-core' ),
+				'clearLast'            => __( 'Clear last search', 'motored-core' ),
+				'missingYear'          => __( 'We don’t have that year for this model. Which year is your motorcycle?', 'motored-core' ),
+				'pickYear'             => __( 'Which year is your motorcycle?', 'motored-core' ),
+				'pickVersion'          => __( 'Which version is your motorcycle?', 'motored-core' ),
+				'pickPos'              => __( 'Which tires are you looking for?', 'motored-core' ),
+				'posFront'             => __( 'Front', 'motored-core' ),
+				'posRear'              => __( 'Rear', 'motored-core' ),
+				'posKit'               => __( 'Front and rear (kit)', 'motored-core' ),
+				'kit'                  => __( 'Kit', 'motored-core' ),
+				'pickKit'              => __( 'Choose your front + rear kit', 'motored-core' ),
+				'noKits'               => __( 'We could not find a kit with those sizes', 'motored-core' ),
+				'brand'                => __( 'Brand', 'motored-core' ),
+				'model'                => __( 'Model', 'motored-core' ),
+				'year'                 => __( 'Year', 'motored-core' ),
 				/* translators: %s: what the chip removes, e.g. "Brand: Honda". */
-				'remove'       => __( 'Remove %s', 'motored-core' ),
-				'moto'         => __( 'Motorcycle', 'motored-core' ),
-				'size'         => __( 'Tire size', 'motored-core' ),
-				'rim'          => __( 'Rim', 'motored-core' ),
-				'tireOne'      => __( '1 tire', 'motored-core' ),
+				'remove'               => __( 'Remove %s', 'motored-core' ),
+				'moto'                 => __( 'Motorcycle', 'motored-core' ),
+				'size'                 => __( 'Tire size', 'motored-core' ),
+				'rim'                  => __( 'Rim', 'motored-core' ),
+				'tireOne'              => __( '1 tire', 'motored-core' ),
 				/* translators: %d: number of tires. */
-				'tireMany'     => __( '%d tires', 'motored-core' ),
-				'noMatch'      => __( 'We have no tires in stock for this search yet.', 'motored-core' ),
-				'bikePage'     => __( 'See the motorcycle page', 'motored-core' ),
-				'pickSize'     => __( 'Choose your tire size', 'motored-core' ),
-				'topSizes'     => __( 'Most searched sizes', 'motored-core' ),
-				'noSizes'      => __( 'We could not find that size', 'motored-core' ),
+				'tireMany'             => __( '%d tires', 'motored-core' ),
+				'noMatch'              => __( 'We have no tires in stock for this search yet.', 'motored-core' ),
+				'bikePage'             => __( 'See the motorcycle page', 'motored-core' ),
+				'pickSize'             => __( 'Choose your tire size', 'motored-core' ),
+				'topSizes'             => __( 'Most searched sizes', 'motored-core' ),
+				'noSizes'              => __( 'We could not find that size', 'motored-core' ),
 				/* translators: %s: rim diameter in inches. */
-				'rimAll'       => __( 'Rim %s: all sizes', 'motored-core' ),
+				'rimAll'               => __( 'Rim %s: all sizes', 'motored-core' ),
 				/* translators: %s: the typed search. */
-				'searchAll'    => __( 'Search "%s" in the whole catalog', 'motored-core' ),
-				'pickBrand'    => __( 'Tire brands', 'motored-core' ),
-				'pickUsage'    => __( 'Tire type', 'motored-core' ),
-				'usageDual'    => __( 'Dual-purpose tires (mixed)', 'motored-core' ),
-				'usageKnobby'  => __( 'Knobby tires (off-road)', 'motored-core' ),
-				'options'      => __( 'Options', 'motored-core' ),
-				'tryAgain'     => __( 'Try again', 'motored-core' ),
-				'loading'      => __( 'Loading...', 'motored-core' ),
-				'error'        => __( 'Could not load options. Please try again.', 'motored-core' ),
-				'oneResult'    => __( 'One option available.', 'motored-core' ),
+				'searchAll'            => __( 'Search "%s" in the whole catalog', 'motored-core' ),
+				'pickBrand'            => __( 'Tire brands', 'motored-core' ),
+				'pickUsage'            => __( 'Tire type', 'motored-core' ),
+				'usageDual'            => __( 'Dual-purpose tires (mixed)', 'motored-core' ),
+				'usageKnobby'          => __( 'Knobby tires (off-road)', 'motored-core' ),
+				'options'              => __( 'Options', 'motored-core' ),
+				'tryAgain'             => __( 'Try again', 'motored-core' ),
+				'loading'              => __( 'Loading...', 'motored-core' ),
+				'error'                => __( 'Could not load options. Please try again.', 'motored-core' ),
+				'oneResult'            => __( 'One option available.', 'motored-core' ),
 				/* translators: %d: number of options in the list. */
-				'results'      => __( '%d options. Use the up and down arrows to browse.', 'motored-core' ),
+				'results'              => __( '%d options. Use the up and down arrows to browse.', 'motored-core' ),
 			),
 		);
 	}

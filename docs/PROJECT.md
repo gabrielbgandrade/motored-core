@@ -125,6 +125,13 @@ Each module stage delivers: module README, module skill (`motored-module-<name>`
 
 ## Review log
 
+### 2026-12-21 — Anchored global search (contract 2.17)
+
+- The header uses the existing product ranking, size snapshot, compatibility lookups and garage state. A short-lived shared snapshot covers preview requests without Redis. Query text is excluded from the preview's server-side cache keys.
+- Review caught duplicate product sizes, missing construction in radial size links, and a stock-ranked group labeled as search popularity. The preview displays the technical title once, radial selections preserve construction, and the initial state identifies available sizes by availability.
+- Chromium exercised the local catalog at 1366, 1920, 375 and 390px. Checked concurrent query replacement, year gap, axle selection, Mi Garage, radial and kit URLs, product navigation, browser Back, keyboard, menu and filters. Emulated reduced mobile viewport height. The local data has no Honda CB 190 and its XTZ 250 ABS records start in 2026.
+- PHPCS and PHPStan passed. PHPUnit ran 1304 tests with the existing deprecation. JavaScript has two existing baseline failures in analytics tests. Browser checks captured local search events with external requests blocked.
+
 ### 2026-12-21 — Finder, garage, shipping and catalog contract 2.16
 - Keep gaps in published motorcycle years. The Argentine ABS launch predates the first local ABS record, but no model-year fitments were inferred. Suggestions distinguish ABS from Sin ABS.
 - The filtered catalog owns its badges and heading. Clearing the filter restores the saved garage context. The paired theme consumes the new heading and memoized contact URL.

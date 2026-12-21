@@ -9990,3 +9990,35 @@ msgstr "No pudimos actualizar los filtros. Intentá de nuevo."
 
 msgid "Search %s"
 msgstr "Buscar en %s"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Categories"
+msgstr "Categorías"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Recent searches"
+msgstr "Búsquedas recientes"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "See all results"
+msgstr "Ver todos los resultados"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Search for tires by model, size or brand."
+msgstr "Buscá cubiertas por modelo, medida o marca."
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "We found no suggestions. Try a different brand, model or size."
+msgstr "No encontramos sugerencias. Probá con otra marca, modelo o medida."
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Ask for help"
+msgstr "Pedí ayuda"
+
+#: src/Modules/CatalogFilters/SearchShortcode.php
+msgid "Search tires, sizes or your motorcycle"
+msgstr "Buscá cubiertas, medidas o tu moto"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Available tire sizes"
+msgstr "Medidas disponibles"

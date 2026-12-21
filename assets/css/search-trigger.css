@@ -43,3 +43,71 @@
 [data-motored-search-open] .motored-search__input {
 	cursor: pointer;
 }
+
+/* Anchored global field: the theme controls the appearance. */
+.motored-search--global {
+	position: relative;
+	width: 100%;
+	min-width: 0;
+}
+
+.motored-search__form--global {
+	margin: 0;
+}
+
+.motored-search__global-field {
+	display: flex;
+	align-items: stretch;
+}
+
+.motored-search--global .motored-search__input {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+}
+
+.motored-search__submit {
+	display: grid;
+	place-items: center;
+	flex: none;
+	margin: 0;
+}
+
+.motored-search__dropdown {
+	position: absolute;
+	z-index: 10;
+	inset-inline: 0;
+	top: 100%;
+	max-height: min(var(--motored-search-space, 55vh), 28rem);
+	max-height: min(var(--motored-search-space, 55dvh), 28rem);
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+.motored-search--global ul {
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+
+.motored-search--global [hidden] {
+	display: none;
+}
+
+.motored-search--global .motored-finder__option {
+	cursor: pointer;
+}
+
+.motored-search__thumbnail {
+	width: 2rem;
+	height: 2rem;
+	object-fit: contain;
+}
+
+.motored-search__option-link {
+	display: flex;
+	align-items: inherit;
+	gap: inherit;
+	width: 100%;
+	color: inherit;
+}

@@ -10193,3 +10193,35 @@ msgstr ""
 
 msgid "Check years and versions"
 msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Categories"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Recent searches"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "See all results"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Search for tires by model, size or brand."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "We found no suggestions. Try a different brand, model or size."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Ask for help"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchShortcode.php
+msgid "Search tires, sizes or your motorcycle"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Available tire sizes"
+msgstr ""

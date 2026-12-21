@@ -32,6 +32,7 @@ final class ApiSearchFinderTest extends TestCase {
 			define( 'MOTORED_CORE_VERSION', 'test' );
 		}
 		Functions\when( '__' )->returnArg();
+		Functions\when( 'esc_url_raw' )->returnArg();
 		Functions\when( 'is_checkout' )->justReturn( false );
 		Functions\when( 'wp_doing_ajax' )->justReturn( false );
 		Functions\when( 'did_action' )->justReturn( 0 );

@@ -193,7 +193,9 @@ final class WooCommerce {
 			$raw  = (string) $wp_query->get( 's' );
 			$size = self::search_size( $raw );
 			$term = self::search_term( $raw );
-			$data = array( 'source' => 'search_page' ) + self::search_context( $raw );
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only source attribution with a fixed allowlist.
+			$header = 'header' === ( $_GET['motored_search_source'] ?? '' );
+			$data   = array( 'source' => $header ? 'header' : 'search_page' ) + self::search_context( $raw );
 			if ( null !== $size ) {
 				$data['tire_size'] = $size;
 			}

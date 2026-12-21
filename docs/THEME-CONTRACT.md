@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **2.16** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **2.17** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -90,6 +90,11 @@ specificity), so a theme value always wins.
   `details.motored-acc` per facet. Renaming one
   is a breaking change. 2.0 removed the smart-search dropdowns `.motored-suggest__*`, `.motored-trending__*`,
   `.motored-search__suggest*`, `.motored-search__option`, `.motored-search__clear` and `.motored-search__panel--smart`.
+- **Global search (2.17):** `[motored_buscador layout="global"]` renders an editable WooCommerce search form
+  in `.motored-search--global[data-motored-global-search]` with an anchored `.motored-search__dropdown`.
+  It shares the finder’s motorcycle model, year, version, position, garage, size and kit selection logic.
+  `GET /motored/v1/finder/products?q=…` returns a bounded preview from `ProductSearch` plus catalog-backed
+  suggested queries and category archives. A native product search works without JavaScript.
 - **Tire finder (2.0):** `[motored_buscador layout="smart"]` prints `div.motored-search.motored-search--smart[data-motored-search-open]` >
   `form.motored-search__form--smart` (a real `?s=…&post_type=product` search, the no-JS / checkout fallback) >
   `div.__smart-wrap` > `span.__icon` + `input.motored-search__input[aria-haspopup=dialog]` (read-only once the script
@@ -331,6 +336,8 @@ specificity), so a theme value always wins.
 | `document` event `motored:location` | plugin → theme | The customer's postcode changed (1.20). `detail` = `Motored.shipping.get()` or `null` when removed |
 | `document` event `motored:shipping` | plugin → theme | A shipping quote was shown (1.19). `detail`: `{ postcode, state, zone, free, options: [{ name, free, pickup, eta, benefit }] }` (`free` = a delivery, not pickup, is free). The postcode is remembered in this browser and quoted again on the next product page. The theme may show the benefit elsewhere |
 | `document` event `motored:finder-open` / `motored:finder-close` | plugin → theme | The full-screen tire finder opened (`detail.tab`: `moto` or `size`) or closed (2.0). The theme may pause its own sticky or floating elements |
+| `document` event `motored:global-search-open` / `motored:global-search-close` | plugin → theme | The anchored search panel opened or closed (2.17). A theme can close other visible panels on open |
+| `document` event `motored:global-search-focus` / `motored:global-search-dismiss` | theme → plugin | Focus the visible global search (optional `detail.tab` hint), or close its suggestions (2.17) |
 | `document` event `motored:stories-open` / `motored:stories-close` | plugin → theme | The fullscreen story viewer opened (`detail.index`) or closed (1.23) |
 
 The garage script loads on every page that fires `motored_garage_trigger`, except checkout (performance
