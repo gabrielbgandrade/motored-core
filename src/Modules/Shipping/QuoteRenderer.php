@@ -26,10 +26,13 @@ final class QuoteRenderer {
 		$sub   = __( 'Enter your postcode', 'motored-core' );
 		return '<div class="motored-ship" data-motored-ship data-product="' . esc_attr( (string) $product_id ) . '" hidden>'
 			. '<form class="motored-ship__form" novalidate>'
-			. '<label for="motored-ship-pc">' . esc_html__( 'Shipping and pickup', 'motored-core' ) . '</label>'
+			. '<label class="motored-ship__heading" for="motored-ship-pc">' . esc_html( $label ) . '</label>'
+			. '<div class="motored-ship__row">'
 			. '<input type="text" id="motored-ship-pc" class="motored-ship__postcode" name="postcode" autocomplete="postal-code" inputmode="numeric" maxlength="10" required aria-label="' . esc_attr( $sub ) . '" placeholder="' . esc_attr( $sub ) . '" />'
-			. '<button class="motored-ship__calculate" type="submit">' . esc_html__( 'Calculate', 'motored-core' ) . '</button></form>'
+			. '<button class="motored-ship__calculate" type="submit">' . esc_html__( 'Calculate', 'motored-core' ) . '</button>'
+			. '</div></form>'
 			. '<p class="motored-ship__status" role="status"></p>'
+			. '<div class="motored-ship__results" data-motored-ship-results hidden></div>'
 			. '<button type="button" hidden class="motored-ship__trigger" data-motored-ship-open aria-haspopup="dialog">'
 			. '<span class="motored-ship__icon" aria-hidden="true">' . self::icon( 'pin' ) . '</span>'
 			. '<span class="motored-ship__text">'
@@ -81,8 +84,8 @@ final class QuoteRenderer {
 	 */
 	public static function result( array $quote ): string {
 		$where = 'CP ' . $quote['postcode'] . ( '' !== $quote['state_label'] ? ' · ' . ( 'C' === $quote['state'] ? 'CABA' : $quote['state_label'] ) : '' );
-		$head  = '<p class="motored-ship__where"><span>' . esc_html__( 'For this product in', 'motored-core' ) . ' <strong>' . esc_html( $where ) . '</strong></span>'
-			. ' <button type="button" class="motored-ship__change" data-motored-location-change>' . esc_html__( 'Change', 'motored-core' ) . '</button></p>';
+		$head  = '<p class="motored-ship__where"><span class="motored-ship__dest"><span class="motored-ship__pin" aria-hidden="true">' . self::icon( 'pin' ) . '</span><strong>' . esc_html( $where ) . '</strong></span>'
+			. '<button type="button" class="motored-ship__change" data-motored-location-change>' . esc_html__( 'Change', 'motored-core' ) . '</button></p>';
 		if ( array() === $quote['options'] ) {
 			return $head . '<p class="motored-ship__empty">' . esc_html__( 'We do not ship to this postcode yet. Check the postcode, or write to us and we will find a way.', 'motored-core' ) . '</p>';
 		}

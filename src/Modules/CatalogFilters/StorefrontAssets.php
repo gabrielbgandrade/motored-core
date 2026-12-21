@@ -130,9 +130,15 @@ final class StorefrontAssets {
 		$cfg = array(
 			'events' => \Motored\Core\Modules\Compatibility\Config::analytics_events(),
 			'i18n'   => array(
-				'apply'      => __( 'Apply filters', 'motored-core' ),
+				'apply'         => __( 'Apply filters', 'motored-core' ),
 				/* translators: %d: number of pending filter changes. */
-				'applyCount' => __( 'Apply filters (%d)', 'motored-core' ),
+				'applyCount'    => __( 'Apply filters (%d)', 'motored-core' ),
+				'viewProducts'  => __( 'View products', 'motored-core' ),
+				/* translators: %d: number of matching products. */
+				'viewCountOne'  => __( 'View %d product', 'motored-core' ),
+				/* translators: %d: number of matching products. */
+				'viewCountMany' => __( 'View %d products', 'motored-core' ),
+				'loadError'     => __( 'Could not update filters. Please try again.', 'motored-core' ),
 			),
 		);
 		wp_add_inline_script(

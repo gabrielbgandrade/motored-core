@@ -97,6 +97,12 @@ final class EventsTest extends TestCase {
 		$schema = Events::catalog()['search_abandon'];
 		self::assertSame( array( 'source' => 'string' ), $schema['required'] );
 		self::assertArrayHasKey( 'search_intent', Events::catalog()['search']['optional'] );
+		self::assertArrayHasKey( 'catalog_type', Events::catalog()['view_item_list']['optional'] );
+		self::assertArrayHasKey( 'tire_size', Events::catalog()['view_item_list']['optional'] );
+		self::assertArrayHasKey( 'catalog_type', Events::catalog()['result_count']['optional'] );
+		self::assertArrayHasKey( 'tire_size', Events::catalog()['result_count']['optional'] );
+		self::assertArrayHasKey( 'catalog_type', Events::catalog()['compatibility_search']['optional'] );
+		self::assertArrayHasKey( 'tire_size', Events::catalog()['compatibility_search']['optional'] );
 	}
 
 	/** Eligible browser events alone get a bounded, one-time queue; DNT and disabled groups do not. */

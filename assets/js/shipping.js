@@ -32,7 +32,7 @@
 		return fetch(url, { method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin' }).then(function (r) { return r.json(); });
 	}
 	// Reopen the same quote without a second request. Never reuse a quote across cart changes or cut-offs.
-	var lastQuote, revision = 0, requoteTimer, pendingInput;
+	var lastQuote, revision = 0, requoteTimer, pendingInput, lastInputs = '';
 	function cachedQuote(data) {
 		var key = [data.product_id, data.variation_id, data.qty, data.postcode, (doc.cookie.match(/(?:^|; *)woocommerce_cart_hash=([^;]*)/) || [])[1]].join('|');
 		if (!data.include_zone && lastQuote && lastQuote.key === key && lastQuote.until > Date.now()) {
@@ -248,10 +248,18 @@
 		var f = doc.querySelector('form.cart'), i = f && f.querySelector('input[name="' + name + '"]');
 		return i ? i.value : '';
 	}
-	function label(root, tr) {
+	function inlineResults(root, html) {
+		var box = root.querySelector('[data-motored-ship-results]');
+		if (!box) { return false; }
+		box.innerHTML = html || '';
+		box.hidden = !html;
+		return !!html;
+	}
+	function label(root, tr, html) {
 		var l = root.querySelector('.motored-ship__label'), s = root.querySelector('.motored-ship__sub');
+		var hasInline = inlineResults(root, tr ? (html || '') : '');
 		root.querySelector('.motored-ship__form').hidden = !!tr;
-		root.querySelector('.motored-ship__trigger').hidden = !tr;
+		root.querySelector('.motored-ship__trigger').hidden = !tr || hasInline;
 		l.textContent = tr ? tr.label : l.getAttribute('data-empty');
 		s.textContent = tr ? tr.sub : s.getAttribute('data-empty');
 		root.classList.toggle('has-result', !!tr);
@@ -262,6 +270,8 @@
 	function pickup(root, pk) {
 		var line = root.querySelector('[data-motored-ship-pickup]');
 		if (!line) { return; }
+		var res = root.querySelector('[data-motored-ship-results]');
+		if (res && !res.hidden) { line.hidden = true; return; }
 		line.hidden = !pk;
 		if (!pk) { return; }
 		var set = function (cls, text) {
@@ -328,6 +338,7 @@
 			qty: cartValue('quantity') || '1',
 			postcode: pc
 		};
+		lastInputs = dataIn.variation_id + '|' + dataIn.qty;
 		if (input !== undefined) { dataIn.include_zone = '1'; }
 		return cachedQuote(dataIn).then(function (r) {
 			if (current !== revision) { return; }
@@ -338,7 +349,7 @@
 				return;
 			}
 			if (input !== undefined && data.zone) { adopt(data.zone, pc, !explicit, source || 'product'); }
-			label(root, data.trigger);
+			label(root, data.trigger, data.html || '');
 			pickup(root, data.quote.options.some(function (o) { return !o.pickup; }) ? data.pickup : null);
 			if (showing()) {
 				box.innerHTML = data.html || '';
@@ -375,7 +386,7 @@
 				e.preventDefault();
 				var pc = this.elements.postcode.value.trim();
 				if (!pc) { root.querySelector('.motored-ship__status').textContent = t.invalid; return; }
-				open('product', root, pc);
+				quote(root, false, true, pc, 'product');
 			});
 		});
 		var d = dlg();
@@ -400,6 +411,29 @@
 		}
 		doc.addEventListener('click', function (e) {
 			if (!e.target.closest) { return; }
+			var ch = e.target.closest('[data-motored-location-change]');
+			if (ch && ch.closest('[data-motored-ship]')) {
+				e.preventDefault();
+				clearTimeout(requoteTimer);
+				revision++;
+				pendingInput = undefined;
+				var shipRoot = ch.closest('[data-motored-ship]');
+				var shipForm = shipRoot.querySelector('.motored-ship__form');
+				var shipStatus = shipRoot.querySelector('.motored-ship__status');
+				inlineResults(shipRoot, '');
+				if (shipStatus) { shipStatus.textContent = ''; }
+				shipRoot.classList.remove('has-result', 'is-loading');
+				if (shipForm) {
+					shipForm.hidden = false;
+					shipForm.elements.postcode.readOnly = false;
+					var shipBtn = shipForm.querySelector('button');
+					if (shipBtn) { shipBtn.disabled = false; }
+					shipForm.elements.postcode.value = state.input || state.postcode || '';
+					shipForm.elements.postcode.focus();
+					if (shipForm.elements.postcode.select) { shipForm.elements.postcode.select(); }
+				}
+				return;
+			}
 			var p = e.target.closest('[data-motored-ship-open]');
 			if (p && dlg()) { e.preventDefault(); open('product', p.closest('[data-motored-ship]')); return; }
 			var o = e.target.closest('[data-motored-location-open]');
@@ -419,8 +453,12 @@
 			if (target.name === 'quantity' || target.name === 'variation_id' || (target.tagName === 'SELECT' && target.name && target.name.indexOf('attribute_') === 0)) {
 				var root = doc.querySelector('[data-motored-ship]');
 				if (!root) { return; }
-				revision++;
 				var form = root.querySelector('.motored-ship__form');
+				if (form && !form.hidden && !root.classList.contains('is-loading')) { return; }
+				var curInputs = cartValue('variation_id') + '|' + (cartValue('quantity') || '1');
+				if (curInputs === lastInputs) { return; }
+				lastInputs = curInputs;
+				revision++;
 				form.elements.postcode.readOnly = true;
 				form.querySelector('button').disabled = true;
 				label(root, null);

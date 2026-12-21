@@ -43,9 +43,26 @@
 	const metrics = ['ttfb', 'fcp', 'lcp', 'cls', 'inp'];
 	const handoffKey = 'motored_analytics_handoff';
 	const handoffTtl = 15000;
-	let track, pageview = false, expired = false;
+	let track, pageview = false, expired = false, lastPageviewKey = '';
+	let currentRoute = {
+		path: (boot.route && typeof boot.route.path === 'string') ? boot.route.path : '/other',
+		url: (boot.route && typeof boot.route.url === 'string' && boot.route.url.startsWith('/'))
+			? boot.route.url
+			: ((boot.route && typeof boot.route.path === 'string') ? boot.route.path : '/other'),
+		title: (boot.route && typeof boot.route.title === 'string') ? boot.route.title : '',
+		verified: Boolean(boot.route && boot.route.verified),
+	};
 	const queue = (window.motoredAnalyticsEvents || []).slice(0, 32);
 	const encoder = new TextEncoder();
+
+	function cleanTitle(raw) {
+		if (typeof raw !== 'string') return '';
+		const text = raw.replace(/\s+/g, ' ').trim();
+		if (!text || encoder.encode(text).length > 160) return '';
+		if (/[\u0000-\u001f\u007f<>@]|:\/\/|^[\p{Z}\s]*[=+\-@]/u.test(text)) return '';
+		if (/\b\d{7,}\b/.test(text) || /(?:\+?\d{2,}[\s\-().]+){2,}\d{2,}/.test(text)) return '';
+		return text;
+	}
 
 	function normalize(name, data) {
 		if (typeof name !== 'string' || !own(boot.schemas, name)) return null;
@@ -104,27 +121,29 @@
 	restoreHandoff();
 
 	function safeUrl() {
-		const url = new URL(loc.href);
-		const { path, verified } = boot.route;
-		// Never infer a report path from arbitrary history mutations.
+		const { path, verified } = currentRoute;
+		// Never infer a report path or query string from arbitrary history mutations or sensitive routes.
 		if (!verified) return path;
-		// Paginated archives (/shop/page/2/) report their canonical path.
-		const rest = url.pathname.startsWith(path) ? url.pathname.slice(path.length) : null;
-		if (url.pathname !== path && (rest === null || !/^\/?page\/\d+\/?$/.test(rest))) return '/other';
-		for (const key of url.searchParams.keys()) {
-			if (key === 's') return '/search';
-			if (key === 'orderby') continue; // Catalog sort, not an order id.
-			if (/key|token|email|phone|passw|order|recover|redirect|nonce|session|cart|reset/i.test(key)) return '/other';
-		}
-		if (!boot.utm) return path;
-		const utm = new URLSearchParams();
+		const base = (typeof currentRoute.url === 'string' && currentRoute.url.startsWith('/')) ? currentRoute.url : path;
+		if (!boot.utm) return base;
+		const locUrl = new URL(loc.href);
+		const out = new URL(base, loc.origin);
+		const extras = [];
 		for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']) {
-			const values = url.searchParams.getAll(key);
+			if (out.searchParams.has(key)) continue;
+			const values = locUrl.searchParams.getAll(key);
 			if (values.length === 1 && /^[a-z][a-z0-9_-]{0,39}$/i.test(values[0]) &&
-				!/[0-9]{5,}|[a-f0-9]{12,}/i.test(values[0])) utm.set(key, values[0]);
+				!/[0-9]{5,}|[a-f0-9]{12,}/i.test(values[0])) {
+				extras.push(`${encodeURIComponent(key)}=${encodeURIComponent(values[0])}`);
+			}
 		}
-		const query = utm.toString();
-		return query ? `${path}?${query}` : path;
+		if (!extras.length) return base;
+		return `${base}${base.includes('?') ? '&' : '?'}${extras.join('&')}`;
+	}
+
+	function safeTitle() {
+		if (!currentRoute.verified && currentRoute.path !== '/search') return '';
+		return cleanTitle(currentRoute.title);
 	}
 
 	function referrerOrigin(raw) {
@@ -141,7 +160,7 @@
 			website: boot.target.website,
 			hostname: loc.hostname,
 			url: safeUrl(),
-			title: '',
+			title: safeTitle(),
 			referrer: referrerOrigin(referrer),
 			...(typeof screen === 'string' && /^\d{1,5}x\d{1,5}$/.test(screen) ? { screen } : {}),
 			...(typeof language === 'string' && /^[a-z]{2,8}(?:-[a-z0-9]{1,8}){0,3}$/i.test(language) ? { language } : {}),
@@ -193,6 +212,32 @@
 	document.addEventListener('motored-analytics', ({ detail }) => {
 		if (!detail || typeof detail.name !== 'string') return;
 		enqueue(detail.name, detail.data);
+	});
+
+	document.addEventListener('motored-analytics-pageview', ({ detail }) => {
+		const ctx = detail && detail.context;
+		if (!ctx || typeof ctx !== 'object' || typeof ctx.path !== 'string' || !ctx.path.startsWith('/')) return;
+		const nextVerified = Boolean(ctx.verified);
+		const nextUrl = (nextVerified && typeof ctx.url === 'string' && ctx.url.startsWith('/')) ? ctx.url : ctx.path;
+		currentRoute = {
+			path: ctx.path,
+			url: nextUrl,
+			title: cleanTitle(ctx.title || ''),
+			verified: nextVerified,
+		};
+		const key = `${safeUrl()}|${safeTitle()}`;
+		if (boot.pageviews && track && !expired && key !== lastPageviewKey) {
+			pageview = true;
+			lastPageviewKey = key;
+			send();
+		}
+		if (own(boot.schemas, 'view_item_list') && typeof ctx.list_type === 'string' && ctx.list_type !== 'search' && Number.isSafeInteger(ctx.results_count)) {
+			const listData = { list_type: ctx.list_type, results_count: ctx.results_count };
+			for (const field of ['term_id', 'page', 'catalog_type', 'tire_size', 'moto', 'position', 'brand', 'facets']) {
+				if (ctx[field] !== undefined && ctx[field] !== '') listData[field] = ctx[field];
+			}
+			enqueue('view_item_list', listData);
+		}
 	});
 
 	if (typeof window.addEventListener === 'function') {
@@ -374,8 +419,12 @@
 			if (expired || typeof window.umami?.track !== 'function' || optedOut()) return cleanup();
 			track = window.umami.track.bind(window.umami);
 			if (boot.pageviews) {
-				pageview = true;
-				send();
+				const initialKey = `${safeUrl()}|${safeTitle()}`;
+				if (initialKey !== lastPageviewKey) {
+					pageview = true;
+					lastPageviewKey = initialKey;
+					send();
+				}
 			}
 			for (const event of queue.splice(0)) send(event.name, event.data);
 		}, { once: true });

@@ -76,8 +76,14 @@ final class Events {
 					'ecommerce',
 					array( 'list_type' => 'string' ) + $results,
 					array(
-						'term_id' => 'int',
-						'page'    => 'int',
+						'term_id'      => 'int',
+						'page'         => 'int',
+						'catalog_type' => 'string',
+						'tire_size'    => 'string',
+						'moto'         => 'string',
+						'position'     => 'string',
+						'brand'        => 'string',
+						'facets'       => 'string',
 					)
 				),
 				'view_item'                    => self::event(
@@ -207,6 +213,12 @@ final class Events {
 						'facets_count'    => 'int',
 						'with_motorcycle' => 'bool',
 						'moto'            => 'string',
+						'catalog_type'    => 'string',
+						'tire_size'       => 'string',
+						'position'        => 'string',
+						'brand'           => 'string',
+						'facets'          => 'string',
+						'page'            => 'int',
 					)
 				),
 				'moto_select'                  => self::event(
@@ -235,7 +247,13 @@ final class Events {
 						'results_count' => 'int',
 						'position'      => 'string',
 					),
-					array( 'moto' => 'string' )
+					array(
+						'moto'         => 'string',
+						'catalog_type' => 'string',
+						'tire_size'    => 'string',
+						'brand'        => 'string',
+						'page'         => 'int',
+					)
 				),
 				'compatibility_check'          => self::event(
 					'modules',

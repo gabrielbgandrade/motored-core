@@ -25,19 +25,46 @@
 }
 
 .motored-ship__form {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	align-items: center;
-	row-gap: 0.5rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
 	margin: 0;
 }
 
-.motored-ship__form label {
-	grid-column: 1 / -1;
+.motored-ship__heading {
+	margin: 0;
+}
+
+.motored-ship__row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: stretch;
+	gap: 0.5rem;
 }
 
 .motored-ship__postcode {
 	min-width: 0;
+}
+
+.motored-ship__calculate {
+	flex: 0 0 auto;
+	cursor: pointer;
+}
+
+.motored-ship__results {
+	margin: 0;
+}
+
+.motored-ship__dest {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	min-width: 0;
+}
+
+.motored-ship__pin {
+	display: inline-flex;
+	flex: 0 0 auto;
 }
 
 .motored-ship__status:empty {
@@ -118,8 +145,8 @@
 	background: color-mix(in srgb, var(--motored-ship-ok) 6%, transparent);
 }
 
-.motored-ship.is-free .motored-ship__icon,
-.motored-ship.is-free .motored-ship__label {
+.motored-ship.is-free .motored-ship__trigger .motored-ship__icon,
+.motored-ship.is-free .motored-ship__trigger .motored-ship__label {
 	color: var(--motored-ship-ok);
 }
 
@@ -241,8 +268,20 @@
 	color: var(--motored-ship-ok);
 }
 
-/* Arrival pill: "Te llega hoy" / "Retiralo hoy". */
-.motored-ship__eta,
+/* Arrival text (options list) and product-card arrival pill. */
+.motored-ship__eta {
+	display: block;
+	color: var(--motored-ship-muted);
+	font-size: 0.85em;
+	line-height: 1.35;
+}
+
+.motored-ship__option.is-today .motored-ship__eta,
+.motored-ship__option.is-tomorrow .motored-ship__eta {
+	color: var(--motored-ship-ok);
+	font-weight: 600;
+}
+
 .motored-ship-tag__when {
 	display: inline-block;
 	padding: 5px;
@@ -272,11 +311,10 @@
 }
 
 .motored-ship__perk {
-	padding: 0.85rem;
-	border-top: 0;
-	border-radius: var(--motored-ship-radius);
-	background: var(--motored-soft-color, color-mix(in srgb, currentColor 4%, transparent));
-	color: var(--motored-ship-ok);
+	padding: 0.65rem 0 0;
+	border-top: 1px solid var(--motored-ship-line);
+	background: transparent;
+	color: var(--motored-ship-muted);
 }
 
 .motored-ship__benefit {

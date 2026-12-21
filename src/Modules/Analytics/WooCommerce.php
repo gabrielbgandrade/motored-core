@@ -73,6 +73,13 @@ final class WooCommerce {
 	private static string $fragment_moto = '';
 
 	/**
+	 * Validated catalog route and dimension context for AJAX fragment swaps.
+	 *
+	 * @var array<string,string|int|bool>
+	 */
+	private static array $fragment_context = array();
+
+	/**
 	 * Whether the Compatibility module resolved an active motorcycle for the current catalog.
 	 *
 	 * @var bool
@@ -101,7 +108,7 @@ final class WooCommerce {
 			if ( 'yes' === $options['ecommerce'] ) {
 				add_action( 'template_redirect', array( self::class, 'commerce_page' ), 100 );
 			}
-			if ( 'yes' === $options['filters'] || 'yes' === $options['modules'] ) {
+			if ( 'yes' === $options['pageviews'] || 'yes' === $options['ecommerce'] || 'yes' === $options['filters'] || 'yes' === $options['modules'] ) {
 				add_action( 'template_redirect', array( self::class, 'fragment_headers' ), 98 );
 				add_action( 'wp_footer', array( self::class, 'result_marker' ) );
 			}
@@ -167,9 +174,18 @@ final class WooCommerce {
 			return;
 		}
 		$results = array( 'results_count' => max( 0, (int) $wp_query->found_posts ) );
+		$catalog = CatalogContext::from_query( $wp_query );
 		if ( $fragment ) {
-			if ( 'yes' === $options['filters'] || 'yes' === $options['modules'] ) {
-				self::$fragment_count = $results['results_count'];
+			if ( 'yes' === $options['pageviews'] || 'yes' === $options['ecommerce'] || 'yes' === $options['filters'] || 'yes' === $options['modules'] ) {
+				$route                  = Tracker::route();
+				self::$fragment_count   = $results['results_count'];
+				self::$fragment_context = $route + $catalog;
+				if ( '' === self::$fragment_position && ! empty( $catalog['position'] ) ) {
+					self::$fragment_position = (string) $catalog['position'];
+				}
+				if ( '' === self::$fragment_moto && ! empty( $catalog['moto'] ) ) {
+					self::$fragment_moto = (string) $catalog['moto'];
+				}
 			}
 			return;
 		}
@@ -190,15 +206,11 @@ final class WooCommerce {
 			}
 		}
 		if ( $list && ! $product_search && Events::allows( 'ecommerce' ) ) {
-			$term = get_queried_object();
-			$data = array(
-				'list_type' => $term instanceof \WP_Term ? $term->taxonomy : 'shop',
-				'page'      => max( 1, (int) $wp_query->get( 'paged' ) ),
+			$list_data = array_intersect_key(
+				$catalog,
+				array_flip( array( 'results_count', 'list_type', 'term_id', 'page', 'catalog_type', 'tire_size', 'moto', 'position', 'brand', 'facets' ) )
 			);
-			if ( $term instanceof \WP_Term ) {
-				$data['term_id'] = $term->term_id;
-			}
-			Events::publish( 'view_item_list', $results + $data );
+			Events::publish( 'view_item_list', $list_data );
 		}
 		if ( Events::allows( 'filters' ) ) {
 			$state = FilterState::from_query();
@@ -210,16 +222,13 @@ final class WooCommerce {
 			if ( $page > 1 && $page <= (int) $wp_query->max_num_pages ) {
 				Events::publish( 'catalog_paginate', array( 'page' => $page ) );
 			}
-			$count = count( $state->attributes() ) + (int) (bool) $state->brands() + (int) $state->on_sale() + (int) $state->in_stock()
-				+ (int) ( '' !== $state->pos() ) + (int) ( '' !== $state->kit_size() );
-			if ( $count || '' !== $state->moto() ) {
-				$rc_data = $results + array(
-					'facets_count'    => $count,
-					'with_motorcycle' => '' !== $state->moto(),
+			$count = (int) ( $catalog['facets_count'] ?? 0 );
+			if ( $count || '' !== (string) ( $catalog['moto'] ?? '' ) ) {
+				$rc_data                    = array_intersect_key(
+					$catalog,
+					array_flip( array( 'results_count', 'facets_count', 'catalog_type', 'tire_size', 'moto', 'position', 'brand', 'facets', 'page' ) )
 				);
-				if ( '' !== $state->moto() ) {
-					$rc_data['moto'] = $state->moto();
-				}
+				$rc_data['with_motorcycle'] = ! empty( $catalog['moto'] );
 				Events::publish( 'result_count', $rc_data );
 			}
 		}
@@ -289,11 +298,13 @@ final class WooCommerce {
 	 */
 	public static function result_marker(): void {
 		if ( null !== self::$fragment_count ) {
+			$context_json = ! empty( self::$fragment_context ) ? (string) wp_json_encode( self::$fragment_context ) : '';
 			printf(
-				'<span hidden data-motored-analytics-results="%d" data-motored-analytics-position="%s" data-motored-analytics-moto="%s"></span>',
+				'<span hidden data-motored-analytics-results="%d" data-motored-analytics-position="%s" data-motored-analytics-moto="%s" data-motored-analytics-context="%s"></span>',
 				(int) self::$fragment_count,
 				esc_attr( self::$fragment_position ),
-				esc_attr( self::$fragment_moto )
+				esc_attr( self::$fragment_moto ),
+				esc_attr( $context_json )
 			);
 		}
 	}

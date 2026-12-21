@@ -25,17 +25,17 @@ final class Config {
 	 * @var list<string>
 	 */
 	public const ALL_FACETS = array(
-		TireSpecs::ATTR_POSITION,
-		'product_brand',
-		TireSpecs::ATTR_USAGE,
 		TireSpecs::ATTR_WIDTH,
 		TireSpecs::ATTR_PROFILE,
 		TireSpecs::ATTR_RIM,
+		'product_brand',
+		TireSpecs::ATTR_POSITION,
+		TireSpecs::ATTR_USAGE,
 		'oferta',
+		TireSpecs::ATTR_TUBE,
+		TireSpecs::ATTR_CONSTRUCTION,
 		TireSpecs::ATTR_LOAD_INDEX,
 		TireSpecs::ATTR_SPEED_RATING,
-		TireSpecs::ATTR_CONSTRUCTION,
-		TireSpecs::ATTR_TUBE,
 	);
 
 	/**
@@ -45,10 +45,10 @@ final class Config {
 	 * @var list<string>
 	 */
 	public const ADVANCED_FACETS = array(
+		TireSpecs::ATTR_TUBE,
+		TireSpecs::ATTR_CONSTRUCTION,
 		TireSpecs::ATTR_LOAD_INDEX,
 		TireSpecs::ATTR_SPEED_RATING,
-		TireSpecs::ATTR_CONSTRUCTION,
-		TireSpecs::ATTR_TUBE,
 	);
 
 	/**

@@ -46,10 +46,24 @@
 
 ## Reports and dashboards
 
-Use **Websites → your site → Events** to select events and **Properties** to inspect their distribution.
-Use the event-property filters available in your installed version. For traffic use the native pages,
-referrers, device and session views. For traffic acquisition use the UTM insight for campaigns that passed
-the store's privacy policy. Every analysis should use the same time zone and date range.
+Use **Resumen → Páginas → URL** (and the page title column) to inspect traffic by validated catalog context:
+the collector receives canonical paths plus deterministic, allowlisted commercial query parameters only
+(`moto`, `pos`, `kit_medida`, `filter_*`, `product_brand`, `oferta`, `stock`, `orderby`, `paged`), e.g.:
+- `/tienda/` — `Tienda | Motored`
+- `/tienda/?filter_ancho=150&filter_perfil=70&filter_rodado=17` — `Cubiertas 150/70-17 | Motored`
+- `/tienda/?kit_medida=150/70-17` — `Kits de cubiertas 150/70-17 | Motored`
+- `/tienda/?moto=benelli-302s-2021&pos=kit` — `Kits de cubiertas para Benelli 302S 2021+ | Motored`
+
+Unknown, sensitive (`email`, `phone`, `token`, etc.) and raw free-text search queries are never appended to the URL or title.
+`/search` always reports a masked path and generic title.
+
+Use **Eventos → Propiedades** (`Websites → your site → Events → Properties`) to inspect searches and catalog dimensions:
+`view_item_list`, `result_count` and `compatibility_search` include `catalog_type` (`shop|category|brand|size|kit|moto|search`),
+normalized `tire_size`, validated `moto`, `position` (`front|rear|kit`), `brand`, active `facets`, `page` and real total
+`results_count` (not just the cards on the current page). Keep separate views for search intent (`search`, `size_search`,
+`search_suggestion_select`) versus final rendered catalog pages (`Resumen → Páginas → URL`, `view_item_list`, `result_count`).
+For traffic acquisition use the UTM insight for campaigns that passed the store's privacy policy. Every analysis should use
+the same time zone and date range.
 
 | Question | Native starting point |
 |---|---|

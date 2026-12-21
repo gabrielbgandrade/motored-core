@@ -80,6 +80,15 @@ final class Api {
 	}
 
 	/**
+	 * Contextual link to front + rear kits matching the currently filtered single tire size, or null when not applicable.
+	 *
+	 * @return array{label:string,url:string}|null
+	 */
+	public static function catalog_kits_hint(): ?array {
+		return \Motored\Core\Modules\CatalogFilters\FilterRenderer::current_kits_hint();
+	}
+
+	/**
 	 * Riding style tiles for the catalog (2.12): the `pa_uso` values ("Trail / Adventure", "Sport / Pista"…) found in
 	 * the current results, each with `count`, `active` and the `url` that toggles it (several can be on). Empty when
 	 * the catalog filters are off or this is not a catalog page. A theme printing them declares

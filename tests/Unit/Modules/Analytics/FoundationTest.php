@@ -5,11 +5,13 @@ namespace Motored\Core\Tests\Unit\Modules\Analytics;
 use Brain\Monkey\Functions;
 use Motored\Core\Admin\SectionRegistry;
 use Motored\Core\Modules\Analytics\AnalyticsModule;
+use Motored\Core\Modules\Analytics\CatalogContext;
 use Motored\Core\Modules\Analytics\Eligibility;
 use Motored\Core\Modules\Analytics\Events;
 use Motored\Core\Modules\Analytics\Settings;
 use Motored\Core\Modules\Analytics\StaffBrowser;
 use Motored\Core\Modules\Analytics\Tracker;
+use Motored\Core\Modules\CatalogFilters\FilterState;
 use Motored\Core\Support\Options;
 use Motored\Core\Tests\Unit\TestCase;
 
@@ -149,5 +151,43 @@ final class FoundationTest extends TestCase {
 		Tracker::attach_events();
 		self::assertStringNotContainsString( '"name":"add_to_cart"', $inline, 'A session cookie alone is not proof that the response was marked private.' );
 		self::assertStringNotContainsString( 'visitor-session', $inline );
+	}
+
+	public function test_catalog_context_normalizes_urls_and_scrubs_titles(): void {
+		Functions\when( 'sanitize_title' )->alias( static fn( $s ) => strtolower( trim( (string) preg_replace( '/[^a-z0-9\-]+/i', '-', trim( (string) $s ) ), '-' ) ) );
+		Functions\when( 'sanitize_key' )->alias( static fn( $k ) => strtolower( (string) preg_replace( '/[^a-z0-9_\-]/i', '', (string) $k ) ) );
+		$state = FilterState::from_query(
+			array(
+				'filter_rodado'   => '17',
+				'filter_perfil'   => '70',
+				'filter_ancho'    => '150',
+				'query_type_ancho' => 'or',
+				'product_brand'   => 'pirelli,metzeler',
+				'email'           => 'juan@example.com',
+				'phone'           => '1155667788',
+				'token'           => 'secret123',
+				'unknown'         => 'ignored',
+				'orderby'         => 'price',
+			)
+		);
+		$query = CatalogContext::safe_query( $state, '', '', 2 );
+		self::assertSame(
+			'filter_ancho=150&filter_perfil=70&filter_rodado=17&orderby=price&paged=2&product_brand=metzeler,pirelli',
+			$query
+		);
+		self::assertStringNotContainsString( 'email', $query );
+		self::assertStringNotContainsString( 'phone', $query );
+		self::assertStringNotContainsString( 'token', $query );
+		self::assertStringNotContainsString( 'unknown', $query );
+
+		$kit_state = FilterState::from_query( array( 'kit_medida' => '120/80-18+90/90-21' ) );
+		self::assertSame( 'kit_medida=90/90-21%2B120/80-18', CatalogContext::safe_query( $kit_state, '' ) );
+
+		self::assertSame( 'Kits de cubiertas 150/70-17 | Motored', CatalogContext::safe_title( 'Kits de cubiertas 150/70-17 | Motored' ) );
+		self::assertSame( 'Kits de cubiertas para Benelli 302S 2021+ | Motored', CatalogContext::safe_title( 'Kits de cubiertas para Benelli 302S 2021+ | Motored' ) );
+		self::assertSame( '', CatalogContext::safe_title( 'Buscar juan@example.com | Motored' ) );
+		self::assertSame( '', CatalogContext::safe_title( 'Tel +54 11 4567 8910 | Motored' ) );
+		self::assertSame( '', CatalogContext::safe_title( 'Pedido 12345678 | Motored' ) );
+		self::assertSame( '', CatalogContext::safe_title( '=HYPERLINK("https://evil.test")' ) );
 	}
 }

@@ -9,6 +9,7 @@ namespace Motored\Core\Modules\Analytics;
 
 use Motored\Core\Modules\BikePages\PostType;
 use Motored\Core\Modules\BikePages\SizePages;
+use Motored\Core\Modules\CatalogFilters\FilterState;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -234,12 +235,15 @@ final class Tracker {
 
 	/**
 	 * Navigation paths must be named masks or match a WP-verified public canonical path.
+	 * Public catalog views include only deterministic allowlisted commercial params and a scrubbed server title.
 	 *
-	 * @return array{path:string,verified:bool}
+	 * @return array{path:string,url:string,title:string,verified:bool}
 	 */
-	private static function route(): array {
-		$mask = static fn( string $path ): array => array(
+	public static function route(): array {
+		$mask = static fn( string $path, string $title = '' ): array => array(
 			'path'     => $path,
+			'url'      => $path,
+			'title'    => $title,
 			'verified' => false,
 		);
 		if ( is_checkout() || is_wc_endpoint_url( 'order-pay' ) || is_wc_endpoint_url( 'order-received' ) ) {
@@ -252,29 +256,48 @@ final class Tracker {
 			return $mask( '/cart' );
 		}
 		if ( is_search() ) {
-			return $mask( '/search' );
+			return $mask( '/search', CatalogContext::safe_title( __( 'Search results', 'motored-core' ) . ' | Motored' ) );
 		}
 		if ( is_404() ) {
 			return $mask( '/not-found' );
 		}
 
-		$object = get_queried_object();
-		$url    = false;
+		$object        = get_queried_object();
+		$url           = false;
+		$is_catalog    = false;
+		$archive_brand = '';
 		if ( is_front_page() ) {
 			$url = home_url( '/' );
 		} elseif ( is_shop() ) {
-			$url = wc_get_page_permalink( 'shop' );
+			$url        = wc_get_page_permalink( 'shop' );
+			$is_catalog = true;
 		} elseif ( ( is_singular() || is_home() ) && $object instanceof \WP_Post &&
 			'publish' === $object->post_status && '' === $object->post_password && is_post_publicly_viewable( $object ) ) {
 			$url = get_permalink( $object );
 		} elseif ( is_tax() && $object instanceof \WP_Term && is_taxonomy_viewable( $object->taxonomy ) ) {
 			$url = get_term_link( $object );
+			if ( function_exists( 'is_product_taxonomy' ) && is_product_taxonomy() ) {
+				$is_catalog    = true;
+				$archive_brand = 'product_brand' === $object->taxonomy ? (string) $object->slug : '';
+			}
 		}
 		if ( is_string( $url ) && null === wp_parse_url( $url, PHP_URL_QUERY ) ) {
 			$path = wp_parse_url( $url, PHP_URL_PATH );
 			if ( is_string( $path ) && strlen( $path ) <= 180 && preg_match( '~\A/(?:[a-z0-9_-]+/)*[a-z0-9_-]*\z~i', $path ) ) {
+				$safe_url = $path;
+				if ( $is_catalog ) {
+					$state = FilterState::from_query();
+					$moto  = CatalogContext::validate_moto( $state->moto() );
+					$page  = function_exists( 'get_query_var' ) ? max( 1, (int) get_query_var( 'paged' ) ) : 1;
+					$query = CatalogContext::safe_query( $state, $moto, $archive_brand, $page );
+					if ( '' !== $query ) {
+						$safe_url = $path . '?' . $query;
+					}
+				}
 				return array(
 					'path'     => $path,
+					'url'      => $safe_url,
+					'title'    => CatalogContext::current_title(),
 					'verified' => true,
 				);
 			}

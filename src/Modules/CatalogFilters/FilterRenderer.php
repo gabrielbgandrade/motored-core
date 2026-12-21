@@ -38,7 +38,7 @@ final class FilterRenderer {
 	public function shortcode( $atts = array() ): string {
 		$atts = shortcode_atts(
 			array(
-				'title'  => __( 'Your filters', 'motored-core' ),
+				'title'  => __( 'Filters', 'motored-core' ),
 				'layout' => 'sidebar',
 			),
 			is_array( $atts ) ? $atts : array(),
@@ -127,6 +127,15 @@ final class FilterRenderer {
 			? (int) $wp_query->found_posts
 			: $computed['total'];
 
+		$kits_base_url = self::kits_base_url( $base_url );
+		$kits_context  = array(
+			'only_in_stock' => Config::grid_hides_out_of_stock() || $state->in_stock(),
+			'moto_ids'      => $moto_ids,
+			'cat_slugs'     => array(),
+			'universe_ids'  => $kits_base_url === $base_url ? $scope['universe_ids'] : null,
+			'sale_ids'      => FacetEngine::on_sale_id_map(),
+		);
+
 		$cache[ $key ] = array(
 			'state'          => $state,
 			'base_url'       => $base_url,
@@ -135,7 +144,7 @@ final class FilterRenderer {
 			'chips'          => self::build_active_chips( $state, $base_url, $snapshot['labels'] ?? array(), $moto_lbl ),
 			'moto_label'     => $moto_lbl,
 			'size'           => self::selected_size( $state, $snapshot['labels'] ?? array() ),
-			'kits'           => self::kits_hint( $state, $base_url, $snapshot['labels'] ?? array(), $kit_matches ),
+			'kits'           => self::kits_hint( $state, $kits_base_url, $snapshot['labels'] ?? array(), $kit_matches, $snapshot, $kits_context ),
 			'total'          => $total,
 		);
 		return $cache[ $key ];
@@ -149,6 +158,22 @@ final class FilterRenderer {
 	public static function active_labels(): array {
 		$ctx = self::context();
 		return null === $ctx ? array() : array_values( array_map( 'strval', array_column( $ctx['chips'], 'value' ) ) );
+	}
+
+	/**
+	 * Contextual kits link for the current single-size catalog view, or null when none applies.
+	 *
+	 * @return array{label:string,url:string}|null
+	 */
+	public static function current_kits_hint(): ?array {
+		$ctx  = self::context();
+		$kits = is_array( $ctx ) ? ( $ctx['kits'] ?? null ) : null;
+		return is_array( $kits ) && isset( $kits['label'], $kits['url'] )
+			? array(
+				'label' => (string) $kits['label'],
+				'url'   => (string) $kits['url'],
+			)
+			: null;
 	}
 
 	/**
@@ -350,8 +375,8 @@ final class FilterRenderer {
 			return sprintf( __( 'Tires for %s', 'motored-core' ), $bike );
 		}
 		if ( '' !== $state->kit_size() ) {
-			/* translators: %s: pair of tire sizes. */
-			return sprintf( __( 'Kits %s', 'motored-core' ), FilterState::kit_label( $state->kit_size() ) );
+			/* translators: %s: tire size or pair of tire sizes. */
+			return sprintf( __( 'Tire kits %s', 'motored-core' ), FilterState::kit_label( $state->kit_size() ) );
 		}
 		/* translators: %s: tire size. */
 		return '' !== $size ? sprintf( __( 'Tires %s', 'motored-core' ), $size ) : '';
@@ -382,11 +407,15 @@ final class FilterRenderer {
 		// (own swap region, so they follow every AJAX change like the bar above the grid).
 		$quick = current_theme_supports( 'motored-quick-in-sidebar' ) ? self::render_quick() : '';
 		// 2.15: a theme that wants every main group open (motocard.com) declares it; technical facets stay folded.
-		$expanded = current_theme_supports( 'motored-filters-expanded' );
+		$expanded      = current_theme_supports( 'motored-filters-expanded' );
+		$show_clear    = $state->has_secondary_filters( false );
+		$show_stock    = ! Config::grid_hides_out_of_stock() || $state->in_stock();
+		$stock_printed = false;
+		$hide_kits     = current_theme_supports( 'motored-kits-hint-in-header' );
 
 		ob_start();
 		?>
-		<aside class="motored-filters" data-motored-filters data-base-url="<?php echo esc_url( FilterState::strip_query_and_pagination( $base_url ) ); ?>" data-extra="<?php echo esc_attr( (string) wp_json_encode( $state->extra() ) ); ?>" data-moto="<?php echo esc_attr( $state->moto() ); ?>" data-pos="<?php echo esc_attr( $state->pos() ); ?>" data-kit="<?php echo esc_attr( $state->kit_size() ); ?>" data-stock="<?php echo $state->in_stock() ? '1' : ''; ?>" data-operators="<?php echo esc_attr( (string) wp_json_encode( $state->operators() ) ); ?>">
+		<aside class="motored-filters" data-motored-filters data-total="<?php echo (int) $total; ?>" data-active-count="<?php echo (int) count( $chips ); ?>" data-base-url="<?php echo esc_url( FilterState::strip_query_and_pagination( $base_url ) ); ?>" data-extra="<?php echo esc_attr( (string) wp_json_encode( $state->extra() ) ); ?>" data-moto="<?php echo esc_attr( $state->moto() ); ?>" data-pos="<?php echo esc_attr( $state->pos() ); ?>" data-kit="<?php echo esc_attr( $state->kit_size() ); ?>" data-stock="<?php echo $state->in_stock() ? '1' : ''; ?>" data-operators="<?php echo esc_attr( (string) wp_json_encode( $state->operators() ) ); ?>">
 			<?php echo $quick; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in render_quick(). ?>
 			<div class="motored-filters__head">
 				<?php if ( '' !== $title ) : ?>
@@ -397,8 +426,8 @@ final class FilterRenderer {
 						<?php endif; ?>
 					</h3>
 				<?php endif; ?>
-				<?php if ( $state->has_any_filter() ) : ?>
-					<a class="motored-filters__clear-all" href="<?php echo esc_url( $state->clear_url( $base_url ) ); ?>" rel="nofollow"><?php esc_html_e( 'Clear', 'motored-core' ); ?></a>
+				<?php if ( $show_clear ) : ?>
+					<a class="motored-filters__clear-all" href="<?php echo esc_url( $state->clear_secondary_url( $base_url, false ) ); ?>" rel="nofollow"><?php esc_html_e( 'Clear filters', 'motored-core' ); ?></a>
 				<?php endif; ?>
 				<span class="motored-filters__count">
 					<?php
@@ -416,63 +445,87 @@ final class FilterRenderer {
 			<?php if ( ! empty( $chips ) ) : ?>
 				<div class="motored-filters__chips" aria-label="<?php esc_attr_e( 'Active filters', 'motored-core' ); ?>">
 					<?php foreach ( $chips as $chip ) : ?>
-						<a class="motored-chip" href="<?php echo esc_url( $chip['url'] ); ?>" rel="nofollow" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: filter name */ __( 'Remove filter %s', 'motored-core' ), $chip['label'] ) ); ?>">
-							<span><?php echo esc_html( $chip['label'] ); ?></span>
+						<?php $is_primary = in_array( $chip['facet'], array( 'moto', 'kit_medida' ), true ); ?>
+						<a class="motored-chip" href="<?php echo esc_url( $chip['url'] ); ?>"<?php echo $is_primary ? ' data-primary-context="1"' : ''; ?> rel="nofollow" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: filter name */ __( 'Remove filter %s', 'motored-core' ), $chip['label'] ) ); ?>">
+							<span><?php echo esc_html( $chip['value'] ); ?></span>
 							<span class="motored-chip__x" aria-hidden="true">&times;</span>
 						</a>
 					<?php endforeach; ?>
 				</div>
 			<?php endif; ?>
 
-			<?php if ( null !== $kits ) : ?>
+			<?php if ( null !== $kits && ! $hide_kits ) : ?>
 				<p class="motored-filters__kits">
 					<a href="<?php echo esc_url( $kits['url'] ); ?>" rel="nofollow"><?php echo esc_html( $kits['label'] ); ?></a>
 				</p>
 			<?php endif; ?>
 
+			<p class="motored-filters__error" data-role="error" role="alert" hidden></p>
+
 			<div class="motored-filters__groups">
 				<?php
-				// Technical facets go last, inside one closed group (open while one of them is active).
-				$advanced_open = false;
-				$advanced_any  = false;
-				foreach ( Config::ADVANCED_FACETS as $adv_key ) {
-					$adv_items     = $computed['facets'][ $adv_key ] ?? array();
-					$advanced_any  = $advanced_any || ! empty( $adv_items );
-					$advanced_open = $advanced_open || in_array( true, array_column( $adv_items, 'active' ), true );
-				}
-				$advanced_started = false;
 				foreach ( Config::ALL_FACETS as $facet_key ) :
+					if ( ! $stock_printed && $show_stock && ( 'oferta' === $facet_key || in_array( $facet_key, Config::ADVANCED_FACETS, true ) ) ) :
+						$stock_printed = true;
+						$stock_active  = $state->in_stock();
+						?>
+						<details class="motored-acc" data-facet-group="stock"<?php echo ( $stock_active || $expanded ) ? ' open' : ''; ?>>
+							<summary class="motored-acc__btn">
+								<span class="motored-acc__name"><?php esc_html_e( 'Availability', 'motored-core' ); ?></span>
+								<?php if ( $stock_active ) : ?>
+									<span class="motored-acc__count" aria-label="<?php esc_attr_e( '1 selected', 'motored-core' ); ?>">1</span>
+								<?php endif; ?>
+								<span class="motored-acc__icon" aria-hidden="true"></span>
+							</summary>
+							<div class="motored-acc__panel">
+								<ul class="motored-acc__list">
+									<li>
+										<a class="motored-opt<?php echo $stock_active ? ' is-active' : ''; ?>"
+											href="<?php echo esc_url( $state->toggle_url( $base_url, 'stock' ) ); ?>"
+											data-facet="stock"
+											data-slug="1"
+											aria-pressed="<?php echo $stock_active ? 'true' : 'false'; ?>"
+											rel="nofollow">
+											<span class="motored-opt__box" aria-hidden="true"></span>
+											<span class="motored-opt__label"><?php esc_html_e( 'In stock', 'motored-core' ); ?></span>
+										</a>
+									</li>
+								</ul>
+							</div>
+						</details>
+						<?php
+					endif;
 					$items = $computed['facets'][ $facet_key ] ?? array();
 					// A theme that shows the riding styles as tiles above the grid (Api::usage_tiles()) asks for no copy here.
 					if ( empty( $items ) || ( TireSpecs::ATTR_USAGE === $facet_key && current_theme_supports( 'motored-usage-tiles' ) )
 						|| ( TireSpecs::ATTR_POSITION === $facet_key && current_theme_supports( 'motored-position-bar' ) ) ) {
 						continue;
 					}
-					if ( ! $advanced_started && $advanced_any && in_array( $facet_key, Config::ADVANCED_FACETS, true ) ) :
-						$advanced_started = true;
-						?>
-						<details class="motored-acc motored-acc--more" data-facet-group="more"<?php echo $advanced_open ? ' open' : ''; ?>>
-							<summary class="motored-acc__btn">
-								<span><?php esc_html_e( 'More technical filters', 'motored-core' ); ?></span>
-								<span class="motored-acc__icon" aria-hidden="true"></span>
-							</summary>
-							<div class="motored-acc__panel motored-acc__panel--more">
-						<?php
-					endif;
 					$facet_action = TireSpecs::ATTR_POSITION === $facet_key && ! empty( $moto_positions ) ? 'pos' : $facet_key;
+					$facet_title  = $labels[ $facet_key ] ?? $facet_key;
 					$items        = self::active_first( $items );
 					$active_count = count( array_filter( array_column( $items, 'active' ) ) );
 					$is_open      = $active_count > 0 || ( $expanded && ! in_array( $facet_key, Config::ADVANCED_FACETS, true ) );
+					$show_search  = count( $items ) >= 8;
 					?>
 					<details class="motored-acc" data-facet-group="<?php echo esc_attr( $facet_key ); ?>"<?php echo $is_open ? ' open' : ''; ?>>
 						<summary class="motored-acc__btn">
-							<span class="motored-acc__name"><?php echo esc_html( $labels[ $facet_key ] ?? $facet_key ); ?></span>
+							<span class="motored-acc__name"><?php echo esc_html( $facet_title ); ?></span>
 							<?php if ( $active_count > 0 ) : ?>
 								<span class="motored-acc__count" aria-label="<?php echo esc_attr( sprintf( /* translators: %d: number of selected values in this filter. */ _n( '%d selected', '%d selected', $active_count, 'motored-core' ), $active_count ) ); ?>"><?php echo esc_html( (string) $active_count ); ?></span>
 							<?php endif; ?>
 							<span class="motored-acc__icon" aria-hidden="true"></span>
 						</summary>
 						<div class="motored-acc__panel">
+							<?php if ( $show_search ) : ?>
+								<div class="motored-acc__search">
+									<input type="search"
+										class="motored-acc__search-input"
+										data-role="facet-search"
+										placeholder="<?php esc_attr_e( 'Search...', 'motored-core' ); ?>"
+										aria-label="<?php echo esc_attr( sprintf( /* translators: %s: filter group name */ __( 'Search %s', 'motored-core' ), $facet_title ) ); ?>" />
+								</div>
+							<?php endif; ?>
 							<ul class="motored-acc__list">
 								<?php foreach ( $items as $item ) : ?>
 									<?php $url = $state->toggle_url( $base_url, $facet_action, $item['slug'] ); ?>
@@ -493,15 +546,19 @@ final class FilterRenderer {
 						</div>
 					</details>
 				<?php endforeach; ?>
-				<?php if ( $advanced_started ) : ?>
-							</div>
-						</details>
-				<?php endif; ?>
 			</div>
 
 			<div class="motored-filters__foot">
-				<button type="button" class="button motored-filters__apply" data-role="apply" hidden>
-					<?php esc_html_e( 'Apply filters', 'motored-core' ); ?>
+				<button type="button" class="button motored-filters__apply" data-role="apply" data-total="<?php echo (int) $total; ?>">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %d: number of matching products. */
+							_n( 'View %d product', 'View %d products', $total, 'motored-core' ),
+							$total
+						)
+					);
+					?>
 				</button>
 			</div>
 		</aside>
@@ -780,17 +837,19 @@ final class FilterRenderer {
 	}
 
 	/**
-	 * Link to the kits that include the size the shopper filtered (kits never enter the width/profile/rim facets).
+	 * Contextual kits link for a single-size catalog view, guaranteed to match the destination kit count.
 	 *
 	 * Shown only when the filters name exactly one size: one width, one rim and at most one profile.
 	 *
-	 * @param FilterState                        $state     Active state.
-	 * @param string                             $base_url  Base archive URL.
-	 * @param array<string,array<string,string>> $label_map Snapshot labels map.
-	 * @param list<int>|null                     $compatible_kits Compatible kit IDs, or null without a motorcycle.
+	 * @param FilterState                                                                              $state           Active state.
+	 * @param string                                                                                   $base_url        Kits-capable archive URL (shop URL or brand archive).
+	 * @param array<string,array<string,string>>                                                       $label_map       Snapshot labels map.
+	 * @param list<int>|null                                                                           $compatible_kits Compatible kit IDs, or null without a motorcycle.
+	 * @param array{products:list<array<string,mixed>>,labels:array<string,array<string,string>>}|null $snapshot        Optional facet snapshot to compute exact filtered counts.
+	 * @param array<string,mixed>                                                                      $kits_context    Optional FacetEngine context for the destination view.
 	 * @return array{label:string,url:string}|null
 	 */
-	public static function kits_hint( FilterState $state, string $base_url, array $label_map, ?array $compatible_kits = null ): ?array {
+	public static function kits_hint( FilterState $state, string $base_url, array $label_map, ?array $compatible_kits = null, ?array $snapshot = null, array $kits_context = array() ): ?array {
 		$canonical = self::selected_size( $state, $label_map );
 		if ( '' === $canonical || '' !== $state->kit_size() ) {
 			return null;
@@ -799,10 +858,48 @@ final class FilterRenderer {
 		if ( null !== $compatible_kits ) {
 			$kits = array_intersect_key( $kits, array_fill_keys( $compatible_kits, true ) );
 		}
-		$count = Config::grid_hides_out_of_stock() ? count( array_filter( $kits ) ) : count( $kits );
-		if ( $count <= 0 ) {
+		$raw_count = Config::grid_hides_out_of_stock() ? count( array_filter( $kits ) ) : count( $kits );
+		if ( $raw_count <= 0 ) {
 			return null;
 		}
+
+		$target_state = $state->kits_view( $canonical );
+		$target_base  = $base_url;
+		$count        = $raw_count;
+
+		if ( is_array( $snapshot ) && isset( $snapshot['products'] ) ) {
+			$eval_context                  = $kits_context;
+			$eval_context['kit_ids']       = $kits;
+			$eval_context['only_in_stock'] = Config::grid_hides_out_of_stock() || $target_state->in_stock();
+			$filtered_count                = FacetEngine::compute_facets( $snapshot, $target_state, $eval_context )['total'];
+			if ( $filtered_count > 0 ) {
+				$count = $filtered_count;
+			} else {
+				// Active secondary filters (e.g. brand/usage) or brand archive exclude all kits of this size:
+				// fall back to all kits of this size (preserving motorcycle context if any) on the shop catalog.
+				$fallback_state                = $state->cleared_secondary( false )->kits_view( $canonical );
+				$fallback_ctx                  = $eval_context;
+				$fallback_ctx['cat_slugs']     = array();
+				$fallback_ctx['universe_ids']  = null;
+				$fallback_ctx['only_in_stock'] = Config::grid_hides_out_of_stock() || $fallback_state->in_stock();
+				$fallback_count                = FacetEngine::compute_facets( $snapshot, $fallback_state, $fallback_ctx )['total'];
+				if ( $fallback_count <= 0 ) {
+					return null;
+				}
+				$count        = $fallback_count;
+				$target_state = $fallback_state;
+				$target_base  = Config::shop_url();
+			}
+		}
+
+		// Avoid redundant ?product_brand=<term> on its own brand archive (prevents a 301 canonical redirect on AJAX fetch).
+		if ( $target_base === $base_url && function_exists( 'is_tax' ) && is_tax( 'product_brand' ) ) {
+			$term = get_queried_object();
+			if ( $term instanceof \WP_Term && array( (string) $term->slug ) === $target_state->brands() ) {
+				$target_state = $target_state->with_toggled( 'product_brand', (string) $term->slug );
+			}
+		}
+
 		return array(
 			'label' => sprintf(
 				/* translators: 1: number of kits, 2: tire size. */
@@ -810,8 +907,24 @@ final class FilterRenderer {
 				$count,
 				$canonical
 			),
-			'url'   => $state->kits_view( $canonical )->build_url( $base_url ),
+			'url'   => $target_state->build_url( $target_base ),
 		);
+	}
+
+	/**
+	 * Base URL for the kits hint: keeps product_brand archives (which include that brand's kits),
+	 * and switches category/tag/attribute/search archives to the main shop URL so kits are never excluded.
+	 *
+	 * @param string $current_base_url Current archive base URL.
+	 */
+	private static function kits_base_url( string $current_base_url ): string {
+		if ( function_exists( 'is_tax' ) && is_tax( 'product_brand' ) ) {
+			return $current_base_url;
+		}
+		if ( ( function_exists( 'is_product_taxonomy' ) && is_product_taxonomy() ) || ( function_exists( 'is_search' ) && is_search() ) ) {
+			return Config::shop_url();
+		}
+		return $current_base_url;
 	}
 
 	/**

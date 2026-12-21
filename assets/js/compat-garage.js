@@ -652,7 +652,7 @@
 			}
 			box.appendChild(el('span', 'motored-garage-cta__lead', fmt(t.ctaLead, pf.label) + ' '));
 			var link = el('a', 'motored-garage-cta__link', t.ctaLink || '');
-			link.href = urlWithMoto(pf.slug, '');
+			link.href = urlWithMoto(pf.slug, '', shopUrl());
 			link.addEventListener('click', function () {
 				D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_cta', data: { moto: pf.slug } } }));
 				window.motoredUi && window.motoredUi.track('garage_cta', { moto: pf.slug });

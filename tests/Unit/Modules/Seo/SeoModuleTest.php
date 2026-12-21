@@ -1086,4 +1086,122 @@ final class SeoModuleTest extends TestCase {
 		$this->assertStringContainsString( '- [Shop](https://example.test/tienda/): In-stock tires', $md );
 		$this->assertStringContainsString( '- [Trail](https://example.test/categoria/trail/)', $md );
 	}
+
+	public function test_filtered_shop_breadcrumb_list_matches_heading_without_artificial_url(): void {
+		$orig_get = $_GET;
+		$orig_uri = $_SERVER['REQUEST_URI'] ?? null;
+
+		$ref = new \ReflectionProperty( \Motored\Core\Modules\CatalogFilters\FacetEngine::class, 'memo_snapshot' );
+		$ref->setAccessible( true );
+		$orig_snap = $ref->getValue();
+
+		try {
+			Functions\when( 'is_shop' )->justReturn( true );
+			Functions\when( 'wc_get_page_id' )->justReturn( 7 );
+			Functions\when( 'wc_get_page_permalink' )->justReturn( 'https://example.test/tienda/' );
+			Functions\when( 'get_the_title' )->alias( static fn( $id ) => 7 === (int) $id ? 'Tienda' : '' );
+			Functions\when( 'get_post_field' )->justReturn( '' );
+			Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+			Functions\when( 'wp_using_ext_object_cache' )->justReturn( false );
+			Functions\when( 'is_wp_error' )->justReturn( false );
+			Functions\when( 'remove_query_arg' )->alias( static fn( $keys, $url = '' ) => (string) $url );
+			Functions\when( 'add_query_arg' )->alias( static fn( $args, $url = '' ) => (string) $url );
+
+			$this->options['motored_catalog_filters'] = array_merge(
+				\Motored\Core\Modules\CatalogFilters\Config::DEFAULTS,
+				array( 'enabled' => 'yes' )
+			);
+			Options::forget( \Motored\Core\Modules\CatalogFilters\Config::OPTION_KEY );
+
+			$GLOBALS['wpdb'] = new class() {
+				public string $prefix = 'wp_';
+				public function get_row( string $sql, string $output = 'OBJECT' ): ?array {
+					unset( $sql, $output );
+					return null;
+				}
+				public function prepare( string $query, ...$args ): string {
+					unset( $args );
+					return $query;
+				}
+				public function get_results( string $sql, string $output = 'OBJECT' ): array {
+					unset( $sql, $output );
+					return array();
+				}
+				public function get_col( string $sql ): array {
+					unset( $sql );
+					return array();
+				}
+			};
+
+			$ref->setValue(
+				null,
+				array(
+					'products' => array(
+						array(
+							'id'       => 1,
+							'in_stock' => true,
+							'cats'     => array(),
+							'brands'   => array(),
+							'attrs'    => array(
+								'ancho'  => array( '150' ),
+								'perfil' => array( '70' ),
+								'rodado' => array( '17' ),
+							),
+						),
+					),
+					'labels'   => array(
+						'ancho'  => array( '150' => '150' ),
+						'perfil' => array( '70' => '70' ),
+						'rodado' => array( '17' => '17' ),
+					),
+				)
+			);
+
+			Functions\when( 'wc_get_product_ids_on_sale' )->justReturn( array() );
+			$builder = new SiteContextBuilder();
+
+			// Unfiltered shop: BreadcrumbList stays Home -> Tienda.
+			$_GET                    = array();
+			$_SERVER['REQUEST_URI']  = '/tienda/';
+			SeoContext::reset();
+			$builder->populate();
+			$unfiltered = SeoContext::get();
+			$this->assertSame( 'self', $unfiltered['canonical'] );
+			$this->assertSame( 'index,follow', $unfiltered['robots'] );
+			$crumb_unfiltered = $unfiltered['schema'][1];
+			$this->assertSame( 'BreadcrumbList', $crumb_unfiltered['@type'] );
+			$this->assertCount( 2, $crumb_unfiltered['itemListElement'] );
+			$this->assertSame( 'Tienda', $crumb_unfiltered['itemListElement'][1]['name'] );
+			$this->assertSame( 'https://example.test/tienda/', $crumb_unfiltered['itemListElement'][1]['item'] );
+
+			// Filtered shop with complete size: 3rd BreadcrumbList item mirrors heading with no URL.
+			$_GET                   = array(
+				'filter_ancho'  => '150',
+				'filter_perfil' => '70',
+				'filter_rodado' => '17',
+			);
+			$_SERVER['REQUEST_URI'] = '/tienda/?filter_ancho=150&filter_perfil=70&filter_rodado=17';
+			SeoContext::reset();
+			$builder->populate();
+			$filtered = SeoContext::get();
+			$this->assertSame( '', $filtered['canonical'] );
+			$this->assertSame( 'noindex,follow', $filtered['robots'] );
+			$this->assertSame( 'Tires 150/70-17', $filtered['catalog_heading'] );
+			$crumb_filtered = $filtered['schema'][1];
+			$this->assertSame( 'BreadcrumbList', $crumb_filtered['@type'] );
+			$this->assertCount( 3, $crumb_filtered['itemListElement'] );
+			$this->assertSame( 'Tienda', $crumb_filtered['itemListElement'][1]['name'] );
+			$this->assertSame( 'https://example.test/tienda/', $crumb_filtered['itemListElement'][1]['item'] );
+			$this->assertSame( 'Tires 150/70-17', $crumb_filtered['itemListElement'][2]['name'] );
+			$this->assertArrayNotHasKey( 'item', $crumb_filtered['itemListElement'][2] );
+		} finally {
+			$ref->setValue( null, $orig_snap );
+			$_GET = $orig_get;
+			if ( null === $orig_uri ) {
+				unset( $_SERVER['REQUEST_URI'] );
+			} else {
+				$_SERVER['REQUEST_URI'] = $orig_uri;
+			}
+		}
+	}
 }

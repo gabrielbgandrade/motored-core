@@ -42,4 +42,30 @@ final class FilterRendererActiveFirstTest extends TestCase {
 		$this->assertSame( $items, FilterRenderer::active_first( $items ) );
 		$this->assertSame( array(), FilterRenderer::active_first( array() ) );
 	}
+
+	/**
+	 * Facet hierarchy follows the integrated panel order: size first, then brand/position/usage/offers, technical last.
+	 */
+	public function test_facet_hierarchy_order(): void {
+		$this->assertSame(
+			array(
+				'ancho',
+				'perfil',
+				'rodado',
+				'product_brand',
+				'posicion',
+				'uso',
+				'oferta',
+				'camara',
+				'construccion',
+				'indice-carga',
+				'indice-velocidad',
+			),
+			\Motored\Core\Modules\CatalogFilters\Config::ALL_FACETS
+		);
+		$this->assertSame(
+			array( 'camara', 'construccion', 'indice-carga', 'indice-velocidad' ),
+			\Motored\Core\Modules\CatalogFilters\Config::ADVANCED_FACETS
+		);
+	}
 }

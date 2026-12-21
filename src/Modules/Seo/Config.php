@@ -92,11 +92,10 @@ final class Config {
 	}
 
 	/**
-	 * Document title separator.
+	 * Document title separator (standardized store pattern: "{subject} | Motored").
 	 */
 	public static function title_separator(): string {
-		$sep = trim( (string) Options::get( self::OPTION_KEY, 'title_separator', '|' ) );
-		return in_array( $sep, self::SEPARATORS, true ) ? $sep : '|';
+		return '|';
 	}
 
 	/**

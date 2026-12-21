@@ -552,7 +552,17 @@ final class Storefront {
 				$links .= '<span class="motored-compat-bar__tab is-disabled" aria-disabled="true">' . esc_html( $tab_label ) . '</span> ';
 				continue;
 			}
-			$url    = '' === $pos_key ? $base_url : add_query_arg( 'pos', $pos_key, $base_url );
+			if ( TireSpecs::POS_KIT === $pos_key && function_exists( 'is_product_category' ) && is_product_category() ) {
+				$url = add_query_arg(
+					array(
+						'moto' => (string) $profile['slug'],
+						'pos'  => TireSpecs::POS_KIT,
+					),
+					Config::shop_url()
+				);
+			} else {
+				$url = '' === $pos_key ? $base_url : add_query_arg( 'pos', $pos_key, $base_url );
+			}
 			$links .= '<a class="motored-compat-bar__tab' . ( $is_cur ? ' is-active' : '' ) . '"' . ( $is_cur ? ' aria-current="true"' : '' ) . ' href="' . esc_url( $url ) . '">' . esc_html( $tab_label ) . '</a> ';
 		}
 		$out .= '<div class="motored-compat-bar__positions">' . $links . '</div>';

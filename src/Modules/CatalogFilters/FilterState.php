@@ -424,12 +424,14 @@ final class FilterState {
 		foreach ( Config::UNIT_ONLY_ATTRIBUTES as $unit_attr ) {
 			unset( $attrs[ $unit_attr ] );
 		}
+		unset( $attrs[ TireSpecs::ATTR_POSITION ] );
 		$pos = $this->pos;
 		if ( '' !== $this->moto ) {
-			unset( $attrs[ TireSpecs::ATTR_POSITION ] );
 			$pos = TireSpecs::POS_KIT;
 		}
-		return new self( $attrs, $this->brands, $this->moto, $pos, $this->on_sale, $this->extra, $this->operators, (string) SizeParser::canonical( $canonical ), $this->in_stock );
+		$extra = $this->extra;
+		unset( $extra['s'], $extra['post_type'] );
+		return new self( $attrs, $this->brands, $this->moto, $pos, $this->on_sale, $extra, $this->operators, (string) SizeParser::canonical( $canonical ), $this->in_stock );
 	}
 
 	/**
@@ -437,6 +439,55 @@ final class FilterState {
 	 */
 	public function cleared(): self {
 		return new self( array(), array(), '', '', false, $this->extra );
+	}
+
+	/**
+	 * Whether any secondary filter is active outside the primary search context (moto, kit size, and optionally a complete tire size).
+	 *
+	 * @param bool $preserve_size Whether a complete width/profile/rim size counts as primary context.
+	 */
+	public function has_secondary_filters( bool $preserve_size = false ): bool {
+		if ( ! empty( $this->brands ) || $this->on_sale || $this->in_stock || ( '' !== $this->moto && '' !== $this->pos ) ) {
+			return true;
+		}
+		$size_keys = $preserve_size ? array( TireSpecs::ATTR_WIDTH, TireSpecs::ATTR_PROFILE, TireSpecs::ATTR_RIM ) : array();
+		foreach ( $this->attributes as $slug => $terms ) {
+			if ( ! empty( $terms ) && ! in_array( $slug, $size_keys, true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Returns a new FilterState with secondary filters cleared while preserving primary context (moto, kit_medida, extra, and optionally size).
+	 *
+	 * @param bool $preserve_size Whether to preserve width/profile/rim attributes and their operators.
+	 */
+	public function cleared_secondary( bool $preserve_size = false ): self {
+		$attrs = array();
+		$ops   = array();
+		if ( $preserve_size ) {
+			foreach ( array( TireSpecs::ATTR_WIDTH, TireSpecs::ATTR_PROFILE, TireSpecs::ATTR_RIM ) as $slug ) {
+				if ( ! empty( $this->attributes[ $slug ] ) ) {
+					$attrs[ $slug ] = $this->attributes[ $slug ];
+					if ( isset( $this->operators[ $slug ] ) ) {
+						$ops[ $slug ] = $this->operators[ $slug ];
+					}
+				}
+			}
+		}
+		return new self( $attrs, array(), $this->moto, '', false, $this->extra, $ops, $this->kit_size, false );
+	}
+
+	/**
+	 * Convenience helper: URL with secondary filters cleared while preserving primary context.
+	 *
+	 * @param string $base_url      Base URL.
+	 * @param bool   $preserve_size Whether to preserve width/profile/rim attributes.
+	 */
+	public function clear_secondary_url( string $base_url, bool $preserve_size = false ): string {
+		return $this->cleared_secondary( $preserve_size )->build_url( $base_url );
 	}
 
 	/**

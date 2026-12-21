@@ -150,4 +150,85 @@ final class FilterStateTest extends TestCase {
 		$this->assertFalse( $state->cleared()->in_stock() );
 		$this->assertFalse( FilterState::from_query( array( 'stock' => 'no' ) )->in_stock() );
 	}
+
+	public function test_secondary_clear_preserves_primary_context_and_extra_params(): void {
+		$moto_state = FilterState::from_query(
+			array(
+				'moto'          => 'yamaha-xtz-250-abs-2026',
+				'pos'           => 'rear',
+				'product_brand' => 'pirelli',
+				'filter_uso'    => 'trail',
+				'oferta'        => '1',
+				'stock'         => '1',
+				'orderby'       => 'price',
+			)
+		);
+		$this->assertTrue( $moto_state->has_secondary_filters() );
+		$cleared_moto = $moto_state->cleared_secondary();
+		$this->assertSame( 'yamaha-xtz-250-abs-2026', $cleared_moto->moto() );
+		$this->assertSame( '', $cleared_moto->pos() );
+		$this->assertSame( array(), $cleared_moto->brands() );
+		$this->assertSame( array(), $cleared_moto->attributes() );
+		$this->assertFalse( $cleared_moto->on_sale() );
+		$this->assertFalse( $cleared_moto->in_stock() );
+		$this->assertSame( array( 'orderby' => 'price' ), $cleared_moto->extra() );
+		$this->assertFalse( $cleared_moto->has_secondary_filters() );
+
+		$size_state = FilterState::from_query(
+			array(
+				'filter_ancho'     => '150',
+				'query_type_ancho' => 'or',
+				'filter_perfil'    => '70',
+				'filter_rodado'    => '17',
+				'product_brand'    => 'metzeler',
+				'oferta'           => '1',
+				's'                => 'tourance',
+			)
+		);
+		$this->assertTrue( $size_state->has_secondary_filters( true ) );
+		$cleared_size = $size_state->cleared_secondary( true );
+		$this->assertSame( array( '150' ), $cleared_size->attribute_terms( TireSpecs::ATTR_WIDTH ) );
+		$this->assertSame( array( '70' ), $cleared_size->attribute_terms( TireSpecs::ATTR_PROFILE ) );
+		$this->assertSame( array( '17' ), $cleared_size->attribute_terms( TireSpecs::ATTR_RIM ) );
+		$this->assertSame( array(), $cleared_size->brands() );
+		$this->assertFalse( $cleared_size->on_sale() );
+		$this->assertSame( array( 's' => 'tourance' ), $cleared_size->extra() );
+		$this->assertFalse( $cleared_size->has_secondary_filters( true ) );
+
+		$kit_state = FilterState::from_query(
+			array(
+				'kit_medida'    => '90/90-21+120/80-18',
+				'product_brand' => 'pirelli',
+			)
+		);
+		$cleared_kit_url = $kit_state->clear_secondary_url( 'https://example.test/tienda/' );
+		$this->assertStringContainsString( 'kit_medida=90%2F90-21%2B120%2F80-18', $cleared_kit_url );
+		$this->assertStringNotContainsString( 'product_brand=', $cleared_kit_url );
+	}
+
+	public function test_kits_view_drops_position_attribute_and_search_query_without_motorcycle(): void {
+		$state = FilterState::from_query(
+			array(
+				'filter_posicion' => 'trasera',
+				'filter_ancho'    => '150',
+				'filter_perfil'   => '70',
+				'filter_rodado'   => '17',
+				'product_brand'   => 'pirelli',
+				's'               => '150/70-17',
+				'post_type'       => 'product',
+				'orderby'         => 'price',
+			)
+		);
+
+		$kits = $state->kits_view( '150/70-17' );
+		$args = $kits->to_query_args();
+
+		$this->assertSame( '150/70-17', $args['kit_medida'] );
+		$this->assertArrayNotHasKey( 'filter_posicion', $args );
+		$this->assertArrayNotHasKey( 'filter_ancho', $args );
+		$this->assertArrayNotHasKey( 's', $args );
+		$this->assertArrayNotHasKey( 'post_type', $args );
+		$this->assertSame( 'pirelli', $args['product_brand'] );
+		$this->assertSame( 'price', $args['orderby'] );
+	}
 }

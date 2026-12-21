@@ -2200,7 +2200,7 @@ msgstr "Ancho"
 #: src/Modules/CatalogFilters/StorefrontAssets.php:76
 #: src/Modules/Compatibility/AttributeInstaller.php:145
 msgid "Aspect ratio"
-msgstr "Alto (Perfil)"
+msgstr "Perfil"
 
 #: src/Modules/CatalogFilters/FilterRenderer.php:332
 #: src/Modules/Compatibility/AttributeInstaller.php:146
@@ -9950,8 +9950,11 @@ msgstr "Kits de cubiertas para %s"
 msgid "Tires for %s"
 msgstr "Cubiertas para %s"
 
+msgid "Tire kits %s"
+msgstr "Kits de cubiertas %s"
+
 msgid "Kits %s"
-msgstr "Kits %s"
+msgstr "Kits de cubiertas %s"
 
 msgid "Choose a product option to calculate shipping."
 msgstr "Elegí una opción del producto para calcular el envío."
@@ -9964,3 +9967,26 @@ msgstr "Una opción disponible."
 
 msgid "Check years and versions"
 msgstr "Revisá los años y las versiones"
+
+msgid "Availability"
+msgstr "Disponibilidad"
+
+msgid "View products"
+msgstr "Ver productos"
+
+msgid "View %d product"
+msgstr "Ver %d producto"
+
+msgid "View %d products"
+msgstr "Ver %d productos"
+
+msgid "View %d product"
+msgid_plural "View %d products"
+msgstr[0] "Ver %d producto"
+msgstr[1] "Ver %d productos"
+
+msgid "Could not update filters. Please try again."
+msgstr "No pudimos actualizar los filtros. Intentá de nuevo."
+
+msgid "Search %s"
+msgstr "Buscar en %s"

@@ -353,8 +353,18 @@ final class SiteContextBuilder {
 
 		$title = Config::home_title();
 		if ( '' === $title ) {
-			// Without a tagline the full name ("Motored - Neumáticos para Motos") says more than the short brand.
-			$title = '' !== $tagline ? $site_name . ' ' . Config::title_separator() . ' ' . $tagline : Config::org_name();
+			$sep = Config::title_separator();
+			if ( '' !== $tagline ) {
+				$title = $site_name . ' ' . $sep . ' ' . $tagline;
+			} else {
+				$org   = self::plain( Config::org_name() );
+				$parts = preg_split( '/\s+(?:-|\x{2013}|\x{2014}|\||·)\s+/u', $org, 2 );
+				if ( is_array( $parts ) && 2 === count( $parts ) && '' !== trim( $parts[0] ) && '' !== trim( $parts[1] ) ) {
+					$title = trim( $parts[0] ) . ' ' . $sep . ' ' . trim( $parts[1] );
+				} else {
+					$title = '' !== $org ? $org : $site_name;
+				}
+			}
 		}
 		$desc = Config::home_description();
 		if ( '' === $desc ) {
@@ -555,6 +565,16 @@ final class SiteContextBuilder {
 		$heading = $modified && FilterState::from_query()->has_any_filter() ? FilterRenderer::catalog_subject()['heading'] : '';
 		if ( '' !== $heading ) {
 			$label = $heading;
+			if ( $is_shop ) {
+				$lower_head = function_exists( 'mb_strtolower' ) ? mb_strtolower( $heading, 'UTF-8' ) : strtolower( $heading );
+				$lower_shop = function_exists( 'mb_strtolower' ) ? mb_strtolower( $shop_name, 'UTF-8' ) : strtolower( $shop_name );
+				if ( $lower_head !== $lower_shop ) {
+					$trail[] = array(
+						'name' => $heading,
+						'url'  => '',
+					);
+				}
+			}
 		}
 		$title_base = $paged > 1
 			/* translators: 1: archive title, 2: page number. */

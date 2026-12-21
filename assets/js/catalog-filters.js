@@ -93,6 +93,20 @@
 		}
 	}
 
+	function normalizeText(value) {
+		var s = String(value || '').toLowerCase();
+		return typeof s.normalize === 'function' ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s;
+	}
+
+	function syncScrollShadow(list) {
+		if (!list || !list.classList) {
+			return;
+		}
+		var overflow = list.scrollHeight - list.clientHeight > 2;
+		list.classList.toggle('has-scroll-top', overflow && list.scrollTop > 2);
+		list.classList.toggle('has-scroll-bottom', overflow && list.scrollTop + list.clientHeight < list.scrollHeight - 2);
+	}
+
 	function setLoading(on) {
 		var grid = document.querySelector(GRID_SEL);
 		if (grid) {
@@ -101,6 +115,18 @@
 		}
 		document.querySelectorAll('[data-motored-filters], ' + BAR_SEL).forEach(function (el) {
 			el.classList.toggle('is-loading', on);
+		});
+	}
+
+	function setError(message) {
+		document.querySelectorAll('[data-motored-filters] [data-role="error"]').forEach(function (el) {
+			if (message) {
+				el.textContent = message;
+				el.hidden = false;
+			} else {
+				el.textContent = '';
+				el.hidden = true;
+			}
 		});
 	}
 
@@ -117,6 +143,7 @@
 		}
 		var controller = typeof window.AbortController === 'function' ? new AbortController() : null;
 		inflight = controller;
+		setError('');
 		setLoading(true);
 		// Public contract event (docs/THEME-CONTRACT.md): an AJAX catalog swap started; `motored:filters-updated`
 		// follows (or a full page load to `detail.url` when the request fails). The theme shows its progress UI.
@@ -186,6 +213,9 @@
 				// Public contract (docs/THEME-CONTRACT.md): every [data-motored-swap="key"] region (theme catalog title,
 				// sort form, our quick bar) is replaced by the element with the same key in the new page.
 				document.querySelectorAll('[data-motored-swap]').forEach(function (region) {
+					if (region.isConnected === false) {
+						return;
+					}
 					var key = region.getAttribute('data-motored-swap') || '';
 					var next = key ? nextDoc.querySelector('[data-motored-swap="' + key.replace(/["\\]/g, '') + '"]') : null;
 					if (next) {
@@ -197,7 +227,16 @@
 					document.title = nextDoc.title;
 				}
 				// Keep the server's metadata, including the absence of a canonical on filtered URLs.
-				['meta[property="og:title"]', 'meta[name="twitter:title"]', 'meta[name="robots"]', 'link[rel="canonical"]'].forEach(function (selector) {
+				[
+					'meta[name="description"]',
+					'meta[property="og:title"]',
+					'meta[property="og:description"]',
+					'meta[property="og:url"]',
+					'meta[name="twitter:title"]',
+					'meta[name="twitter:description"]',
+					'meta[name="robots"]',
+					'link[rel="canonical"]'
+				].forEach(function (selector) {
 					var old = document.head.querySelector(selector);
 					var next = nextDoc.head.querySelector(selector);
 					if (old) old.remove();
@@ -212,9 +251,9 @@
 				initAll();
 				setLoading(false);
 
-				// Smoothly bring the top of the catalog into view if the user scrolled far down.
+				// Keep the shopper's scroll position unless they scrolled far below the catalog grid.
 				var rect = currentGrid.getBoundingClientRect();
-				if (rect.top < 0) {
+				if (rect.top < -(window.innerHeight * 0.5)) {
 					currentGrid.scrollIntoView({ behavior: 'smooth', block: 'start' });
 				}
 
@@ -222,17 +261,50 @@
 				document.dispatchEvent(new Event('motored:garage'));
 				// Public contract event (docs/THEME-CONTRACT.md): the theme re-attaches its own behaviors on `root`
 				// and closes its off-canvas filter panel. The plugin never calls theme code.
-				document.dispatchEvent(new CustomEvent('motored:filters-updated', { detail: { url: targetUrl, root: currentGrid } }));
+				var syncedPanel = document.querySelector('[data-motored-filters]');
+				var detailActiveCount = syncedPanel && syncedPanel.dataset.activeCount !== undefined ? Number(syncedPanel.dataset.activeCount) : null;
+				var detailTotal = syncedPanel && syncedPanel.dataset.total !== undefined ? Number(syncedPanel.dataset.total) : null;
+				document.dispatchEvent(new CustomEvent('motored:filters-updated', { detail: { url: targetUrl, root: currentGrid, activeCount: detailActiveCount, total: detailTotal } }));
+
+				var count = nextDoc.querySelector('[data-motored-analytics-results]');
+				var analyticsCtx = null;
+				if (count && count.dataset.motoredAnalyticsContext) {
+					try {
+						analyticsCtx = JSON.parse(count.dataset.motoredAnalyticsContext);
+					} catch (e) {
+						analyticsCtx = null;
+					}
+				}
+				if (analyticsCtx) {
+					document.dispatchEvent(new CustomEvent('motored-analytics-pageview', { detail: { context: analyticsCtx } }));
+				}
 				if (analytics) {
 					var context = describeChange(previousUrl, new URL(targetUrl, location.href), analytics.mode);
-					var count = nextDoc.querySelector('[data-motored-analytics-results]');
 					if (count) {
 						var results = Number(count.dataset.motoredAnalyticsResults);
-						context.results_count = results;
+						context.results_count = Number.isFinite(results) ? results : (analyticsCtx && Number.isFinite(analyticsCtx.results_count) ? analyticsCtx.results_count : 0);
+						if (analyticsCtx) {
+							['catalog_type', 'tire_size', 'position', 'brand', 'facets', 'page', 'facets_count'].forEach(function (k) {
+								if (analyticsCtx[k] !== undefined && analyticsCtx[k] !== '') {
+									context[k] = analyticsCtx[k];
+								}
+							});
+							if (analyticsCtx.moto) {
+								context.moto = analyticsCtx.moto;
+								context.with_motorcycle = true;
+							}
+						}
 						signal('result_count', context);
 						if (count.dataset.motoredAnalyticsPosition) {
-							var compatData = { results_count: results, position: count.dataset.motoredAnalyticsPosition };
+							var compatData = { results_count: context.results_count, position: count.dataset.motoredAnalyticsPosition };
 							if (count.dataset.motoredAnalyticsMoto) { compatData.moto = count.dataset.motoredAnalyticsMoto; }
+							if (analyticsCtx) {
+								['catalog_type', 'tire_size', 'brand', 'page'].forEach(function (k) {
+									if (analyticsCtx[k] !== undefined && analyticsCtx[k] !== '') {
+										compatData[k] = analyticsCtx[k];
+									}
+								});
+							}
 							signal('compatibility_search', compatData);
 						}
 					}
@@ -242,8 +314,13 @@
 				if (err && err.name === 'AbortError') {
 					return;
 				}
+				if (inflight === controller) {
+					inflight = null;
+				}
 				setLoading(false);
-				window.location.href = targetUrl;
+				var msg = T.loadError || 'Could not update filters. Please try again.';
+				setError(msg);
+				document.dispatchEvent(new CustomEvent('motored:filters-error', { detail: { url: targetUrl, error: err && err.message ? err.message : String(err) } }));
 			});
 	}
 
@@ -299,7 +376,8 @@
 			if (kit) {
 				params.push('kit_medida=' + encodeURIComponent(kit));
 			}
-			if (box.dataset.stock) {
+			var hasStockOpt = !!box.querySelector('[data-facet="stock"]');
+			if (!hasStockOpt && box.dataset.stock) {
 				params.push('stock=1');
 			}
 			box.querySelectorAll('.motored-opt.is-active').forEach(function (a) {
@@ -316,6 +394,8 @@
 			for (var fk in byFacet) {
 				if (fk === 'oferta') {
 					params.push('oferta=1');
+				} else if (fk === 'stock') {
+					params.push('stock=1');
 				} else if (fk === 'product_brand') {
 					params.push('product_brand=' + byFacet[fk].map(encodeURIComponent).join(','));
 				} else if (fk === 'pos') {
@@ -335,14 +415,31 @@
 				return;
 			}
 			var n = pendingCount();
-			apply.hidden = n === 0;
-			apply.textContent = n > 0 && T.applyCount ? T.applyCount.replace('%d', n) : T.apply || apply.textContent;
+			if (n > 0) {
+				apply.textContent = T.viewProducts || T.apply || apply.textContent;
+				return;
+			}
+			var rawTotal = box.dataset.total !== undefined ? box.dataset.total : apply.dataset.total;
+			var total = rawTotal !== undefined && rawTotal !== '' ? Number(rawTotal) : NaN;
+			if (Number.isFinite(total)) {
+				var tpl = total === 1 ? T.viewCountOne : T.viewCountMany;
+				apply.textContent = tpl ? tpl.replace('%d', total) : (T.viewProducts || apply.textContent);
+			} else {
+				apply.textContent = T.viewProducts || apply.textContent;
+			}
 		}
+
+		refreshApply();
 
 		if (apply) {
 			apply.addEventListener('click', function () {
-				track('filter_apply', { changes: pendingCount() });
-				applyAjax(buildUrl(), true, { changes: pendingCount(), mode: 'batch' });
+				var changes = pendingCount();
+				if (changes === 0) {
+					document.dispatchEvent(new CustomEvent('motored:filters-close'));
+					return;
+				}
+				track('filter_apply', { changes: changes });
+				applyAjax(buildUrl(), true, { changes: changes, mode: 'batch' });
 			});
 		}
 
@@ -381,6 +478,41 @@
 				e.preventDefault();
 				applyAjax(link.href, true, { mode: link.matches('.motored-filters__clear, .motored-filters__clear-all') ? 'clear' : 'chip' });
 			});
+		});
+
+		// Inline facet search (live client-side filter, no AJAX request).
+		box.querySelectorAll('[data-role="facet-search"]').forEach(function (input) {
+			var panel = input.closest('.motored-acc__panel');
+			var list = panel ? panel.querySelector('.motored-acc__list') : null;
+			if (!list) {
+				return;
+			}
+			input.addEventListener('input', function () {
+				var q = normalizeText(input.value).trim();
+				list.querySelectorAll(':scope > li').forEach(function (li) {
+					var label = li.querySelector('.motored-opt__label');
+					var text = normalizeText(label ? label.textContent : li.textContent);
+					li.hidden = q !== '' && text.indexOf(q) < 0;
+				});
+				list.scrollTop = 0;
+				syncScrollShadow(list);
+			});
+		});
+
+		// Scroll shadows on overflowing option lists.
+		box.querySelectorAll('.motored-acc__list').forEach(function (list) {
+			syncScrollShadow(list);
+			list.addEventListener('scroll', function () {
+				syncScrollShadow(list);
+			}, { passive: true });
+			var details = list.closest('details.motored-acc');
+			if (details) {
+				details.addEventListener('toggle', function () {
+					if (details.open) {
+						syncScrollShadow(list);
+					}
+				});
+			}
 		});
 	}
 
