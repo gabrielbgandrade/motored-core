@@ -51,6 +51,7 @@
 	var timer = 0;
 	var sizesPromise = null;
 	var sizes = null;
+	var sizesInStockOnly = !!C.inStockOnly;
 	var kits = [];
 	var brands = []; // Tire brands { s, l, c } from the sizes payload (optional).
 	var body = dlg.querySelector('[role="tabpanel"]');
@@ -58,6 +59,11 @@
 	var bikeCtl = null; // AbortController of the in-flight /finder/bikes request.
 	var bikeUrl = '';
 	var bikeBusy = false;
+	var productCtl = null; // AbortController of the in-flight /finder/products request.
+	var productUrl = '';
+	var productBusy = false;
+	var activeBikeCache = Object.create(null); // In-memory browser cache per slug; never stored in public server cache.
+	var activeBikeInFlight = Object.create(null);
 	var kbd = false; // Last interaction was the keyboard (not a pointer).
 	var cssPromise = null;
 	var cssReady = inline || !C.css;
@@ -185,6 +191,29 @@
 		return req;
 	}
 
+	/** /finder/products for the typed text; aborts the previous in-flight preview request. */
+	function productsJson(q) {
+		var url = link(C.products, { q: q });
+		if (memo[url]) {
+			return memo[url];
+		}
+		if (productCtl && productBusy) {
+			productCtl.abort();
+			delete memo[productUrl];
+		}
+		productCtl = typeof AbortController === 'function' ? new AbortController() : null;
+		productUrl = url;
+		productBusy = true;
+		var req = getJson(url, productCtl);
+		var settled = function () {
+			if (productUrl === url) {
+				productBusy = false;
+			}
+		};
+		req.then(settled, settled);
+		return req;
+	}
+
 	function isAbort(err) {
 		return !!err && err.name === 'AbortError';
 	}
@@ -199,8 +228,100 @@
 		return url.href;
 	}
 
-	function tires(n) {
+	function tires(n, inStock) {
+		if (inStock && T.tireOneInStock && T.tireManyInStock) {
+			return n === 1 ? T.tireOneInStock : String(T.tireManyInStock).replace('%d', n);
+		}
 		return n === 1 ? T.tireOne : String(T.tireMany || '%d').replace('%d', n);
+	}
+
+	function kitsCount(n, inStock) {
+		if (inStock && T.kitOneInStock && T.kitManyInStock) {
+			return n === 1 ? T.kitOneInStock : String(T.kitManyInStock).replace('%d', n);
+		}
+		if (T.kitOne && T.kitMany) {
+			return n === 1 ? T.kitOne : String(T.kitMany).replace('%d', n);
+		}
+		return tires(n, inStock);
+	}
+
+	function bikeOemSize(p, axle) {
+		if (!p || typeof p !== 'object') {
+			return '';
+		}
+		var oemKey = axle === 'front' ? 'f' : 'r';
+		if (p.oem && p.oem[oemKey]) {
+			return String(p.oem[oemKey]).trim();
+		}
+		var map = p[axle];
+		if (map && typeof map === 'object') {
+			var keys = Object.keys(map);
+			for (var i = 0; i < keys.length; i++) {
+				if (map[keys[i]] && map[keys[i]].t === 'oem') {
+					return String(keys[i]).trim();
+				}
+			}
+		}
+		return '';
+	}
+
+	function bikePositionOptions(p, opts) {
+		opts = opts || {};
+		var c = (p && p.counts) || {};
+		var uc = (p && p.usageCounts) || {};
+		var fSize = bikeOemSize(p, 'front');
+		var rSize = bikeOemSize(p, 'rear');
+		var out = [];
+		['front', 'rear', 'kit'].forEach(function (key) {
+			var n = parseInt(c[key], 10) || 0;
+			if (!n || !p || !p.slug) {
+				return;
+			}
+			var label = posName(key);
+			if (key === 'front' && fSize) {
+				label += ' · ' + fSize;
+			} else if (key === 'rear' && rSize) {
+				label += ' · ' + rSize;
+			} else if (key === 'kit' && fSize && rSize) {
+				label += ' · ' + fSize + ' + ' + rSize;
+			}
+			var usage = opts.useUsage && wantUsage && uc[wantUsage] && uc[wantUsage][key] > 0 ? wantUsage : '';
+			var params = { moto: p.slug, pos: key };
+			if (usage) {
+				params['filter_' + C.attrs.u] = ((C.usageSlugs || {})[usage] || []).join(',');
+				params['query_type_' + C.attrs.u] = 'or';
+			}
+			var href = link(C.shop, params);
+			var row = {
+				main: label,
+				meta: key === 'kit' ? kitsCount(n, sizesInStockOnly) : tires(n, sizesInStockOnly),
+				pos: key,
+				act: function () {
+					if (opts.initial) {
+						picked('bike_size', label);
+						goMotoForBike(p, key, '');
+					} else {
+						goMoto(key, usage);
+					}
+				},
+			};
+			if (opts.initial) {
+				row.url = href;
+			}
+			out.push(row);
+		});
+		if (opts.initial && !out.length && p && p.pageUrl && T.bikePage) {
+			out.push({
+				main: T.bikePage,
+				url: p.pageUrl,
+				cls: 'is-bike-page',
+				act: function () {
+					picked('bike_page', p.label || p.slug || '');
+					navigate(p.pageUrl);
+				},
+			});
+		}
+		return out;
 	}
 
 	/** Search terms for analytics: no URLs, e-mails or phone-like numbers. */
@@ -390,14 +511,14 @@
 			var posLabel = s.pos ? posName(s.pos) : '';
 			return { prefix: T.moto, value: lbl + (posLabel ? ' · ' + posLabel : ''), kind: 'moto' };
 		}
-		if (s.kind === 'size' && s.l) {
-			return { prefix: T.size, value: String(s.l), kind: 'size' };
+		if (s.kind === 'size' && s.l && String(s.l).trim()) {
+			return { prefix: T.size, value: String(s.l).trim(), kind: 'size' };
 		}
-		if (s.kind === 'kit' && (s.l || s.k)) {
-			return { prefix: T.kit, value: String(s.l || s.k), kind: 'kit' };
+		if (s.kind === 'kit' && (s.l || s.k) && String(s.l || s.k).trim()) {
+			return { prefix: T.kit, value: String(s.l || s.k).trim(), kind: 'kit' };
 		}
-		if (s.kind === 'rim' && s.r) {
-			return { prefix: T.rim, value: String(s.r), kind: 'rim' };
+		if (s.kind === 'rim' && s.r && String(s.r).trim()) {
+			return { prefix: T.rim, value: String(s.r).trim(), kind: 'rim' };
 		}
 		return null;
 	}
@@ -424,6 +545,10 @@
 		if (!state.model) {
 			renderChips();
 			var raw = input.value.trim();
+			if (inline && !raw) {
+				globalList();
+				return;
+			}
 			var it = intentOf(raw);
 			var q = it.bike || (it.usage || it.tube ? '' : raw);
 			if (q.length < 2 && !it.usage) {
@@ -476,14 +601,17 @@
 
 	function appendMatched(node, text) {
 		text = String(text);
+		if (!text) {
+			return;
+		}
 		if (!inline || state.model || state.garage || !input.value.trim()) {
-			node.textContent = text;
+			node.appendChild(document.createTextNode(text));
 			return;
 		}
 		var words = plain(input.value).match(/[a-z0-9]+/g) || [];
 		var pattern = words.sort(function (a, b) { return b.length - a.length; }).join('|');
 		if (!pattern) {
-			node.textContent = text;
+			node.appendChild(document.createTextNode(text));
 			return;
 		}
 		var match = new RegExp(pattern, 'gi');
@@ -491,11 +619,15 @@
 		var at = 0;
 		var hit;
 		while ((hit = match.exec(clean))) {
-			node.appendChild(document.createTextNode(text.slice(at, hit.index)));
+			if (hit.index > at) {
+				node.appendChild(document.createTextNode(text.slice(at, hit.index)));
+			}
 			at = hit.index + hit[0].length;
 			node.appendChild(el('strong', '', text.slice(hit.index, at)));
 		}
-		node.appendChild(document.createTextNode(text.slice(at)));
+		if (at < text.length) {
+			node.appendChild(document.createTextNode(text.slice(at)));
+		}
 	}
 
 	function optionText(cls, text) {
@@ -503,6 +635,9 @@
 		// Permit line breaks between tires while keeping each metric designation together.
 		if (inline && /\d\/\d/.test(text)) {
 			String(text).split(/(\d{2,3}\/\d{2,3}(?:ZR|VR|R|B|D|-)?\d{1,2})/i).forEach(function (part, index) {
+				if (!part) {
+					return;
+				}
 				var target = index % 2 ? node.appendChild(el('span', 'motored-search__measure')) : node;
 				appendMatched(target, part);
 			});
@@ -514,13 +649,16 @@
 
 	/** Options: { main, rest, meta, cls, search, act }. grid: short options (years) as a grid of buttons. */
 	function setOptions(opts, grid) {
-		rows = opts;
+		var clean = (opts || []).filter(function (o) {
+			return o && o.main !== undefined && o.main !== null && String(o.main).trim() !== '';
+		});
+		rows = clean;
 		active = -1;
 		list.textContent = '';
 		list.classList.toggle('is-grid', !!grid);
 		var group;
 		var groupLabel;
-		opts.forEach(function (o, i) {
+		clean.forEach(function (o, i) {
 			var li = el('li', 'motored-finder__option' + (o.cls ? ' ' + o.cls : ''));
 			var content = li;
 			if (o.url) {
@@ -564,16 +702,16 @@
 			}
 			(o.group ? group : list).appendChild(li);
 		});
-		list.hidden = !opts.length;
+		list.hidden = !clean.length;
 		list.scrollTop = 0;
 		if (inline) { panel.scrollTop = 0; }
-		input.setAttribute('aria-expanded', (inline ? isOpen() : opts.length) ? 'true' : 'false');
+		input.setAttribute('aria-expanded', (inline ? isOpen() : clean.length) ? 'true' : 'false');
 		setActive('');
-		live.textContent = opts.length === 1 && T.oneResult ? T.oneResult : String(T.results || '').replace('%d', opts.length);
-		if (!opts.length) { live.textContent = inline ? label.textContent : ''; }
+		live.textContent = clean.length === 1 && T.oneResult ? T.oneResult : String(T.results || '').replace('%d', clean.length);
+		if (!clean.length) { live.textContent = inline ? label.textContent : ''; }
 		// Focus left on the dialog (phone keyboard closed after a choice): move it to the list so screen readers follow.
 		var at = document.activeElement;
-		if (!inline && opts.length && isOpen() && (at === dlg || at === document.body || at === list)) {
+		if (!inline && clean.length && isOpen() && (at === dlg || at === document.body || at === list)) {
 			if (at !== list) {
 				list.focus({ preventScroll: true });
 			}
@@ -814,41 +952,73 @@
 	}
 
 	function addGroup(rows, group, options, limit) {
-		options.slice(0, limit).forEach(function (option) {
+		if (!group) {
+			return;
+		}
+		var seen = {};
+		var added = 0;
+		(options || []).forEach(function (option) {
+			if (added >= limit || !option || option.main === undefined || option.main === null) {
+				return;
+			}
+			var labelKey = String(option.main).trim();
+			if (!labelKey) {
+				return;
+			}
+			var dedupeKey = (option.url || '') + '|' + labelKey.toLowerCase() + '|' + String(option.rest || '').trim().toLowerCase();
+			if (seen[dedupeKey]) {
+				return;
+			}
+			seen[dedupeKey] = true;
 			option.group = group;
 			rows.push(option);
+			added++;
 		});
 	}
 
 	function initialOptions() {
 		var options = [];
 		var bikes = C.bikes ? garageBikes() : [];
-		addGroup(options, T.myGarage, bikes.map(function (bike) {
-			return {
-				main: bike.label,
-				act: function () {
-					picked('garage', bike.label);
-					setTab('moto');
-					state = { garage: bike };
-					pickVersion({ slug: bike.slug, years: '', variant: '' });
-				},
-			};
-		}), 3);
+		var active = bikes.filter(function (b) { return b.active; })[0] || null;
+		if (bikes.length) {
+			addGroup(options, T.myGarage, bikes.map(function (bike) {
+				return {
+					main: bike.label,
+					cls: bike.active ? 'is-garage-active' : 'is-garage',
+					act: function () {
+						picked('garage', bike.label);
+						setTab('moto');
+						state = { garage: bike };
+						pickVersion({ slug: bike.slug, years: '', variant: '' });
+					},
+				};
+			}), 5);
+		}
+		var bikeSizeRows = [];
+		if (active && activeBikeCache[active.slug] && activeBikeCache[active.slug].slug === active.slug) {
+			bikeSizeRows = bikePositionOptions(activeBikeCache[active.slug], { initial: true });
+			addGroup(options, T.globalBikeSizes || T.myGarage, bikeSizeRows, 4);
+		}
 		var last = saved();
 		var info = recentInfo(last);
 		if (info) {
-			addGroup(options, T.globalRecent, [{
-				main: info.value,
-				act: function () {
-					picked('recent', info.value);
-					restore(last);
-				},
-			}], 1);
+			var dupGarage = info.kind === 'moto' && bikes.some(function (b) { return b.slug === last.slug; }) && !last.pos;
+			var dupBikeSize = info.kind === 'moto' && active && last.slug === active.slug && last.pos && bikeSizeRows.some(function (r) { return r.pos === last.pos; });
+			if (!dupGarage && !dupBikeSize) {
+				addGroup(options, T.globalRecent, [{
+					main: info.value,
+					act: function () {
+						picked('recent', info.value);
+						restore(last);
+					},
+				}], 1);
+			}
 		}
-		addGroup(options, T.globalAvailableSizes, (sizes || []).slice().sort(function (a, b) {
-			return b.n - a.n;
-		}).slice(0, 4).map(function (row) { return sizeOption(row); }), 4);
-		setLabel(options.length ? '' : T.globalEmpty);
+		if (!active) {
+			setLabel(T.globalChooseBike || T.globalEmpty);
+		} else {
+			setLabel(options.length ? '' : T.globalEmpty);
+		}
 		setOptions(options);
 	}
 
@@ -872,6 +1042,35 @@
 		});
 	}
 
+	function ensureActiveBike(mine) {
+		if (!C.bikes || !C.bike) {
+			return;
+		}
+		var active = activeGarage();
+		if (!active || !active.slug) {
+			return;
+		}
+		var slug = active.slug;
+		if (activeBikeCache[slug] || activeBikeInFlight[slug]) {
+			return;
+		}
+		activeBikeInFlight[slug] = true;
+		getJson(C.bike + encodeURIComponent(slug))
+			.then(function (p) {
+				delete activeBikeInFlight[slug];
+				if (p && p.slug) {
+					activeBikeCache[slug] = p;
+				}
+				var current = activeGarage();
+				if (mine === seq && !input.value.trim() && !state.model && !state.garage && current && current.slug === slug) {
+					initialOptions();
+				}
+			})
+			.catch(function () {
+				delete activeBikeInFlight[slug];
+			});
+	}
+
 	function globalList() {
 		var raw = input.value.trim();
 		var mine = ++seq;
@@ -882,9 +1081,7 @@
 			busy(false);
 			if (!raw) {
 				initialOptions();
-				loadSizes().then(function () {
-					if (mine === seq) { initialOptions(); }
-				}).catch(function () {});
+				ensureActiveBike(mine);
 			} else {
 				setLabel(T.globalEmpty);
 			}
@@ -898,8 +1095,9 @@
 		var safe = !!term(raw);
 		timer = setTimeout(function () {
 			// All datasets finish before declaring a miss. Ignore every old response, including failures.
+			var earlyPair = isSize && kitQuery(query);
 			var bikes = safe && C.bikes && !isSize && (intent.bike || !intent.usage) ? bikesJson(query) : null;
-			var catalog = safe && C.products ? getJson(link(C.products, { q: raw })) : null;
+			var catalog = safe && C.products && !earlyPair ? productsJson(raw) : null;
 			Promise.allSettled([loadSizes(), bikes, catalog]).then(function (results) {
 				if (mine !== seq) {
 					return;
@@ -917,13 +1115,24 @@
 					suggestions.unshift(usageOption(intent.usage));
 				}
 				var brandsFound = !isSize && safe ? brandOptions(brandsFor(query), query) : [];
-				addGroup(options, T.globalSuggestions, suggestions, 3);
-				addGroup(options, T.globalMotos, bikeOptions(models, query, intent), 4);
-				addGroup(options, T.globalSizes, sizeRows, 5);
-				addGroup(options, T.globalCategories, brandsFound.concat(catalogOptions(data.categories, 'category')), 3);
-				addGroup(options, T.globalProducts, catalogOptions(data.products, 'product'), 4);
+				if (pair) {
+					addGroup(options, T.globalSizes, sizeRows, 5);
+				} else if (isSize && !models.length) {
+					addGroup(options, T.globalSizes, sizeRows, 5);
+					addGroup(options, T.globalProducts, catalogOptions(data.products, 'product'), 4);
+					addGroup(options, T.globalSuggestions, suggestions, 3);
+					addGroup(options, T.globalCategories, brandsFound.concat(catalogOptions(data.categories, 'category')), 3);
+				} else {
+					addGroup(options, T.globalSuggestions, suggestions, 4);
+					addGroup(options, T.globalMotos, bikeOptions(models, query, intent), 4);
+					addGroup(options, T.globalSizes, sizeRows, 5);
+					addGroup(options, T.globalCategories, brandsFound.concat(catalogOptions(data.categories, 'category')), 3);
+					var productsTitle = data.bike && data.bike.label && T.globalCompatibleProducts ? String(T.globalCompatibleProducts).replace('%s', data.bike.label) : T.globalProducts;
+					addGroup(options, productsTitle, catalogOptions(data.products, 'product'), 4);
+				}
 				var failed = results.some(function (result) { return result.status === 'rejected'; });
-				setLabel(options.length ? '' : failed ? T.error : T.globalNoResults);
+				var emptyLabel = pair && !sizeRows.length ? T.noKits : (failed ? T.error : T.globalNoResults);
+				setLabel(options.length ? '' : emptyLabel);
 				help.hidden = options.length > 0 || !C.help;
 				if (!help.hidden) {
 					help.href = C.help;
@@ -1081,7 +1290,7 @@
 		return found.map(function (b) {
 			return {
 				main: b.l,
-				meta: tires(b.c),
+				meta: tires(b.c, sizesInStockOnly),
 				cls: 'is-brand',
 				exact: squash(b.l) === sq,
 				act: function () {
@@ -1129,10 +1338,16 @@
 	function bikeOptions(models, q, intent) {
 		var typed = squash(q);
 		return models.map(function (m) {
+			var years = yearOptions(m.versions);
+			var hasYear = intent.year && years.includes(intent.year);
+			var meta = m.years;
+			if (inline && intent.year) {
+				meta = hasYear ? intent.year : (T.confirmYear ? String(T.confirmYear).replace('%s', m.years) : m.years);
+			}
 			return {
 				main: m.brand,
 				rest: m.model,
-				meta: inline && yearOptions(m.versions).includes(intent.year) ? intent.year : m.years,
+				meta: meta,
 				cls: 'is-bike',
 				exact: squash(m.model) === typed || squash(m.brand + m.model) === typed,
 				act: function () {
@@ -1407,29 +1622,14 @@
 	 */
 	function positionStep() {
 		var p = state.bike || {};
-		var c = p.counts || {};
-		var uc = p.usageCounts || {};
-		var opts = [];
-		['front', 'rear', 'kit'].forEach(function (key) {
-			var n = c[key] || 0;
-			if (!n) {
-				return;
-			}
-			opts.push({
-				main: posName(key),
-				meta: tires(n),
-				act: function () {
-					goMoto(key, wantUsage && uc[wantUsage] && uc[wantUsage][key] > 0 ? wantUsage : '');
-				},
-			});
-		});
+		var opts = bikePositionOptions(p, { useUsage: true });
 		setLabel(T.pickPos);
 		setOptions(opts);
 	}
 
-	/** Opens the catalog for the motorcycle, position and tire type, saving the bike in Mi Garage on the way. */
-	function goMoto(pos, usage) {
-		var p = state.bike || {};
+	/** Opens the catalog for the given bike payload, position and tire type, saving the bike in Mi Garage on the way. */
+	function goMotoForBike(p, pos, usage) {
+		p = p || {};
 		var params = { moto: p.slug, pos: pos };
 		if (usage) {
 			params['filter_' + C.attrs.u] = ((C.usageSlugs || {})[usage] || []).join(',');
@@ -1443,7 +1643,7 @@
 			usage: usage || '',
 			model: state.model || null,
 			version: state.version || null,
-			garage: state.garage || null,
+			garage: state.garage || activeGarage() || null,
 		});
 		var data = { moto: String(p.slug || ''), source: source, position: pos };
 		if (usage) {
@@ -1468,8 +1668,13 @@
 		});
 	}
 
+	/** Opens the catalog for the motorcycle, position and tire type, saving the bike in Mi Garage on the way. */
+	function goMoto(pos, usage) {
+		goMotoForBike(state.bike || {}, pos, usage);
+	}
+
 	function posName(key) {
-		return { front: T.posFront, rear: T.posRear, kit: T.posKit }[key] || '';
+		return { front: T.posFront, rear: T.posRear, kit: T.posKitFull || T.posKit }[key] || '';
 	}
 
 	/* ---------- tire size ---------- */
@@ -1532,20 +1737,29 @@
 			sizesPromise = getJson(C.sizes)
 				.then(function (d) {
 					sizes = [];
+					if (d && typeof d.inStockOnly === 'boolean') {
+						sizesInStockOnly = d.inStockOnly;
+					}
 					((d && d.sizes) || []).forEach(function (c) {
 						// One row per size: "130/70-18" and "130/70R18" are the same tire size to a shopper (R is only the
-						// construction), so they are merged under the plain size; the constructions ride along as a hint.
+						// construction), so they are merged under the plain size. Only tag a generic size row with a
+						// construction when every tire in that row shares it (never label mixed sizes as "Radial").
 						var base = c.pl ? c.wl + '/' + c.pl + '-' + c.rl : c.wl + '-' + c.rl;
+						var total = parseInt(c.c, 10) || 0;
 						var kindCounts = {};
+						var counted = 0;
 						(c.d || []).forEach(function (v) {
+							var cnt = parseInt(v.c, 10) || 0;
+							counted += cnt;
 							if (v.k) {
-								kindCounts[v.k] = (kindCounts[v.k] || 0) + (parseInt(v.c, 10) || 0);
+								kindCounts[v.k] = (kindCounts[v.k] || 0) + cnt;
 							}
 						});
-						var kindList = Object.keys(kindCounts).sort(function (a, b) {
-							return kindCounts[b] - kindCounts[a];
+						var effectiveTotal = counted || total;
+						var kindList = Object.keys(kindCounts).filter(function (k) {
+							return effectiveTotal > 0 && kindCounts[k] === effectiveTotal;
 						});
-						sizes.push({ label: base, kinds: kindList, n: parseInt(c.c, 10) || 0, c: c, key: digits(base) });
+						sizes.push({ label: base, kinds: kindList, n: total, c: c, key: digits(base) });
 					});
 					kits = ((d && d.kits) || []).map(function (k) {
 						return { k: String(k.k), f: String(k.f), r: String(k.r), n: parseInt(k.c, 10) || 0, label: k.f + ' + ' + k.r, keys: [digits(k.f), digits(k.r)] };
@@ -1584,7 +1798,7 @@
 		return {
 			main: label,
 			exact: inline && !!exact,
-			meta: tires(count) + (kinds ? ' · ' + kinds : ''),
+			meta: tires(count, sizesInStockOnly) + (kinds ? ' · ' + kinds : ''),
 			act: function () {
 				picked('size', label);
 				goSize(row, kind);
@@ -1618,7 +1832,7 @@
 		return {
 			main: T.kit,
 			rest: kit.label,
-			meta: tires(kit.n),
+			meta: tires(kit.n, sizesInStockOnly),
 			cls: 'is-kit',
 			exact: !!pair && ((kit.keys[0] === pair[0] && kit.keys[1] === pair[1]) || (kit.keys[1] === pair[0] && kit.keys[0] === pair[1])),
 			act: function () {

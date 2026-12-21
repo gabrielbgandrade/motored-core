@@ -749,9 +749,45 @@ final class ProductSearch {
 
 		if ( $wants_kit && $is_kit && $score > 0 ) {
 			$score += 75;
+		} elseif ( ! $wants_kit && ! $is_kit && empty( $sizes ) && empty( $partials ) && $score > 0 ) {
+			// Generic brand/model searches show individual tires ahead of kits (kits follow right after).
+			$score += 2;
+		}
+
+		// Inner tubes and accessories stay searchable when requested explicitly, but never crowd out tires.
+		if ( $score > 0 && ! self::is_tube_query( $pq ) && self::is_tube_doc( $doc ) ) {
+			$score = max( 1, $score - 60 );
 		}
 
 		return array( $score, $tier );
+	}
+
+	/**
+	 * Whether the query explicitly asks for an inner tube or accessory.
+	 *
+	 * @param array<string,mixed> $pq Analyzed query.
+	 */
+	private static function is_tube_query( array $pq ): bool {
+		$tube_words = array( 'camara', 'camaras', 'tubo', 'tubos', 'mousse', 'valvula', 'valvulas', 'parche', 'parches', 'accesorio', 'accesorios' );
+		foreach ( $pq['tokens'] ?? array() as $tok ) {
+			if ( in_array( (string) $tok, $tube_words, true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether a document is an inner tube/accessory rather than a tire (no tire sizes, title mentions cámara).
+	 *
+	 * @param array<string,mixed> $doc Product search document.
+	 */
+	private static function is_tube_doc( array $doc ): bool {
+		if ( ! empty( $doc['sizes'] ) || ! empty( $doc['is_kit'] ) ) {
+			return false;
+		}
+		$title = (string) ( $doc['title_hay'] ?? '' );
+		return '' !== $title && 1 === preg_match( '/\bcamaras?\b/', $title );
 	}
 
 	/**

@@ -10022,3 +10022,51 @@ msgstr "Buscá cubiertas, medidas o tu moto"
 #: src/Modules/CatalogFilters/SearchFinder.php
 msgid "Available tire sizes"
 msgstr "Medidas disponibles"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "1 tire in stock"
+msgstr "1 cubierta en stock"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "%d tires in stock"
+msgstr "%d cubiertas en stock"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "%s · Confirm year"
+msgstr "%s · Confirmar año"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Your motorcycle sizes"
+msgstr "Medidas de tu moto"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Choose your motorcycle"
+msgstr "Elegí tu moto"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Complete kit"
+msgstr "Kit completo"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "1 kit"
+msgstr "1 kit"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "%d kits"
+msgstr "%d kits"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "1 kit in stock"
+msgstr "1 kit en stock"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "%d kits in stock"
+msgstr "%d kits en stock"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Compatible with %s"
+msgstr "Compatibles con %s"
+
+#: src/Modules/CatalogFilters/RestController.php
+msgid "Front / Rear"
+msgstr "Delantero / Trasero"

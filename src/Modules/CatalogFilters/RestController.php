@@ -8,6 +8,8 @@
 namespace Motored\Core\Modules\CatalogFilters;
 
 use Motored\Core\Modules\Compatibility\CatalogRepository;
+use Motored\Core\Modules\Compatibility\Config as CompatConfig;
+use Motored\Core\Modules\Compatibility\MatchEngine;
 use Motored\Core\Modules\Compatibility\ProductIndexRepository;
 use Motored\Core\Modules\Compatibility\Storefront as CompatStorefront;
 use Motored\Core\Modules\Compatibility\TireCard;
@@ -111,18 +113,45 @@ final class RestController {
 			'products'    => array(),
 			'suggestions' => array(),
 			'categories'  => array(),
+			'bike'        => null,
 		);
 		if ( mb_strlen( $query ) < 2 ) {
 			return RestCache::response( $request, $payload, 60, 60 );
 		}
 
-		$in_stock = Config::grid_hides_out_of_stock();
-		$ids      = ProductSearch::search( $query, $in_stock, 5, ProductSearch::index( true ) );
+		$in_stock   = Config::grid_hides_out_of_stock();
+		$ids        = ProductSearch::search( $query, $in_stock, 25, ProductSearch::index( true ) );
+		$bike_slug  = '';
+		$bike_label = '';
+		$kit_ids    = array();
+		$front_ids  = array();
+		$rear_ids   = array();
+		$bike_hits  = ProductSearch::bike_hits( $query );
+		if ( CompatConfig::enabled() && 1 === count( $bike_hits ) && ! empty( $ids ) ) {
+			$bike_slug = (string) $bike_hits[0];
+			foreach ( CatalogRepository::published_bike_search_index() as $bk ) {
+				if ( (string) ( $bk['slug'] ?? '' ) === $bike_slug ) {
+					$bike_label = trim( (string) ( $bk['label'] ?? '' ) );
+					break;
+				}
+			}
+			$kit_ids   = array_flip( MatchEngine::matching_product_ids( $bike_slug, 'kit' ) );
+			$front_ids = array_flip( MatchEngine::matching_product_ids( $bike_slug, 'front' ) );
+			$rear_ids  = array_flip( MatchEngine::matching_product_ids( $bike_slug, 'rear' ) );
+			$ids       = self::balance_bike_products( $ids, $kit_ids, $front_ids, $rear_ids );
+			if ( '' !== $bike_label ) {
+				$payload['bike'] = array(
+					'slug'  => $bike_slug,
+					'label' => $bike_label,
+				);
+			}
+		}
 		if ( $ids ) {
 			_prime_post_caches( $ids );
 			CompatStorefront::prime_product_ids( $ids );
 		}
 		$parts = SearchText::query_parts( $query );
+		$seen  = array();
 		foreach ( $ids as $id ) {
 			$product = wc_get_product( $id );
 			if ( ! $product instanceof \WC_Product || 'publish' !== $product->get_status() || post_password_required( $id ) ||
@@ -131,34 +160,90 @@ final class RestController {
 			) {
 				continue;
 			}
-			$card                  = TireCard::for_product( $product );
-			$size                  = $card['size'] ?? '';
-			$model                 = $card['model'] ?? '';
-			$brand                 = ProductSchemaEnhancer::resolve_brand( $product );
-			$image                 = $product->get_image_id();
-			$payload['products'][] = array(
-				'label' => html_entity_decode( '' === $size ? wp_strip_all_tags( $product->get_name() ) : ProductLabel::compose( $card['kit'] ?? false, $brand, $size, $model ), ENT_QUOTES, 'UTF-8' ),
-				'url'   => $product->get_permalink(),
+			$card  = TireCard::for_product( $product );
+			$size  = $card['size'] ?? '';
+			$model = $card['model'] ?? '';
+			$brand = ProductSchemaEnhancer::resolve_brand( $product );
+			$label = trim( str_starts_with( SearchText::normalize( $model ), SearchText::normalize( $brand ) . ' ' ) ? $model : $brand . ' ' . $model );
+			if ( '' !== $model && SearchText::matches_parts( SearchText::haystack( $label ), $parts ) ) {
+				$skey = SearchText::normalize( $label );
+				if ( '' !== $skey && ! isset( $payload['suggestions'][ $skey ] ) ) {
+					$payload['suggestions'][ $skey ] = array(
+						'label' => $label,
+						'url'   => add_query_arg(
+							array(
+								's'                     => rawurlencode( $label ),
+								'post_type'             => 'product',
+								'motored_search_source' => 'header',
+							),
+							home_url( '/' )
+						),
+					);
+				}
+			}
+			if ( count( $payload['products'] ) >= 5 ) {
+				continue;
+			}
+			$url   = (string) $product->get_permalink();
+			$title = trim( html_entity_decode( '' === $size ? wp_strip_all_tags( $product->get_name() ) : ProductLabel::compose( $card['kit'] ?? false, $brand, $size, $model ), ENT_QUOTES, 'UTF-8' ) );
+			if ( '' === $title || '' === $url || isset( $seen[ $url ] ) ) {
+				continue;
+			}
+			$seen[ $url ] = true;
+			$image        = $product->get_image_id();
+			$row          = array(
+				'label' => $title,
+				'url'   => $url,
 				'image' => $image ? (string) wp_get_attachment_image_url( (int) $image, 'thumbnail' ) : '',
 			);
-			$label                 = trim( str_starts_with( SearchText::normalize( $model ), SearchText::normalize( $brand ) . ' ' ) ? $model : $brand . ' ' . $model );
-			if ( '' !== $model && SearchText::matches_parts( SearchText::haystack( $label ), $parts ) ) {
-				$payload['suggestions'][ $label ] = array(
-					'label' => $label,
-					'url'   => add_query_arg(
-						array(
-							's'                     => rawurlencode( $label ),
-							'post_type'             => 'product',
-							'motored_search_source' => 'header',
-						),
-						home_url( '/' )
-					),
-				);
+			if ( '' !== $bike_slug ) {
+				if ( isset( $kit_ids[ $id ] ) ) {
+					$row['meta'] = __( 'Complete kit', 'motored-core' );
+				} elseif ( isset( $front_ids[ $id ] ) && isset( $rear_ids[ $id ] ) ) {
+					$row['meta'] = __( 'Front / Rear', 'motored-core' );
+				} elseif ( isset( $front_ids[ $id ] ) ) {
+					$row['meta'] = __( 'Front', 'motored-core' );
+				} elseif ( isset( $rear_ids[ $id ] ) ) {
+					$row['meta'] = __( 'Rear', 'motored-core' );
+				}
 			}
+			$payload['products'][] = $row;
 		}
-		$payload['suggestions'] = array_slice( array_values( $payload['suggestions'] ), 0, 3 );
+		$payload['suggestions'] = array_slice( array_values( $payload['suggestions'] ), 0, 4 );
 		$payload['categories']  = self::search_categories( $query );
 		return RestCache::response( $request, $payload, 60, 60 );
+	}
+
+	/**
+	 * Balances compatible product suggestions across kit, front and rear buckets while preserving search rank.
+	 *
+	 * @param array<int,int> $ids       Ranked product IDs.
+	 * @param array<int,int> $kit_ids   Flipped compatible kit IDs.
+	 * @param array<int,int> $front_ids Flipped compatible front IDs.
+	 * @param array<int,int> $rear_ids  Flipped compatible rear IDs.
+	 * @return list<int>
+	 */
+	private static function balance_bike_products( array $ids, array $kit_ids, array $front_ids, array $rear_ids ): array {
+		$kits   = array();
+		$fronts = array();
+		$rears  = array();
+		foreach ( $ids as $id ) {
+			if ( isset( $kit_ids[ $id ] ) && count( $kits ) < 2 ) {
+				$kits[] = $id;
+			} elseif ( isset( $front_ids[ $id ] ) && ! isset( $kit_ids[ $id ] ) && count( $fronts ) < 1 ) {
+				$fronts[] = $id;
+			} elseif ( isset( $rear_ids[ $id ] ) && ! isset( $kit_ids[ $id ] ) && count( $rears ) < 1 ) {
+				$rears[] = $id;
+			}
+		}
+		$picked = array_merge( $kits, $fronts, $rears );
+		$seen   = array_flip( $picked );
+		foreach ( $ids as $id ) {
+			if ( ! isset( $seen[ $id ] ) ) {
+				$picked[] = $id;
+			}
+		}
+		return $picked;
 	}
 
 	/**
@@ -205,8 +290,9 @@ final class RestController {
 		} catch ( \RuntimeException $exception ) {
 			return self::snapshot_error();
 		}
-		$combos  = FacetEngine::size_combinations( $snapshot, Config::only_in_stock() );
-		$version = SnapshotInvalidator::version();
+		$only_in_stock = Config::only_in_stock();
+		$combos        = FacetEngine::size_combinations( $snapshot, $only_in_stock );
+		$version       = SnapshotInvalidator::version();
 		// Kit sizes live in the Compatibility index (one query, cached per catalog version and capped at an hour).
 		$pairs = \Motored\Core\Modules\Compatibility\Config::enabled()
 			? Cache::remember( 'kit_pairs_' . $version, array( ProductIndexRepository::class, 'kit_size_pairs' ), HOUR_IN_SECONDS, SnapshotInvalidator::BUCKET )
@@ -214,10 +300,11 @@ final class RestController {
 		return RestCache::response(
 			$request,
 			array(
-				'version' => $version,
-				'sizes'   => $combos,
-				'kits'    => FacetEngine::kit_pairs( $snapshot, Config::only_in_stock(), is_array( $pairs ) ? $pairs : array() ),
-				'brands'  => FacetEngine::brand_counts( $snapshot, Config::only_in_stock() ),
+				'version'     => $version,
+				'inStockOnly' => $only_in_stock,
+				'sizes'       => $combos,
+				'kits'        => FacetEngine::kit_pairs( $snapshot, $only_in_stock, is_array( $pairs ) ? $pairs : array() ),
+				'brands'      => FacetEngine::brand_counts( $snapshot, $only_in_stock ),
 			),
 			300,
 			600

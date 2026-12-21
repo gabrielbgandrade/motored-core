@@ -1,0 +1,634 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const script = fs.readFileSync(path.join(__dirname, '../../assets/js/search-finder.js'), 'utf8');
+
+class Node {
+	constructor(tag, cls = '') {
+		this.tagName = tag.toUpperCase();
+		this.className = cls;
+		this.children = [];
+		this.attrs = {};
+		this.listeners = {};
+		this.style = { setProperty() {} };
+		this.hidden = false;
+		this.parentNode = null;
+		this._text = '';
+		const self = this;
+		this.classList = {
+			toggle(name, on) {
+				const set = new Set((self.className || '').split(/\s+/).filter(Boolean));
+				if (on === undefined ? !set.has(name) : !!on) set.add(name);
+				else set.delete(name);
+				self.className = [...set].join(' ');
+			},
+			add(...names) {
+				names.forEach((n) => this.toggle(n, true));
+			},
+			remove(...names) {
+				names.forEach((n) => this.toggle(n, false));
+			},
+			contains(name) {
+				return (self.className || '').split(/\s+/).includes(name);
+			},
+		};
+	}
+	get textContent() {
+		if (this.children.length) {
+			return this.children.map((c) => c.textContent).join('');
+		}
+		return this._text;
+	}
+	set textContent(v) {
+		this.children = [];
+		this._text = String(v === undefined || v === null ? '' : v);
+	}
+	appendChild(child) {
+		if (this._text) {
+			const t = new TextNode(this._text);
+			this._text = '';
+			this.children.push(t);
+		}
+		child.parentNode = this;
+		this.children.push(child);
+		return child;
+	}
+	setAttribute(k, v) {
+		this.attrs[k] = String(v);
+		if (k === 'id') this.id = String(v);
+	}
+	getAttribute(k) {
+		return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+	}
+	removeAttribute(k) {
+		delete this.attrs[k];
+	}
+	addEventListener(type, fn) {
+		(this.listeners[type] = this.listeners[type] || []).push(fn);
+	}
+	dispatchEvent(ev) {
+		(this.listeners[ev.type] || []).forEach((fn) => fn(ev));
+	}
+	focus() {}
+	blur() {}
+	scrollIntoView() {}
+	contains(node) {
+		if (node === this) return true;
+		return this.children.some((c) => c.contains && c.contains(node));
+	}
+	getClientRects() {
+		return [{}];
+	}
+	getBoundingClientRect() {
+		return { top: 40 };
+	}
+	querySelector(sel) {
+		return this.querySelectorAll(sel)[0] || null;
+	}
+	querySelectorAll(sel) {
+		const out = [];
+		const match = (n) => {
+			if (sel.startsWith('[') && sel.endsWith(']')) {
+				const inner = sel.slice(1, -1);
+				const [k, raw] = inner.split('=');
+				if (raw !== undefined) {
+					return n.getAttribute && n.getAttribute(k) === raw.replace(/^['"]|['"]$/g, '');
+				}
+				return n.getAttribute && n.getAttribute(k) !== null;
+			}
+			if (sel.startsWith('.')) {
+				return n.classList && n.classList.contains(sel.slice(1));
+			}
+			return false;
+		};
+		const walk = (n) => {
+			for (const c of n.children || []) {
+				if (match(c)) out.push(c);
+				walk(c);
+			}
+		};
+		walk(this);
+		return out;
+	}
+}
+
+class TextNode {
+	constructor(text) {
+		this.nodeType = 3;
+		this._text = String(text);
+	}
+	get textContent() {
+		return this._text;
+	}
+	set textContent(v) {
+		this._text = String(v);
+	}
+	contains() {
+		return false;
+	}
+}
+
+function flush() {
+	return new Promise((r) => setTimeout(r, 20));
+}
+
+const TRK_502 = {
+	schema: 2,
+	slug: 'benelli-trk-502-2017-actual',
+	label: 'Benelli TRK 502 2017+',
+	shortLabel: 'Benelli TRK 502',
+	style: 'trail',
+	oem: { f: '120/70ZR17', r: '160/60ZR17' },
+	front: { '120/70-17': { t: 'oem' } },
+	rear: { '160/60-17': { t: 'oem' } },
+	counts: { all: 37, front: 18, rear: 10, kit: 9 },
+	usageCounts: {},
+	pageUrl: 'http://localhost:8888/cubiertas-para/benelli-trk-502/',
+};
+
+const TRK_251 = {
+	schema: 2,
+	slug: 'benelli-trk-251-2019-actual',
+	label: 'Benelli TRK 251 2019+',
+	shortLabel: 'Benelli TRK 251',
+	style: 'trail',
+	oem: { f: '110/70R17', r: '150/60R17' },
+	front: { '110/70-17': { t: 'oem' } },
+	rear: { '150/60-17': { t: 'oem' } },
+	counts: { all: 27, front: 13, rear: 7, kit: 7 },
+	usageCounts: {},
+	pageUrl: 'http://localhost:8888/cubiertas-para/benelli-trk-251/',
+};
+
+function createHarness(opts = {}) {
+	const root = new Node('div');
+	root.setAttribute('data-motored-global-search', '');
+	const panel = new Node('div');
+	panel.setAttribute('data-finder-panel', '');
+	panel.hidden = true;
+	const form = new Node('form');
+	form.setAttribute('data-finder-form', '');
+	const field = new Node('div');
+	field.setAttribute('data-finder-field', '');
+	const input = new Node('input');
+	input.setAttribute('data-finder-input', '');
+	input.value = '';
+	const ph = new Node('span');
+	ph.setAttribute('data-finder-placeholder', '');
+	const chips = new Node('div');
+	chips.setAttribute('data-finder-chips', '');
+	const label = new Node('p');
+	label.setAttribute('data-finder-label', '');
+	label.id = 'gs-label';
+	const list = new Node('ul');
+	list.setAttribute('data-finder-list', '');
+	list.id = 'gs-list';
+	const live = new Node('p');
+	live.setAttribute('data-finder-live', '');
+	const help = new Node('a');
+	help.setAttribute('data-finder-help', '');
+	help.hidden = true;
+	field.appendChild(input);
+	field.appendChild(ph);
+	form.appendChild(field);
+	panel.appendChild(chips);
+	panel.appendChild(label);
+	panel.appendChild(list);
+	panel.appendChild(live);
+	panel.appendChild(help);
+	root.appendChild(form);
+	root.appendChild(panel);
+
+	let garageList = (opts.garage || []).slice();
+	const bikeCalls = [];
+	const compatMap = opts.compat || {
+		'benelli-trk-502-2017-actual': TRK_502,
+		'benelli-trk-251-2019-actual': TRK_251,
+	};
+
+	const storage = Object.assign({}, opts.storage || {});
+	const doc = {
+		readyState: 'complete',
+		activeElement: input,
+		documentElement: new Node('html'),
+		body: new Node('body'),
+		head: new Node('head'),
+		listeners: {},
+		createElement: (t) => new Node(t),
+		createTextNode: (t) => new TextNode(t),
+		getElementById: () => null,
+		querySelectorAll: (sel) => (sel === '[data-motored-global-search]' ? [root] : []),
+		addEventListener(t, fn) {
+			(this.listeners[t] = this.listeners[t] || []).push(fn);
+		},
+		dispatchEvent(ev) {
+			(this.listeners[ev.type] || []).forEach((fn) => fn(ev));
+		},
+	};
+
+	const sizesPayload = opts.sizes || {
+		version: 'v1',
+		inStockOnly: true,
+		sizes: [
+			{ w: '90', wl: '90', p: '90', pl: '90', r: '21', rl: '21', c: 9, d: [{ l: '90/90-21', k: '', c: 8 }, { l: '90/90R21', k: 'radial', c: 1 }] },
+			{ w: '110', wl: '110', p: '70', pl: '70', r: '17', rl: '17', c: 7, d: [{ l: '110/70R17', k: 'radial', c: 3 }, { l: '110/70-17', k: '', c: 2 }, { l: '110/70ZR17', k: 'radial', c: 2 }] },
+			{ w: '160', wl: '160', p: '60', pl: '60', r: '17', rl: '17', c: 7, d: [{ l: '160/60ZR17', k: 'radial', c: 6 }, { l: '160/60R17', k: 'radial', c: 1 }] },
+		],
+		kits: [
+			{ k: '110/70-17+140/70-17', f: '110/70-17', r: '140/70-17', c: 3 },
+			{ k: '110/70-17+150/70-17', f: '110/70-17', r: '150/70-17', c: 1 },
+		],
+		brands: [{ s: 'pirelli', l: 'Pirelli', c: 77 }],
+	};
+
+	const defaultFetch = async (url) => {
+		const u = new URL(url);
+		if (u.pathname.includes('/compat/bike/')) {
+			const slug = decodeURIComponent(u.pathname.split('/compat/bike/')[1]);
+			bikeCalls.push(slug);
+			if (compatMap[slug]) {
+				return { ok: true, json: async () => compatMap[slug] };
+			}
+			return { ok: false, status: 404, json: async () => ({}) };
+		}
+		if (u.pathname.endsWith('/filters/sizes')) {
+			return { ok: true, json: async () => sizesPayload };
+		}
+		if (u.pathname.endsWith('/finder/bikes')) {
+			return { ok: true, json: async () => ({ q: u.searchParams.get('q') || '', models: [], more: 0 }) };
+		}
+		if (u.pathname.endsWith('/finder/products')) {
+			return { ok: true, json: async () => ({ products: [], suggestions: [], categories: [] }) };
+		}
+		return { ok: false, status: 404, json: async () => ({}) };
+	};
+
+	const windowObj = {
+		innerHeight: 800,
+		location: { href: 'http://localhost:8888/' },
+		addEventListener() {},
+		Motored: {
+			garage: {
+				active: () => garageList[0] || null,
+				bikes: () => garageList,
+			},
+		},
+		motoredFinderCfg: {
+			bikes: 'http://localhost:8888/wp-json/motored/v1/finder/bikes',
+			bike: 'http://localhost:8888/wp-json/motored/v1/compat/bike/',
+			sizes: 'http://localhost:8888/wp-json/motored/v1/filters/sizes',
+			products: 'http://localhost:8888/wp-json/motored/v1/finder/products',
+			shop: 'http://localhost:8888/tienda/',
+			home: 'http://localhost:8888/',
+			brandParam: 'product_brand',
+			inStockOnly: true,
+			attrs: { w: 'ancho', p: 'perfil', r: 'rodado', k: 'construccion', u: 'uso' },
+			kinds: { radial: 'Radial', diagonal: 'Diagonal' },
+			intent: { noise: [], usage: {}, tube: [] },
+			usageSlugs: {},
+			i18n: {
+				myGarage: 'Mi Garage',
+				globalBikeSizes: 'Medidas de tu moto',
+				globalChooseBike: 'Elegí tu moto',
+				globalRecent: 'Búsquedas recientes',
+				globalAvailableSizes: 'Medidas disponibles',
+				globalSuggestions: 'Sugerencias',
+				globalMotos: 'Motos',
+				globalSizes: 'Medidas',
+				globalCategories: 'Marcas y categorías',
+				globalProducts: 'Productos',
+				globalCompatibleProducts: 'Compatibles con %s',
+				globalAll: 'Ver todos los resultados',
+				globalEmpty: 'Buscá cubiertas.',
+				globalNoResults: 'Sin sugerencias.',
+				globalHelp: 'Pedí ayuda',
+				posFront: 'Delantera',
+				posRear: 'Trasera',
+				posKit: 'Delantera y trasera (kit)',
+				posKitFull: 'Kit completo',
+				pickPos: '¿Qué cubiertas estás buscando?',
+				pickYear: '¿De qué año es tu moto?',
+				bikePage: 'Ver la página de la moto',
+				kit: 'Kit',
+				noKits: 'No encontramos un kit con esas medidas',
+				tireOne: '1 cubierta',
+				tireMany: '%d cubiertas',
+				tireOneInStock: '1 cubierta en stock',
+				tireManyInStock: '%d cubiertas en stock',
+				kitOne: '1 kit',
+				kitMany: '%d kits',
+				kitOneInStock: '1 kit en stock',
+				kitManyInStock: '%d kits en stock',
+				confirmYear: '%s · Confirmar año',
+				loading: 'Cargando...',
+				error: 'Error',
+				options: 'Opciones',
+				results: '%d opciones',
+				oneResult: '1 opción',
+			},
+		},
+	};
+
+	vm.runInNewContext(script, {
+		window: windowObj,
+		document: doc,
+		location: windowObj.location,
+		URL,
+		CustomEvent: class CustomEvent {
+			constructor(type, init = {}) {
+				this.type = type;
+				this.detail = init.detail;
+			}
+		},
+		AbortController: globalThis.AbortController,
+		Promise,
+		setTimeout,
+		clearTimeout,
+		fetch: opts.fetch || defaultFetch,
+		localStorage: {
+			getItem: (k) => (k in storage ? storage[k] : null),
+			setItem: (k, v) => { storage[k] = String(v); },
+			removeItem: (k) => { delete storage[k]; },
+		},
+		console,
+	});
+
+	return {
+		root,
+		panel,
+		input,
+		list,
+		label,
+		chips,
+		bikeCalls,
+		setGarage(next) {
+			garageList = next.slice();
+			doc.dispatchEvent({ type: 'motored:garage' });
+		},
+		focus: () => input.dispatchEvent({ type: 'focus' }),
+		type(val) {
+			input.value = val;
+			input.dispatchEvent({ type: 'input' });
+		},
+		options() {
+			return list.querySelectorAll('[role=option]').map((o) => {
+				const main = o.querySelector('.motored-finder__main');
+				const rest = o.querySelector('.motored-finder__rest');
+				const meta = o.querySelector('.motored-finder__meta');
+				return {
+					main: main ? main.textContent : '',
+					rest: rest ? rest.textContent : '',
+					meta: meta ? meta.textContent : '',
+					href: o.href || o.getAttribute('href'),
+					node: o,
+				};
+			});
+		},
+		groups() {
+			return list.querySelectorAll('.motored-search__group-title').map((g) => g.textContent);
+		},
+	};
+}
+
+test('active bike renders MI GARAGE -> MEDIDAS DE TU MOTO -> BÚSQUEDAS RECIENTES with no generic sizes', async () => {
+	const h = createHarness({
+		garage: [{ slug: 'benelli-trk-502-2017-actual', label: 'Benelli TRK 502', style: 'trail' }],
+		storage: {
+			motoredFinderLast: JSON.stringify({ kind: 'size', l: '110/70-17' }),
+		},
+	});
+	h.focus();
+	await flush();
+
+	assert.deepEqual(h.groups(), ['Mi Garage', 'Medidas de tu moto', 'Búsquedas recientes']);
+	assert.ok(!h.groups().includes('Medidas disponibles'));
+	const opts = h.options();
+	assert.equal(opts[0].main, 'Benelli TRK 502');
+	assert.equal(opts[1].main, 'Delantera · 120/70ZR17');
+	assert.equal(opts[1].meta, '18 cubiertas en stock');
+	assert.equal(opts[1].href, 'http://localhost:8888/tienda/?moto=benelli-trk-502-2017-actual&pos=front');
+	assert.equal(opts[2].main, 'Trasera · 160/60ZR17');
+	assert.equal(opts[2].meta, '10 cubiertas en stock');
+	assert.equal(opts[2].href, 'http://localhost:8888/tienda/?moto=benelli-trk-502-2017-actual&pos=rear');
+	assert.equal(opts[3].main, 'Kit completo · 120/70ZR17 + 160/60ZR17');
+	assert.equal(opts[3].meta, '9 kits en stock');
+	assert.equal(opts[3].href, 'http://localhost:8888/tienda/?moto=benelli-trk-502-2017-actual&pos=kit');
+	assert.equal(opts[4].main, '110/70-17');
+
+	// Re-focusing empty field reuses cached bike payload without repeating HTTP request.
+	assert.equal(h.bikeCalls.length, 1);
+	h.focus();
+	await flush();
+	assert.equal(h.bikeCalls.length, 1);
+});
+
+test('switching or removing active bike updates MEDIDAS DE TU MOTO immediately', async () => {
+	const h = createHarness({
+		garage: [{ slug: 'benelli-trk-502-2017-actual', label: 'Benelli TRK 502', style: 'trail' }],
+	});
+	h.focus();
+	await flush();
+	assert.ok(h.options().some((o) => o.main === 'Delantera · 120/70ZR17'));
+
+	h.setGarage([
+		{ slug: 'benelli-trk-251-2019-actual', label: 'Benelli TRK 251', style: 'trail' },
+		{ slug: 'benelli-trk-502-2017-actual', label: 'Benelli TRK 502', style: 'trail' },
+	]);
+	await flush();
+	const switched = h.options();
+	assert.ok(switched.some((o) => o.main === 'Delantera · 110/70R17'));
+	assert.ok(!switched.some((o) => o.main === 'Delantera · 120/70ZR17'));
+
+	h.setGarage([]);
+	await flush();
+	assert.equal(h.label.textContent, 'Elegí tu moto');
+	assert.ok(!h.groups().includes('Medidas de tu moto'));
+	assert.ok(!h.groups().includes('Medidas disponibles'));
+});
+
+test('empty garage with history keeps BÚSQUEDAS RECIENTES and shows Elegí tu moto', async () => {
+	const h = createHarness({
+		garage: [],
+		storage: {
+			motoredFinderLast: JSON.stringify({ kind: 'size', l: '110/70-17' }),
+		},
+	});
+	h.focus();
+	await flush();
+	assert.equal(h.label.textContent, 'Elegí tu moto');
+	assert.deepEqual(h.groups(), ['Búsquedas recientes']);
+	assert.equal(h.options()[0].main, '110/70-17');
+});
+
+test('missing motorcycle year shows explicit confirmation warning in dropdown', async () => {
+	const h = createHarness({
+		fetch: async (url) => {
+			const u = new URL(url);
+			if (u.pathname.endsWith('/filters/sizes')) {
+				return { ok: true, json: async () => ({ version: 'v1', inStockOnly: true, sizes: [], kits: [], brands: [] }) };
+			}
+			if (u.pathname.endsWith('/finder/bikes')) {
+				return {
+					ok: true,
+					json: async () => ({
+						q: 'yamaha xtz250 abs 2025',
+						more: 0,
+						models: [
+							{
+								brand: 'Yamaha',
+								model: 'XTZ 250',
+								years: '2026+',
+								versions: [{ slug: 'yamaha-xtz-250-abs-2026-actual', years: '2026+', year_from: 2026, year_to: 0, variant: 'ABS' }],
+							},
+						],
+					}),
+				};
+			}
+			return { ok: true, json: async () => ({ products: [], suggestions: [], categories: [] }) };
+		},
+	});
+	h.focus();
+	h.type('Yamaha XTZ250 ABS 2025');
+	await new Promise((r) => setTimeout(r, 250));
+	const opts = h.options();
+	assert.equal(opts[0].main, 'Yamaha');
+	assert.equal(opts[0].rest, 'XTZ 250');
+	assert.equal(opts[0].meta, '2026+ · Confirmar año');
+});
+
+test('two-size kit query shows only matching kits and ignores unrelated products', async () => {
+	let productCalls = 0;
+	const h = createHarness({
+		fetch: async (url) => {
+			const u = new URL(url);
+			if (u.pathname.endsWith('/filters/sizes')) {
+				return {
+					ok: true,
+					json: async () => ({
+						version: 'v1',
+						inStockOnly: true,
+						sizes: [],
+						kits: [
+							{ k: '110/70-17+140/70-17', f: '110/70-17', r: '140/70-17', c: 3 },
+							{ k: '110/70-17+150/70-17', f: '110/70-17', r: '150/70-17', c: 1 },
+						],
+						brands: [],
+					}),
+				};
+			}
+			if (u.pathname.endsWith('/finder/products')) {
+				productCalls++;
+				return { ok: true, json: async () => ({ products: [{ label: 'Unrelated', url: 'http://localhost:8888/p/1' }], suggestions: [], categories: [] }) };
+			}
+			return { ok: true, json: async () => ({ models: [], more: 0 }) };
+		},
+	});
+	h.focus();
+	h.type('110/70-17 + 140/70-17');
+	await new Promise((r) => setTimeout(r, 250));
+	assert.equal(productCalls, 0);
+	const opts = h.options();
+	assert.equal(opts[0].main, 'Kit');
+	assert.equal(opts[0].rest, '110/70-17 + 140/70-17');
+	assert.equal(opts.filter((o) => o.rest === '110/70-17 + 150/70-17').length, 0);
+});
+
+test('stale response cannot overwrite newer cleared state and typing replaces active bike sizes', async () => {
+	let resolveSlow;
+	const h = createHarness({
+		garage: [{ slug: 'benelli-trk-502-2017-actual', label: 'Benelli TRK 502', style: 'trail' }],
+		fetch: async (url) => {
+			const u = new URL(url);
+			if (u.pathname.includes('/compat/bike/')) {
+				return { ok: true, json: async () => TRK_502 };
+			}
+			if (u.pathname.endsWith('/filters/sizes')) {
+				return {
+					ok: true,
+					json: async () => ({
+						version: 'v1',
+						inStockOnly: true,
+						sizes: [{ w: '110', wl: '110', p: '70', pl: '70', r: '17', rl: '17', c: 7, d: [{ l: '110/70-17', k: '', c: 7 }] }],
+						kits: [],
+						brands: [],
+					}),
+				};
+			}
+			if (u.pathname.endsWith('/finder/products')) {
+				return new Promise((resolve) => {
+					resolveSlow = () => resolve({
+						ok: true,
+						json: async () => ({
+							products: [{ label: 'STALE PRODUCT', url: 'http://localhost:8888/stale' }],
+							suggestions: [],
+							categories: [],
+						}),
+					});
+				});
+			}
+			return { ok: true, json: async () => ({ models: [], more: 0 }) };
+		},
+	});
+	h.focus();
+	await flush();
+	assert.ok(h.groups().includes('Medidas de tu moto'));
+	h.type('Pirelli');
+	await new Promise((r) => setTimeout(r, 230));
+	assert.ok(!h.groups().includes('Medidas de tu moto'));
+	h.type('');
+	await flush();
+	if (resolveSlow) resolveSlow();
+	await flush();
+	assert.ok(h.groups().includes('Medidas de tu moto'));
+	assert.ok(!h.options().some((o) => o.main.includes('STALE PRODUCT')));
+});
+
+test('single-bike query renders compatible products heading and position metadata', async () => {
+	const h = createHarness({
+		fetch: async (url) => {
+			const u = new URL(url);
+			if (u.pathname.endsWith('/filters/sizes')) {
+				return { ok: true, json: async () => ({ version: 'v1', inStockOnly: true, sizes: [], kits: [], brands: [] }) };
+			}
+			if (u.pathname.endsWith('/finder/bikes')) {
+				return {
+					ok: true,
+					json: async () => ({
+						q: 'trk 251',
+						more: 0,
+						models: [{ brand: 'Benelli', model: 'TRK 251', years: '2019+', versions: [{ slug: 'benelli-trk-251-2019-actual', years: '2019+', year_from: 2019, year_to: 0, variant: '' }] }],
+					}),
+				};
+			}
+			if (u.pathname.endsWith('/finder/products')) {
+				return {
+					ok: true,
+					json: async () => ({
+						bike: { slug: 'benelli-trk-251-2019-actual', label: 'Benelli TRK 251 2019+' },
+						suggestions: [],
+						categories: [],
+						products: [
+							{ label: 'Kit de cubiertas Pirelli 110/70R17 + 150/60R17 Diablo Rosso 2', url: 'http://localhost:8888/p/kit', meta: 'Kit completo' },
+							{ label: 'Cubierta Dunlop 110/70-17 Arrowmax GT601', url: 'http://localhost:8888/p/front', meta: 'Delantero' },
+							{ label: 'Cubierta Pirelli 150/60R17 Diablo Rosso 2', url: 'http://localhost:8888/p/rear', meta: 'Trasero' },
+						],
+					}),
+				};
+			}
+			return { ok: true, json: async () => ({}) };
+		},
+	});
+	h.focus();
+	h.type('trk 251');
+	await new Promise((r) => setTimeout(r, 250));
+	assert.deepEqual(h.groups(), ['Motos', 'Compatibles con Benelli TRK 251 2019+']);
+	const opts = h.options();
+	assert.equal(opts[1].meta, 'Kit completo');
+	assert.equal(opts[2].meta, 'Delantero');
+	assert.equal(opts[3].meta, 'Trasero');
+});
