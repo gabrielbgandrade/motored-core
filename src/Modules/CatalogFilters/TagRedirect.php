@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  * The riding style used to live in product tags ("Trail / Adventure"…); the catalog now filters by the `pa_uso`
  * attribute (one source for tiles, sidebar, search and Mi Garage). A tag archive (`/etiqueta-producto/adventure/`) or
  * `?product_tag=adventure` on the shop or a category whose tag NAME equals an "Uso" value name (stored or shown, see
- * AttributeInstaller::fixed_term_sets()) answers 301 to the same
+ * AttributeInstaller::fixed_term_sets()) answers 302 (temporary, see maybe_redirect()) to the same
  * catalog with `?filter_uso=<slug>&query_type_uso=or`, keeping `moto` / `pos`. Data-driven: no slug list to maintain,
  * and a tag that names no riding style (a future "Novedad") keeps its own page. Costs nothing elsewhere: it only runs
  * on requests that carry a product tag.
@@ -63,7 +63,7 @@ final class TagRedirect {
 			return;
 		}
 
-		$cat  = sanitize_title( (string) get_query_var( 'product_cat' ) );
+		$cat  = self::category_slug( (string) get_query_var( 'product_cat' ) );
 		$base = '' !== $cat ? get_term_link( $cat, 'product_cat' ) : wc_get_page_permalink( 'shop' );
 		if ( is_wp_error( $base ) || '' === (string) $base ) {
 			return;
@@ -77,8 +77,22 @@ final class TagRedirect {
 				$args[ $key ] = sanitize_title( wp_unslash( (string) $_GET[ $key ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			}
 		}
-		wp_safe_redirect( add_query_arg( $args, (string) $base ), 301, 'Motored' );
+		// 302 while the tag → "Uso" mapping is new: a 301 is cached by browsers and search engines for good, so a
+		// mapping corrected later could never be undone for them.
+		wp_safe_redirect( add_query_arg( $args, (string) $base ), 302, 'Motored' );
 		exit;
+	}
+
+	/**
+	 * The category slug of the `product_cat` query var: a subcategory arrives as its path ("neumaticos/calle") and a
+	 * list as "a,b"; the last path segment of the first item is the category itself.
+	 *
+	 * @param string $query_var Raw `product_cat` query var.
+	 */
+	public static function category_slug( string $query_var ): string {
+		$first = explode( ',', $query_var )[0];
+		$parts = array_values( array_filter( explode( '/', trim( $first, '/' ) ), static fn( string $p ): bool => '' !== $p ) );
+		return empty( $parts ) ? '' : sanitize_title( (string) end( $parts ) );
 	}
 
 	/**

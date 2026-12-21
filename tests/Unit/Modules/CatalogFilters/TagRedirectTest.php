@@ -30,4 +30,16 @@ final class TagRedirectTest extends TestCase {
 		$this->assertSame( '', TagRedirect::usage_for_tag( 'Novedad', $names ) );
 		$this->assertSame( '', TagRedirect::usage_for_tag( '', $names ) );
 	}
+
+	/**
+	 * A subcategory path and a category list resolve to the category slug itself.
+	 */
+	public function test_category_slug_of_nested_paths(): void {
+		\Brain\Monkey\Functions\when( 'sanitize_title' )->alias( static fn( $s ) => strtolower( trim( (string) preg_replace( '/[^a-z0-9\-]+/i', '-', (string) $s ), '-' ) ) );
+		$this->assertSame( 'neumaticos', TagRedirect::category_slug( 'neumaticos' ) );
+		$this->assertSame( 'calle', TagRedirect::category_slug( 'neumaticos/calle' ) );
+		$this->assertSame( 'calle', TagRedirect::category_slug( '/neumaticos/calle/' ) );
+		$this->assertSame( 'calle', TagRedirect::category_slug( 'neumaticos/calle,otra' ) );
+		$this->assertSame( '', TagRedirect::category_slug( '' ) );
+	}
 }

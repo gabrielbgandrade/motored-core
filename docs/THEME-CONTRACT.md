@@ -271,7 +271,7 @@ specificity), so a theme value always wins.
 - **Riding style tiles (2.12):** `Api::usage_tiles()` (PHP table) gives the "Uso" values of the current results; a
   theme that prints them as tiles declares `add_theme_support( 'motored-usage-tiles' )` and the filter sidebar leaves
   out its own "Uso" group (catalog and product search). A product tag whose name equals an "Uso" value name
-  (`/etiqueta-producto/adventure/`, `?product_tag=adventure`) answers 301 to the same catalog with
+  (`/etiqueta-producto/adventure/`, `?product_tag=adventure`) answers 302 (temporary while the mapping settles) to the same catalog with
   `?filter_uso=trail&query_type_uso=or` (keeping `moto` / `pos`); other tags keep their pages.
 - **Catalog URLs:** native WooCommerce filters plus `?oferta=1`, `?stock=1` (1.4, only products in stock),
   `?moto=`, `&pos=`, `?kit_medida=` (one size: kits with it on either axle; 2.1: `A+B`, the exact front + rear pair in
