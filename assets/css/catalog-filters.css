@@ -382,7 +382,7 @@
 	content: "+";
 }
 
-.motored-acc[open] .motored-acc__icon::before {
+.motored-acc[open] > .motored-acc__btn > .motored-acc__icon::before {
 	content: "−";
 }
 

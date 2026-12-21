@@ -7,7 +7,8 @@
 2. **Core** (`Plugin`, `Contracts\Module`): lifecycle and module registry.
 3. **Support** (`Context`, `Options`, `Logger`, `Cache`, `Db`, `Migrations`): small, static-friendly
    helpers loaded on demand by the autoloader.
-4. **Admin** (`SettingsTab`, `SectionRegistry`): only autoloaded inside WooCommerce settings screens.
+4. **Admin** (`SettingsTab`, `SectionRegistry`): only autoloaded inside WooCommerce settings screens. The
+   admin chrome itself (menu, dashboard, toolbar) is shaped by the `AdminExperience` module (see below).
 5. **Integration** (`src/Integration/`): adapters for anything unverified (WC hooks, Mercado Pago,
    WAHA, Action Scheduler). Modules talk to adapters, never to raw third-party hooks.
 6. **Modules** (`src/Modules/`): functional units. See `Plugin::MODULES` for the current registry.
@@ -114,6 +115,34 @@ With a motorcycle selected, the compatibility bar and catalog sidebar use `pos` 
 - **Job:** `BackupRunner` keeps one job in `motored_backup_job` and runs `motored_backup_batch` slices (Cache lock `backup:run_<id>`, time budget = half of `max_execution_time`, 5-20 s): `scan` (`FileScanner`, depth-first, resumable inside a folder) → `dump` (`SqlDumper`, `SHOW CREATE TABLE` + INSERTs of up to 200 rows (shrinking on heavy slices) paged by integer primary key or OFFSET) → `archive` (`TarWriter`, append-only ustar/PAX, one gzip member per batch, big files streamed across batches) → `finalize` (move to the destination, prune, `motored_backup_completed`).
 - **Crash safety:** work files are only appended; their committed sizes travel with the job (or `scan.json`, replaced atomically), and a redone batch truncates back to them first.
 - **Storage:** `Destination` interface; `LocalDestination` = `wp-content/motored-backups-<random>/` with deny files, or `MOTORED_BACKUP_DIR`. Downloads stream through `admin_post_motored_backup_download` (`manage_options` + per-file nonce). Remote destinations and schedules plug in later without touching the job.
+
+## Admin experience (`AdminExperience`)
+- **Contexts:** interactive admin requests only (`is_admin() && ! is_ajax()`, admin-post included for the restore
+  action). Never storefront, REST, AJAX, wc-ajax, cron or WP-CLI, so integrations, webhooks and the public toolbar
+  are unaffected. Menu and toolbar hooks use PHP only. The authorized Motored dashboard enqueues shared admin CSS.
+- **Runtime only:** `admin_menu@9999` → `Navigation`, `wp_dashboard_setup@999` → `Dashboard`, `admin_bar_menu@999` →
+  `AdminBar`. Each reads `motored_admin_experience` and returns when the master switch (default off) or its own switch
+  is off. Native ordering hooks (`custom_menu_order`, `menu_order`) activate only in an explicit non-Original mode.
+  The only persistent preference is this option. Selecting Original restores that part; switching off, restoring the
+  whole option or deactivating the plugin restores the native admin on the next request.
+- **Commercial dashboard:** `wp_dashboard_setup` checks type, site screen and `manage_woocommerce` before wiring
+  `AdminAssets::enqueue_shared` and `DashboardView` on `all_admin_notices` after notices, outside the narrow widget
+  columns. `DashboardPeriod` resolves bounded calendar ranges. `DashboardHistory` shares a `DashboardSales` adapter
+  between summary, comparison and SVG; `DashboardOperations` handles CRUD, counts and `DashboardInventory`.
+  In-process WooCommerce GETs retain REST permission callbacks. Only validated numeric history enters `Support\Cache`
+  (90 seconds, user/site and query scoped); no order objects, new endpoints, migrations, scripts or jobs.
+  [Definitions, authorization and extension hooks](../src/Modules/AdminExperience/README.md#commercial-dashboard).
+- **Presentation ≠ disabling ≠ authorizing:** menu items may be reordered/relabeled or hidden; core dashboard boxes
+  and toolbar nodes may be removed. Post types, taxonomies, comments/reviews, capabilities, roles, REST, rewrites and
+  screens stay; WordPress and WooCommerce keep enforcing their own capabilities on every screen.
+- **Catalog and extension point:** WordPress/WooCommerce items + third-party content types detected from the post type
+  registry (no theme is named) + `motored_admin_experience_menu_items` (theme contract 2.9, compatible with 2.8 declarations: the theme declares its own
+  entries and defaults, e.g. its Portfolio hidden). One catalog for the menu and the settings screen, grouped
+  `commercial` / `storefront` / `motored` / `system`. Original is the upgrade-safe default; Commercial applies
+  catalog group order and labels; Custom accepts per-entry group, priority and title settings. The existing
+  `motored_admin_experience_menu_items` contract remains backward-compatible. Only catalogued items and existing
+  native separators are permuted; unknown plugin items retain their relative order. Capabilities remain native and unchanged. WooCommerce
+  submenus are never moved; the Orders destination remains WooCommerce-owned and HPOS-aware.
 
 ## Umami analytics (`Analytics`)
 

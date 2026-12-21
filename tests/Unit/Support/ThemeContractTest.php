@@ -109,7 +109,11 @@ final class ThemeContractTest extends TestCase {
 		$this->assertStringContainsString( 'Api::product_title( $product )', $doc, '2.6 display name API is documented' );
 		$this->assertTrue( method_exists( Api::class, 'product_title' ) );
 		$this->assertStringContainsString( 'Search page motorcycle suggestions (2.7)', $doc, '2.7 search suggestions are documented' );
-		$this->assertSame( '2.7', Api::CONTRACT );
+		$this->assertStringContainsString( 'Admin experience menu items (2.8; additive priority support in 2.9)', $doc, 'admin menu extension is documented as additive' );
+		$this->assertStringContainsString( "'motored_admin_experience_menu_items'", $doc );
+		$this->assertStringContainsString( 'shortLabel', $doc, '2.13 garage shortLabel is documented' );
+		$this->assertStringContainsString( 'style', $doc, '2.14 garage style is documented' );
+		$this->assertSame( '2.14', Api::CONTRACT );
 	}
 
 	/**

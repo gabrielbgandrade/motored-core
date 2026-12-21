@@ -4,7 +4,9 @@
  * - motoredUi.norm() / compact(): accent and spacing insensitive text (mirrors Support\SearchText).
  * - motoredUi.track(): optional legacy dataLayer events, independent of Umami.
  * - motoredUi.trackAnalytics(): private semantic signal for the analytics bridge.
- * - motoredUi.cascade(): brand -> model -> year -> version selects backed by the Compatibility REST API.
+ * - motoredUi.cascade(): brand -> model -> year -> version selects backed by the Compatibility REST API. The year
+ *   select lists single years (yearOptions(): "2017+" becomes 2017 … this year); the version select only shows when
+ *   several versions cover the chosen year (versionsForYear()).
  *
  * Vanilla, no dependencies, loaded with `defer`.
  */
@@ -252,13 +254,8 @@
 						return;
 					}
 					versions = d.versions || [];
-					var seen = {};
-					var years = [];
-					versions.forEach(function (v) {
-						if (!seen[v.years]) {
-							seen[v.years] = 1;
-							years.push({ v: v.years, l: v.years });
-						}
+					var years = yearOptions(versions).map(function (y) {
+						return { v: y, l: y };
 					});
 					fillSelect(o.year, years, t.yearPlaceholder, false);
 					if (years.length === 1) {
@@ -281,9 +278,8 @@
 			if (!o.year.value) {
 				return;
 			}
-			var match = versions.filter(function (v) {
-				return v.years === o.year.value;
-			});
+			// One version covers the year: done. Several (overlapping ranges, named variants): the version select.
+			var match = versionsForYear(versions, o.year.value);
 			if (match.length === 1) {
 				setSlug(match[0].slug);
 			} else if (match.length > 1 && o.variant) {
@@ -327,6 +323,61 @@
 		};
 	}
 
+	/**
+	 * [first, last] year of a version ({ year_from, year_to }; year_to 0 = still produced, up to this year).
+	 * Null when the version has no usable numbers (then its label is listed as is).
+	 */
+	function yearRange(v) {
+		var from = parseInt(v && v.year_from, 10) || 0;
+		var to = parseInt(v && v.year_to, 10) || 0;
+		if (from < 1900) {
+			return null;
+		}
+		if (!to) {
+			to = Math.max(new Date().getFullYear(), from);
+		}
+		return to < from || to - from > 80 ? null : [from, to];
+	}
+
+	/**
+	 * The admin keeps year ranges ("2017–2020", "2017+"); the shopper picks the single year of their motorcycle.
+	 * Returns every year covered by the versions, newest first, as strings.
+	 */
+	function yearOptions(versions) {
+		var seen = {};
+		var out = [];
+		(versions || []).forEach(function (v) {
+			var r = yearRange(v);
+			if (!r) {
+				var label = String((v && v.years) || '');
+				if (label && !seen[label]) {
+					seen[label] = 1;
+					out.push(label);
+				}
+				return;
+			}
+			for (var y = r[0]; y <= r[1]; y++) {
+				if (!seen[y]) {
+					seen[y] = 1;
+					out.push(String(y));
+				}
+			}
+		});
+		return out.sort(function (a, b) {
+			return (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0);
+		});
+	}
+
+	/** Versions that cover a year from yearOptions() (several when ranges overlap or a year has variants). */
+	function versionsForYear(versions, year) {
+		var y = String(year);
+		var n = parseInt(y, 10);
+		return (versions || []).filter(function (v) {
+			var r = yearRange(v);
+			return r ? String(n) === y && n >= r[0] && n <= r[1] : String((v && v.years) || '') === y;
+		});
+	}
+
 	/** Runs fn once the element is (or becomes) visible: lazy REST loading for hidden tabs/below-the-fold forms. */
 	function whenVisible(el, fn) {
 		var done = false;
@@ -362,6 +413,8 @@
 		getJson: getJson,
 		fillSelect: fillSelect,
 		cascade: cascade,
+		yearOptions: yearOptions,
+		versionsForYear: versionsForYear,
 		whenVisible: whenVisible,
 	};
 })();

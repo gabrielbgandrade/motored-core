@@ -21,6 +21,7 @@ use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Modules\Compatibility\Storefront as CompatStorefront;
 use Motored\Core\Support\Cache;
 use Motored\Core\Support\SearchIntent;
+use Motored\Core\Support\SearchRepair;
 use Motored\Core\Support\SearchText;
 
 defined( 'ABSPATH' ) || exit;
@@ -135,6 +136,13 @@ final class ProductSearch {
 	private static array $picked_bikes = array();
 
 	/**
+	 * Typed query (normalized) => the repaired text the search used.
+	 *
+	 * @var array<string,string>
+	 */
+	private static array $repaired = array();
+
+	/**
 	 * Returns the compact search index (per-request memo -> Support\Cache -> 2-3 batch SQL queries).
 	 *
 	 * @return list<array<string,mixed>>
@@ -185,6 +193,7 @@ final class ProductSearch {
 		self::$search_memo  = array();
 		self::$bike_hits    = array();
 		self::$picked_bikes = array();
+		self::$repaired     = array();
 	}
 
 	/**
@@ -241,14 +250,20 @@ final class ProductSearch {
 	 * @param int                            $limit         Max product IDs to return.
 	 * @param list<array<string,mixed>>|null $docs          Optional preloaded docs (tests).
 	 * @param list<array<string,mixed>>|null $bikes         Optional preloaded bikes index (tests).
+	 * @param bool                           $retry         Second pass after typo repair (no further repair).
 	 * @return list<int>
 	 */
-	private static function score( string $raw_q, bool $only_in_stock, int $limit, ?array $docs, ?array $bikes ): array {
-		$norm = SearchText::normalize( $raw_q );
-
+	private static function score( string $raw_q, bool $only_in_stock, int $limit, ?array $docs, ?array $bikes, bool $retry = false ): array {
 		$all_docs = null !== $docs ? $docs : self::index();
 		if ( empty( $all_docs ) ) {
 			return array();
+		}
+		// "1407017" -> "140/70-17" (only sizes we sell), "rosso iv" -> "rosso 4".
+		$typed = $raw_q;
+		$raw_q = SearchRepair::glued_sizes( SearchRepair::romans( $raw_q ), self::known_sizes( $all_docs ) );
+		$norm  = SearchText::normalize( $raw_q );
+		if ( $raw_q !== $typed ) {
+			self::$repaired[ SearchText::normalize( $typed ) ] = $norm;
 		}
 
 		$parsed_query = self::analyze_query( $raw_q );
@@ -365,6 +380,72 @@ final class ProductSearch {
 		$out = array();
 		foreach ( array_slice( $scored, 0, max( 1, $limit ) ) as $item ) {
 			$out[] = $item['id'];
+		}
+		// Nothing found: one more try with misspelled words swapped for catalog words ("pireli" -> "pirelli").
+		if ( empty( $out ) && ! $retry ) {
+			$fixed = SearchRepair::fix_typos( $norm, self::vocabulary( $all_docs ) );
+			if ( $fixed !== $norm ) {
+				self::$repaired[ SearchText::normalize( $typed ) ] = $fixed;
+				$out = self::score( $fixed, $only_in_stock, $limit, $docs, $bikes, true );
+				// The page asks bike_hits() with what was typed.
+				self::$bike_hits[ $norm ] = self::$bike_hits[ $fixed ] ?? array();
+			}
+		}
+		$typed_norm = SearchText::normalize( $typed );
+		if ( ! $retry && $typed_norm !== $norm ) {
+			self::$bike_hits[ $typed_norm ] = self::$bike_hits[ $norm ] ?? array();
+		}
+		return $out;
+	}
+
+	/**
+	 * The text the search really used when it repaired the query ("pireli" -> "pirelli"), '' when unchanged.
+	 *
+	 * @param string $raw_q Raw user query.
+	 */
+	public static function repaired_query( string $raw_q ): string {
+		return self::$repaired[ SearchText::normalize( mb_substr( $raw_q, 0, self::MAX_QUERY_CHARS ) ) ] ?? '';
+	}
+
+	/**
+	 * Canonical sizes of the indexed products ("140/70-17" => 1), for glued size digits.
+	 *
+	 * @param list<array<string,mixed>> $docs Index documents.
+	 * @return array<string,int>
+	 */
+	private static function known_sizes( array $docs ): array {
+		$out = array();
+		foreach ( $docs as $doc ) {
+			foreach ( array( 'front', 'rear' ) as $k ) {
+				if ( ! empty( $doc[ $k ] ) ) {
+					$out[ (string) $doc[ $k ] ] = 1;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Words of the catalog (titles, tire lines, specs) with how many products use each, for typo repair.
+	 *
+	 * @param list<array<string,mixed>> $docs Index documents.
+	 * @return array<string,int>
+	 */
+	private static function vocabulary( array $docs ): array {
+		$out = array();
+		foreach ( $docs as $doc ) {
+			$words = array();
+			foreach ( array( 'title_hay', 'model_hay', 'spec_hay' ) as $field ) {
+				$split = preg_split( '/[^a-z]+/', (string) ( $doc[ $field ] ?? '' ) );
+				foreach ( false === $split ? array() : $split as $w ) {
+					if ( strlen( $w ) >= 4 ) {
+						$words[ $w ] = true;
+					}
+				}
+			}
+			foreach ( array_keys( $words ) as $w ) {
+				$out[ $w ] = ( $out[ $w ] ?? 0 ) + 1;
+			}
 		}
 		return $out;
 	}

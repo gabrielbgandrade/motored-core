@@ -65,6 +65,9 @@
 }
 
 .motored-stories-strip__track {
+	--_fade-size: var(--motored-story-fade-size, 32px);
+	--_fade-l: 0px;
+	--_fade-r: 0px;
 	display: flex;
 	align-items: flex-start;
 	width: fit-content;
@@ -74,9 +77,33 @@
 	overflow-x: auto;
 	overscroll-behavior-x: contain;
 	scroll-snap-type: x proximity;
+	scroll-padding-inline: var(--_fade-size);
 	-webkit-overflow-scrolling: touch;
 	scrollbar-width: none;
 	padding: 4px 16px;
+}
+
+/* Soft edge fade while horizontally overflowing so circles never cut sharply at the container edge. */
+.motored-stories-strip__track.is-fade-left,
+.motored-stories-strip__track.is-fade-right {
+	--_l: 0px;
+	--_r: 0px;
+	--_c-l: black;
+	--_c-r: black;
+	-webkit-mask-image: linear-gradient(to right, var(--_c-l) 0, black var(--_l), black calc(100% - var(--_r)), var(--_c-r) 100%);
+	-webkit-mask-image: linear-gradient(to right, var(--_c-l) 0, color-mix(in srgb, black 45%, var(--_c-l)) calc(var(--_l) * 0.45), black var(--_l), black calc(100% - var(--_r)), color-mix(in srgb, black 45%, var(--_c-r)) calc(100% - var(--_r) * 0.45), var(--_c-r) 100%);
+	mask-image: linear-gradient(to right, var(--_c-l) 0, black var(--_l), black calc(100% - var(--_r)), var(--_c-r) 100%);
+	mask-image: linear-gradient(to right, var(--_c-l) 0, color-mix(in srgb, black 45%, var(--_c-l)) calc(var(--_l) * 0.45), black var(--_l), black calc(100% - var(--_r)), color-mix(in srgb, black 45%, var(--_c-r)) calc(100% - var(--_r) * 0.45), var(--_c-r) 100%);
+}
+
+.motored-stories-strip__track.is-fade-left {
+	--_l: min(var(--_fade-size), var(--_fade-l));
+	--_c-l: transparent;
+}
+
+.motored-stories-strip__track.is-fade-right {
+	--_r: min(var(--_fade-size), var(--_fade-r));
+	--_c-r: transparent;
 }
 
 .motored-stories-strip--no-labels .motored-stories-strip__track {
@@ -152,6 +179,7 @@
 
 @media (max-width: 600px) {
 	.motored-stories-strip__track {
+		--_fade-size: var(--motored-story-fade-size, 26px);
 		gap: 14px;
 		padding: 4px 14px;
 	}

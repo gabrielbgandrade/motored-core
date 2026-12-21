@@ -118,6 +118,15 @@ final class GarageAssets {
 				/* translators: %s: active motorcycle label. */
 				'compatWithKit'        => __( 'This kit fits your %s', 'motored-core' ),
 				/* translators: %s: active motorcycle label. */
+				'incompatWith'         => __( 'This tire does not fit your %s', 'motored-core' ),
+				/* translators: %s: active motorcycle label. */
+				'incompatWithKit'      => __( 'This kit does not fit your %s', 'motored-core' ),
+				'seeFit'               => __( 'View tires that fit', 'motored-core' ),
+				/* translators: %d: matching tire count. */
+				'seeFitCount'          => __( 'View tires that fit (%d)', 'motored-core' ),
+				/* translators: %s: active motorcycle label. */
+				'noTiresForBike'       => __( 'We do not have tires for your %s yet.', 'motored-core' ),
+				/* translators: %s: active motorcycle label. */
 				'compatLoop'           => __( 'Compatible with your %s', 'motored-core' ),
 				'seeCompat'            => __( 'View all tires for your motorcycle', 'motored-core' ),
 				/* translators: %d: matching tire count. */

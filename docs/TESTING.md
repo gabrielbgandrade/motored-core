@@ -35,6 +35,19 @@ the real by-reference `$found` signature (Brain Monkey cannot propagate by-ref a
   `node --test tests/js/analytics.test.js` exercises the browser bridge with a fake tracker and tests
   privacy gates, URL transformation, the bounded early-event buffer and an unavailable tracker.
 
+- `AdminExperience`: contexts (admin only, never storefront/REST/AJAX/cron), registration without option reads, defaults
+  (off; Posts/Comments/Portfolio once on), real menu slugs, per-item settings, switch-off = no `remove_*` call, Dashboard
+  fallback link when WooCommerce is hidden (no new capability), `motored_admin_experience_menu_items` sanitizing and
+  protected `index.php`, core dashboard boxes only, toolbar (storefront untouched, essentials kept, "+ New" re-pointed),
+  one non-autoloaded option, restore (capability, nonce, confirmation, deletes only its own option), status row,
+  Original-mode upgrade compatibility, explicit Commercial/Custom activation, deterministic group/priority ordering,
+  unknown-menu slot and relative-order preservation, invalid configuration fallbacks, sanitized native titles, and
+  unchanged menu capabilities/routes. Dashboard tests cover legacy resolution, activation/asset gating, leap days,
+  DST, custom range limits, refund intervals, exclusions, average and comparison bases, WooCommerce currency output,
+  sync failures, cache isolation, per-order capabilities, both list URLs, custom statuses and parent vs variation stock.
+  See VERIFY #159–#160 for data comparisons and the separate HPOS-off fixture environment.
+  `tests/Unit/Fixtures/AdminBarDouble.php` doubles `WP_Admin_Bar`.
+
 ## NOT covered (needs a real WordPress — see `STAGING-CHECKLIST.md`)
 - `Admin\SettingsTab` rendering/saving inside WooCommerce (extends `WC_Settings_Page`).
 - Query counts, HTTP requests and assets on public pages.

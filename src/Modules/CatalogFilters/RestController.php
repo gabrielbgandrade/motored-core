@@ -135,10 +135,10 @@ final class RestController {
 	 * insensitive). Best first: the model name starts with the query, then "brand model" starts with it, then the
 	 * rest, each alphabetical.
 	 *
-	 * @param string                                                                                            $raw_q Raw user query.
-	 * @param list<array{b:string,m:string,cc:int,y:string,h:string,v:list<array{s:string,y:string,x:string}>}> $index Output of CatalogRepository::finder_model_index().
-	 * @param int                                                                                               $limit Max models.
-	 * @return array{models:list<array{brand:string,model:string,cc:int,years:string,versions:list<array{slug:string,years:string,variant:string}>}>,more:int}
+	 * @param string                                                                                                          $raw_q Raw user query.
+	 * @param list<array{b:string,m:string,cc:int,y:string,h:string,v:list<array{s:string,y:string,f?:int,t?:int,x:string}>}> $index Output of CatalogRepository::finder_model_index().
+	 * @param int                                                                                                             $limit Max models.
+	 * @return array{models:list<array{brand:string,model:string,cc:int,years:string,versions:list<array{slug:string,years:string,year_from:int,year_to:int,variant:string}>}>,more:int}
 	 */
 	public static function find_models( string $raw_q, array $index, int $limit = self::MAX_MODELS ): array {
 		// "cubierta royal enfield interceptor con tacos" looks for "royal enfield interceptor" (SearchIntent); a text made
@@ -163,6 +163,14 @@ final class RestController {
 			$score    = str_starts_with( $model_c, $compact ) ? 0 : ( str_starts_with( $full_c, $compact ) ? 1 : 2 );
 			$scored[] = array( $score, mb_strtolower( (string) $row['b'] . ' ' . (string) $row['m'] ), $i );
 		}
+		// "cb 300": the words also match "CB1300" one by one; when some models hold the words written together
+		// ("cb300" in "CB300F"), only those answer.
+		if ( count( $parts['tokens'] ) > 1 && '' !== $parts['whole'] ) {
+			$joined = array_values( array_filter( $scored, static fn( array $hit ): bool => str_contains( (string) $index[ $hit[2] ]['h'], $parts['whole'] ) ) );
+			if ( ! empty( $joined ) ) {
+				$scored = $joined;
+			}
+		}
 		usort(
 			$scored,
 			static fn( array $a, array $b ): int => 0 !== ( $a[0] <=> $b[0] ) ? $a[0] <=> $b[0] : strnatcmp( $a[1], $b[1] )
@@ -173,9 +181,11 @@ final class RestController {
 			$versions = array();
 			foreach ( $row['v'] as $version ) {
 				$versions[] = array(
-					'slug'    => (string) $version['s'],
-					'years'   => (string) $version['y'],
-					'variant' => (string) $version['x'],
+					'slug'      => (string) $version['s'],
+					'years'     => (string) $version['y'],
+					'year_from' => (int) ( $version['f'] ?? 0 ),
+					'year_to'   => (int) ( $version['t'] ?? 0 ),
+					'variant'   => (string) $version['x'],
 				);
 			}
 			$models[] = array(

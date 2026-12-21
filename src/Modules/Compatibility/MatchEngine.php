@@ -265,6 +265,71 @@ final class MatchEngine {
 	}
 
 	/**
+	 * Compatible products per riding-style intent and position (the finder's "Tire type" choice: "dual-purpose
+	 * (mixed)" = pa_uso trail, "knobby" = trail / enduro / cross, Support\SearchIntent::USAGE_SLUGS). Data-driven: a bike
+	 * offers mixed tires exactly when mixed tires in its compatible sizes exist; no per-bike setting to maintain.
+	 * Same id lists as matching_product_counts(), so the catalog `?moto=…&pos=…&filter_uso=…` grid shows these counts.
+	 * Intents with no product are left out.
+	 *
+	 * @param string $version_slug Published version slug.
+	 * @return array<string,array{all:int,front:int,rear:int,kit:int}>
+	 */
+	public static function matching_usage_counts( string $version_slug ): array {
+		$lists = self::matching_ids_by_position( $version_slug );
+		if ( empty( $lists['all'] ) || ! function_exists( 'wp_get_object_terms' ) ) {
+			return array();
+		}
+		$key = 'musage1_' . md5( sanitize_title( $version_slug ) . '|' . ( Config::strict_specs() ? '1' : '0' ) );
+		return CompatCache::remember(
+			$key,
+			static function () use ( $lists ): array {
+				$terms = wp_get_object_terms( $lists['all'], 'pa_' . TireSpecs::ATTR_USAGE, array( 'fields' => 'all_with_object_id' ) );
+				$slugs = array();
+				if ( is_array( $terms ) ) {
+					foreach ( $terms as $term ) {
+						if ( $term instanceof \WP_Term && isset( $term->object_id ) ) {
+							$slugs[ (int) $term->object_id ][] = (string) $term->slug;
+						}
+					}
+				}
+				return self::count_by_usage( $lists, $slugs );
+			},
+			CompatCache::BUCKET_MATCHES,
+			CompatCache::TTL_MATCHES
+		);
+	}
+
+	/**
+	 * Pure tally behind matching_usage_counts().
+	 *
+	 * @param array{all:list<int>,front:list<int>,rear:list<int>,kit:list<int>} $lists Output of matching_ids_by_position().
+	 * @param array<int,list<string>>                                           $slugs pa_uso slugs by product id.
+	 * @return array<string,array{all:int,front:int,rear:int,kit:int}>
+	 */
+	public static function count_by_usage( array $lists, array $slugs ): array {
+		$out = array();
+		foreach ( array_keys( \Motored\Core\Support\SearchIntent::USAGE_SLUGS ) as $usage ) {
+			$row = array(
+				'all'   => 0,
+				'front' => 0,
+				'rear'  => 0,
+				'kit'   => 0,
+			);
+			foreach ( array_keys( $row ) as $bucket ) {
+				foreach ( $lists[ $bucket ] as $id ) {
+					if ( \Motored\Core\Support\SearchIntent::usage_matches( $usage, $slugs[ $id ] ?? array() ) ) {
+						++$row[ $bucket ];
+					}
+				}
+			}
+			if ( $row['all'] > 0 ) {
+				$out[ $usage ] = $row;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Cached, memoized partition of a bike's compatible products by position, built from ONE candidate query.
 	 *
 	 * @param string $version_slug Published version slug.
@@ -434,6 +499,11 @@ final class MatchEngine {
 	}
 
 	/**
+	 * Maximum length for compact brand + model labels (e.g. header icon label) before dropping the brand.
+	 */
+	public const SHORT_LABEL_MAX = 18;
+
+	/**
 	 * Single human label for a motorcycle version everywhere (selectors, Mi Garage, search, admin):
 	 * "Benelli TRK 502 2017+" or "Honda CBR900RR Fireblade SC28 1992–1995".
 	 *
@@ -446,6 +516,36 @@ final class MatchEngine {
 	public static function version_label( string $brand, string $model, string $variant, int $year_from, int $year_to ): string {
 		$variant = trim( $variant );
 		return trim( $brand . ' ' . $model . ( '' !== $variant ? ' ' . $variant : '' ) ) . ' ' . self::format_years( $year_from, $year_to );
+	}
+
+	/**
+	 * Compact, identifiable motorcycle name for tight UI slots (such as a header icon label):
+	 * keeps "Brand Model" when short ("Benelli TRK 502", "BMW R1200GS", "Yamaha MT-09") and drops the brand
+	 * when the combination would be too long ("Interceptor 650", "CB300F Twister", "Sportster 883").
+	 *
+	 * @param string $brand    Brand name.
+	 * @param string $model    Model name.
+	 * @param string $fallback Optional full label used when brand and model are empty.
+	 */
+	public static function short_label( string $brand, string $model, string $fallback = '' ): string {
+		$brand = trim( (string) preg_replace( '/\s+/', ' ', $brand ) );
+		$model = trim( (string) preg_replace( '/\s+/', ' ', $model ) );
+
+		if ( '' !== $brand && '' !== $model ) {
+			$full = $brand . ' ' . $model;
+			$len  = function_exists( 'mb_strlen' ) ? mb_strlen( $full, 'UTF-8' ) : strlen( $full );
+			return $len <= self::SHORT_LABEL_MAX ? $full : $model;
+		}
+		if ( '' !== $model ) {
+			return $model;
+		}
+		if ( '' !== $brand ) {
+			return $brand;
+		}
+
+		$clean    = trim( (string) preg_replace( '/\s+/', ' ', $fallback ) );
+		$stripped = trim( (string) preg_replace( '/\s+\d{4}(?:[–-]\d{4}|\+)?$/u', '', $clean ) );
+		return '' !== $stripped ? $stripped : $clean;
 	}
 
 	/**
@@ -578,16 +678,20 @@ final class MatchEngine {
 	 * @return array<string,mixed>
 	 */
 	private static function format_profile_array( array $ver, array $axes ): array {
-		$label = self::version_label( (string) $ver['brand_name'], (string) $ver['model_name'], (string) $ver['variant'], (int) $ver['year_from'], (int) $ver['year_to'] );
+		$brand = (string) $ver['brand_name'];
+		$model = (string) $ver['model_name'];
+		$label = self::version_label( $brand, $model, (string) $ver['variant'], (int) $ver['year_from'], (int) $ver['year_to'] );
 
 		return array(
-			'slug'  => (string) $ver['slug'],
-			'label' => $label,
-			'brand' => (string) $ver['brand_name'],
-			'model' => (string) $ver['model_name'],
-			'years' => self::format_years( (int) $ver['year_from'], (int) $ver['year_to'] ),
-			'front' => $axes[ TireSpecs::POS_FRONT ],
-			'rear'  => $axes[ TireSpecs::POS_REAR ],
+			'slug'        => (string) $ver['slug'],
+			'label'       => $label,
+			'short_label' => self::short_label( $brand, $model, $label ),
+			'style'       => BikeStyle::resolve( (string) ( $ver['style'] ?? '' ), $brand, $model, $axes[ TireSpecs::POS_FRONT ], $axes[ TireSpecs::POS_REAR ] ),
+			'brand'       => $brand,
+			'model'       => $model,
+			'years'       => self::format_years( (int) $ver['year_from'], (int) $ver['year_to'] ),
+			'front'       => $axes[ TireSpecs::POS_FRONT ],
+			'rear'        => $axes[ TireSpecs::POS_REAR ],
 		);
 	}
 

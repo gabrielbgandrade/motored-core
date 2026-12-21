@@ -176,6 +176,103 @@
 	var session = null;
 
 	refreshRingStates();
+	initStripEdgeFades();
+
+	function initStripEdgeFades() {
+		var bound = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+		var tracks = [];
+
+		function updateTrack(track, state) {
+			var left = Math.max(0, track.scrollLeft);
+			var right = Math.max(0, track.scrollWidth - track.clientWidth - left);
+			var nextL = left > 2 ? Math.min(48, Math.round(left)) + 'px' : '';
+			var nextR = right > 2 ? Math.min(48, Math.round(right)) + 'px' : '';
+			if (nextL !== state.l) {
+				state.l = nextL;
+				track.classList.toggle('is-fade-left', nextL !== '');
+				track.style.setProperty('--_fade-l', nextL || '0px');
+			}
+			if (nextR !== state.r) {
+				state.r = nextR;
+				track.classList.toggle('is-fade-right', nextR !== '');
+				track.style.setProperty('--_fade-r', nextR || '0px');
+			}
+		}
+
+		function bindTrack(track) {
+			if (bound) {
+				if (bound.has(track)) {
+					return;
+				}
+				bound.add(track);
+			} else if (track.getAttribute('data-motored-fade-bound')) {
+				return;
+			} else {
+				track.setAttribute('data-motored-fade-bound', '1');
+			}
+
+			var state = { l: null, r: null };
+			var pending = false;
+			function schedule() {
+				if (pending) {
+					return;
+				}
+				pending = true;
+				requestAnimationFrame(function () {
+					pending = false;
+					updateTrack(track, state);
+				});
+			}
+
+			tracks.push({ track: track, state: state });
+			track.addEventListener('scroll', schedule, { passive: true });
+			if (typeof ResizeObserver !== 'undefined') {
+				new ResizeObserver(schedule).observe(track);
+			}
+			updateTrack(track, state);
+		}
+
+		function scan() {
+			var list = document.querySelectorAll('[data-motored-stories-strip] .motored-stories-strip__track');
+			for (var i = 0; i < list.length; i++) {
+				bindTrack(list[i]);
+			}
+			for (var j = 0; j < tracks.length; j++) {
+				if (tracks[j].track.isConnected !== false) {
+					updateTrack(tracks[j].track, tracks[j].state);
+				}
+			}
+		}
+
+		scan();
+
+		var resizeRaf = 0;
+		window.addEventListener('resize', function () {
+			if (resizeRaf) {
+				return;
+			}
+			resizeRaf = requestAnimationFrame(function () {
+				resizeRaf = 0;
+				scan();
+			});
+		}, { passive: true });
+
+		// Re-bind when a visual builder (e.g. UX Builder) replaces shortcode HTML inside the preview.
+		if (typeof MutationObserver !== 'undefined' && document.body) {
+			new MutationObserver(function (mutations) {
+				for (var i = 0; i < mutations.length; i++) {
+					var added = mutations[i].addedNodes;
+					for (var j = 0; j < added.length; j++) {
+						var node = added[j];
+						if (node && node.nodeType === 1 && ((node.matches && node.matches('[data-motored-stories-strip]')) || (node.querySelector && node.querySelector('[data-motored-stories-strip]')))) {
+							scan();
+							return;
+						}
+					}
+				}
+			}).observe(document.body, { childList: true, subtree: true });
+		}
+	}
 
 	// Draggable floating button + smart visibility (hide FAB whenever any stories strip is visible in viewport).
 	var fabMoved = false;

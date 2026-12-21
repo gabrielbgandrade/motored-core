@@ -385,4 +385,40 @@ final class FrontendFixesTest extends TestCase {
 		unset( $GLOBALS['wpdb'] );
 		$this->assertSame( 0, $enqueued );
 	}
+
+	public function test_short_label_keeps_brand_when_compact_and_drops_it_when_long(): void {
+		$this->assertSame( 'Benelli TRK 502', MatchEngine::short_label( 'Benelli', 'TRK 502' ) );
+		$this->assertSame( 'BMW R1200GS', MatchEngine::short_label( 'BMW', 'R1200GS' ) );
+		$this->assertSame( 'Yamaha MT-09', MatchEngine::short_label( 'Yamaha', 'MT-09' ) );
+		$this->assertSame( 'Benelli 302S', MatchEngine::short_label( 'Benelli', '302S' ) );
+		$this->assertSame( 'Interceptor 650', MatchEngine::short_label( 'Royal Enfield', 'Interceptor 650' ) );
+		$this->assertSame( 'CB300F Twister', MatchEngine::short_label( 'Honda', 'CB300F Twister' ) );
+		$this->assertSame( 'Sportster 883', MatchEngine::short_label( 'Harley-Davidson', 'Sportster 883' ) );
+		$this->assertSame( 'Benelli TRK 502', MatchEngine::short_label( '', '', 'Benelli TRK 502 2017+' ) );
+		$this->assertSame( 'BMW R1200GS', MatchEngine::short_label( '', '', 'BMW R1200GS 2013–2018' ) );
+
+		$client = RestController::client_profile(
+			array(
+				'slug'  => 'royal-enfield-interceptor-650-2019',
+				'label' => 'Royal Enfield Interceptor 650 2019+',
+				'brand' => 'Royal Enfield',
+				'model' => 'Interceptor 650',
+				'front' => array(),
+				'rear'  => array(),
+			)
+		);
+		$this->assertSame( 'Interceptor 650', $client['shortLabel'] );
+
+		$compact_client = RestController::client_profile(
+			array(
+				'slug'  => 'benelli-trk-502-2017',
+				'label' => 'Benelli TRK 502 2017+',
+				'brand' => 'Benelli',
+				'model' => 'TRK 502',
+				'front' => array(),
+				'rear'  => array(),
+			)
+		);
+		$this->assertSame( 'Benelli TRK 502', $compact_client['shortLabel'] );
+	}
 }

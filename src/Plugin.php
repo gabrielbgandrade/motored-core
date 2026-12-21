@@ -50,6 +50,7 @@ final class Plugin {
 		Modules\Stories\StoriesModule::class,
 		Modules\Invoicing\InvoicingModule::class,
 		Modules\GoogleLogin\GoogleLoginModule::class,
+		Modules\AdminExperience\AdminExperienceModule::class,
 	);
 
 	/**
@@ -185,6 +186,8 @@ final class Plugin {
 			'2026120702' => \Closure::fromCallable( array( Modules\Recovery\RecoveryMigration::class, 'up' ) ),
 			// SEO redirects: re-key sources with the decoded + lowercase path normalization.
 			'2026121001' => \Closure::fromCallable( array( Modules\Seo\SeoMigration::class, 'up_2026121001' ) ),
+			// Compatibility: model riding style (sport/touring/trail/scooter/custom/motocross, empty = auto).
+			'2026121701' => \Closure::fromCallable( array( Modules\Compatibility\CompatibilityMigration::class, 'up' ) ),
 		);
 	}
 

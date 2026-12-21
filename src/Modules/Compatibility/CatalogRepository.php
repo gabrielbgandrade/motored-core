@@ -376,7 +376,7 @@ final class CatalogRepository {
 	 * @param string $search   Search query (name, slug, aliases).
 	 * @param int    $page     1-based page.
 	 * @param int    $per_page Page size.
-	 * @return array{items:list<array{id:int,brand_id:int,brand_name:string,name:string,slug:string,cc:int|null,aliases:string,versions_count:int}>,total:int}
+	 * @return array{items:list<array{id:int,brand_id:int,brand_name:string,name:string,slug:string,cc:int|null,aliases:string,style:string,versions_count:int}>,total:int}
 	 */
 	public static function list_models( int $brand_id = 0, string $search = '', int $page = 1, int $per_page = 25 ): array {
 		global $wpdb;
@@ -403,12 +403,12 @@ final class CatalogRepository {
 			: (int) $wpdb->get_var( $wpdb->prepare( $total_sql, $params ) );
 
 		$offset = max( 0, ( $page - 1 ) * $per_page );
-		$sql    = "SELECT m.id, m.brand_id, b.name AS brand_name, m.name, m.slug, m.cc, m.aliases, COUNT(v.id) AS versions_count
+		$sql    = "SELECT m.id, m.brand_id, b.name AS brand_name, m.name, m.slug, m.cc, m.aliases, m.style, COUNT(v.id) AS versions_count
 			FROM {$m} m
 			INNER JOIN {$b} b ON b.id = m.brand_id
 			LEFT JOIN {$v} v ON v.model_id = m.id
 			{$w}
-			GROUP BY m.id, m.brand_id, b.name, m.name, m.slug, m.cc, m.aliases
+			GROUP BY m.id, m.brand_id, b.name, m.name, m.slug, m.cc, m.aliases, m.style
 			ORDER BY b.name ASC, m.name ASC
 			LIMIT %d OFFSET %d";
 		$rows   = $wpdb->get_results(
@@ -425,6 +425,7 @@ final class CatalogRepository {
 				'slug'           => (string) $row['slug'],
 				'cc'             => null !== $row['cc'] ? (int) $row['cc'] : null,
 				'aliases'        => (string) $row['aliases'],
+				'style'          => BikeStyle::sanitize( (string) ( $row['style'] ?? '' ) ),
 				'versions_count' => (int) $row['versions_count'],
 			);
 		}
@@ -439,13 +440,13 @@ final class CatalogRepository {
 	 *
 	 * @param int    $brand_id Brand ID.
 	 * @param string $slug     Model slug.
-	 * @return array{id:int,brand_id:int,name:string,slug:string,cc:int|null,aliases:string}|null
+	 * @return array{id:int,brand_id:int,name:string,slug:string,cc:int|null,aliases:string,style:string}|null
 	 */
 	public static function find_model( int $brand_id, string $slug ): ?array {
 		global $wpdb;
 		$m   = self::models_table();
 		$row = $wpdb->get_row(
-			$wpdb->prepare( "SELECT id, brand_id, name, slug, cc, aliases FROM {$m} WHERE brand_id = %d AND slug = %s LIMIT 1", $brand_id, $slug ),
+			$wpdb->prepare( "SELECT id, brand_id, name, slug, cc, aliases, style FROM {$m} WHERE brand_id = %d AND slug = %s LIMIT 1", $brand_id, $slug ),
 			ARRAY_A
 		);
 		if ( ! is_array( $row ) ) {
@@ -458,6 +459,7 @@ final class CatalogRepository {
 			'slug'     => (string) $row['slug'],
 			'cc'       => null !== $row['cc'] ? (int) $row['cc'] : null,
 			'aliases'  => (string) $row['aliases'],
+			'style'    => BikeStyle::sanitize( (string) ( $row['style'] ?? '' ) ),
 		);
 	}
 
@@ -465,7 +467,7 @@ final class CatalogRepository {
 	 * Finds a model by ID.
 	 *
 	 * @param int $model_id Model ID.
-	 * @return array{id:int,brand_id:int,name:string,slug:string,cc:int|null,aliases:string}|null
+	 * @return array{id:int,brand_id:int,name:string,slug:string,cc:int|null,aliases:string,style:string}|null
 	 */
 	public static function find_model_by_id( int $model_id ): ?array {
 		if ( $model_id <= 0 ) {
@@ -474,7 +476,7 @@ final class CatalogRepository {
 		global $wpdb;
 		$m   = self::models_table();
 		$row = $wpdb->get_row(
-			$wpdb->prepare( "SELECT id, brand_id, name, slug, cc, aliases FROM {$m} WHERE id = %d LIMIT 1", $model_id ),
+			$wpdb->prepare( "SELECT id, brand_id, name, slug, cc, aliases, style FROM {$m} WHERE id = %d LIMIT 1", $model_id ),
 			ARRAY_A
 		);
 		if ( ! is_array( $row ) ) {
@@ -487,18 +489,20 @@ final class CatalogRepository {
 			'slug'     => (string) $row['slug'],
 			'cc'       => null !== $row['cc'] ? (int) $row['cc'] : null,
 			'aliases'  => (string) $row['aliases'],
+			'style'    => BikeStyle::sanitize( (string) ( $row['style'] ?? '' ) ),
 		);
 	}
 
 	/**
-	 * Updates a model's name, displacement and aliases while keeping brand and slug intact.
+	 * Updates a model's name, displacement, aliases and optional riding style while keeping brand and slug intact.
 	 *
-	 * @param int      $model_id Model ID.
-	 * @param string   $name     Model name.
-	 * @param int|null $cc       Engine displacement in cc.
-	 * @param string   $aliases  Comma-separated search aliases.
+	 * @param int         $model_id Model ID.
+	 * @param string      $name     Model name.
+	 * @param int|null    $cc       Engine displacement in cc.
+	 * @param string      $aliases  Comma-separated search aliases.
+	 * @param string|null $style    Riding style slug (empty = auto, null = preserve existing).
 	 */
-	public static function update_model( int $model_id, string $name, ?int $cc, string $aliases ): bool {
+	public static function update_model( int $model_id, string $name, ?int $cc, string $aliases, ?string $style = null ): bool {
 		$name    = self::truncate( trim( $name ), 160 );
 		$aliases = self::truncate( trim( $aliases ), 255 );
 		if ( $model_id <= 0 || '' === $name ) {
@@ -507,15 +511,29 @@ final class CatalogRepository {
 		global $wpdb;
 		$old = self::find_model_by_id( $model_id );
 		$m   = self::models_table();
-		$ok  = false !== $wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$m} SET name = %s, cc = %d, aliases = %s WHERE id = %d",
-				$name,
-				null !== $cc ? $cc : 0,
-				$aliases,
-				$model_id
-			)
-		);
+		if ( null !== $style ) {
+			$clean_style = BikeStyle::sanitize( $style );
+			$ok          = false !== $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$m} SET name = %s, cc = %d, aliases = %s, style = %s WHERE id = %d",
+					$name,
+					null !== $cc ? $cc : 0,
+					$aliases,
+					$clean_style,
+					$model_id
+				)
+			);
+		} else {
+			$ok = false !== $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$m} SET name = %s, cc = %d, aliases = %s WHERE id = %d",
+					$name,
+					null !== $cc ? $cc : 0,
+					$aliases,
+					$model_id
+				)
+			);
+		}
 		if ( $ok && null === $cc ) {
 			$wpdb->query( $wpdb->prepare( "UPDATE {$m} SET cc = NULL WHERE id = %d", $model_id ) );
 		}
@@ -536,6 +554,28 @@ final class CatalogRepository {
 	}
 
 	/**
+	 * Updates only a model's riding-style slug while keeping name, displacement and aliases intact.
+	 *
+	 * @param int    $model_id Model ID.
+	 * @param string $style    Sanitized pa_uso slug or empty string for Auto.
+	 */
+	public static function update_model_style( int $model_id, string $style ): bool {
+		if ( $model_id <= 0 ) {
+			return false;
+		}
+		global $wpdb;
+		$m     = self::models_table();
+		$clean = BikeStyle::sanitize( $style );
+		$ok    = false !== $wpdb->query(
+			$wpdb->prepare( "UPDATE {$m} SET style = %s WHERE id = %d", $clean, $model_id )
+		);
+		if ( $ok ) {
+			CompatCache::bump_catalog();
+		}
+		return $ok;
+	}
+
+	/**
 	 * Creates or updates a model by (brand_id, slug).
 	 *
 	 * @param int      $brand_id Brand ID.
@@ -543,27 +583,31 @@ final class CatalogRepository {
 	 * @param string   $slug     Optional model slug.
 	 * @param int|null $cc       Engine displacement in cc.
 	 * @param string   $aliases  Comma-separated search aliases.
+	 * @param string   $style    Riding style slug ('' = preserve on update / auto on insert).
 	 */
-	public static function upsert_model( int $brand_id, string $name, string $slug = '', ?int $cc = null, string $aliases = '' ): int {
+	public static function upsert_model( int $brand_id, string $name, string $slug = '', ?int $cc = null, string $aliases = '', string $style = '' ): int {
 		global $wpdb;
 		$name    = self::truncate( trim( $name ), 160 );
 		$slug    = self::truncate( sanitize_title( '' !== $slug ? $slug : $name ), 160 );
 		$aliases = self::truncate( trim( $aliases ), 255 );
+		$style   = BikeStyle::sanitize( $style );
 		if ( $brand_id <= 0 || '' === $name || '' === $slug ) {
 			return 0;
 		}
 		$m        = self::models_table();
 		$existing = self::find_model( $brand_id, $slug );
 		if ( null !== $existing ) {
-			// Preserve existing displacement and aliases when a partial import omits them.
+			// Preserve existing displacement, aliases and style when a partial import omits them.
 			$final_cc      = null !== $cc ? $cc : $existing['cc'];
 			$final_aliases = '' !== $aliases ? $aliases : $existing['aliases'];
+			$final_style   = '' !== $style ? $style : BikeStyle::sanitize( (string) ( $existing['style'] ?? '' ) );
 			$wpdb->query(
 				$wpdb->prepare(
-					"UPDATE {$m} SET name = %s, cc = %d, aliases = %s WHERE id = %d",
+					"UPDATE {$m} SET name = %s, cc = %d, aliases = %s, style = %s WHERE id = %d",
 					$name,
 					null !== $final_cc ? $final_cc : 0,
 					$final_aliases,
+					$final_style,
 					$existing['id']
 				)
 			);
@@ -585,22 +629,24 @@ final class CatalogRepository {
 		if ( null !== $cc ) {
 			$ok = $wpdb->query(
 				$wpdb->prepare(
-					"INSERT INTO {$m} (brand_id, name, slug, cc, aliases) VALUES (%d, %s, %s, %d, %s)",
+					"INSERT INTO {$m} (brand_id, name, slug, cc, aliases, style) VALUES (%d, %s, %s, %d, %s, %s)",
 					$brand_id,
 					$name,
 					$slug,
 					$cc,
-					$aliases
+					$aliases,
+					$style
 				)
 			);
 		} else {
 			$ok = $wpdb->query(
 				$wpdb->prepare(
-					"INSERT INTO {$m} (brand_id, name, slug, cc, aliases) VALUES (%d, %s, %s, NULL, %s)",
+					"INSERT INTO {$m} (brand_id, name, slug, cc, aliases, style) VALUES (%d, %s, %s, NULL, %s, %s)",
 					$brand_id,
 					$name,
 					$slug,
-					$aliases
+					$aliases,
+					$style
 				)
 			);
 		}
@@ -735,7 +781,7 @@ final class CatalogRepository {
 		$row    = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT v.id, v.model_id, v.slug, v.year_from, v.year_to, v.variant, v.variant_slug, v.status, v.verified, v.notes,
-					m.name AS model_name, m.slug AS model_slug, m.cc, m.aliases,
+					m.name AS model_name, m.slug AS model_slug, m.cc, m.aliases, m.style,
 					b.id AS brand_id, b.name AS brand_name, b.slug AS brand_slug
 				FROM {$v} v
 				INNER JOIN {$m} m ON m.id = v.model_id
@@ -771,7 +817,7 @@ final class CatalogRepository {
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT v.id, v.model_id, v.slug, v.year_from, v.year_to, v.variant, v.variant_slug, v.status, v.verified, v.notes,
-					m.name AS model_name, m.slug AS model_slug, m.cc, m.aliases,
+					m.name AS model_name, m.slug AS model_slug, m.cc, m.aliases, m.style,
 					b.id AS brand_id, b.name AS brand_name, b.slug AS brand_slug
 				FROM {$v} v
 				INNER JOIN {$m} m ON m.id = v.model_id
@@ -830,7 +876,7 @@ final class CatalogRepository {
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT v.id, v.model_id, v.slug, v.year_from, v.year_to, v.variant, v.variant_slug, v.status, v.verified, v.notes,
-					m.name AS model_name, m.slug AS model_slug, b.id AS brand_id, b.name AS brand_name, b.slug AS brand_slug
+					m.name AS model_name, m.slug AS model_slug, m.style, b.id AS brand_id, b.name AS brand_name, b.slug AS brand_slug
 				FROM {$v} v
 				INNER JOIN {$m} m ON m.id = v.model_id
 				INNER JOIN {$b} b ON b.id = m.brand_id
@@ -1745,7 +1791,7 @@ final class CatalogRepository {
 		$e = self::equivalences_table();
 
 		$brands   = $wpdb->get_results( "SELECT id, name, slug FROM {$b} ORDER BY name ASC", ARRAY_A );
-		$models   = $wpdb->get_results( "SELECT id, brand_id, name, slug, cc, aliases FROM {$m} ORDER BY name ASC", ARRAY_A );
+		$models   = $wpdb->get_results( "SELECT id, brand_id, name, slug, cc, aliases, style FROM {$m} ORDER BY name ASC", ARRAY_A );
 		$versions = $wpdb->get_results( "SELECT id, model_id, slug, year_from, year_to, variant, status, verified, notes FROM {$v} ORDER BY year_from ASC", ARRAY_A );
 		$fitments = $wpdb->get_results(
 			"SELECT f.version_id, f.position, s.canonical, f.designation, f.fit_type, f.min_load, f.min_speed_rank, f.req_construction, f.source, f.note
@@ -1949,16 +1995,16 @@ final class CatalogRepository {
 	 *
 	 * Each row: `b` brand, `m` model, `cc` displacement (0 = unknown), `y` years of all its versions, `h` search
 	 * haystack (brand, model, aliases, versions) and `v` its published versions, newest first: `s` slug, `y` years,
-	 * `x` version name.
+	 * `f` / `t` first / last year (`t` 0 = still produced; the finder lists each year to the shopper), `x` version name.
 	 *
-	 * @return list<array{b:string,m:string,cc:int,y:string,h:string,v:list<array{s:string,y:string,x:string}>}>
+	 * @return list<array{b:string,m:string,cc:int,y:string,h:string,v:list<array{s:string,y:string,f:int,t:int,x:string}>}>
 	 */
 	public static function finder_model_index(): array {
 		if ( ! Config::enabled() ) {
 			return array();
 		}
 		return CompatCache::remember(
-			'finder_models_v1',
+			'finder_models_v2',
 			static function (): array {
 				global $wpdb;
 				if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
@@ -1989,7 +2035,7 @@ final class CatalogRepository {
 	 * Groups published version rows (ordered by brand, model, newest year) into finder model rows.
 	 *
 	 * @param array<int,array<string,mixed>> $rows Rows with slug, year_from, year_to, variant, model_id, model_name, cc, aliases, brand_name.
-	 * @return list<array{b:string,m:string,cc:int,y:string,h:string,v:list<array{s:string,y:string,x:string}>}>
+	 * @return list<array{b:string,m:string,cc:int,y:string,h:string,v:list<array{s:string,y:string,f:int,t:int,x:string}>}>
 	 */
 	public static function group_finder_rows( array $rows ): array {
 		$models = array();
@@ -2022,6 +2068,8 @@ final class CatalogRepository {
 			$models[ $id ]['v'][] = array(
 				's' => (string) $row['slug'],
 				'y' => MatchEngine::format_years( $from, $to ),
+				'f' => $from,
+				't' => $to,
 				'x' => $var,
 			);
 		}

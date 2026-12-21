@@ -61,6 +61,7 @@ final class JsonExporter {
 				'slug'     => (string) $m['slug'],
 				'cc'       => null !== $m['cc'] ? (int) $m['cc'] : null,
 				'aliases'  => (string) $m['aliases'],
+				'style'    => (string) ( $m['style'] ?? '' ),
 				'versions' => $versions_by_model[ $mid ] ?? array(),
 			);
 		}

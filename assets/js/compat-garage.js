@@ -11,6 +11,7 @@
 	var GUEST_KEY = 'motored_garage_guest_v2';
 	var EVENT = 'motored:garage';
 	var PRIORITY = { oem: 3, alt: 2, equiv: 1 };
+	var STYLES = { sport: 1, touring: 1, trail: 1, scooter: 1, custom: 1, motocross: 1 };
 	var BADGE = 'motored-compat-badge';
 	var PROFILE_TTL = 432e5; // 12 h
 
@@ -195,6 +196,7 @@
 	/* ---------- REST sync ---------- */
 
 	var guestSync = '';
+	var pendingRemoves = Object.create(null);
 
 	function setGuestSync(state) {
 		guestSync = state;
@@ -258,11 +260,17 @@
 			})
 			.then(function (d) {
 				if (d && Array.isArray(d.bikes)) {
-					var p = d.profiles || {};
-					for (var k in p) {
-						p[k].ts = Date.now();
+					var bikes = d.bikes.filter(function (b) { return b && !pendingRemoves[b.slug]; });
+					var p = {};
+					var raw = d.profiles || {};
+					for (var k in raw) {
+						if (Object.prototype.hasOwnProperty.call(raw, k) && !pendingRemoves[k]) {
+							raw[k].ts = Date.now();
+							p[k] = raw[k];
+						}
 					}
-					write({ active: d.active || '', bikes: d.bikes, profiles: p });
+					var act = d.active && !pendingRemoves[d.active] ? d.active : (bikes[0] ? bikes[0].slug : '');
+					write({ active: act, bikes: bikes, profiles: p });
 					if (Array.isArray(d.unavailable) && d.unavailable.length) {
 						D.dispatchEvent(new CustomEvent('motored:garage-unavailable', { detail: d.unavailable }));
 					}
@@ -278,6 +286,8 @@
 		var s = read();
 		var dropped = '';
 		profile.ts = Date.now();
+		profile.shortLabel = profile.shortLabel || compactLabel(profile.label || profile.slug);
+		profile.style = cleanStyle(profile.style);
 		s.profiles[profile.slug] = profile;
 		if (add) {
 			var max = Math.max(1, parseInt(c.maxBikes, 10) || 5);
@@ -597,15 +607,23 @@
 			all.href = catalogUrl;
 			actions.appendChild(all);
 		} else {
-			// With an active bike the product page always tells the truth.
-			body.appendChild(el('p', BADGE + '__title', fmt(t.incompatWith, pf.label)));
+			// With an active bike the product page always tells the truth; same shape as the fitting state, one way out.
+			var noTpl = fit && fit.p === 'kit' && t.incompatWithKit ? t.incompatWithKit : t.incompatWith;
+			body.appendChild(el('p', BADGE + '__title', fmt(noTpl || '', pf.label)));
 			var noSizes = sizeLinks(pf);
 			if (noSizes) {
 				body.appendChild(noSizes);
 			}
-			var see = el('a', 'button alt wp-element-button ' + BADGE + '__btn', allLabel);
-			see.href = catalogUrl;
-			actions.appendChild(see);
+			if (totalCnt === 0) {
+				if (t.noTiresForBike) {
+					body.appendChild(el('p', BADGE + '__meta', fmt(t.noTiresForBike, pf.label)));
+				}
+			} else {
+				var fitLabel = totalCnt !== null && t.seeFitCount ? fmt(t.seeFitCount, totalCnt) : t.seeFit || allLabel;
+				var see = el('a', BADGE + '__link', fitLabel);
+				see.href = catalogUrl;
+				actions.appendChild(see);
+			}
 		}
 
 		var gTrigger = garageTriggerLink(t.viewGarage || '', BADGE + '__link', picker);
@@ -888,6 +906,25 @@
 
 	/* ---------- public API ---------- */
 
+	function compactLabel(label) {
+		var text = String(label || '').trim();
+		var stripped = text.replace(/\s+\d{4}(?:[\u2013-]\d{4}|\+)?$/, '').trim();
+		return stripped || text;
+	}
+
+	function cleanStyle(style) {
+		var s = String(style || '');
+		return Object.prototype.hasOwnProperty.call(STYLES, s) ? s : 'sport';
+	}
+
+	function publicBike(bike, profile) {
+		var slug = (bike && bike.slug) || (profile && profile.slug) || '';
+		var label = (bike && bike.label) || (profile && profile.label) || slug;
+		var shortLabel = (profile && profile.shortLabel) || (bike && bike.shortLabel) || compactLabel(label);
+		var style = cleanStyle((profile && profile.style) || (bike && bike.style));
+		return { slug: slug, label: label, shortLabel: shortLabel, style: style };
+	}
+
 	/**
 	 * Public, versioned API for themes (docs/THEME-CONTRACT.md). Read-only on purpose; the globals below
 	 * (motoredGarage*) are private to motored-core scripts and may change without notice.
@@ -895,23 +932,25 @@
 	window.Motored = window.Motored || {};
 	window.Motored.garage = {
 		version: 1,
-		/** Active motorcycle as { slug, label } or null. */
+		/** Active motorcycle as { slug, label, shortLabel, style } or null. */
 		active: function () {
 			var s = read();
 			if (!s || !s.active) {
 				return null;
 			}
 			var bike = (s.bikes || []).find(function (b) { return b && b.slug === s.active; });
+			var pf = (s.profiles && s.profiles[s.active]) || activeProfile();
 			if (!bike) {
-				var pf = activeProfile();
-				return pf && pf.slug ? { slug: pf.slug, label: pf.label || pf.slug } : null;
+				return pf && pf.slug ? publicBike(null, pf) : null;
 			}
-			return { slug: bike.slug, label: bike.label || bike.slug };
+			return publicBike(bike, pf);
 		},
-		/** Saved motorcycles as [{ slug, label }]. */
+		/** Saved motorcycles as [{ slug, label, shortLabel, style }]. */
 		bikes: function () {
-			return (read().bikes || []).filter(Boolean).map(function (b) {
-				return { slug: b.slug, label: b.label || b.slug };
+			var s = read();
+			var profiles = s.profiles || {};
+			return (s.bikes || []).filter(Boolean).map(function (b) {
+				return publicBike(b, profiles[b.slug] || null);
 			});
 		}
 	};
@@ -943,6 +982,56 @@
 		var dropped = put(profile, true);
 		if (read().bikes.some(function (bike) { return bike.slug === profile.slug; })) { added(); }
 		return Promise.resolve({ dropped: dropped });
+	};
+	window.motoredGarageRemove = function (slug) {
+		slug = String(slug || '').trim();
+		var prev = read();
+		var removedBike = prev.bikes.find(function (x) { return x && x.slug === slug; });
+		if (!slug || !removedBike) {
+			return Promise.resolve(false);
+		}
+		var removedProfile = (prev.profiles && prev.profiles[slug]) || null;
+		var wasActive = prev.active === slug;
+		var next = read();
+		next.bikes = next.bikes.filter(function (x) { return x && x.slug !== slug; });
+		delete next.profiles[slug];
+		if (next.active === slug) {
+			next.active = next.bikes[0] ? next.bikes[0].slug : '';
+		}
+		write(next);
+		if (c.loggedIn) {
+			pendingRemoves[slug] = (pendingRemoves[slug] || 0) + 1;
+			var clearPending = function () {
+				if (pendingRemoves[slug] > 1) {
+					pendingRemoves[slug] -= 1;
+				} else {
+					delete pendingRemoves[slug];
+				}
+			};
+			return api('DELETE', '/garage/' + encodeURIComponent(slug))
+				.then(function () {
+					clearPending();
+					D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_remove', data: { moto: slug } } }));
+					return true;
+				})
+				.catch(function () {
+					clearPending();
+					var cur = read();
+					if (!cur.bikes.some(function (x) { return x && x.slug === slug; })) {
+						cur.bikes.push(removedBike);
+					}
+					if (removedProfile) {
+						cur.profiles[slug] = removedProfile;
+					}
+					if (wasActive || !cur.active) {
+						cur.active = slug;
+					}
+					write(cur);
+					return false;
+				});
+		}
+		D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_remove', data: { moto: slug } } }));
+		return Promise.resolve(true);
 	};
 
 	/* ---------- boot ---------- */
@@ -983,7 +1072,7 @@
 		api('GET', '/garage').then(function () {
 			setItem(true, syncedKey, '1');
 		}).catch(function () {});
-	} else if (base && start.active && (!act || act.schema !== 2 || !act.ts || Date.now() - act.ts > PROFILE_TTL || !act.oem)) {
+	} else if (base && start.active && (!act || act.schema !== 2 || !act.ts || Date.now() - act.ts > PROFILE_TTL || !act.oem || !act.shortLabel || !act.style)) {
 		fetch(restUrl('/compat/bike/' + encodeURIComponent(start.active)), { credentials: 'omit' })
 			.then(function (r) {
 				if (r.status === 404) {

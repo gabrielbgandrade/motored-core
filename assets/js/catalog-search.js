@@ -1,6 +1,8 @@
 /**
  * Home search [motored_buscador layout="tabs|split"]: tabs (keyboard accessible), size cascade with stock counts and
- * motorcycle cascade (shared motored-ui.js). The header field (layout="smart") is search-finder.js.
+ * motorcycle cascade (shared motored-ui.js). The header field (layout="smart") is search-finder.js. "Search" on the
+ * motorcycle cascade opens that finder on its front / rear / kit step (window.motoredFinderOpenBike); without the
+ * finder (checkout, no <dialog>) it still goes straight to the catalog (?moto=).
  * REST data is fetched only when a panel becomes visible.
  */
 (function () {
@@ -268,10 +270,30 @@
 			},
 		});
 		ui.whenVisible(form, cc.load);
+		var pick = function (role) {
+			var s = form.querySelector('[data-role="' + role + '"]');
+			var o = s && s.value && s.selectedIndex >= 0 ? s.options[s.selectedIndex] : null;
+			return o ? o.text.trim() : '';
+		};
 		form.addEventListener('submit', function (e) {
 			e.preventDefault();
 			var slug = cc.slug();
 			if (!slug) {
+				return;
+			}
+			message(msg, '');
+			// With the tire finder on the page, continue there on its "front / rear / kit" step.
+			var wrap = form.querySelector('[data-role="variant-wrap"]');
+			if (
+				window.motoredFinderOpenBike &&
+				window.motoredFinderOpenBike({
+					slug: slug,
+					brand: pick('brand'),
+					model: pick('model'),
+					years: pick('year'),
+					variant: wrap && !wrap.hidden ? pick('variant') : '',
+				})
+			) {
 				return;
 			}
 			submit.disabled = true;

@@ -10,11 +10,13 @@ namespace Motored\Core\Modules\ProductBanner;
 use Motored\Core\Admin\SectionRegistry;
 use Motored\Core\Admin\Ui;
 use Motored\Core\Integration\WooCommerce\AttributeHooks;
+use Motored\Core\Support\Options;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Only instantiated in admin requests. The image picker is the native media modal (`wp.media`).
+ * Only instantiated in admin requests. Since contract 2.11 the box and the section only choose WHICH banner shows and
+ * open its design; the banner itself (image, texts, link, effects, end date, countdown) is edited in the theme's builder.
  */
 final class BannerAdmin {
 
@@ -23,16 +25,19 @@ final class BannerAdmin {
 	public const NONCE_FIELD  = 'motored_banner_nonce';
 	public const NONCE_ACTION = 'motored_banner_box';
 	public const HANDLE       = 'motored-product-banner-admin';
-	public const IMAGE_TYPE   = 'motored_banner_image';
+	public const DESIGN_TYPE  = 'motored_banner_design';
+	public const ACTION       = 'motored_banner_design';
 
 	/**
 	 * Registers admin hooks.
 	 */
 	public function register(): void {
 		SectionRegistry::add( self::SECTION, static fn(): string => __( 'Banners', 'motored-core' ), array( $this, 'settings' ), null, 45 );
-		add_action( 'woocommerce_admin_field_' . self::IMAGE_TYPE, array( $this, 'render_image_setting' ) );
+		add_action( 'woocommerce_admin_field_' . self::DESIGN_TYPE, array( $this, 'render_design_setting' ) );
 		AttributeHooks::register_product_box_hooks( array( $this, 'add_meta_box' ), array( $this, 'save' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ), 20 );
+		add_action( 'admin_post_' . self::ACTION, array( $this, 'handle_design' ) );
+		add_action( 'before_delete_post', array( $this, 'delete_product_design' ) );
 	}
 
 	/**
@@ -45,7 +50,7 @@ final class BannerAdmin {
 			array(
 				'title' => __( 'Product page banner', 'motored-core' ),
 				'type'  => 'title',
-				'desc'  => __( 'An image or animated GIF at the top of every product page (a sale, free installation, a launch). Each product can use this banner, its own or none (Product data > "Product banner" box).', 'motored-core' ),
+				'desc'  => __( 'A banner at the top of every product page (a sale, free installation, a launch), designed with the visual editor: background image or animated GIF, texts, link, effects, end date and countdown. Each product can use this banner, its own or none ("Product banner" box).', 'motored-core' ),
 				'id'    => 'motored_product_banner_title',
 			),
 			array(
@@ -57,35 +62,10 @@ final class BannerAdmin {
 				'autoload' => false,
 			),
 			array(
-				'title'    => __( 'Image', 'motored-core' ),
-				'id'       => 'motored_product_banner[image_id]',
-				'type'     => self::IMAGE_TYPE,
-				'default'  => '',
-				'autoload' => false,
-			),
-			array(
-				'title'    => __( 'Link', 'motored-core' ),
-				'desc_tip' => __( 'Optional. Where the banner goes when clicked (e.g. the sale category).', 'motored-core' ),
-				'id'       => 'motored_product_banner[link]',
-				'type'     => 'url',
-				'default'  => '',
-				'autoload' => false,
-			),
-			array(
-				'title'    => __( 'Ends on', 'motored-core' ),
-				'desc_tip' => __( 'Optional, site time. After this moment the banner disappears by itself.', 'motored-core' ),
-				'id'       => 'motored_product_banner[until]',
-				'type'     => 'datetime-local',
-				'default'  => '',
-				'autoload' => false,
-			),
-			array(
-				'title'    => __( 'Countdown', 'motored-core' ),
-				'desc'     => __( 'Show "Ends in 01d : 10h : 41m : 15s" under the banner when it has an end date.', 'motored-core' ),
-				'id'       => 'motored_product_banner[countdown]',
-				'type'     => 'checkbox',
-				'default'  => Config::DEFAULTS['countdown'],
-				'autoload' => false,
+				'title'     => __( 'Design', 'motored-core' ),
+				'id'        => 'motored_product_banner_design',
+				'type'      => self::DESIGN_TYPE,
+				'is_option' => false, // Buttons only: the design id is written by handle_design().
 			),
 			array(
 				'type' => 'sectionend',
@@ -95,16 +75,142 @@ final class BannerAdmin {
 	}
 
 	/**
-	 * Image picker row of the settings section.
+	 * "Design" row of the settings section (the general banner's designed post).
 	 *
 	 * @param array<string,mixed> $field WooCommerce field.
 	 */
-	public function render_image_setting( $field ): void {
-		$id = is_scalar( \Motored\Core\Support\Options::get( Config::OPTION_KEY, 'image_id', '' ) ) ? (int) \Motored\Core\Support\Options::get( Config::OPTION_KEY, 'image_id', '' ) : 0;
+	public function render_design_setting( $field ): void {
+		$id = (int) Config::general()['design_id'];
 		echo '<tr valign="top"><th scope="row" class="titledesc">' . esc_html( (string) ( $field['title'] ?? '' ) ) . '</th><td class="forminp">';
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in picker().
-		echo $this->picker( 'motored_product_banner[image_id]', 'motored-banner-general', $id );
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in design_controls().
+		echo self::design_controls( 0, $id );
+		echo '<p class="description">' . esc_html__( 'Opens the visual editor on a real product page: background image, texts, link and effects in the banner; end date and countdown in its settings.', 'motored-core' ) . '</p>';
 		echo '</td></tr>';
+	}
+
+	/**
+	 * "Design banner" or "Edit design" + "Remove design" (links to the admin-post action, nonce per owner).
+	 *
+	 * @param int $owner     Product id, 0 = general banner.
+	 * @param int $design_id Current designed post (0 = none).
+	 */
+	private static function design_controls( int $owner, int $design_id ): string {
+		$url = static fn( string $op ): string => wp_nonce_url(
+			add_query_arg(
+				array(
+					'action' => self::ACTION,
+					'owner'  => $owner,
+					'op'     => $op,
+				),
+				admin_url( 'admin-post.php' )
+			),
+			self::ACTION . '_' . $owner
+		);
+		if ( BannerPostType::exists( $design_id ) ) {
+			return '<span class="motored-actions"><a class="button button-primary" href="' . esc_url( $url( 'edit' ) ) . '">' . esc_html__( 'Edit design', 'motored-core' ) . '</a> '
+				. '<a class="button-link button-link-delete" href="' . esc_url( $url( 'remove' ) ) . '" data-motored-banner-confirm="' . esc_attr__( 'Remove this banner? Its design is deleted for good.', 'motored-core' ) . '">' . esc_html__( 'Remove design', 'motored-core' ) . '</a></span>';
+		}
+		return '<a class="button" href="' . esc_url( $url( 'edit' ) ) . '">' . esc_html__( 'Design banner', 'motored-core' ) . '</a>';
+	}
+
+	/**
+	 * Admin-post handler: creates the designed banner when missing ("edit") and opens its editor, or deletes it ("remove").
+	 * A product's design also switches the product to "Use this product's banner".
+	 */
+	public function handle_design(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Verified right below with the owner's nonce.
+		$owner = isset( $_GET['owner'] ) && is_scalar( $_GET['owner'] ) ? absint( $_GET['owner'] ) : 0;
+		$op    = isset( $_GET['op'] ) && 'remove' === $_GET['op'] ? 'remove' : 'edit';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		check_admin_referer( self::ACTION . '_' . $owner );
+		$product = $owner > 0 && function_exists( 'wc_get_product' ) ? wc_get_product( $owner ) : null;
+		$allowed = $owner > 0 ? $product instanceof \WC_Product && current_user_can( 'edit_post', $owner ) : current_user_can( 'manage_woocommerce' );
+		if ( ! $allowed ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to edit this item.', 'motored-core' ), '', array( 'response' => 403 ) );
+		}
+		$back = $product instanceof \WC_Product
+			? (string) get_edit_post_link( $owner, 'raw' )
+			: admin_url( 'admin.php?page=wc-settings&tab=motored&section=' . self::SECTION );
+
+		$raw     = $product instanceof \WC_Product ? $product->get_meta( Config::META_KEY ) : array();
+		$raw     = is_array( $raw ) ? $raw : array();
+		$general = Config::general();
+		$current = $product instanceof \WC_Product ? (int) ( $raw['design_id'] ?? 0 ) : $general['design_id'];
+
+		if ( 'remove' === $op ) {
+			BannerPostType::delete( $current );
+			if ( $product instanceof \WC_Product ) {
+				unset( $raw['design_id'] );
+				$product->update_meta_data( Config::META_KEY, $raw );
+				$product->save();
+			} else {
+				Options::update( Config::OPTION_KEY, array( 'design_id' => '' ) );
+			}
+			wp_safe_redirect( $back );
+			exit;
+		}
+
+		$title = $product instanceof \WC_Product
+			/* translators: %s: product name. */
+			? sprintf( __( 'Banner: %s', 'motored-core' ), $product->get_name() )
+			: __( 'General product banner', 'motored-core' );
+		$design = BannerPostType::exists( $current ) ? $current : BannerPostType::ensure( 0, $owner, $title, BannerPostType::seed( $owner, 0, '' ) );
+		if ( $design < 1 ) {
+			wp_die( esc_html__( 'Action could not be completed.', 'motored-core' ) );
+		}
+		if ( $product instanceof \WC_Product ) {
+			$raw['design_id'] = $design;
+			$raw['mode']      = Config::MODE_OWN;
+			$product->update_meta_data( Config::META_KEY, $raw );
+			$product->save();
+		} elseif ( $design !== $current ) {
+			Options::update( Config::OPTION_KEY, array( 'design_id' => $design ) );
+		}
+
+		/**
+		 * Where a designed banner is edited. Default: the post editor. A theme with a visual builder returns its own
+		 * editor, ideally on the product page itself (`$product_id`, the owner or, for the general banner, the newest
+		 * published product; 0 when there is none).
+		 *
+		 * @param string $url        Editor URL.
+		 * @param int    $design_id  Designed banner post.
+		 * @param int    $product_id Product page to edit it on.
+		 */
+		$url = (string) apply_filters( 'motored_product_banner_builder_url', (string) get_edit_post_link( $design, 'raw' ), $design, $owner > 0 ? $owner : self::preview_product() );
+		wp_safe_redirect( '' !== $url ? $url : $back );
+		exit;
+	}
+
+	/**
+	 * Newest published product, the page the general banner is designed on (0 when none).
+	 */
+	private static function preview_product(): int {
+		$ids = function_exists( 'wc_get_products' ) ? wc_get_products(
+			array(
+				'status'  => 'publish',
+				'limit'   => 1,
+				'orderby' => 'date',
+				'order'   => 'DESC',
+				'return'  => 'ids',
+			)
+		) : array();
+		return is_array( $ids ) && isset( $ids[0] ) && is_numeric( $ids[0] ) ? (int) $ids[0] : 0;
+	}
+
+	/**
+	 * A deleted product takes its designed banner with it.
+	 *
+	 * @param mixed $post_id Post being deleted.
+	 */
+	public function delete_product_design( $post_id ): void {
+		$id = is_numeric( $post_id ) ? (int) $post_id : 0;
+		if ( $id < 1 || 'product' !== get_post_type( $id ) ) {
+			return;
+		}
+		$raw = get_post_meta( $id, Config::META_KEY, true );
+		if ( is_array( $raw ) && ! empty( $raw['design_id'] ) && is_numeric( $raw['design_id'] ) ) {
+			BannerPostType::delete( (int) $raw['design_id'] );
+		}
 	}
 
 	/**
@@ -141,10 +247,16 @@ final class BannerAdmin {
 			$options .= '<option value="' . esc_attr( $value ) . '"' . selected( $mode, $value, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		Ui::field( __( 'Banner', 'motored-core' ), 'motored-banner-mode', '<select id="motored-banner-mode" name="' . esc_attr( $name ) . '[mode]">' . $options . '</select>' );
-		Ui::field( __( 'Image', 'motored-core' ), 'motored-banner-own', $this->picker( $name . '[image_id]', 'motored-banner-own', isset( $raw['image_id'] ) ? (int) $raw['image_id'] : 0 ), __( 'Used only with "Use this product\'s banner". JPG, PNG, WebP or animated GIF.', 'motored-core' ) );
-		Ui::field( __( 'Link', 'motored-core' ), 'motored-banner-link', '<input type="url" id="motored-banner-link" name="' . esc_attr( $name ) . '[link]" value="' . esc_attr( (string) ( $raw['link'] ?? '' ) ) . '" placeholder="https://" />' );
-		Ui::field( __( 'Ends on', 'motored-core' ), 'motored-banner-until', '<input type="datetime-local" id="motored-banner-until" name="' . esc_attr( $name ) . '[until]" value="' . esc_attr( (string) ( $raw['until'] ?? '' ) ) . '" />' );
-		Ui::field( __( 'Countdown', 'motored-core' ), 'motored-banner-countdown', '<label><input type="checkbox" id="motored-banner-countdown" name="' . esc_attr( $name ) . '[countdown]" value="1"' . checked( ! empty( $raw['countdown'] ), true, false ) . ' /> ' . esc_html__( 'Show it when there is an end date', 'motored-core' ) . '</label>' );
+		$design = isset( $raw['design_id'] ) && is_numeric( $raw['design_id'] ) ? (int) $raw['design_id'] : 0;
+		$draft  = is_object( $post ) && isset( $post->post_status ) && 'auto-draft' === $post->post_status;
+		// Everything about the banner itself (image, texts, link, effects, end date, countdown) is edited in the
+		// visual editor; this box only says which banner the product uses.
+		Ui::field(
+			__( 'This product\'s banner', 'motored-core' ),
+			'motored-banner-design',
+			$draft ? '<em>' . esc_html__( 'Save the product first to design its banner.', 'motored-core' ) . '</em>' : self::design_controls( $pid, $design ),
+			__( 'Opens the visual editor on this product page: background image, texts, link and effects in the banner; end date and countdown in its settings.', 'motored-core' )
+		);
 		Ui::box_close();
 	}
 
@@ -167,19 +279,13 @@ final class BannerAdmin {
 		if ( '' === $nonce || ! wp_verify_nonce( $nonce, self::NONCE_ACTION ) || ! current_user_can( 'edit_post', $product->get_id() ) ) {
 			return;
 		}
-		$image = isset( $posted['image_id'] ) && is_scalar( $posted['image_id'] ) ? absint( $posted['image_id'] ) : 0;
-		if ( $image > 0 && ! wp_attachment_is_image( $image ) ) {
-			$image = 0;
+		$data = array( 'mode' => Config::mode( $posted['mode'] ?? '' ) );
+		// The design is created / removed by its own action (handle_design()), never by this form: keep it.
+		$design = Config::own( $product )['design_id'];
+		if ( BannerPostType::exists( $design ) ) {
+			$data['design_id'] = $design;
 		}
-		$until = isset( $posted['until'] ) && is_scalar( $posted['until'] ) ? sanitize_text_field( (string) $posted['until'] ) : '';
-		$data  = array(
-			'mode'      => Config::mode( $posted['mode'] ?? '' ),
-			'image_id'  => $image,
-			'link'      => isset( $posted['link'] ) && is_scalar( $posted['link'] ) ? esc_url_raw( (string) $posted['link'] ) : '',
-			'until'     => 0 !== Config::timestamp( $until ) ? $until : '',
-			'countdown' => ! empty( $posted['countdown'] ),
-		);
-		if ( Config::MODE_DEFAULT === $data['mode'] && 0 === $data['image_id'] && '' === $data['link'] && '' === $data['until'] ) {
+		if ( Config::MODE_DEFAULT === $data['mode'] && empty( $data['design_id'] ) ) {
 			$product->delete_meta_data( Config::META_KEY );
 			return;
 		}
@@ -201,24 +307,6 @@ final class BannerAdmin {
 		if ( ! $is_product && ! $is_settings ) {
 			return;
 		}
-		wp_enqueue_media();
-		wp_enqueue_script( self::HANDLE, MOTORED_CORE_URL . 'assets/admin/motored-product-banner.js', array( 'media-editor', 'media-views' ), \Motored\Core\Support\Assets::version( 'assets/admin/motored-product-banner.js' ), true );
-	}
-
-	/**
-	 * Hidden attachment id + preview + "Choose image" / "Remove" (motored-product-banner.js).
-	 *
-	 * @param string $name Input name.
-	 * @param string $id   Input id.
-	 * @param int    $attachment_id Current attachment.
-	 */
-	private function picker( string $name, string $id, int $attachment_id ): string {
-		$preview = $attachment_id > 0 ? wp_get_attachment_image( $attachment_id, 'medium', false, array( 'class' => 'motored-box__preview' ) ) : '';
-		return '<div class="motored-box__picker" data-motored-banner-picker data-title="' . esc_attr__( 'Banner image', 'motored-core' ) . '" data-button="' . esc_attr__( 'Use this image', 'motored-core' ) . '">'
-			. '<input type="hidden" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $attachment_id > 0 ? (string) $attachment_id : '' ) . '" />'
-			. '<span class="motored-box__picker-preview" data-preview>' . $preview . '</span>'
-			. '<span class="motored-actions"><button type="button" class="button" data-choose>' . esc_html__( 'Choose image', 'motored-core' ) . '</button> '
-			. '<button type="button" class="button-link button-link-delete" data-remove' . ( $attachment_id > 0 ? '' : ' hidden' ) . '>' . esc_html__( 'Remove', 'motored-core' ) . '</button></span>'
-			. '</div>';
+		wp_enqueue_script( self::HANDLE, MOTORED_CORE_URL . 'assets/admin/motored-product-banner.js', array(), \Motored\Core\Support\Assets::version( 'assets/admin/motored-product-banner.js' ), true );
 	}
 }

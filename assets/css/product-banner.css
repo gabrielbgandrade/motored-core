@@ -12,6 +12,16 @@
 	display: block;
 }
 
+/* Designed banner (2.11): the page builder's output, clipped to the box (the theme sets radius and spacing). */
+.motored-promo-banner__design {
+	position: relative;
+	overflow: hidden;
+}
+
+.motored-promo-banner__design > :last-child {
+	margin-bottom: 0;
+}
+
 .motored-promo-banner__img {
 	display: block;
 	width: 100%;

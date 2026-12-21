@@ -27,15 +27,28 @@ final class Config {
 	public const ALL_FACETS = array(
 		TireSpecs::ATTR_POSITION,
 		'product_brand',
+		TireSpecs::ATTR_USAGE,
 		TireSpecs::ATTR_WIDTH,
 		TireSpecs::ATTR_PROFILE,
 		TireSpecs::ATTR_RIM,
+		'oferta',
 		TireSpecs::ATTR_LOAD_INDEX,
 		TireSpecs::ATTR_SPEED_RATING,
 		TireSpecs::ATTR_CONSTRUCTION,
 		TireSpecs::ATTR_TUBE,
-		TireSpecs::ATTR_USAGE,
-		'oferta',
+	);
+
+	/**
+	 * Technical facets a shopper rarely starts with: listed last, inside a closed "More technical filters" group
+	 * (opened when one of them is active).
+	 *
+	 * @var list<string>
+	 */
+	public const ADVANCED_FACETS = array(
+		TireSpecs::ATTR_LOAD_INDEX,
+		TireSpecs::ATTR_SPEED_RATING,
+		TireSpecs::ATTR_CONSTRUCTION,
+		TireSpecs::ATTR_TUBE,
 	);
 
 	/**

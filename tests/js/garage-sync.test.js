@@ -72,7 +72,193 @@ async function verifyGuestImport() {
 	});
 }
 
-verifyGuestImport().then(() => console.log('Guest garage import and retry passed.')).catch(error => {
-	console.error(error);
-	process.exitCode = 1;
-});
+function verifyPublicShortLabel() {
+	const draftKey = 'motored_garage_guest_v2';
+	const localStorage = storage();
+	const sessionStorage = storage();
+	localStorage.setItem(draftKey, JSON.stringify({
+		active: 'royal-enfield-interceptor-650-2019',
+		bikes: [
+			{ slug: 'royal-enfield-interceptor-650-2019', label: 'Royal Enfield Interceptor 650 2019+' },
+			{ slug: 'benelli-trk-502-2017', label: 'Benelli TRK 502 2017+' },
+			{ slug: 'honda-twister-2023', label: 'Honda CB300F Twister 2023+' },
+		],
+		profiles: {
+			'royal-enfield-interceptor-650-2019': {
+				schema: 2,
+				slug: 'royal-enfield-interceptor-650-2019',
+				label: 'Royal Enfield Interceptor 650 2019+',
+				shortLabel: 'Interceptor 650',
+				style: 'custom',
+				oem: {},
+				front: {},
+				rear: {},
+				ts: Date.now(),
+			},
+			'benelli-trk-502-2017': {
+				schema: 2,
+				slug: 'benelli-trk-502-2017',
+				label: 'Benelli TRK 502 2017+',
+				style: '<script>xss</script>',
+				oem: {},
+				front: {},
+				rear: {},
+				ts: Date.now(),
+			},
+		},
+	}));
+
+	const window = {
+		motoredCompatCfg: { loggedIn: false },
+		location: { href: 'https://example.test/' },
+		localStorage,
+		sessionStorage,
+		addEventListener() {},
+	};
+	const document = { cookie: '', querySelectorAll: () => [], addEventListener() {}, dispatchEvent() {} };
+	vm.runInNewContext(source, { window, document, Event, URL });
+
+	assert.deepEqual(JSON.parse(JSON.stringify(window.Motored.garage.active())), {
+		slug: 'royal-enfield-interceptor-650-2019',
+		label: 'Royal Enfield Interceptor 650 2019+',
+		shortLabel: 'Interceptor 650',
+		style: 'custom',
+	});
+	assert.deepEqual(JSON.parse(JSON.stringify(window.Motored.garage.bikes())), [
+		{
+			slug: 'royal-enfield-interceptor-650-2019',
+			label: 'Royal Enfield Interceptor 650 2019+',
+			shortLabel: 'Interceptor 650',
+			style: 'custom',
+		},
+		{
+			slug: 'benelli-trk-502-2017',
+			label: 'Benelli TRK 502 2017+',
+			shortLabel: 'Benelli TRK 502',
+			style: 'sport',
+		},
+		{
+			slug: 'honda-twister-2023',
+			label: 'Honda CB300F Twister 2023+',
+			shortLabel: 'Honda CB300F Twister',
+			style: 'sport',
+		},
+	]);
+}
+
+verifyPublicShortLabel();
+
+async function verifyGarageRemove() {
+	// 1. Guest removal + active promotion + analytics + no-op on missing slug.
+	const draftKey = 'motored_garage_guest_v2';
+	const localStorage = storage();
+	const sessionStorage = storage();
+	localStorage.setItem(draftKey, JSON.stringify({
+		active: 'bike-a',
+		bikes: [
+			{ slug: 'bike-a', label: 'Bike A 2020+' },
+			{ slug: 'bike-b', label: 'Bike B 2021+' },
+		],
+		profiles: {
+			'bike-a': { schema: 2, slug: 'bike-a', label: 'Bike A 2020+', ts: Date.now() },
+			'bike-b': { schema: 2, slug: 'bike-b', label: 'Bike B 2021+', ts: Date.now() },
+		},
+	}));
+	const events = [];
+	const window = {
+		motoredCompatCfg: { loggedIn: false },
+		location: { href: 'https://example.test/' },
+		localStorage,
+		sessionStorage,
+		addEventListener() {},
+	};
+	const document = {
+		cookie: '',
+		querySelectorAll: () => [],
+		addEventListener() {},
+		dispatchEvent(ev) {
+			events.push({ type: ev.type, detail: ev.detail });
+		},
+	};
+	function CustomEvent(type, init = {}) {
+		this.type = type;
+		this.detail = init.detail;
+	}
+	vm.runInNewContext(source, { window, document, CustomEvent, Event, URL });
+
+	assert.equal(await window.motoredGarageRemove(''), false);
+	assert.equal(await window.motoredGarageRemove('non-existent'), false);
+	assert.equal(events.length, 0);
+
+	assert.equal(await window.motoredGarageRemove('bike-a'), true);
+	assert.equal(window.Motored.garage.active().slug, 'bike-b');
+	assert.deepEqual(Array.from(window.Motored.garage.bikes().map(b => b.slug)), ['bike-b']);
+	assert.equal(JSON.parse(localStorage.getItem(draftKey)).profiles['bike-a'], undefined);
+	assert.equal(events.some(e => e.type === 'motored:garage'), true);
+	assert.deepEqual(JSON.parse(JSON.stringify(events.find(e => e.type === 'motored-analytics')?.detail)), {
+		name: 'garage_remove',
+		data: { moto: 'bike-a' },
+	});
+
+	// 2. Logged-in DELETE + rollback on failure without clobbering concurrent removals.
+	const accLocal = storage();
+	const accSession = storage();
+	accSession.setItem('motored_garage_account_7_synced', '1');
+	accSession.setItem('motored_garage_account_7', JSON.stringify({
+		active: 'bike-a',
+		bikes: [
+			{ slug: 'bike-a', label: 'Bike A 2020+' },
+			{ slug: 'bike-b', label: 'Bike B 2021+' },
+			{ slug: 'bike-c', label: 'Bike C 2022+' },
+		],
+		profiles: {
+			'bike-a': { schema: 2, slug: 'bike-a', label: 'Bike A 2020+', shortLabel: 'Bike A', style: 'sport', oem: {}, ts: Date.now() },
+			'bike-b': { schema: 2, slug: 'bike-b', label: 'Bike B 2021+', shortLabel: 'Bike B', style: 'sport', oem: {}, ts: Date.now() },
+			'bike-c': { schema: 2, slug: 'bike-c', label: 'Bike C 2022+', shortLabel: 'Bike C', style: 'sport', oem: {}, ts: Date.now() },
+		},
+	}));
+	const requests = [];
+	const accWin = {
+		motoredCompatCfg: { accountId: 7, loggedIn: true, restBase: 'https://example.test/wp-json/motored/v1', nonce: 'n1' },
+		location: { href: 'https://example.test/' },
+		localStorage: accLocal,
+		sessionStorage: accSession,
+		addEventListener() {},
+	};
+	const accDoc = { cookie: '', querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, dispatchEvent() {} };
+	const accFetch = async (url, options) => {
+		requests.push({ url, method: options.method });
+		if (url.endsWith('/garage/bike-a')) {
+			return { ok: false, status: 500, json: async () => ({}) };
+		}
+		return { ok: true, status: 200, json: async () => ({ ok: true }) };
+	};
+	vm.runInNewContext(source, { window: accWin, document: accDoc, fetch: accFetch, CustomEvent, Event, URL, setTimeout, clearTimeout });
+
+	const pA = accWin.motoredGarageRemove('bike-a');
+	// Optimistic update immediately promoted bike-b.
+	assert.equal(accWin.Motored.garage.active().slug, 'bike-b');
+	const pB = accWin.motoredGarageRemove('bike-b');
+	assert.equal(accWin.Motored.garage.active().slug, 'bike-c');
+
+	assert.equal(await pA, false);
+	assert.equal(await pB, true);
+	assert.equal(requests[0].method, 'DELETE');
+	assert.match(requests[0].url, /\/garage\/bike-a$/);
+	assert.equal(requests[1].method, 'DELETE');
+	assert.match(requests[1].url, /\/garage\/bike-b$/);
+
+	// bike-a was rolled back (and became active again), bike-b stayed removed!
+	const remaining = Array.from(accWin.Motored.garage.bikes().map(b => b.slug));
+	assert.deepEqual(remaining, ['bike-c', 'bike-a']);
+	assert.equal(accWin.Motored.garage.active().slug, 'bike-a');
+	assert.ok(accWin.motoredGarageApi.rd().profiles['bike-a']);
+	assert.equal(accWin.motoredGarageApi.rd().profiles['bike-b'], undefined);
+}
+
+Promise.all([verifyGuestImport(), verifyGarageRemove()])
+	.then(() => console.log('Guest garage import, retry and remove passed.'))
+	.catch(error => {
+		console.error(error);
+		process.exitCode = 1;
+	});

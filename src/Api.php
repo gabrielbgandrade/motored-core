@@ -22,7 +22,7 @@ final class Api {
 	 * Contract version. Bump the minor for additions, the major for breaking changes
 	 * (and update docs/THEME-CONTRACT.md plus the theme in the same change).
 	 */
-	public const CONTRACT = '2.7';
+	public const CONTRACT = '2.14';
 
 	/**
 	 * Whether the given contract major version is the one this plugin implements.
@@ -59,6 +59,29 @@ final class Api {
 	 */
 	public static function active_filter_labels(): array {
 		return \Motored\Core\Modules\CatalogFilters\FilterRenderer::active_labels();
+	}
+
+	/**
+	 * What the catalog shows, for its heading (2.12): `moto` (motorcycle label), `size` (complete size "110/70-17"),
+	 * `kit` (kit size pair label), `search` (product search text) and `labels` (values of the other active filters,
+	 * e.g. "Delantera", "Pirelli"). Empty strings / array when the catalog filters are off or nothing applies.
+	 *
+	 * @return array{moto:string,size:string,kit:string,search:string,labels:list<string>}
+	 */
+	public static function catalog_subject(): array {
+		return \Motored\Core\Modules\CatalogFilters\FilterRenderer::catalog_subject();
+	}
+
+	/**
+	 * Riding style tiles for the catalog (2.12): the `pa_uso` values ("Trail / Adventure", "Sport / Pista"…) found in
+	 * the current results, each with `count`, `active` and the `url` that toggles it (several can be on). Empty when
+	 * the catalog filters are off or this is not a catalog page. A theme printing them declares
+	 * `add_theme_support( 'motored-usage-tiles' )` so the filter sidebar leaves out its own "Uso" group.
+	 *
+	 * @return list<array{slug:string,label:string,count:int,active:bool,url:string}>
+	 */
+	public static function usage_tiles(): array {
+		return \Motored\Core\Modules\CatalogFilters\FilterRenderer::usage_tiles();
 	}
 
 	/**

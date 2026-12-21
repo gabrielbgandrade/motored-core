@@ -1,9 +1,40 @@
 /*
  * Motored admin: ONE shared stylesheet. Spacing and alignment only, no colors or fonts of our own
  * (everything is inherited from the WordPress admin; borders derive from currentColor).
- * Loaded on WooCommerce > Settings > Motored, the order edit screen and the Recovery screen, nowhere else.
+ * Loaded on approved feature screens, including the opt-in Motored dashboard.
  * Every admin UI uses these classes (see Admin\Ui); per-module CSS is not allowed.
  */
+
+/* Full-width commercial overview above the native WordPress dashboard columns. */
+.motored-admin-overview { clear: both; margin: 18px 20px 28px 0; font-variant-numeric: tabular-nums; }
+.motored-admin-overview h2 { line-height: 1.25; margin: 0 0 16px; }
+.motored-admin-overview h3 { margin: 18px 0 4px; }
+.motored-admin-overview h4 { margin: 0 0 12px; }
+.motored-admin-overview p { margin: 4px 0 12px; }
+.motored-admin-overview .motored-box { background-color: Canvas; min-width: 0; overflow-wrap: anywhere; margin: 0 0 12px; }
+.motored-admin-overview .motored-box h3 { margin: 0 0 12px; }
+.motored-admin-filter, .motored-admin-links { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-bottom: 10px; }
+.motored-admin-filter label { display: grid; gap: 4px; font-weight: 600; max-width: 100%; }
+.motored-admin-filter input, .motored-admin-filter select { min-width: 0; max-width: 100%; font-weight: 400; }
+.motored-admin-filter:has(option:checked:not([value="custom"])) .motored-admin-custom { display: none; }
+.motored-admin-metrics, .motored-admin-panels { display: grid; gap: 0 12px; grid-template-columns: repeat(3, minmax(0,1fr)); }
+.motored-admin-metrics strong { display: block; margin: 8px 0; line-height: 1.15; }
+.motored-admin-panels { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.motored-admin-panels ul { margin: 0; }
+.motored-admin-panels li { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 6px 0; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.motored-admin-overview summary { cursor: pointer; margin: 10px 0; }
+.motored-admin-chart { display: block; width: 100%; height: 158px; fill: var(--wp-admin-theme-color, currentColor); }
+.motored-admin-axis { display: flex; justify-content: space-between; gap: 12px; }
+.motored-admin-overview .motored-table-wrap { margin-bottom: 10px; }
+.motored-admin-ranking .motored-table { max-width: none; }
+.motored-admin-ranking .motored-table th { width: auto; }
+.motored-admin-ranking .motored-table th:first-child { width: 60%; }
+.motored-admin-ranking .motored-table th:not(:first-child), .motored-admin-ranking .motored-table td:not(:first-child) { text-align: right; }
+.motored-admin-ranking .motored-table td:last-child { white-space: nowrap; }
+@media (max-width: 900px) {
+	.motored-admin-metrics, .motored-admin-panels { grid-template-columns: minmax(0,1fr); }
+	.motored-admin-overview .motored-box { padding: 12px; }
+}
 
 /* Settings rows rendered by WooCommerce */
 .motored-admin .form-table th { padding: 20px 12px 20px; }

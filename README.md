@@ -3,7 +3,14 @@
 Base WordPress/WooCommerce plugin for **Motored Neumáticos** (Argentina). It provides the shared
 foundation (lazy module loader, settings tab, logging, cache and migration helpers, es_AR i18n) and
 the functional modules: WhatsApp transport (WAHA), order notifications, recovery (abandoned carts
-and unpaid orders), review photos, review requests and payment plans.
+and unpaid orders), review photos, review requests and payment plans, plus an opt-in admin experience
+(`AdminExperience`) that organizes native WordPress/WooCommerce navigation in Original, Commercial or Custom mode and
+can hide selected menus, dashboard boxes and toolbar shortcuts (presentation only; restore navigation or switch it off).
+Its [opt-in Motored dashboard](src/Modules/AdminExperience/README.md#commercial-dashboard) combines WooCommerce
+Analytics, current orders, inventory and links to native screens on the WordPress home screen. Legacy simplified
+dashboards keep their behavior. The commercial overview requires WooCommerce management permissions.
+The store pins the full layout through a [separate MU policy](src/Modules/AdminExperience/README.md#store-policy-must-use-plugin)
+outside the plugin ZIP. It removes the settings UI and keeps the date filter temporary.
 
 - Requires WordPress 6.8+, PHP 8.1+ (the code stays compatible with 8.3) and WooCommerce active.
 - No Composer autoload, jQuery or third-party libraries at runtime: `vendor/` is development-only.

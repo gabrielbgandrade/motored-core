@@ -139,19 +139,54 @@ final class RestController {
 			return self::public_response( $request, array( 'models' => array() ) );
 		}
 		$items = CompatCache::remember(
-			'rest_models_' . $brand_id,
-			static fn(): array => array_map(
-				static fn( array $m ): array => array(
-					'id'   => $m['id'],
-					'name' => $m['name'],
-					'slug' => $m['slug'],
+			'rest_models_v2_' . $brand_id,
+			static fn(): array => self::disambiguate_models(
+				array_map(
+					static fn( array $m ): array => array(
+						'id'   => $m['id'],
+						'name' => $m['name'],
+						'slug' => $m['slug'],
+					),
+					CatalogRepository::models( $brand_id, true )
 				),
-				CatalogRepository::models( $brand_id, true )
+				static function ( int $model_id ): string {
+					$from = 0;
+					$to   = -1;
+					foreach ( CatalogRepository::published_versions_for_model( $model_id ) as $v ) {
+						$from = ( 0 === $from || $v['year_from'] < $from ) ? $v['year_from'] : $from;
+						$to   = ( 0 === $v['year_to'] || 0 === $to ) ? 0 : max( $to, $v['year_to'] );
+					}
+					return $from > 0 ? MatchEngine::format_years( $from, max( 0, $to ) ) : '';
+				}
 			),
 			CompatCache::BUCKET_CATALOG,
 			CompatCache::TTL_CATALOG
 		);
 		return self::public_response( $request, array( 'models' => $items ) );
+	}
+
+	/**
+	 * Models that share a name in one brand are generations ("ZX-6R" 2003–2004 and 2005–2006): their label gets
+	 * the year span, so the list never shows two identical options. Unique names stay as they are.
+	 *
+	 * @param list<array{id:int,name:string,slug:string}> $models   Models of one brand.
+	 * @param callable(int): string                       $years_of Year span label of a model ("2005–2006", "2017+").
+	 * @return list<array{id:int,name:string,slug:string}>
+	 */
+	public static function disambiguate_models( array $models, callable $years_of ): array {
+		$counts = array_count_values( array_map( static fn( array $m ): string => strtolower( $m['name'] ), $models ) );
+		$out    = array();
+		foreach ( $models as $m ) {
+			if ( ( $counts[ strtolower( $m['name'] ) ] ?? 0 ) > 1 ) {
+				$years = (string) $years_of( (int) $m['id'] );
+				if ( '' !== $years ) {
+					$m['name'] .= ' (' . $years . ')';
+				}
+			}
+			$out[] = $m;
+		}
+		usort( $out, static fn( array $a, array $b ): int => strnatcasecmp( $a['name'], $b['name'] ) );
+		return $out;
 	}
 
 	/**
@@ -293,16 +328,45 @@ final class RestController {
 			? (string) apply_filters( 'motored_compat_bike_page_url', '', $slug )
 			: '';
 
+		$label = (string) ( $profile['label'] ?? '' );
+		$short = (string) ( $profile['short_label'] ?? '' );
+		if ( '' === $short ) {
+			$short = MatchEngine::short_label(
+				(string) ( $profile['brand'] ?? '' ),
+				(string) ( $profile['model'] ?? '' ),
+				$label
+			);
+		}
+
+		$style = BikeStyle::sanitize_icon( (string) ( $profile['style'] ?? '' ) );
+		if ( '' === $style ) {
+			$style = BikeStyle::resolve(
+				(string) ( $profile['usage'] ?? $profile['style'] ?? '' ),
+				(string) ( $profile['brand'] ?? '' ),
+				(string) ( $profile['model'] ?? '' ),
+				is_array( $profile['front'] ?? null ) ? $profile['front'] : array(),
+				is_array( $profile['rear'] ?? null ) ? $profile['rear'] : array()
+			);
+		}
+
 		$out = array(
-			'schema' => 2,
-			'slug'   => $slug,
-			'label'  => (string) ( $profile['label'] ?? '' ),
-			'oem'    => self::extract_oem_sizes( $profile ),
-			'front'  => self::compact_axis_map( is_array( $profile['front'] ?? null ) ? $profile['front'] : array() ),
-			'rear'   => self::compact_axis_map( is_array( $profile['rear'] ?? null ) ? $profile['rear'] : array() ),
+			'schema'     => 2,
+			'slug'       => $slug,
+			'label'      => $label,
+			'shortLabel' => $short,
+			'style'      => $style,
+			'oem'        => self::extract_oem_sizes( $profile ),
+			'front'      => self::compact_axis_map( is_array( $profile['front'] ?? null ) ? $profile['front'] : array() ),
+			'rear'       => self::compact_axis_map( is_array( $profile['rear'] ?? null ) ? $profile['rear'] : array() ),
 		);
 		if ( null !== $counts ) {
 			$out['counts'] = $counts;
+			// Compatible tires per riding style ("dual" = mixed, "knobby"), only the styles the bike has: the finder's
+			// "Tire type" choice after the position.
+			$usage = $counts['all'] > 0 ? MatchEngine::matching_usage_counts( $slug ) : array();
+			if ( ! empty( $usage ) ) {
+				$out['usageCounts'] = $usage;
+			}
 		}
 		if ( '' !== $page_url ) {
 			$out['pageUrl'] = $page_url;

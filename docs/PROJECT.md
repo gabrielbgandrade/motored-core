@@ -1,6 +1,10 @@
 # Project
 
 ## Decisions
+
+- 2026-12-16 — `dashboard_type=motored` opts authorized operators into a full-width commercial section before
+  the native WordPress widget columns. No migration, theme API change, SPA or new role. Ticket is net revenue
+  per included order after refunds. See [definitions](../src/Modules/AdminExperience/README.md#commercial-dashboard).
 Format: date — decision — reason. Divergences from the original brief are marked **DIVERGENCE**.
 
 - 2026-11-17 — No consent checkbox in this phase; opt-out link in commercial messages (module-level). — Product decision.
@@ -76,6 +80,8 @@ Format: date — decision — reason. Divergences from the original brief are ma
 
 - 2026-12-04 — Backup module built into motored-core instead of a third-party plugin (owner: keep the app light). Two types: "full" (whole WordPress + `database.sql`, restore anywhere such as XAMPP) and "my content" (`wp-content/` + `database.sql`, for EasyPanel's clean WordPress template). Format: `.tar.gz` written by our own append-only tar writer, one gzip member per Action Scheduler batch, instead of ZipArchive (libzip rewrites the whole archive on every reopen, quadratic on big sites) or PharData (rewrites on every add). Manual for now; storage behind a `Destination` interface (local today, Google Drive later via `motored_backup_completed`), schedule later via `BackupRunner::start( $type, 'schedule' )`. Admin-only (`manage_options`), not `manage_woocommerce`: an archive holds every password hash and `wp-config.php`. — Native PHP only, resumable, zero storefront cost.
 
+- 2026-12-15 — Admin experience is a motored-core module (`AdminExperience`), not theme code or a third-party plugin. Phase 1 changes **visibility only** through `remove_menu_page()` / `remove_submenu_page()` / `remove_meta_box()` / `WP_Admin_Bar::remove_node()` at runtime: no CSS/JS hiding, no data, post type, taxonomy, comment, capability, role, REST or rewrite change, no screen blocking (visibility is not authorization). Off by default (installing or updating never changes the admin); the master switch then hides Posts, general Comments and Portfolio; dashboard and toolbar have their own switches. Theme-agnostic (rule 9, owner choice between the options): the plugin never hardcodes the theme's portfolio; it lists every third-party content type with its own menu from the post type registry (visible), and the store theme declares its Portfolio as hidden by default through the new contract filter `motored_admin_experience_menu_items` (contract 2.8; ~25 lines in the theme's `post-type-ux-portfolio.php`, the file that owns the post type). "Restaurar administración original" deletes only `motored_admin_experience`; switching off or deactivating restores at once. Settings for `manage_options` only (they change every user's admin); when the WooCommerce menu is hidden a Dashboard link keeps the way back. WooCommerce submenus are never moved (active menu, React admin, HPOS, Analytics). Only module allowed to hook every admin screen (PHP only, no asset). — Owner brief "Motored Core — Admin Experience", Phase 1.
+
 ## Roadmap
 | Stage | Scope | Status |
 |-------|-------|--------|
@@ -94,10 +100,111 @@ Format: date — decision — reason. Divergences from the original brief are ma
 | 13 | ImageOptimizer + shared `Support\ImageProcessor`: native WP upload compression/WebP/EXIF strip + AS ERP-safe bulk optimizer | **implemented** (VERIFY #118–#120 pending staging) |
 | 14 | Backup: full / "my content" `.tar.gz` + `database.sql` in resumable AS batches, protected folder, authenticated download, retention, restore guide | **implemented** (local Studio verified; VERIFY #143 pending production MySQL/nginx; schedule + Google Drive planned) |
 | 15 | Analytics: opt-in storefront and WooCommerce measurement in self-hosted Umami | See [operational setup and reports](ANALYTICS.md) and VERIFY #145–#147. |
+| 16 | AdminExperience: WordPress admin focused on the store (phases below) | Phases 1–3 **implemented** (local WP 7.2 / WC 11.3.2; VERIFY #156–#160; staging pending) |
 
 Each module stage delivers: module README, module skill (`motored-module-<name>`), VERIFY.md rows, tests, es_AR strings.
 
+### AdminExperience phases
+| Phase | Scope | Status |
+|-------|-------|--------|
+| 1 — Admin Experience Foundation | Module, settings section, side menu visibility, initial grouping (catalog groups), dashboard and toolbar simplification, restore, security, tests | **implemented** |
+| 2 — Commercial Navigation | Original/Commercial/Custom modes; native menu ordering and custom group/priority/title settings; preserve unknown plugins and WooCommerce-owned destinations | **implemented** (hidden-menu React/HPOS matrix still needs staging) |
+| 3 — Motored Dashboard | Opt-in summary and daily chart, current statuses, inventory, recent orders and shortcuts. Integration diagnostics deferred to Phase 6. | **implemented**; see #159–#160 |
+| 4 — User Experience and Permissions | Experiences per profile (administrators, sellers, stock operators), specific capabilities, contextual navigation. Needs an explicit decision before any role/capability change | planned |
+| 5 — Administrative Design System | Motored admin identity, reusable components on `assets/admin/motored-admin.css` / `Admin\Ui`, forms, tables and filters, empty states, operation feedback, responsiveness, accessibility | planned |
+| 6 — System Administration | Integrations hub, diagnostics, operational logs, service status, system information, maintenance tools | planned |
+
 ## Review log
+
+### 2026-12-16 — Managed admin experience and best sellers
+- Store decision: fix the full current layout in a standalone MU policy. The plugin ZIP stays portable. Preserve
+  stored settings and permissions. No editable fields or restore actions while managed, even for administrators.
+- `DashboardSales` shares Analytics coverage and scoped cache checks with the product ranking. Verified locally
+  that WC 11.3.2 ignores raw `status_is` on the Products REST route; the scoped Analytics query filter works.
+  Browser: seven-day empty state and 30-day results with five native edit links, retired URL without fields or Save.
+- `motored-review` flagged an update risk in the initial local loader: the release ZIP excludes `bin/`. Installed
+  the standalone MU file directly instead and verified byte equality. `composer check`: 1,265 tests, 7,965
+  assertions, existing RestCacheTest deprecation. No production install.
+
+### 2026-12-16 — AdminExperience Phase 3 — Motored Dashboard
+- Independent preflight found four Phase 2 issues. Fixed `Navigation.php:151–178,287` (preserve upstream ordering
+  in Original; ignore Custom overrides in Commercial), `Config.php:183–190` (close side-menu table before custom
+  navigation), `AdminExperienceAdmin.php:58–113` (detached form owners so Enter does not reset navigation).
+  Browser confirmed legacy Simplified selected, detached reset form and native Save. Phase 1 and paired theme work
+  retained. CodeGraph returned SQLITE_BUSY twice; reviewed sources directly.
+- Independent `motored-review` approved after `DashboardSales.php:48–58` rejected dates before a known partial
+  backfill (GMT), with a dedicated regression test. Missing import-status APIs degrade to unavailable. Fixed
+  narrow layout next to the floated WP Screen Options control at 375px.
+- WP 7.2 / WC 11.3.2, commercial navigation and HPOS on: temporary localhost dashboard override removed after testing;
+  saved option SHA-256 unchanged. Checked valid and invalid custom ranges, empty period, daily SVG/table, six shortcuts,
+  completed list and low-stock route. Native dashboard and shop had no overview CSS. Counts at `all_admin_notices`
+  priorities 99–101 for 30 days: 88 SQL then 58 for another HTTP request. Separate CLI render: 82 then 17 SQL
+  **within one process**, subscriber 0. Local only, not a production budget. Reuse import health per render;
+  no persistent customer cache. Compare against realistic load and Redis in staging.
+- Disposable isolated database with HPOS off: native WP users, CRUD orders including failed/cancelled, partial refund,
+  variation quantities, individual/global thresholds, unmanaged and backordered products. Verified list and edit
+  destinations and rendered output via WP-CLI; no browser sign-in as Shop Manager. See #159–#160.
+  Local shop storage remained HPOS on, compatibility off, six unsynced orders. No production changes.
+- `composer check` passed (PHPCS, PHPStan, 1,261 PHPUnit tests / 7,914 assertions; pre-existing doc-comment
+  deprecation in `RestCacheTest::test_if_none_match`), `npm test` 18/18. WP-CLI module POT extraction, incremental
+  es_AR merge and MO compilation. Contract remains 2.9. Staging and #156 browser matrix open.
+
+### 2026-12-15 — AdminExperience Phase 1 (authoring record; independent `motored-review` recorded below)
+- Analysis: modules plug in through `Plugin::MODULES`; settings through `SectionRegistry` in WooCommerce > Ajustes >
+  Motored; one non-autoloaded option per module via `Options`; shared admin CSS already loads on that tab, so the
+  module ships no asset. Real slugs read from the running local admin: Posts `edit.php`, Comments `edit-comments.php`,
+  Portfolio `edit.php?post_type=featured_item` (registered by the theme in `inc/post-types/post-type-ux-portfolio.php`,
+  which also adds its counters to "De un vistazo" and its own UX Builder/`blocks` post type, left untouched), WooCommerce
+  `woocommerce`, Products `edit.php?post_type=product` (Reviews = `product-reviews` submenu, kept), Analytics
+  `wc-admin&path=/analytics/overview`, Marketing `woocommerce-marketing`.
+- Delivered: `src/Modules/AdminExperience/` (`AdminExperienceModule`, `Config`, `Navigation`, `Dashboard`, `AdminBar`,
+  `AdminExperienceAdmin`), es_AR strings, unit tests, README, skills, VERIFY #156–#158, staging checklist.
+- Contract 2.8 (both packages): the first version hardcoded `featured_item` in the plugin; `ThemeContractTest` caught the
+  theme name in a comment and rule 9 forbids theme knowledge anyway. Now the plugin detects third-party content types
+  generically and the theme declares its Portfolio through `motored_admin_experience_menu_items` (`default` `yes`);
+  `THEME-CONTRACT.md`, the theme's `MOTORED-CONTRACT.md` and `Api::CONTRACT` updated together.
+- Local runtime check (wp-env, real data copy, `localdev` administrator + a temporary shop manager deleted afterwards):
+  off = menu, toolbar and dashboard identical to before; on = Posts/Comments/Portfolio gone, every other menu kept
+  (incl. UX Blocks, Pagos, Historias, Mercado Pago); hidden screens still answer 200; WooCommerce hidden → link under
+  Escritorio; storefront toolbar unchanged; no Motored asset on the storefront; WooCommerce form save stores the option
+  with autoload `off`; restore needs nonce (403 otherwise) and confirmation, deletes only `motored_admin_experience`; a
+  shop manager sees no field and gets 403 on restore; no PHP notice in `debug.log`.
+- Known: denied-section notice from `SettingsTab::denied_message()` still says "ajustes avanzados" for every gated
+  section (pre-existing, shared with Google sign-in/Backups); no browser console check of WooCommerce React pages with
+  the WooCommerce menu hidden (VERIFY #156). Theme changed only to declare its Portfolio (contract 2.8 above).
+
+### 2026-12-15 — AdminExperience Phase 2 — Commercial Navigation
+- Independent `motored-review` found no source-level blocker in Phase 1 security, capability, nonce, restoration,
+  review isolation, or frontend isolation. It confirmed the exact React-with-WooCommerce-menu-hidden scenario was not
+  exercised; neither reviewer nor author changed the saved `motored_admin_experience` option.
+- Browser check with the existing local state and HPOS enabled: native Orders route `admin.php?page=wc-orders` returned
+  200 and marked Pedidos active; WooCommerce Analytics React route returned 200 and marked its native section active;
+  Analytics had no captured console errors. Products, Reviews, Customers, Coupons, Marketing and Settings also returned
+  200 with native active items. On later Customers/Marketing loads, console capture found
+  `Permissions policy violation: unload is not allowed in this document.` and `Store "wc/marketing" is already
+  registered.`; attribution is unconfirmed. WooCommerce top-level menu was visible during this initial route check; the
+  hidden-menu test is recorded below.
+- Then tested #156 with a temporary local `option_motored_admin_experience` filter that hid WooCommerce without
+  changing the saved option; removed the temporary MU-plugin after the browser run and confirmed the option remained
+  unchanged. Orders list/detail/new returned 200; Analytics overview and Products in-app navigation worked and retained
+  the Analytics active menu; the Dashboard fallback was present. Orders has no active menu entry when its parent is
+  hidden (expected), but remains directly accessible. No console errors were captured on those landing/navigation
+  checks. WooCommerce's `customer-effort-score` script still emitted an unload Permissions Policy console violation on
+  Orders edit/new; the Marketing duplicate-store error was observed with that menu visible. Neither error is attributed
+  to AdminExperience.
+- Added `menu_mode` with `original` as the default (including older Phase 1 options), plus explicit `commercial` and
+  `custom` modes. Official `custom_menu_order` / `menu_order` filters permute only catalogued items and existing native
+  separator slots, placing separators at group boundaries without creating entries; unknown plugin menus stay in place
+  with their relative order preserved, and ties are deterministic. Custom values are bounded/validated; custom titles
+  affect only native labels.
+- Added optional `priority` metadata (bounded `0..9999`) to existing `motored_admin_experience_menu_items` declarations
+  for extension-provided default ordering; old 2.8 filter arrays still work, so `Api::CONTRACT` and both contract docs
+  advance additively to 2.9. Theme behavior itself is unchanged.
+- No custom Orders route/shortcut was added. The local Orders screen is WooCommerce's native HPOS-aware `wc-orders`;
+  its submenus and product-review, Analytics, Marketing, customers, coupons, settings and active-menu behavior stay
+  native. No HPOS toggle or settings were changed.
+- Tests/docs cover modes, backwards-compatible configuration, invalid values, unknown menus and safe native title
+  updates. Quality gates and full suite are recorded in the final Phase 2 report.
 
 ### 2026-12-14 — Smarter search: motorcycles in free text, riding style synonyms, richer search analytics
 - Problem: "cubierta royal enfield interceptor" in the finder answered "No encontramos esa moto" (every word had to be in

@@ -68,6 +68,11 @@ final class SearchShortcode {
 		if ( $compat_active ) {
 			GarageAssets::enqueue();
 		}
+		if ( $with_moto ) {
+			// "Search" on the motorcycle cascade continues in the tire finder (front / rear / kit step); where the
+			// finder cannot mount (checkout, AJAX, after the footer) the cascade keeps going straight to the catalog.
+			SearchFinder::mount();
+		}
 		StorefrontAssets::enqueue_search_js();
 
 		ob_start();

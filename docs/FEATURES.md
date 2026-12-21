@@ -110,6 +110,38 @@ Estado: código e testes automáticos prontos; **nada foi testado ainda numa loj
 - **Independente do tema:** só hooks e blocos nativos do WordPress/WooCommerce (tema clássico como Flatsome/fork e temas de bloco); cor de destaque via ajuste ou variável CSS `--motored-accent-color`.
 - **Padrões / limites:** desligado por padrão; produtos simples (incluindo kits). Eventos de analítica (`dataLayer`) desligados por padrão. Suporte a tema de bloco ainda por verificar na staging (VERIFY #115).
 
+## Experiência administrativa (AdminExperience)
+- **Na loja Motored:** o MU-plugin fixa o menu Comercial, a barra e o painel com sete seções, inclusive
+  `Productos más vendidos` por unidades líquidas. Nem administradores editam essa configuração pelo painel.
+  O filtro de datas é temporário. As instruções de configuração abaixo valem para instalações sem essa política.
+- **O que faz:** deixa o painel do WordPress focado na loja: tira do menu lateral o que você não usa, simplifica o
+  Escritorio e a barra de administração. Não apaga entradas, comentários, portfólio, produtos nem
+  pedidos, não muda permissões e as telas continuam abrindo pelo endereço para quem tem permissão.
+- **Onde:** Motored > Experiencia administrativa (só administradores — `manage_options`).
+- **Padrões:** desligada (instalar ou atualizar o plugin não muda nada). Ao marcar "Activar experiencia administrativa
+  Motored", somem do menu Entradas, Comentarios generales e Portfolio; o resto fica. A barra é configurada separadamente.
+- **Tipo de escritorio:** `Original` mantém o painel nativo; `Simplificado` preserva a seleção anterior de caixas;
+  `Motored` adiciona, para operadores autorizados, resumo e gráfico de vendas, estados atuais, estoque, pedidos
+  recentes e atalhos. Escolha o período padrão e as seções. No painel, `Personalizado` aceita até 90 dias.
+  O período afeta só vendas, pedidos históricos e ticket líquido. O estoque e os estados continuam atuais.
+  Se Analytics estiver sincronizando, confira novamente mais tarde. Voltar a `Original` preserva a navegação.
+- **Organización del menú administrativo:** `Original` mantém a ordem nativa (padrão também para quem já usa a Fase 1);
+  `Comercial` ordena os itens conhecidos por grupos Gestión comercial / Tienda online / Motored / Sistema;
+  `Personalizada` permite escolher grupo, prioridade e título dos itens conhecidos. Só roda com ativação explícita e
+  usa os filtros nativos de ordem do WordPress. Menus desconhecidos de plugins continuam registrados e preservam sua
+  ordem relativa.
+- **WooCommerce:** Pedidos, Productos, Clientes, Cupones, Valoraciones, Informes/Analytics, Marketing e Ajustes seguem
+  nas telas nativas. Não é criado um atalho duplicado de Pedidos: WooCommerce decide URL, HPOS, permissões, contadores
+  e navegação ativa. O modo Comercial não move nem recria submenus.
+- **Comentários:** só some o menu "Comentarios". As avaliações de produtos continuam em Productos > Valoraciones, com
+  moderação, e os clientes continuam avaliando.
+- **Barra:** muda só dentro do painel; a barra que aparece na loja fica igual. "+ Nuevo" passa a abrir um produto novo.
+- **Voltar ao original:** desmarque o interruptor, use "Restaurar administración original" (volta só as opções desta
+  seção ao padrão) ou desative o plugin. Se esconder o menu WooCommerce, um link "Experiencia administrativa" aparece em
+  Escritorio para você sempre poder voltar.
+- **Limites:** grupos organizam a ordem, sem cabeçalhos visuais fictícios; WordPress não expõe uma API nativa de título
+  de grupo. Uma experiência igual para todos os usuários (por perfil fica para uma fase futura).
+
 ## Estado por funcionalidade
 | Funcionalidade | Estado |
 |---|---|
@@ -133,6 +165,7 @@ Estado: código e testes automáticos prontos; **nada foi testado ainda numa loj
 | Planos x Mercado Pago: limite de parcelas, bloqueio, reconciliação | implementado + coberto por testes; depende da sandbox do MP |
 | Galeria de instalações + fotos de avaliações (`InstallGallery`) | implementado + corrigido (posicionamento, lightbox isolado, filtros e backfill); depende de staging |
 | Otimizador de imagens (`ImageOptimizer` + `ImageProcessor`) | implementado + coberto por testes; depende de staging |
+| Experiência administrativa (menu, Escritorio, barra, restaurar) | implementado + coberto por testes; verificado no ambiente local; depende de staging |
 | Receber respostas dos clientes; WhatsApp com imagem/botões | pendente |
 | Caixa de consentimento (decisão: não nesta fase) | pendente |
 

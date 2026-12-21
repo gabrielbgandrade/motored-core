@@ -388,6 +388,10 @@ button.motored-compat-badge__link {
 }
 
 /* Active bike bar on ?moto= catalog pages */
+.motored-compat-bar[hidden] {
+	display: none;
+}
+
 .motored-compat-bar {
 	padding: 0.9rem 1rem;
 	margin-bottom: 1.15rem;

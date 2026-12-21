@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The ONE shared admin stylesheet (CSS only, no JS, no dependencies). Enqueued only on WooCommerce > Settings > Motored,
- * the order edit screen, the Recovery screen and the comment edit screen with review photos; never on other admin screens.
+ * approved feature screens and the explicitly enabled Motored dashboard.
  */
 final class AdminAssets {
 
@@ -28,6 +28,11 @@ final class AdminAssets {
 		if ( ! self::is_motored_screen() ) {
 			return;
 		}
+		self::enqueue_shared();
+	}
+
+	/** For screens gated by the feature's own setup hook. */
+	public static function enqueue_shared(): void {
 		wp_enqueue_style( self::HANDLE, MOTORED_CORE_URL . 'assets/admin/motored-admin.css', array(), \Motored\Core\Support\Assets::version( 'assets/admin/motored-admin.css' ) );
 	}
 

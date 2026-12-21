@@ -106,6 +106,7 @@ external HTTP. No plugin CSS on cart/checkout: the label uses a plain `<small>`.
 - Uninstall removes `motored_shipping`; the three fields stay inside WooCommerce's method settings (ignored).
 
 ## Changelog
+- 2026-12-17 — `PickupCheckout`: with a local pickup chosen (and no A invoice) the classic checkout hides street, apartment and city (`assets/css/checkout-pickup.css`, `:has()`, no script) and does not require them on the server (`woocommerce_checkout_process`); postcode and province stay (they pick the zone). es_AR address labels: "Apellido", "Calle y número", "Piso / Depto.", "Localidad", "Provincia" (also in the AR country locale).
 - 0.1.0 — 2026-12-02 — first version (contract 1.19).
 - 0.2.0 — 2026-12-03 — customer location (header, side menu, dialog, geolocation), province from the postcode, arrival
   by cut-off, "Envío gratis" tags, floating benefit, cart "Cambiar código postal", checkout keeps the cart's rate

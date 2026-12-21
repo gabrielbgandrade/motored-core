@@ -52,6 +52,10 @@ final class ShippingModule implements Module {
 		ShippingHooks::register_rate_label( array( $rates, 'label' ) );
 		ShippingHooks::register_no_rates_notice( array( $rates, 'notice' ) );
 
+		if ( $context->is_frontend() || $context->is_ajax() ) {
+			// Pickup orders: no street address; es_AR address labels (checkout page and its wc-ajax requests).
+			( new PickupCheckout() )->register();
+		}
 		if ( $context->is_frontend() ) {
 			$widget = new ProductWidget();
 			ProductPageHooks::register_after_add_to_cart( array( $widget, 'render' ) );

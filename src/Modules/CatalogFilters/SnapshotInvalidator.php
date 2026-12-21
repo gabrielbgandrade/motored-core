@@ -44,6 +44,8 @@ final class SnapshotInvalidator {
 		add_action( 'wp_trash_post', array( $this, 'on_delete_post' ) );
 		add_action( 'before_delete_post', array( $this, 'on_delete_post' ) );
 		add_action( 'motored_compat_product_index_changed', array( $this, 'on_compat_index_changed' ) );
+		// A renamed brand / attribute value: the snapshot carries the labels the filters, chips and headings print.
+		add_action( 'edited_term', array( $this, 'on_term_edited' ), 20, 3 );
 		if ( is_admin() ) {
 			add_action( 'save_post_product', array( $this, 'on_admin_product_save' ), 20, 2 );
 		}
@@ -96,6 +98,20 @@ final class SnapshotInvalidator {
 		}
 		$id = (int) $object_id;
 		if ( $id > 0 && 'product' === get_post_type( $id ) ) {
+			self::mark_dirty();
+		}
+	}
+
+	/**
+	 * Hook: edited_term — a tracked term was renamed or re-slugged (its label lives in the snapshot).
+	 *
+	 * @param mixed $term_id  Term ID.
+	 * @param mixed $tt_id    Term taxonomy ID.
+	 * @param mixed $taxonomy Taxonomy name.
+	 */
+	public function on_term_edited( $term_id, $tt_id = 0, $taxonomy = '' ): void {
+		unset( $term_id, $tt_id );
+		if ( in_array( (string) $taxonomy, self::tracked_taxonomies(), true ) ) {
 			self::mark_dirty();
 		}
 	}

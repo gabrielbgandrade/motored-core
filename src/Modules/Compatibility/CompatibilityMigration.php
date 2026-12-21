@@ -191,6 +191,7 @@ final class CompatibilityMigration {
   slug varchar(160) NOT NULL,
   cc smallint(5) unsigned DEFAULT NULL,
   aliases varchar(255) NOT NULL DEFAULT '',
+  style varchar(64) NOT NULL DEFAULT '',
   PRIMARY KEY  (id),
   UNIQUE KEY brand_slug (brand_id,slug),
   KEY brand_name (brand_id,name)

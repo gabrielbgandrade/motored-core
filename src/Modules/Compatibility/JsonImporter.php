@@ -357,6 +357,7 @@ final class JsonImporter {
 				}
 				$cc      = isset( $model['cc'] ) && is_numeric( $model['cc'] ) ? max( 1, (int) $model['cc'] ) : null;
 				$aliases = trim( (string) ( $model['aliases'] ?? '' ) );
+				$style   = BikeStyle::sanitize( (string) ( $model['style'] ?? '' ) );
 				$m_vers  = isset( $model['versions'] ) && is_array( $model['versions'] ) ? $model['versions'] : array();
 				foreach ( $m_vers as $ver ) {
 					if ( ! is_array( $ver ) ) {
@@ -369,6 +370,7 @@ final class JsonImporter {
 						'model_slug' => $m_slug,
 						'cc'         => $cc,
 						'aliases'    => $aliases,
+						'style'      => $style,
 						'version'    => $ver,
 					);
 				}
@@ -418,7 +420,8 @@ final class JsonImporter {
 				(string) $item['model_name'],
 				(string) $item['model_slug'],
 				null !== $item['cc'] ? (int) $item['cc'] : null,
-				(string) $item['aliases']
+				(string) $item['aliases'],
+				(string) ( $item['style'] ?? '' )
 			);
 			if ( $model_id <= 0 ) {
 				++$stats['rejected'];

@@ -97,6 +97,19 @@ if list_zip "$OUT/$SLUG.zip" | grep -E "/(reference|tests|docs|vendor|\.claude|g
 fi
 echo "Built $OUT/$SLUG.zip ($(list_zip "$OUT/$SLUG.zip" | grep -vc '/$') files)"
 
+# Store admin policy: a must-use plugin cannot live inside the plugin zip (WordPress loads it only from
+# wp-content/mu-plugins/). It is emitted next to the zip as a standalone file: upload it ONCE to
+# wp-content/mu-plugins/. Later releases only need the zip while the policy itself does not change.
+MU_SRC="$ROOT/bin/mu-plugins/motored-admin-experience.php"
+if [ -f "$MU_SRC" ]; then
+  if command -v php >/dev/null 2>&1 && ! php -l "$MU_SRC" >/dev/null; then
+    echo "error: $MU_SRC has a syntax error" >&2
+    exit 1
+  fi
+  cp "$MU_SRC" "$OUT/motored-admin-experience.php"
+  echo "Built $OUT/motored-admin-experience.php (upload once to wp-content/mu-plugins/)"
+fi
+
 # ---------------------------------------------------------------------------------------------
 # Paired theme. The zip keeps the theme's folder name (its slug), so uploading it in
 # Appearance > Themes > Add New replaces the installed copy instead of creating a second theme.

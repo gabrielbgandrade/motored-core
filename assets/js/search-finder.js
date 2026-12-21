@@ -1,7 +1,7 @@
 /**
  * Full-screen tire finder (contract 2.0): any [data-motored-search-open] element opens #motored-finder.
- * Motorcycle tab: type a brand or model (GET /finder/bikes, debounced) > year (when the model has several versions)
- * > front / rear / both / kit (counts from /compat/bike/{slug}) > summary with "Show tires" (?moto=…&pos=…, saved in
+ * Motorcycle tab: type a brand or model (GET /finder/bikes, debounced) > single year (the admin ranges, e.g. "2017+",
+ * listed year by year; skipped when only one) > version (only when several cover that year) > front / rear / both / kit (counts from /compat/bike/{slug}) > summary with "Show tires" (?moto=…&pos=…, saved in
  * Mi Garage). Size tab: /filters/sizes (unit sizes + kit pairs) loads once and is filtered here > summary with the
  * catalog filter link; "120/80-18 + 90/90-21" lists only the kits made of exactly those sizes (?kit_medida=).
  * The last summary is kept in this browser and shown again when the finder reopens (a kept motorcycle that no longer
@@ -14,6 +14,8 @@
  * and search_no_results (a miss is reported once it stayed on screen 1.2 s, or when the finder closes or the visitor
  * leaves for the catalog search). Focus after a choice rests on the listbox (aria-activedescendant on list and field).
  * Without `<dialog>` support the trigger stays a plain product search form.
+ * The home search cascade ([motored_buscador], catalog-search.js) opens the finder with its chosen motorcycle through
+ * window.motoredFinderOpenBike(): brand / model / year chips, straight to the front / rear / kit step.
  */
 (function () {
 	'use strict';
@@ -30,7 +32,7 @@
 	var chipsBox = dlg.querySelector('[data-finder-chips]');
 	var label = dlg.querySelector('[data-finder-label]');
 	var list = dlg.querySelector('[data-finder-list]');
-	var result = dlg.querySelector('[data-finder-result]');
+
 	var live = dlg.querySelector('[data-finder-live]');
 	var tabs = Array.prototype.slice.call(dlg.querySelectorAll('[data-finder-tab]'));
 	var STORE = 'motoredFinderLast';
@@ -64,7 +66,13 @@
 		noiseSet[w] = true;
 	});
 	var chose = false; // Something was chosen since the finder opened (then closing is not an abandon).
+	var wantUsage = ''; // Riding style typed with the motorcycle ("mixtas" = dual): preselected tire type of its summary.
 	var lastList = null; // { text, n, intent } of the last reported list, for search_abandon.
+	var BIKE_STYLES = { sport: 1, touring: 1, trail: 1, scooter: 1, custom: 1, motocross: 1 };
+
+	function cleanStyle(s) {
+		return Object.prototype.hasOwnProperty.call(BIKE_STYLES, s) ? s : 'sport';
+	}
 
 	if (fieldWrap && phBox) {
 		fieldWrap.classList.add('has-wrap-placeholder');
@@ -314,6 +322,89 @@
 		} catch (e) {}
 	}
 
+	function activeGarage() {
+		var g = window.Motored && window.Motored.garage;
+		return g && typeof g.active === 'function' ? g.active() : null;
+	}
+
+	function garageBikes() {
+		var g = window.Motored && window.Motored.garage;
+		var act = activeGarage();
+		var actSlug = act && act.slug ? act.slug : '';
+		var rawBikes = g && typeof g.bikes === 'function' ? g.bikes() : act ? [act] : [];
+		var clean = (Array.isArray(rawBikes) ? rawBikes : []).filter(function (b) {
+			return b && b.slug;
+		});
+		var ordered = [];
+		clean.forEach(function (b) {
+			if (b.slug === actSlug) {
+				ordered.unshift({ slug: b.slug, label: String(b.label || b.slug), style: cleanStyle(b.style), active: true });
+			} else {
+				ordered.push({ slug: b.slug, label: String(b.label || b.slug), style: cleanStyle(b.style), active: false });
+			}
+		});
+		return ordered;
+	}
+
+	function recentInfo(s) {
+		if (!s || !s.kind) {
+			return null;
+		}
+		if (s.kind === 'moto') {
+			if (!C.bikes) {
+				return null;
+			}
+			var slug = s.slug || (s.version && s.version.slug) || (s.garage && s.garage.slug) || '';
+			var modelLabel = s.model && typeof s.model === 'object' ? (String(s.model.brand || '') + ' ' + String(s.model.model || '')).trim() : '';
+			var lbl = s.label || (s.garage && s.garage.label) || modelLabel;
+			if (!slug || !lbl) {
+				return null;
+			}
+			var posLabel = s.pos ? posName(s.pos) : '';
+			return { prefix: T.moto, value: lbl + (posLabel ? ' · ' + posLabel : ''), kind: 'moto' };
+		}
+		if (s.kind === 'size' && s.l) {
+			return { prefix: T.size, value: String(s.l), kind: 'size' };
+		}
+		if (s.kind === 'kit' && (s.l || s.k)) {
+			return { prefix: T.kit, value: String(s.l || s.k), kind: 'kit' };
+		}
+		if (s.kind === 'rim' && s.r) {
+			return { prefix: T.rim, value: String(s.r), kind: 'rim' };
+		}
+		return null;
+	}
+
+	/** Updates an open finder in real time when Mi Garage changes. */
+	function syncGarage() {
+		if (!dlg.open || tab !== 'moto') {
+			return;
+		}
+		var bikes = garageBikes();
+		if (state.garage) {
+			var found = bikes.filter(function (b) {
+				return b.slug === state.garage.slug;
+			})[0] || null;
+			if (!found) {
+				input.value = '';
+				restart();
+			} else if (found.label !== state.garage.label) {
+				state.garage = found;
+				renderChips();
+			}
+			return;
+		}
+		if (!state.model) {
+			renderChips();
+			var raw = input.value.trim();
+			var it = intentOf(raw);
+			var q = it.bike || (it.usage || it.tube ? '' : raw);
+			if (q.length < 2 && !it.usage) {
+				motoList();
+			}
+		}
+	}
+
 	/* ---------- list, label, chips ---------- */
 
 	function setLabel(text) {
@@ -356,11 +447,12 @@
 		}
 	}
 
-	/** Options: { main, rest, meta, cls, search, act }. */
-	function setOptions(opts) {
+	/** Options: { main, rest, meta, cls, search, act }. grid: short options (years) as a grid of buttons. */
+	function setOptions(opts, grid) {
 		rows = opts;
 		active = -1;
 		list.textContent = '';
+		list.classList.toggle('is-grid', !!grid);
 		opts.forEach(function (o, i) {
 			var li = el('li', 'motored-finder__option' + (o.cls ? ' ' + o.cls : ''));
 			li.id = 'motored-finder-o' + i;
@@ -410,8 +502,90 @@
 		chipsBox.appendChild(b);
 	}
 
+	function garageChip(bike, container) {
+		var wrap = el('span', 'motored-finder__chip motored-finder__chip--garage' + (bike.active ? ' is-active' : ''));
+		wrap.setAttribute('data-garage-slug', bike.slug);
+		wrap.setAttribute('data-bike-style', bike.style);
+
+		var pick = el('button', 'motored-finder__chip-pick');
+		pick.type = 'button';
+		var icon = el('span', 'motored-finder__chip-icon');
+		icon.setAttribute('aria-hidden', 'true');
+		pick.appendChild(icon);
+		pick.appendChild(el('strong', 'motored-finder__chip-value', bike.label));
+		pick.addEventListener('click', function () {
+			picked('garage', bike.label);
+			wantUsage = intentOf(input.value).usage;
+			state = { garage: bike };
+			pickVersion({ slug: bike.slug, years: '', variant: '' });
+		});
+
+		var rem = el('button', 'motored-finder__chip-remove');
+		rem.type = 'button';
+		rem.setAttribute('aria-label', String(T.removeGarage || T.remove || '%s').replace('%s', bike.label));
+		rem.appendChild(el('span', 'motored-finder__chip-x', '×')).setAttribute('aria-hidden', 'true');
+		rem.addEventListener('click', function (e) {
+			if (e && typeof e.stopPropagation === 'function') {
+				e.stopPropagation();
+			}
+			rem.disabled = true;
+			if (typeof window.motoredGarageRemove === 'function') {
+				window.motoredGarageRemove(bike.slug);
+			}
+			var nextTarget =
+				chipsBox.querySelector('.motored-finder__chip-group--garage .motored-finder__chip-pick') ||
+				chipsBox.querySelector('.motored-finder__chip-pick');
+			if (nextTarget && typeof nextTarget.focus === 'function') {
+				nextTarget.focus();
+			} else {
+				input.focus();
+			}
+		});
+
+		wrap.appendChild(pick);
+		wrap.appendChild(rem);
+		container.appendChild(wrap);
+	}
+
+	function recentChip(last, info, container) {
+		var wrap = el('span', 'motored-finder__chip motored-finder__chip--recent');
+
+		var pick = el('button', 'motored-finder__chip-pick');
+		pick.type = 'button';
+		if (info.kind !== 'moto' && info.prefix) {
+			pick.appendChild(el('span', 'motored-finder__chip-name', info.prefix + ':'));
+		}
+		pick.appendChild(el('span', 'motored-finder__chip-value', info.value));
+		pick.addEventListener('click', function () {
+			restore(last);
+		});
+
+		var rem = el('button', 'motored-finder__chip-remove');
+		rem.type = 'button';
+		var ariaText = info.kind !== 'moto' && info.prefix ? info.prefix + ': ' + info.value : info.value;
+		rem.setAttribute('aria-label', String(T.clearLast || T.remove || '%s').replace('%s', ariaText));
+		rem.appendChild(el('span', 'motored-finder__chip-x', '×')).setAttribute('aria-hidden', 'true');
+		rem.addEventListener('click', function (e) {
+			if (e && typeof e.stopPropagation === 'function') {
+				e.stopPropagation();
+			}
+			forget();
+			renderChips();
+			if (tab === 'moto' && !input.value.trim()) {
+				motoList();
+			}
+			input.focus();
+		});
+
+		wrap.appendChild(pick);
+		wrap.appendChild(rem);
+		container.appendChild(wrap);
+	}
+
 	function renderChips() {
+		var keepFocus = dlg.open && typeof chipsBox.contains === 'function' && chipsBox.contains(document.activeElement);
 		chipsBox.textContent = '';
+		chipsBox.classList.toggle('motored-finder__chips--grouped', false);
 		var m = state.model;
 		if (tab === 'moto' && m) {
 			chip(T.brand, m.brand, function () {
@@ -422,32 +596,67 @@
 				input.value = m.brand;
 				restart();
 			});
-			var many = m.versions.length > 1;
-			chip(T.year, state.version ? state.version.years + (state.version.variant ? ' ' + state.version.variant : '') : T.allYears, many && state.version ? function () {
-				pickModel(m);
-			} : null);
+			// No "Year: All" chip while the year is still to choose: it read as if choosing were optional.
+			if (state.version || state.year) {
+				var yearText = state.version ? state.version.years + (state.version.variant ? ' ' + state.version.variant : '') : state.year;
+				chip(T.year, yearText, hasChoice(m) ? function () {
+					pickModel(m);
+				} : null);
+			}
 		} else if (tab === 'moto' && state.garage) {
 			chip(T.moto, state.garage.label, function () {
 				input.value = '';
 				restart();
 			});
+		} else if (!state.model && !state.garage && !input.value.trim()) {
+			var bikes = tab === 'moto' ? garageBikes() : [];
+			var last = saved();
+			var rInfo = recentInfo(last);
+			if (tab === 'size' && rInfo && rInfo.kind === 'moto') {
+				rInfo = null;
+			}
+			if (bikes.length || rInfo) {
+				chipsBox.classList.toggle('motored-finder__chips--grouped', true);
+				if (tab === 'moto' && bikes.length) {
+					var grp = el('div', 'motored-finder__chip-group motored-finder__chip-group--garage');
+					grp.appendChild(el('p', 'motored-finder__chip-heading', T.myGarage || 'Mi Garage'));
+					var row = el('div', 'motored-finder__chip-row');
+					bikes.forEach(function (bike) {
+						garageChip(bike, row);
+					});
+					grp.appendChild(row);
+					chipsBox.appendChild(grp);
+				}
+				if (rInfo) {
+					var rGrp = el('div', 'motored-finder__chip-group motored-finder__chip-group--recent');
+					rGrp.appendChild(el('p', 'motored-finder__chip-heading', T.lastSearch || 'Última búsqueda'));
+					var rRow = el('div', 'motored-finder__chip-row');
+					recentChip(last, rInfo, rRow);
+					rGrp.appendChild(rRow);
+					chipsBox.appendChild(rGrp);
+				}
+			}
 		}
 		chipsBox.hidden = !chipsBox.children.length;
-	}
-
-	function showList() {
-		dlg.classList.remove('is-result');
-		result.hidden = true;
-		result.textContent = '';
+		if (keepFocus) {
+			var nextTarget =
+				chipsBox.querySelector('.motored-finder__chip-group--garage .motored-finder__chip-pick') ||
+				chipsBox.querySelector('.motored-finder__chip-pick');
+			if (nextTarget && typeof nextTarget.focus === 'function') {
+				nextTarget.focus();
+			} else {
+				input.focus();
+			}
+		}
 	}
 
 	/** Back to the first step of the active tab, keeping the typed text. */
 	function restart() {
 		state = {};
+		wantUsage = '';
 		seq++;
 		clearTimeout(timer);
 		syncField();
-		showList();
 		renderChips();
 		refresh();
 		input.focus();
@@ -477,7 +686,11 @@
 	tabs.forEach(function (b, i) {
 		b.addEventListener('click', function () {
 			flushMiss();
-			setTab(b.getAttribute('data-finder-tab'));
+			var nextTab = b.getAttribute('data-finder-tab');
+			if (nextTab !== tab) {
+				input.value = '';
+			}
+			setTab(nextTab);
 			restart();
 		});
 		b.addEventListener('keydown', function (e) {
@@ -579,7 +792,7 @@
 	}
 
 	function looksLikeSize(q) {
-		return /^\d{2,3}(?:[\/\s.,x-]|$)/i.test(q) || /^(?:r|rodado|aro)\s*\d{2}$/i.test(q);
+		return /^\d{2,3}(?:[\/\s.,x-]|$)/i.test(q) || /^\d{6,8}$/.test(q) || /^(?:r|rodado|aro)\s*\d{2}$/i.test(q);
 	}
 
 	/* "TRK-502", "trk 502" and "Benelli TRK502" compare equal. */
@@ -607,12 +820,26 @@
 		});
 	}
 
-	/** Tire brands whose name (or any word of it) starts with the typed text, accents, case and spaces ignored. */
+	/**
+	 * Tire brands whose name (or any word of it) starts with the typed text, accents, case and spaces ignored; with
+	 * none, a brand one letter off from 5 letters (two from 8): "pireli", "metzler" (SearchRepair::fix_typos).
+	 */
 	function brandsFor(q) {
 		var sq = squash(q);
 		if (!sq) {
 			return [];
 		}
+		var hits = brandsByPrefix(sq);
+		if (hits.length || sq.length < 5 || /\d/.test(sq)) {
+			return hits;
+		}
+		var max = sq.length >= 8 ? 2 : 1;
+		return brands.filter(function (b) {
+			return distance(sq, squash(b.l), max) <= max;
+		});
+	}
+
+	function brandsByPrefix(sq) {
 		return brands
 			.filter(function (b) {
 				return (
@@ -709,15 +936,15 @@
 				exact: squash(m.model) === typed || squash(m.brand + m.model) === typed,
 				act: function () {
 					picked('moto', m.brand + ' ' + m.model);
+					// "royal interceptor mixtas": the riding style is not a motorcycle; it preselects the tire type of
+					// this bike's summary (its compatible mixed tires), never the general mixed-tire listing.
+					wantUsage = usage;
 					pickModel(m);
 				},
 			};
 		});
 		var raw = input.value.trim();
 		var usage = intentOf(raw).usage;
-		if (usage) {
-			opts.push(usageOption(usage));
-		}
 		opts.push(searchAll(raw));
 		setOptions(opts);
 		hitPending('moto', raw, models.length + ((d && d.more) || 0), { search_intent: 'moto', usage: usage });
@@ -749,24 +976,9 @@
 		}
 		if (q.length < 2) {
 			busy(false);
-			var garage = window.Motored && window.Motored.garage && window.Motored.garage.active ? window.Motored.garage.active() : null;
-			if (garage && garage.slug) {
-				setLabel(T.yourBike);
-				setOptions([
-					{
-						main: garage.label,
-						cls: 'is-bike is-garage',
-						act: function () {
-							picked('garage', garage.label);
-							state = { garage: garage };
-							pickVersion({ slug: garage.slug, years: '', variant: '' });
-						},
-					},
-				]);
-			} else {
-				setLabel(T.bikeHint);
-				setOptions([]);
-			}
+			var hasInitial = !raw && (garageBikes().length > 0 || !!recentInfo(saved()));
+			setLabel(hasInitial ? '' : T.bikeHint);
+			setOptions([]);
 			return;
 		}
 		busy(true);
@@ -786,38 +998,119 @@
 		}, 180);
 	}
 
+	/* Years: the admin keeps ranges ("2017–2020", "2017+"); the shopper picks the single year of their motorcycle.
+	   Same rules as motoredUi.yearOptions() / versionsForYear() (motored-ui.js is not loaded with the finder). */
+
+	function yearRange(v) {
+		var from = parseInt(v && v.year_from, 10) || 0;
+		var to = parseInt(v && v.year_to, 10) || 0;
+		if (from < 1900) {
+			return null;
+		}
+		if (!to) {
+			to = Math.max(new Date().getFullYear(), from);
+		}
+		return to < from || to - from > 80 ? null : [from, to];
+	}
+
+	function yearOptions(versions) {
+		var seen = {};
+		var out = [];
+		(versions || []).forEach(function (v) {
+			var r = yearRange(v);
+			if (!r) {
+				var label = String((v && v.years) || '');
+				if (label && !seen[label]) {
+					seen[label] = 1;
+					out.push(label);
+				}
+				return;
+			}
+			for (var y = r[0]; y <= r[1]; y++) {
+				if (!seen[y]) {
+					seen[y] = 1;
+					out.push(String(y));
+				}
+			}
+		});
+		return out.sort(function (a, b) {
+			return (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0);
+		});
+	}
+
+	function versionsForYear(versions, year) {
+		var y = String(year);
+		var n = parseInt(y, 10);
+		return (versions || []).filter(function (v) {
+			var r = yearRange(v);
+			return r ? String(n) === y && n >= r[0] && n <= r[1] : String((v && v.years) || '') === y;
+		});
+	}
+
+	/** Whether the model asks anything after the model (a year or a version to choose). */
+	function hasChoice(m) {
+		return !!m && (m.versions.length > 1 || yearOptions(m.versions).length > 1);
+	}
+
+	/** The chosen version, labelled with the shopper's year (chips, kept search). */
+	function withYear(v, year) {
+		return { slug: v.slug, years: String(year), variant: v.variant || '', year_from: v.year_from, year_to: v.year_to };
+	}
+
 	function pickModel(m) {
 		state = { model: m };
 		seq++;
 		input.value = m.brand + ' ' + m.model;
 		syncField();
 		blurInput();
-		if (m.versions.length === 1) {
-			pickVersion(m.versions[0]);
+		var years = yearOptions(m.versions);
+		if (years.length === 1) {
+			pickYear(m, years[0]);
 			return;
 		}
-		showList();
 		renderChips();
 		setLabel(T.pickYear);
 		setOptions(
-			m.versions.map(function (v) {
+			years.map(function (y) {
 				return {
-					main: v.years,
-					rest: v.variant,
+					main: y,
 					act: function () {
-						pickVersion(v);
+						pickYear(m, y);
+					},
+				};
+			}),
+			true
+		);
+	}
+
+	/** One version covers the year: its tire step. Several (overlapping ranges, named variants): choose the version. */
+	function pickYear(m, year) {
+		var match = versionsForYear(m.versions, year);
+		if (match.length <= 1) {
+			pickVersion(withYear(match[0] || m.versions[0], year));
+			return;
+		}
+		state = { model: m, year: year };
+		seq++;
+		renderChips();
+		setLabel(T.pickVersion || T.pickYear);
+		setOptions(
+			match.map(function (v) {
+				return {
+					main: v.variant || v.years,
+					rest: v.variant ? v.years : '',
+					act: function () {
+						pickVersion(withYear(v, year));
 					},
 				};
 			})
 		);
 	}
 
-	/** pos (optional): go straight to that summary once the counts arrive (reopening a kept search). */
 	function pickVersion(v, pos) {
 		state.version = v;
 		var mine = ++seq;
 		blurInput();
-		showList();
 		renderChips();
 		setLabel(T.loading);
 		setOptions([]);
@@ -831,30 +1124,30 @@
 				state.bike = p;
 				var c = p.counts || {};
 				if (!c.all) {
-					motoResult('', typeof pos === 'string');
+					if (p.slug) {
+						var missKey = 'moto|' + p.slug;
+						if (!missSeen[missKey]) {
+							missSeen[missKey] = true;
+							track('search_no_results', { source: 'finder', moto: String(p.slug) });
+						}
+					}
+					setLabel(T.noMatch);
+					setOptions(
+						p.pageUrl
+							? [
+								{
+									main: T.bikePage,
+									cls: 'is-search',
+									act: function () {
+										location.href = p.pageUrl;
+									},
+								},
+							]
+							: []
+					);
 					return;
 				}
-				if (typeof pos === 'string' && pos && c[pos]) {
-					motoResult(pos, true);
-					return;
-				}
-				var opts = [
-					{ key: 'front', main: T.posFront, n: c.front || 0 },
-					{ key: 'rear', main: T.posRear, n: c.rear || 0 },
-					{ key: 'kit', main: T.posKit, n: c.kit || 0 },
-				];
-				setLabel(T.pickPos);
-				setOptions(
-					opts.map(function (o) {
-						return {
-							main: o.main,
-							meta: o.n ? tires(o.n) : '',
-							act: function () {
-								motoResult(o.key);
-							},
-						};
-					})
-				);
+				positionStep();
 			})
 			.catch(function (err) {
 				if (mine !== seq) {
@@ -879,46 +1172,76 @@
 			});
 	}
 
-	function posName(key) {
-		return { front: T.posFront, rear: T.posRear, kit: T.posKit }[key] || '';
-	}
-
-	/** kept: the summary of a search kept from an earlier visit (its "no results" was reported back then). */
-	function motoResult(pos, kept) {
+	/**
+	 * Last step of the motorcycle search (no summary screen): front / rear / kit with their counts, positions without
+	 * tires left out; a click opens the catalog. The tire type is chosen there (style tiles, filters); a riding style
+	 * typed with the motorcycle ("cb300f mixtas") still filters the catalog when the bike has such tires there.
+	 */
+	function positionStep() {
 		var p = state.bike || {};
 		var c = p.counts || {};
-		var n = (pos ? c[pos] : c.all) || 0;
-		var facts = [[T.moto, p.label || '']];
-		var oem = [];
-		if (p.oem && p.oem.f) {
-			oem.push(T.posFront + ' ' + p.oem.f);
-		}
-		if (p.oem && p.oem.r) {
-			oem.push(T.posRear + ' ' + p.oem.r);
-		}
-		if (oem.length) {
-			facts.push([T.oem, oem.join(' · ')]);
-		}
-		var posLabel = posName(pos);
-		if (posLabel) {
-			facts.push([T.position, posLabel]);
-		}
-		save({ kind: 'moto', model: state.model || null, version: state.version || null, garage: state.garage || null, pos: pos || '' });
-		if (!n && p.slug && !kept) {
-			var key = 'moto|' + p.slug + '|' + (pos || '');
-			if (!missSeen[key]) {
-				missSeen[key] = true;
-				track('search_no_results', { source: 'finder', moto: String(p.slug) });
+		var uc = p.usageCounts || {};
+		var opts = [];
+		['front', 'rear', 'kit'].forEach(function (key) {
+			var n = c[key] || 0;
+			if (!n) {
+				return;
 			}
-		}
-		showResult(facts, n, link(C.shop, { moto: p.slug, pos: pos }), p.pageUrl || '', function () {
-			var data = { moto: String(p.slug || ''), source: 'finder' };
-			if (pos) {
-				data.position = pos;
-			}
-			track('moto_select', data);
-			return window.motoredGarageSave ? window.motoredGarageSave(p) : null;
+			opts.push({
+				main: posName(key),
+				meta: tires(n),
+				act: function () {
+					goMoto(key, wantUsage && uc[wantUsage] && uc[wantUsage][key] > 0 ? wantUsage : '');
+				},
+			});
 		});
+		setLabel(T.pickPos);
+		setOptions(opts);
+	}
+
+	/** Opens the catalog for the motorcycle, position and tire type, saving the bike in Mi Garage on the way. */
+	function goMoto(pos, usage) {
+		var p = state.bike || {};
+		var params = { moto: p.slug, pos: pos };
+		if (usage) {
+			params['filter_' + C.attrs.u] = ((C.usageSlugs || {})[usage] || []).join(',');
+			params['query_type_' + C.attrs.u] = 'or';
+		}
+		save({
+			kind: 'moto',
+			slug: String(p.slug || (state.version && state.version.slug) || ''),
+			label: String(p.label || (state.garage && state.garage.label) || (state.model ? state.model.brand + ' ' + state.model.model : '')),
+			pos: pos || '',
+			usage: usage || '',
+			model: state.model || null,
+			version: state.version || null,
+			garage: state.garage || null,
+		});
+		var data = { moto: String(p.slug || ''), source: 'finder', position: pos };
+		if (usage) {
+			data.usage = usage;
+		}
+		track('moto_select', data);
+		var href = link(C.shop, params);
+		busy(true);
+		setLabel(T.loading);
+		// Never hold the visitor on the Mi Garage POST: go after it ends or after 1.2 s, whichever comes first.
+		Promise.race([
+			Promise.resolve()
+				.then(function () {
+					return window.motoredGarageSave ? window.motoredGarageSave(p) : null;
+				})
+				.catch(function () {}),
+			new Promise(function (resolve) {
+				setTimeout(resolve, 1200);
+			}),
+		]).then(function () {
+			location.href = href;
+		});
+	}
+
+	function posName(key) {
+		return { front: T.posFront, rear: T.posRear, kit: T.posKit }[key] || '';
 	}
 
 	/* ---------- tire size ---------- */
@@ -927,17 +1250,74 @@
 		return String(s).toLowerCase().replace(/,/g, '.').replace(/[^0-9.]+/g, '-').replace(/^-+|-+$/g, '');
 	}
 
+	/** "1407017" / "909021" / "8010018": the one way to split the digits into a size we sell (SearchRepair::split_digits). */
+	function gluedKey(q) {
+		var t = String(q).trim();
+		if (!/^\d{6,8}$/.test(t)) {
+			return '';
+		}
+		var found = {};
+		[2, 3].forEach(function (w) {
+			[2, 3].forEach(function (p) {
+				if (t.length - w - p !== 2 || t.charAt(0) === '0' || t.charAt(w) === '0') {
+					return;
+				}
+				var key = parseInt(t.slice(0, w), 10) + '-' + parseInt(t.slice(w, w + p), 10) + '-' + t.slice(w + p);
+				if (sizes.some(function (row) {
+					return row.key === key;
+				})) {
+					found[key] = true;
+				}
+			});
+		});
+		var keys = Object.keys(found);
+		return keys.length === 1 ? keys[0] : '';
+	}
+
+	/** Optimal string alignment distance capped at max + 1 (SearchRepair::distance). */
+	function distance(a, b, max) {
+		if (Math.abs(a.length - b.length) > max) {
+			return max + 1;
+		}
+		var d = [];
+		var i;
+		var j;
+		for (i = 0; i <= a.length; i++) {
+			d[i] = [i];
+		}
+		for (j = 0; j <= b.length; j++) {
+			d[0][j] = j;
+		}
+		for (i = 1; i <= a.length; i++) {
+			for (j = 1; j <= b.length; j++) {
+				d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+				if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+					d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+				}
+			}
+		}
+		return Math.min(d[a.length][b.length], max + 1);
+	}
+
 	function loadSizes() {
 		if (!sizesPromise) {
 			sizesPromise = getJson(C.sizes)
 				.then(function (d) {
 					sizes = [];
 					((d && d.sizes) || []).forEach(function (c) {
+						// One row per size: "130/70-18" and "130/70R18" are the same tire size to a shopper (R is only the
+						// construction), so they are merged under the plain size; the constructions ride along as a hint.
 						var base = c.pl ? c.wl + '/' + c.pl + '-' + c.rl : c.wl + '-' + c.rl;
-						var variants = c.d && c.d.length ? c.d : [{ l: base, k: '', c: c.c }];
-						variants.forEach(function (v) {
-							sizes.push({ label: v.l, k: v.k || '', n: parseInt(v.c, 10) || 0, multi: variants.length > 1, c: c, key: digits(v.l) });
+						var kindCounts = {};
+						(c.d || []).forEach(function (v) {
+							if (v.k) {
+								kindCounts[v.k] = (kindCounts[v.k] || 0) + (parseInt(v.c, 10) || 0);
+							}
 						});
+						var kindList = Object.keys(kindCounts).sort(function (a, b) {
+							return kindCounts[b] - kindCounts[a];
+						});
+						sizes.push({ label: base, kinds: kindList, n: parseInt(c.c, 10) || 0, c: c, key: digits(base) });
 					});
 					kits = ((d && d.kits) || []).map(function (k) {
 						return { k: String(k.k), f: String(k.f), r: String(k.r), n: parseInt(k.c, 10) || 0, label: k.f + ' + ' + k.r, keys: [digits(k.f), digits(k.r)] };
@@ -959,13 +1339,24 @@
 		return sizesPromise;
 	}
 
+	/** Readable constructions of a size row ("Radial", "Radial / Diagonal"); '' when the catalog does not say. */
+	function kindNames(row) {
+		return (row.kinds || [])
+			.map(function (k) {
+				return C.kinds && C.kinds[k] ? C.kinds[k] : '';
+			})
+			.filter(Boolean)
+			.join(' / ');
+	}
+
 	function sizeOption(row) {
+		var kinds = kindNames(row);
 		return {
 			main: row.label,
-			meta: (C.kinds && C.kinds[row.k] ? C.kinds[row.k] + ' · ' : '') + tires(row.n),
+			meta: tires(row.n) + (kinds ? ' · ' + kinds : ''),
 			act: function () {
 				picked('size', row.label);
-				sizeResult(row);
+				goSize(row);
 			},
 		};
 	}
@@ -1001,9 +1392,22 @@
 			exact: !!pair && ((kit.keys[0] === pair[0] && kit.keys[1] === pair[1]) || (kit.keys[1] === pair[0] && kit.keys[0] === pair[1])),
 			act: function () {
 				picked('kit', kit.label);
-				kitResult(kit);
+				goKit(kit);
 			},
 		};
+	}
+
+	var SIZE_WORDS = { rodado: 1, aro: 1, zr: 1, tl: 1, tt: 1, rf: 1, mc: 1, radial: 1, diagonal: 1, tubeless: 1 };
+
+	/** Text on the Size tab carrying non-size letters (e.g. "twister", "cb 190", "trk 502"): belongs on the Motorcycle tab. */
+	function isBikeTextInSize(q) {
+		if (!C.bikes || q.length < 2 || isSizeText(q) || looksLikeSize(q) || kitQuery(q) || knownEmpty(q)) {
+			return false;
+		}
+		var words = plain(q).match(/[a-z]{2,}/g) || [];
+		return words.some(function (w) {
+			return !Object.prototype.hasOwnProperty.call(SIZE_WORDS, w);
+		});
 	}
 
 	function sizeList() {
@@ -1058,8 +1462,14 @@
 			}
 			return;
 		}
+		if (isBikeTextInSize(q) && !brandsFor(q).length) {
+			setTab('moto');
+			renderChips();
+			refresh();
+			return;
+		}
 		var rim = /^(?:r|rodado|aro)?\s*(\d{2})$/i.exec(q);
-		var qd = digits(q);
+		var qd = gluedKey(q) || digits(q);
 		var first = [];
 		var rest = [];
 		sizes.forEach(function (row) {
@@ -1092,7 +1502,7 @@
 					meta: tires(total),
 					act: function () {
 						picked('rim', rim[1]);
-						rimResult(rim[1], total);
+						goRim(rim[1]);
 					},
 				});
 			}
@@ -1117,6 +1527,13 @@
 			setLabel(T.pickBrand);
 			setOptions(brandOptions(brandHits, q).concat(searchAll(q)));
 			hitPending('size', q, brandHits.length, { search_intent: 'brand' });
+			return;
+		}
+		// Single-letter + digits motorcycle models ("z900", "r3") that matched neither sizes nor tire brands.
+		if (!opts.length && C.bikes && q.length >= 2 && /[a-z]/i.test(q) && !isSizeText(q) && !looksLikeSize(q) && !knownEmpty(q)) {
+			setTab('moto');
+			renderChips();
+			refresh();
 			return;
 		}
 		setLabel(opts.length ? T.pickSize : T.noSizes);
@@ -1152,71 +1569,69 @@
 		return q;
 	}
 
-	function sizeResult(row) {
+	function goSize(row) {
 		var c = row.c;
-		var facts = [[T.size, row.label], [T.width, c.wl]];
-		if (c.pl) {
-			facts.push([T.profile, c.pl]);
-		}
-		facts.push([T.rim, c.rl]);
-		if (row.k && C.kinds && C.kinds[row.k]) {
-			facts.push([T.kind, C.kinds[row.k]]);
-		}
-		state = { size: row };
 		save({ kind: 'size', l: row.label });
-		showResult(facts, row.n, link(C.shop, sizeQuery(c, row.multi ? row.k : '')), '', function () {
-			var data = { source: 'finder', kind: 'size', width: String(c.w), rim: String(c.r), tire_size: c.w + (c.p ? '/' + c.p : '') + '-' + c.r };
-			if (c.p) {
-				data.profile = String(c.p);
-			}
-			track('size_search', data);
-		});
+		var data = { source: 'finder', kind: 'size', width: String(c.w), rim: String(c.r), tire_size: c.w + (c.p ? '/' + c.p : '') + '-' + c.r };
+		if (c.p) {
+			data.profile = String(c.p);
+		}
+		track('size_search', data);
+		busy(true);
+		setLabel(T.loading);
+		location.href = link(C.shop, sizeQuery(c, ''));
 	}
 
-	function rimResult(r, n) {
+	function goRim(r) {
 		var q = {};
 		q['filter_' + C.attrs.r] = r;
 		q['query_type_' + C.attrs.r] = 'or';
-		state = { rim: r };
 		save({ kind: 'rim', r: r });
-		showResult([[T.rim, r]], n, link(C.shop, q), '', function () {
-			track('size_search', { source: 'finder', kind: 'rim', rim: String(r) });
-		});
+		track('size_search', { source: 'finder', kind: 'rim', rim: String(r) });
+		busy(true);
+		setLabel(T.loading);
+		location.href = link(C.shop, q);
 	}
 
-	function kitResult(kit) {
-		state = { kit: kit };
-		save({ kind: 'kit', k: kit.k });
-		showResult([[T.kit, kit.label], [T.posFront, kit.f], [T.posRear, kit.r]], kit.n, link(C.shop, { kit_medida: kit.k }), '', function () {
-			track('size_search', { source: 'finder', kind: 'kit', kit_sizes: kit.label });
-		});
+	function goKit(kit) {
+		save({ kind: 'kit', k: kit.k, l: kit.label });
+		track('size_search', { source: 'finder', kind: 'kit', kit_sizes: kit.label });
+		busy(true);
+		setLabel(T.loading);
+		location.href = link(C.shop, { kit_medida: kit.k });
 	}
 
-	/** Shows the kept summary again (fresh counts); falls back to the first step when it no longer exists. */
+	/** Opens a kept search (motorcycle position step, or direct catalog jump for size/kit/rim). */
 	function restore(s) {
 		busy(true);
 		setLabel('');
 		setOptions([]);
-		if (s.kind === 'moto' && C.bikes && s.version && s.version.slug) {
+		var ver = s.version && s.version.slug ? s.version : (s.slug ? { slug: s.slug, years: '', variant: '' } : null);
+		if (s.kind === 'moto' && C.bikes && ver && ver.slug) {
+			var validModel = s.model && typeof s.model === 'object' && Array.isArray(s.model.versions) ? s.model : null;
 			setTab('moto');
-			state = { model: s.model || null, garage: s.garage || null };
-			input.value = s.model ? s.model.brand + ' ' + s.model.model : '';
+			state = {
+				model: validModel,
+				garage: s.garage || (!validModel ? { slug: s.slug || ver.slug, label: s.label || s.slug || ver.slug } : null),
+			};
+			wantUsage = String(s.usage || '');
+			input.value = validModel ? (String(validModel.brand || '') + ' ' + String(validModel.model || '')).trim() : '';
 			syncField();
-			pickVersion(s.version, String(s.pos || ''));
+			pickVersion(ver, String(s.pos || ''));
 			return;
 		}
 		setTab('size');
+		renderChips();
 		loadSizes()
 			.then(function () {
 				var hit = null;
 				if (s.kind === 'size') {
 					hit = sizes.filter(function (row) {
-						return row.label === s.l;
+						// Digits only: a size saved as "130/70R18" before the merge still finds "130/70-18".
+						return row.key === digits(s.l);
 					})[0];
 					if (hit) {
-						input.value = hit.label;
-						syncField();
-						sizeResult(hit);
+						goSize(hit);
 						return;
 					}
 				} else if (s.kind === 'kit') {
@@ -1224,9 +1639,7 @@
 						return k.k === s.k;
 					})[0];
 					if (hit) {
-						input.value = hit.label;
-						syncField();
-						kitResult(hit);
+						goKit(hit);
 						return;
 					}
 				} else if (s.kind === 'rim') {
@@ -1237,113 +1650,20 @@
 						}
 					});
 					if (total) {
-						input.value = String(s.r);
-						syncField();
-						rimResult(String(s.r), total);
+						goRim(String(s.r));
 						return;
 					}
 				}
 				forget();
 				busy(false);
+				renderChips();
 				refresh();
 			})
 			.catch(function () {
 				busy(false);
+				renderChips();
 				refresh();
 			});
-	}
-
-	/* ---------- summary ---------- */
-
-	function showResult(facts, n, href, pageUrl, onGo) {
-		seq++;
-		busy(false);
-		result.textContent = '';
-		var back = el('button', 'motored-finder__back');
-		back.type = 'button';
-		back.setAttribute('aria-label', T.edit);
-		back.appendChild(el('span', 'motored-finder__back-text', T.edit));
-		back.addEventListener('click', function () {
-			if (state.bike && (state.bike.counts || {}).all) {
-				showList();
-				var v = state.version;
-				var m = state.model;
-				var g = state.garage;
-				state = { model: m, garage: g };
-				pickVersion(v);
-			} else if (state.model && state.model.versions.length > 1) {
-				pickModel(state.model);
-			} else {
-				restart();
-			}
-		});
-		var again = el('button', 'motored-finder__new', T.newSearch);
-		again.type = 'button';
-		again.addEventListener('click', function () {
-			forget();
-			input.value = '';
-			restart();
-		});
-		var nav = el('div', 'motored-finder__nav');
-		nav.appendChild(back);
-		nav.appendChild(again);
-		result.appendChild(nav);
-		result.appendChild(el('p', 'motored-finder__summary-title', T.searched));
-		var dl = el('dl', 'motored-finder__facts');
-		facts.forEach(function (f) {
-			var row = el('div', 'motored-finder__fact');
-			row.appendChild(el('dt', '', f[0]));
-			row.appendChild(el('dd', '', f[1]));
-			dl.appendChild(row);
-		});
-		result.appendChild(dl);
-		var cta = el('div', 'motored-finder__cta' + (n ? '' : ' is-empty'));
-		var text = el('p', 'motored-finder__cta-text');
-		var go = null;
-		if (n) {
-			var parts = String(n === 1 ? T.matchOne : T.matchMany).split('{n}');
-			text.appendChild(document.createTextNode(parts[0] || ''));
-			text.appendChild(el('strong', 'motored-finder__count', tires(n)));
-			text.appendChild(document.createTextNode(parts[1] || ''));
-			go = el('a', 'motored-finder__show', T.show);
-			go.href = href;
-			go.addEventListener('click', function (e) {
-				if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
-					return;
-				}
-				e.preventDefault();
-				go.classList.add('is-pending');
-				go.setAttribute('aria-busy', 'true');
-				// Never hold the visitor on the Mi Garage POST: go after it ends or after 1.2 s, whichever comes first.
-				Promise.race([
-					Promise.resolve()
-						.then(onGo)
-						.catch(function () {}),
-					new Promise(function (resolve) {
-						setTimeout(resolve, 1200);
-					}),
-				]).then(function () {
-					location.href = href;
-				});
-			});
-		} else {
-			text.textContent = T.noMatch;
-		}
-		cta.appendChild(text);
-		if (go) {
-			cta.appendChild(go);
-		}
-		result.appendChild(cta);
-		if (pageUrl) {
-			var page = el('a', 'motored-finder__page', T.bikePage);
-			page.href = pageUrl;
-			result.appendChild(page);
-		}
-		setLabel('');
-		setOptions([]);
-		dlg.classList.add('is-result');
-		result.hidden = false;
-		(go || back).focus();
 	}
 
 	/* ---------- input ---------- */
@@ -1352,20 +1672,24 @@
 		pendingChoose = false;
 		cancelMiss();
 		syncField();
-		if (state.model || state.garage || state.bike || state.size || state.rim || state.kit) {
+		if (state.model || state.garage || state.bike) {
 			state = {};
-			showList();
-			renderChips();
 		}
+		renderChips();
 		refresh();
 	});
 
 	document.addEventListener('keydown', function (e) {
-		if (!dlg.open || dlg.classList.contains('is-result') || !rows.length) {
+		if (!dlg.open || !rows.length) {
 			return;
 		}
 		var count = rows.length;
-		if (e.key === 'ArrowDown') {
+		// Year grid: left / right move along the row (never while typing in the field).
+		var sideways = list.classList.contains('is-grid') && document.activeElement !== input;
+		if (sideways && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+			e.preventDefault();
+			highlight(e.key === 'ArrowRight' ? (active + 1) % count : active <= 0 ? count - 1 : active - 1);
+		} else if (e.key === 'ArrowDown') {
 			e.preventDefault();
 			highlight((active + 1) % count);
 		} else if (e.key === 'ArrowUp') {
@@ -1391,7 +1715,7 @@
 	form.addEventListener('submit', function (e) {
 		e.preventDefault();
 		var listing = (tab === 'moto' && !state.model && !state.garage) || (tab === 'size' && !sizes);
-		if (dlg.classList.contains('is-loading') && listing && !dlg.classList.contains('is-result')) {
+		if (dlg.classList.contains('is-loading') && listing) {
 			pendingChoose = true;
 			return;
 		}
@@ -1427,47 +1751,59 @@
 
 	/* ---------- open / close ---------- */
 
-	/** Opens at once when the stylesheet is in (keeps focus inside the click, so phone keyboards open); else waits for it. */
-	function open(which, text) {
+	/**
+	 * Opens at once when the stylesheet is in (keeps focus inside the click, so phone keyboards open); else waits for it.
+	 * bike (optional): { slug, brand, model, years, variant } already chosen elsewhere (the home search cascade); the
+	 * finder opens on its "Which tires are you looking for?" step.
+	 */
+	function open(which, text, bike) {
 		if (dlg.open || opening) {
 			return;
 		}
 		if (cssReady) {
-			show(which, text);
+			show(which, text, bike);
 			return;
 		}
 		opening = true;
 		var go = function () {
 			if (opening) {
 				opening = false;
-				show(which, text);
+				show(which, text, bike);
 			}
 		};
 		ensureCss().then(go);
 		setTimeout(go, 1500);
 	}
 
-	function show(which, text) {
+	function show(which, text, bike) {
 		if (dlg.open) {
 			return;
 		}
 		if ((which === 'moto' && C.bikes) || which === 'size') {
 			setTab(which);
 		}
+		if (bike) {
+			text = (bike.brand + ' ' + bike.model).trim();
+		}
 		if (typeof text === 'string') {
 			input.value = text;
+		} else if (!bike) {
+			input.value = '';
 		}
 		syncField();
 		state = {};
+		wantUsage = '';
 		chose = false;
 		lastList = null;
-		showList();
 		renderChips();
 		document.documentElement.classList.add('motored-finder-lock');
 		dlg.showModal();
-		var last = typeof text === 'string' && text ? null : saved();
-		if (last && (!which || which === (last.kind === 'moto' ? 'moto' : 'size'))) {
-			restore(last);
+		if (bike) {
+			// The motorcycle was chosen before opening: brand / model / year chips, then the position step.
+			var v = { slug: bike.slug, years: bike.years || '', variant: bike.variant || '' };
+			chose = true;
+			state = { model: { brand: bike.brand || '', model: bike.model || '', versions: [v] } };
+			pickVersion(v);
 		} else {
 			input.focus();
 			refresh();
@@ -1480,7 +1816,7 @@
 		flushMiss();
 		// Typed, saw a list, chose nothing: what was looked for and not followed.
 		var typed = term(input.value);
-		if (typed && !chose && !dlg.classList.contains('is-result')) {
+		if (typed && !chose) {
 			var ab = { source: 'finder', search_term: typed, tab: tab };
 			var usage = intentOf(input.value).usage;
 			if (lastList && lastList.text === typed) {
@@ -1500,6 +1836,18 @@
 		document.documentElement.classList.remove('motored-finder-lock');
 		document.dispatchEvent(new CustomEvent('motored:finder-close'));
 	});
+
+	/**
+	 * Internal hook for motored-core's home search (catalog-search.js), like window.motoredGarageSave: opens the finder
+	 * with a motorcycle already chosen. False when it cannot (no motorcycle search), so the caller keeps its old path.
+	 */
+	window.motoredFinderOpenBike = function (bike) {
+		if (!C.bikes || !bike || !bike.slug) {
+			return false;
+		}
+		open('moto', undefined, bike);
+		return true;
+	};
 
 	function host(target) {
 		return target && target.closest ? target.closest('[data-motored-search-open]') : null;
@@ -1575,6 +1923,9 @@
 	heads.forEach(function (field) {
 		field.readOnly = true;
 	});
+
+	document.addEventListener('motored:garage', syncGarage);
+	window.addEventListener('pageshow', syncGarage);
 
 	setTab(tab);
 })();

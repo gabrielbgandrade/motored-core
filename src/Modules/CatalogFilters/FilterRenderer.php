@@ -30,7 +30,8 @@ final class FilterRenderer {
 	}
 
 	/**
-	 * Shortcode callback for [motored_filtros] (layout="sidebar" default, or layout="quick" for the bar above the grid).
+	 * Shortcode callback for [motored_filtros] (layout="sidebar" default, layout="quick" for the bar above the grid,
+	 * 2.12 layout="positions" / "usage" for the position and riding style bars).
 	 *
 	 * @param mixed $atts Shortcode attributes.
 	 */
@@ -45,6 +46,12 @@ final class FilterRenderer {
 		);
 		if ( 'quick' === $atts['layout'] ) {
 			return self::render_quick();
+		}
+		if ( 'positions' === $atts['layout'] ) {
+			return self::render_positions();
+		}
+		if ( 'usage' === $atts['layout'] ) {
+			return self::render_usage();
 		}
 		$title = is_string( $atts['title'] ) ? $atts['title'] : '';
 		return self::render( $title );
@@ -68,6 +75,7 @@ final class FilterRenderer {
 
 		$state    = FilterState::from_query();
 		$base_url = self::current_base_url();
+		FilterPopularity::record( $state );
 		try {
 			$snapshot = FacetEngine::snapshot( function_exists( 'is_search' ) && is_search() );
 		} catch ( \RuntimeException $exception ) {
@@ -125,6 +133,8 @@ final class FilterRenderer {
 			'computed'       => $computed,
 			'moto_positions' => $moto_positions,
 			'chips'          => self::build_active_chips( $state, $base_url, $snapshot['labels'] ?? array(), $moto_lbl ),
+			'moto_label'     => $moto_lbl,
+			'size'           => self::selected_size( $state, $snapshot['labels'] ?? array() ),
 			'kits'           => self::kits_hint( $state, $base_url, $snapshot['labels'] ?? array(), $kit_matches ),
 			'total'          => $total,
 		);
@@ -139,6 +149,186 @@ final class FilterRenderer {
 	public static function active_labels(): array {
 		$ctx = self::context();
 		return null === $ctx ? array() : array_values( array_map( 'strval', array_column( $ctx['chips'], 'value' ) ) );
+	}
+
+	/**
+	 * Position bar (2.12, `[motored_filtros layout="positions"]`): "Todas" + front / rear / kit with the counts of the
+	 * current results, in the quick bar's markup (`div.motored-quick.motored-quick--positions[data-motored-quick]`, its own
+	 * swap region). With a motorcycle it drives `?pos=` (one at a time: the counts are the bike's tires per axle);
+	 * without one, the `pa_posicion` filter. A theme that prints it declares `add_theme_support( 'motored-position-bar' )`
+	 * (the sidebar then leaves out its "Position" group, and the motorcycle bar keeps only its empty-state notice).
+	 */
+	public static function render_positions(): string {
+		$ctx = self::context();
+		if ( null === $ctx ) {
+			return '';
+		}
+		$items = $ctx['computed']['facets'][ TireSpecs::ATTR_POSITION ] ?? array();
+		// Nothing to choose: no position, or a single one that is not on.
+		if ( empty( $items ) || ( 1 === count( $items ) && empty( $items[0]['active'] ) ) ) {
+			return '';
+		}
+		StorefrontAssets::enqueue_filters_js();
+		$state  = $ctx['state'];
+		$base   = $ctx['base_url'];
+		$action = ! empty( $ctx['moto_positions'] ) || '' !== $state->pos() ? 'pos' : TireSpecs::ATTR_POSITION;
+		$all    = '';
+		$rows   = array();
+		foreach ( $items as $item ) {
+			$slug   = (string) $item['slug'];
+			$active = ! empty( $item['active'] );
+			$url    = $state->toggle_url( $base, $action, $slug );
+			if ( $active && '' === $all ) {
+				$all = $url; // Turning the active position off = every position.
+			}
+			$rows[] = array(
+				'label'  => self::facet_value_label( $action, $slug, (string) $item['label'] ),
+				'count'  => (int) $item['count'],
+				'active' => $active,
+				'url'    => $url,
+			);
+		}
+		$none = '' === $all;
+		array_unshift(
+			$rows,
+			array(
+				'label'  => __( 'All', 'motored-core' ),
+				'count'  => $none ? (int) $ctx['total'] : 0,
+				'active' => $none,
+				'url'    => $none ? '' : remove_query_arg( array( 'pos', 'filter_' . TireSpecs::ATTR_POSITION, 'query_type_' . TireSpecs::ATTR_POSITION ), $all ),
+			)
+		);
+
+		return self::quick_group( 'positions', __( 'Position', 'motored-core' ), $rows );
+	}
+
+	/**
+	 * Riding style bar (2.12, `[motored_filtros layout="usage"]`): the `Api::usage_tiles()` values as a quick bar group
+	 * (`div.motored-quick.motored-quick--usage`), several can be on. Printed by a theme that declares
+	 * `motored-usage-tiles` (the sidebar then leaves out its "Uso" group).
+	 */
+	public static function render_usage(): string {
+		$rows = array();
+		foreach ( self::usage_tiles() as $tile ) {
+			$rows[] = array(
+				'label'  => $tile['label'],
+				'count'  => $tile['count'],
+				'active' => $tile['active'],
+				'url'    => $tile['url'],
+			);
+		}
+		if ( empty( $rows ) ) {
+			return '';
+		}
+		return self::quick_group( 'usage', self::facet_titles()[ TireSpecs::ATTR_USAGE ] ?? __( 'Riding style', 'motored-core' ), $rows );
+	}
+
+	/**
+	 * One quick bar group (`div.motored-quick.motored-quick--{key}[data-motored-quick][data-motored-swap="motored-{key}"]`):
+	 * a title and checkbox-style options with counts; a row without url is the current, unclickable one.
+	 *
+	 * @param string                                                     $key   Group key.
+	 * @param string                                                     $title Group title.
+	 * @param list<array{label:string,count:int,active:bool,url:string}> $rows  Options.
+	 */
+	private static function quick_group( string $key, string $title, array $rows ): string {
+		ob_start();
+		?>
+		<div class="motored-quick motored-quick--<?php echo esc_attr( $key ); ?>" data-motored-quick data-motored-swap="motored-<?php echo esc_attr( $key ); ?>">
+			<div class="motored-quick__popular">
+				<span class="motored-quick__title"><?php echo esc_html( $title ); ?></span>
+				<ul class="motored-quick__list">
+					<?php foreach ( $rows as $row ) : ?>
+						<li>
+							<?php if ( '' === $row['url'] ) : ?>
+								<span class="motored-opt is-active" aria-current="true">
+							<?php else : ?>
+								<a class="motored-opt<?php echo $row['active'] ? ' is-active' : ''; ?>" href="<?php echo esc_url( $row['url'] ); ?>" aria-pressed="<?php echo $row['active'] ? 'true' : 'false'; ?>" rel="nofollow">
+							<?php endif; ?>
+								<span class="motored-opt__box" aria-hidden="true"></span>
+								<span class="motored-opt__label"><?php echo esc_html( $row['label'] ); ?></span>
+								<?php if ( $row['count'] > 0 ) : ?>
+									<span class="motored-opt__cnt">(<?php echo esc_html( (string) $row['count'] ); ?>)</span>
+								<?php endif; ?>
+							<?php echo '' === $row['url'] ? '</span>' : '</a>'; ?>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+			</div>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Riding style tiles of the current catalog view (contract 2.12, `Api::usage_tiles()`): the `pa_uso` values with
+	 * products in the current results (moto, position, brand, size… applied; disjunctive, so the other styles keep their
+	 * counts while one is on), plus the active ones. Each `url` toggles that value (several can be on: OR).
+	 *
+	 * @return list<array{slug:string,label:string,count:int,active:bool,url:string}>
+	 */
+	public static function usage_tiles(): array {
+		$ctx = self::context();
+		if ( null === $ctx ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $ctx['computed']['facets'][ TireSpecs::ATTR_USAGE ] ?? array() as $item ) {
+			$count  = (int) ( $item['count'] ?? 0 );
+			$active = ! empty( $item['active'] );
+			if ( $count <= 0 && ! $active ) {
+				continue;
+			}
+			$out[] = array(
+				'slug'   => (string) $item['slug'],
+				'label'  => self::facet_value_label( TireSpecs::ATTR_USAGE, (string) $item['slug'], (string) $item['label'] ),
+				'count'  => $count,
+				'active' => $active,
+				'url'    => $ctx['state']->toggle_url( $ctx['base_url'], TireSpecs::ATTR_USAGE, (string) $item['slug'] ),
+			);
+		}
+		if ( ! empty( $out ) ) {
+			StorefrontAssets::enqueue_filters_js();
+		}
+		return $out;
+	}
+
+	/**
+	 * What the shopper is looking at, for the catalog heading (2.12, `Api::catalog_subject()`): the motorcycle label,
+	 * the complete size ("110/70-17", from width + aspect ratio + rim), the kit size pair label, the product search text,
+	 * and the values of the other active filters (position, brand, riding style…, without the ones already named).
+	 *
+	 * @return array{moto:string,size:string,kit:string,search:string,labels:list<string>}
+	 */
+	public static function catalog_subject(): array {
+		$ctx    = self::context();
+		$search = function_exists( 'is_search' ) && is_search() ? trim( (string) get_search_query( false ) ) : '';
+		if ( null === $ctx ) {
+			return array(
+				'moto'   => '',
+				'size'   => '',
+				'kit'    => '',
+				'search' => $search,
+				'labels' => array(),
+			);
+		}
+		$size   = (string) $ctx['size'];
+		$skip   = array( 'moto', 'kit_medida' );
+		$skip   = '' !== $size ? array_merge( $skip, array( TireSpecs::ATTR_WIDTH, TireSpecs::ATTR_PROFILE, TireSpecs::ATTR_RIM ) ) : $skip;
+		$labels = array();
+		foreach ( $ctx['chips'] as $chip ) {
+			if ( ! in_array( $chip['facet'], $skip, true ) ) {
+				$labels[] = (string) $chip['value'];
+			}
+		}
+		$state = $ctx['state'];
+		return array(
+			'moto'   => (string) $ctx['moto_label'],
+			'size'   => $size,
+			'kit'    => '' !== $state->kit_size() ? FilterState::kit_label( $state->kit_size() ) : '',
+			'search' => $search,
+			'labels' => $labels,
+		);
 	}
 
 	/**
@@ -162,7 +352,11 @@ final class FilterRenderer {
 		$total          = $ctx['total'];
 		$labels         = self::facet_titles();
 
+		// 2.12: a theme that moved the quick filters into the sidebar gets them right above the panel (own swap region).
+		$quick = current_theme_supports( 'motored-quick-in-sidebar' ) ? self::render_quick() : '';
+
 		ob_start();
+		echo $quick; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in render_quick().
 		?>
 		<aside class="motored-filters" data-motored-filters data-base-url="<?php echo esc_url( FilterState::strip_query_and_pagination( $base_url ) ); ?>" data-extra="<?php echo esc_attr( (string) wp_json_encode( $state->extra() ) ); ?>" data-moto="<?php echo esc_attr( $state->moto() ); ?>" data-pos="<?php echo esc_attr( $state->pos() ); ?>" data-kit="<?php echo esc_attr( $state->kit_size() ); ?>" data-stock="<?php echo $state->in_stock() ? '1' : ''; ?>" data-operators="<?php echo esc_attr( (string) wp_json_encode( $state->operators() ) ); ?>">
 			<div class="motored-filters__head">
@@ -209,11 +403,33 @@ final class FilterRenderer {
 
 			<div class="motored-filters__groups">
 				<?php
+				// Technical facets go last, inside one closed group (open while one of them is active).
+				$advanced_open = false;
+				$advanced_any  = false;
+				foreach ( Config::ADVANCED_FACETS as $adv_key ) {
+					$adv_items     = $computed['facets'][ $adv_key ] ?? array();
+					$advanced_any  = $advanced_any || ! empty( $adv_items );
+					$advanced_open = $advanced_open || in_array( true, array_column( $adv_items, 'active' ), true );
+				}
+				$advanced_started = false;
 				foreach ( Config::ALL_FACETS as $facet_key ) :
 					$items = $computed['facets'][ $facet_key ] ?? array();
-					if ( empty( $items ) ) {
+					// A theme that shows the riding styles as tiles above the grid (Api::usage_tiles()) asks for no copy here.
+					if ( empty( $items ) || ( TireSpecs::ATTR_USAGE === $facet_key && current_theme_supports( 'motored-usage-tiles' ) )
+						|| ( TireSpecs::ATTR_POSITION === $facet_key && current_theme_supports( 'motored-position-bar' ) ) ) {
 						continue;
 					}
+					if ( ! $advanced_started && $advanced_any && in_array( $facet_key, Config::ADVANCED_FACETS, true ) ) :
+						$advanced_started = true;
+						?>
+						<details class="motored-acc motored-acc--more" data-facet-group="more"<?php echo $advanced_open ? ' open' : ''; ?>>
+							<summary class="motored-acc__btn">
+								<span><?php esc_html_e( 'More technical filters', 'motored-core' ); ?></span>
+								<span class="motored-acc__icon" aria-hidden="true"></span>
+							</summary>
+							<div class="motored-acc__panel motored-acc__panel--more">
+						<?php
+					endif;
 					$facet_action = TireSpecs::ATTR_POSITION === $facet_key && ! empty( $moto_positions ) ? 'pos' : $facet_key;
 					$has_active   = in_array( true, array_column( $items, 'active' ), true );
 					?>
@@ -243,6 +459,10 @@ final class FilterRenderer {
 						</div>
 					</details>
 				<?php endforeach; ?>
+				<?php if ( $advanced_started ) : ?>
+							</div>
+						</details>
+				<?php endif; ?>
 			</div>
 
 			<div class="motored-filters__foot">
@@ -256,8 +476,7 @@ final class FilterRenderer {
 	}
 
 	/**
-	 * Quick filter bar above the grid: an "In stock" toggle (when the catalog shows out-of-stock items) and the
-	 * most common values of the current results (brand, rim, width, sale). Links toggle one filter and apply at
+	 * Quick filter bar: the most common values of the current results (brand, rim, width, sale). Links toggle one filter and apply at
 	 * once (AJAX with JS, plain links without it). Marked `data-motored-swap` so it follows every catalog swap.
 	 */
 	public static function render_quick(): string {
@@ -269,22 +488,14 @@ final class FilterRenderer {
 
 		$state    = $ctx['state'];
 		$base_url = $ctx['base_url'];
-		$items    = self::quick_items( $ctx['computed']['facets'] ?? array() );
-		$stock    = ! Config::grid_hides_out_of_stock();
-		if ( ! $stock && empty( $items ) ) {
+		$items    = self::quick_items( $ctx['computed']['facets'] ?? array(), (int) $ctx['total'] );
+		if ( empty( $items ) ) {
 			return '';
 		}
 
 		ob_start();
 		?>
 		<div class="motored-quick" data-motored-quick data-motored-swap="motored-quick">
-			<?php if ( $stock ) : ?>
-				<a class="motored-quick__stock motored-opt<?php echo $state->in_stock() ? ' is-active' : ''; ?>" href="<?php echo esc_url( $state->toggle_url( $base_url, 'stock' ) ); ?>" aria-pressed="<?php echo $state->in_stock() ? 'true' : 'false'; ?>" rel="nofollow">
-					<span class="motored-opt__box" aria-hidden="true"></span>
-					<span class="motored-opt__label"><?php esc_html_e( 'In stock', 'motored-core' ); ?></span>
-				</a>
-			<?php endif; ?>
-			<?php if ( ! empty( $items ) ) : ?>
 				<div class="motored-quick__popular">
 					<span class="motored-quick__title"><?php esc_html_e( 'Quick filters', 'motored-core' ); ?></span>
 					<ul class="motored-quick__list">
@@ -298,60 +509,116 @@ final class FilterRenderer {
 						<?php endforeach; ?>
 					</ul>
 				</div>
-			<?php endif; ?>
 		</div>
 		<?php
 		return (string) ob_get_clean();
 	}
 
 	/**
-	 * Picks the quick filters: per facet the active values plus the values with most products
-	 * (brand 2, rim 2, width 1, sale 1).
+	 * Quick filter suggestions for what is on screen (2.12): only values that narrow the current results (more than 0
+	 * and fewer than all of them, so with a motorcycle or a size the values every tire shares are left out), ranked by
+	 * how often shoppers use them (FilterPopularity), then by how many products they keep; at most 2 per filter and
+	 * 5 in all. Active quick values stay listed first so they can be turned off. Position and riding style have their
+	 * own bars.
 	 *
 	 * @param array<string,list<array<string,mixed>>> $facets Computed facets.
+	 * @param int                                     $total  Products in the current results.
 	 * @return list<array{facet:string,slug:string,label:string,active:bool}>
 	 */
-	private static function quick_items( array $facets ): array {
-		$plan   = array(
-			'product_brand'       => 2,
-			TireSpecs::ATTR_RIM   => 2,
-			TireSpecs::ATTR_WIDTH => 1,
-			'oferta'              => 1,
-		);
+	private static function quick_items( array $facets, int $total = 0 ): array {
+		$groups = array( 'product_brand', TireSpecs::ATTR_RIM, TireSpecs::ATTR_WIDTH, TireSpecs::ATTR_PROFILE, TireSpecs::ATTR_CONSTRUCTION, TireSpecs::ATTR_TUBE, 'oferta' );
 		$titles = self::facet_titles();
+		$active = array();
+		$cands  = array();
+		foreach ( $groups as $facet ) {
+			foreach ( $facets[ $facet ] ?? array() as $item ) {
+				$count = (int) ( $item['count'] ?? 0 );
+				$row   = array(
+					'facet' => $facet,
+					'slug'  => (string) $item['slug'],
+					'count' => $count,
+				);
+				if ( ! empty( $item['active'] ) ) {
+					// Width / aspect ratio / rim on: the size is the catalog heading and a chip already.
+					if ( ! in_array( $facet, array( TireSpecs::ATTR_RIM, TireSpecs::ATTR_WIDTH, TireSpecs::ATTR_PROFILE ), true ) ) {
+						$active[] = $row;
+					}
+				} elseif ( $count > 0 && ( $total <= 0 || $count < $total ) ) {
+					$cands[] = $row;
+				}
+			}
+		}
+		// Popularity is read for the 16 largest options only (one cache read each).
+		usort(
+			$cands,
+			static function ( $a, $b ) {
+				return $b['count'] <=> $a['count'];
+			}
+		);
+		$cands  = array_slice( $cands, 0, 16 );
+		$scores = FilterPopularity::scores(
+			array_map(
+				static function ( $c ) {
+					return FilterPopularity::key( $c['facet'], $c['slug'] );
+				},
+				$cands
+			)
+		);
+		usort(
+			$cands,
+			static function ( $a, $b ) use ( $scores ) {
+				$sa = $scores[ FilterPopularity::key( $a['facet'], $a['slug'] ) ] ?? 0;
+				$sb = $scores[ FilterPopularity::key( $b['facet'], $b['slug'] ) ] ?? 0;
+				return 0 !== ( $sb <=> $sa ) ? $sb <=> $sa : $b['count'] <=> $a['count'];
+			}
+		);
 		$picked = array();
-		foreach ( $plan as $facet => $limit ) {
-			$items = $facets[ $facet ] ?? array();
-			usort(
-				$items,
-				static function ( $a, $b ) {
-					$by_active = (int) ! empty( $b['active'] ) <=> (int) ! empty( $a['active'] );
-					return 0 !== $by_active ? $by_active : ( (int) $b['count'] <=> (int) $a['count'] );
-				}
-			);
-			$taken = 0;
-			foreach ( $items as $item ) {
-				$active = ! empty( $item['active'] );
-				if ( ! $active && ( $taken >= $limit || empty( $item['count'] ) ) ) {
-					continue;
-				}
-				$value = self::facet_value_label( $facet, (string) $item['slug'], (string) $item['label'] );
-				if ( TireSpecs::ATTR_RIM === $facet || TireSpecs::ATTR_WIDTH === $facet ) {
+		$per    = array();
+		foreach ( $cands as $c ) {
+			if ( count( $picked ) >= 5 || ( $per[ $c['facet'] ] ?? 0 ) >= 2 ) {
+				continue;
+			}
+			$per[ $c['facet'] ] = ( $per[ $c['facet'] ] ?? 0 ) + 1;
+			$picked[]           = $c;
+		}
+
+		$out = array();
+		foreach ( array( array( $active, true ), array( $picked, false ) ) as $set ) {
+			foreach ( $set[0] as $c ) {
+				$facet = $c['facet'];
+				$value = self::facet_value_label( $facet, $c['slug'], self::label_for( $facets, $facet, $c['slug'] ) );
+				if ( in_array( $facet, array( TireSpecs::ATTR_RIM, TireSpecs::ATTR_WIDTH, TireSpecs::ATTR_PROFILE ), true ) ) {
 					$value = ( $titles[ $facet ] ?? '' ) . ' ' . $value;
 				} elseif ( 'oferta' === $facet ) {
 					$value = $titles['oferta'] ?? $value;
 				}
-				$picked[] = array(
+				$out[] = array(
 					'facet'  => $facet,
-					'slug'   => (string) $item['slug'],
+					'slug'   => $c['slug'],
 					'label'  => trim( $value ),
-					'active' => $active,
+					'active' => $set[1],
 				);
-				++$taken;
 			}
 		}
-		return $picked;
+		return $out;
 	}
+
+	/**
+	 * Label of a facet value as computed (its slug when missing).
+	 *
+	 * @param array<string,list<array<string,mixed>>> $facets Computed facets.
+	 * @param string                                  $facet  Facet.
+	 * @param string                                  $slug   Value slug.
+	 */
+	private static function label_for( array $facets, string $facet, string $slug ): string {
+		foreach ( $facets[ $facet ] ?? array() as $item ) {
+			if ( (string) $item['slug'] === $slug ) {
+				return (string) ( $item['label'] ?? $slug );
+			}
+		}
+		return $slug;
+	}
+
 
 	/**
 	 * Builds the active filter chip descriptors (including active motorcycle).
@@ -360,7 +627,7 @@ final class FilterRenderer {
 	 * @param string                             $base_url   Base archive URL.
 	 * @param array<string,array<string,string>> $label_map Snapshot labels map.
 	 * @param string                             $moto_label Human-readable active motorcycle label.
-	 * @return list<array{label:string,value:string,url:string}>
+	 * @return list<array{label:string,value:string,url:string,facet:string}>
 	 */
 	public static function build_active_chips( FilterState $state, string $base_url, array $label_map, string $moto_label = '' ): array {
 		$chips  = array();
@@ -371,12 +638,14 @@ final class FilterRenderer {
 				'label' => __( 'Motorcycle', 'motored-core' ) . ': ' . ( '' !== $moto_label ? $moto_label : $state->moto() ),
 				'value' => '' !== $moto_label ? $moto_label : $state->moto(),
 				'url'   => $state->toggle_url( $base_url, 'moto' ),
+				'facet' => 'moto',
 			);
 			if ( '' !== $state->pos() ) {
 				$chips[] = array(
 					'label' => $titles[ TireSpecs::ATTR_POSITION ] . ': ' . TireSpecs::position_label( $state->pos() ),
 					'value' => TireSpecs::position_label( $state->pos() ),
 					'url'   => $state->toggle_url( $base_url, 'pos', $state->pos() ),
+					'facet' => 'pos',
 				);
 			}
 		}
@@ -387,6 +656,7 @@ final class FilterRenderer {
 				'label' => ( $titles['product_brand'] ?? __( 'Brand', 'motored-core' ) ) . ': ' . $b_name,
 				'value' => $b_name,
 				'url'   => $state->toggle_url( $base_url, 'product_brand', $b_slug ),
+				'facet' => 'product_brand',
 			);
 		}
 
@@ -398,6 +668,7 @@ final class FilterRenderer {
 					'label' => $prefix . ': ' . $t_name,
 					'value' => in_array( $attr_slug, Config::UNIT_ONLY_ATTRIBUTES, true ) ? $prefix . ' ' . $t_name : $t_name,
 					'url'   => $state->toggle_url( $base_url, $attr_slug, $slug ),
+					'facet' => (string) $attr_slug,
 				);
 			}
 		}
@@ -407,6 +678,7 @@ final class FilterRenderer {
 				'label' => __( 'On sale', 'motored-core' ),
 				'value' => __( 'On sale', 'motored-core' ),
 				'url'   => $state->toggle_url( $base_url, 'oferta' ),
+				'facet' => 'oferta',
 			);
 		}
 
@@ -415,6 +687,7 @@ final class FilterRenderer {
 				'label' => __( 'In stock', 'motored-core' ),
 				'value' => __( 'In stock', 'motored-core' ),
 				'url'   => $state->toggle_url( $base_url, 'stock' ),
+				'facet' => 'stock',
 			);
 		}
 
@@ -425,6 +698,7 @@ final class FilterRenderer {
 				/* translators: %s: tire size, e.g. 130/70-17, or a front + rear pair, e.g. 120/80-18 + 90/90-21. */
 				'value' => sprintf( __( 'Kits with %s', 'motored-core' ), FilterState::kit_label( $state->kit_size() ) ),
 				'url'   => $state->toggle_url( $base_url, 'kit_medida', $state->kit_size() ),
+				'facet' => 'kit_medida',
 			);
 		}
 

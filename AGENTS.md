@@ -26,7 +26,9 @@ frontend always `es_AR`; abandoned-cart AND pending/failed-order recovery are ON
 ## Non-negotiable rules
 1. **Perf budget:** public pages without Motored features add 0 queries / 0 HTTP / 0 assets. Checkout: max ONE vanilla `defer`
    script < 3 KB. No sync external HTTP in customer requests (Action Scheduler). Admin: nothing outside
-   plugin screens and WooCommerce > Settings.
+   plugin screens and WooCommerce > Settings. Only exception: `AdminExperience` hooks every admin screen (PHP
+   only, one primed option read) because the menu, dashboard and toolbar exist there. Only its explicit Motored
+   dashboard on the authorized site home loads the shared admin CSS and commercial summaries (VERIFY #159–#160).
 2. **Lazy by context:** own PSR-4 autoloader; modules register hooks only in contexts they use.
 3. **Cache is never the source of truth** (`Support\Cache` only; works with Redis down/cleared).
 4. **Options:** `autoload=false`, one per module (`motored_{module}`). Only exception: modules in
@@ -78,7 +80,9 @@ Claude Code uses `/team` and the profiles and skills in `.claude/`.
 
 ## Modules
 New/changed module: follow `motored-add-module`. Each module needs a `README.md`, a skill in `.claude/skills/`,
-and a matching discovery entry under `.agents/skills/`. After any change run
+and a matching discovery entry under `.agents/skills/`. Admin menu, dashboard and toolbar changes belong to
+`AdminExperience` (presentation only, never authorization); a module that wants a configurable menu entry uses its
+`motored_admin_experience_menu_items` filter instead of removing menus itself. After any change run
 `composer check`, then `motored-review` and log findings in `docs/PROJECT.md`.
 
 ## Graphify (structural map, optional, coexists with CodeGraph)

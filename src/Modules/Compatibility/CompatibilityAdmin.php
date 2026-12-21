@@ -456,18 +456,21 @@ final class CompatibilityAdmin {
 		$extra  = array();
 
 		if ( 'quick_add_moto' === $op ) {
-			$brand_name = $this->post_text( 'brand_name' );
-			$model_name = $this->post_text( 'model_name' );
-			$cc_raw     = $this->post_int( 'cc' );
-			$aliases    = $this->post_text( 'aliases' );
-			$year_from  = $this->post_int( 'year_from' );
-			$year_to    = $this->post_int( 'year_to' );
-			$variant    = CatalogRepository::clean_variant( $this->post_text( 'variant' ) );
-			$front_raw  = $this->post_text( 'front_size' );
-			$rear_raw   = $this->post_text( 'rear_size' );
-			$ver_stat   = 'published' === $this->post_key( 'status' ) ? 'published' : 'draft';
-			$verified   = isset( $_POST['verified'] ) ? 1 : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
-			$notes      = $this->post_text( 'notes' );
+			$brand_name  = $this->post_text( 'brand_name' );
+			$model_name  = $this->post_text( 'model_name' );
+			$cc_raw      = $this->post_int( 'cc' );
+			$aliases     = $this->post_text( 'aliases' );
+			$style_opts  = BikeStyle::options();
+			$style_input = BikeStyle::sanitize( $this->post_text( 'style' ) );
+			$style_slug  = '' !== $style_input && isset( $style_opts[ $style_input ] ) ? $style_input : '';
+			$year_from   = $this->post_int( 'year_from' );
+			$year_to     = $this->post_int( 'year_to' );
+			$variant     = CatalogRepository::clean_variant( $this->post_text( 'variant' ) );
+			$front_raw   = $this->post_text( 'front_size' );
+			$rear_raw    = $this->post_text( 'rear_size' );
+			$ver_stat    = 'published' === $this->post_key( 'status' ) ? 'published' : 'draft';
+			$verified    = isset( $_POST['verified'] ) ? 1 : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$notes       = $this->post_text( 'notes' );
 
 			$brand_slug   = sanitize_title( $brand_name );
 			$model_slug   = sanitize_title( $model_name );
@@ -498,7 +501,7 @@ final class CompatibilityAdmin {
 				$existing_model = $brand_id > 0 ? CatalogRepository::find_model( $brand_id, $model_slug ) : null;
 				$model_id       = null !== $existing_model
 					? $existing_model['id']
-					: CatalogRepository::upsert_model( $brand_id, $model_name, $model_slug, $cc_raw > 0 ? $cc_raw : null, $aliases );
+					: CatalogRepository::upsert_model( $brand_id, $model_name, $model_slug, $cc_raw > 0 ? $cc_raw : null, $aliases, $style_slug );
 				if ( null !== $existing_model ) {
 					$model_slug = $existing_model['slug'];
 				}
@@ -601,21 +604,32 @@ final class CompatibilityAdmin {
 			$status = $ok ? 'deleted' : 'has_children';
 			$extra  = $this->posted_filter_args();
 		} elseif ( 'save_model' === $op ) {
-			$brand_id = $this->post_int( 'brand_id' );
-			$name     = $this->post_text( 'name' );
-			$cc_raw   = $this->post_int( 'cc' );
-			$aliases  = $this->post_text( 'aliases' );
-			$ok       = CatalogRepository::upsert_model( $brand_id, $name, '', $cc_raw > 0 ? $cc_raw : null, $aliases ) > 0;
-			$status   = $ok ? 'saved' : 'error';
-			$extra    = $this->posted_filter_args();
+			$brand_id    = $this->post_int( 'brand_id' );
+			$name        = $this->post_text( 'name' );
+			$cc_raw      = $this->post_int( 'cc' );
+			$aliases     = $this->post_text( 'aliases' );
+			$style_opts  = BikeStyle::options();
+			$style_input = BikeStyle::sanitize( $this->post_text( 'style' ) );
+			$style_slug  = '' !== $style_input && isset( $style_opts[ $style_input ] ) ? $style_input : '';
+			$ok          = CatalogRepository::upsert_model( $brand_id, $name, '', $cc_raw > 0 ? $cc_raw : null, $aliases, $style_slug ) > 0;
+			$status      = $ok ? 'saved' : 'error';
+			$extra       = $this->posted_filter_args();
 		} elseif ( 'update_model' === $op ) {
-			$mid     = $this->post_int( 'id' );
-			$name    = $this->post_text( 'name' );
-			$cc_raw  = $this->post_int( 'cc' );
-			$aliases = $this->post_text( 'aliases' );
-			$ok      = CatalogRepository::update_model( $mid, $name, $cc_raw > 0 ? $cc_raw : null, $aliases );
-			$status  = $ok ? 'saved' : 'error';
-			$extra   = $this->posted_filter_args();
+			$mid         = $this->post_int( 'id' );
+			$name        = $this->post_text( 'name' );
+			$cc_raw      = $this->post_int( 'cc' );
+			$aliases     = $this->post_text( 'aliases' );
+			$style_opts  = BikeStyle::options();
+			$style_input = BikeStyle::sanitize( $this->post_text( 'style' ) );
+			if ( '' === $style_input || isset( $style_opts[ $style_input ] ) ) {
+				$style_slug = $style_input;
+			} else {
+				$existing   = CatalogRepository::find_model_by_id( $mid );
+				$style_slug = null !== $existing && $style_input === $existing['style'] ? $style_input : '';
+			}
+			$ok     = CatalogRepository::update_model( $mid, $name, $cc_raw > 0 ? $cc_raw : null, $aliases, $style_slug );
+			$status = $ok ? 'saved' : 'error';
+			$extra  = $this->posted_filter_args();
 			if ( ! $ok && $mid > 0 ) {
 				$extra['edit_model'] = $mid;
 			}
@@ -664,6 +678,18 @@ final class CompatibilityAdmin {
 						'notes'     => $notes,
 					)
 				);
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified at top of handle_crud_post().
+				if ( $model_id > 0 && isset( $_POST['style'] ) ) {
+					$style_opts  = BikeStyle::options();
+					$style_input = BikeStyle::sanitize( $this->post_text( 'style' ) );
+					if ( '' === $style_input || isset( $style_opts[ $style_input ] ) ) {
+						$style_slug = $style_input;
+					} else {
+						$existing_m = CatalogRepository::find_model_by_id( $model_id );
+						$style_slug = null !== $existing_m && $style_input === $existing_m['style'] ? $style_input : '';
+					}
+					CatalogRepository::update_model_style( $model_id, $style_slug );
+				}
 				$extra['edit_version'] = $vid;
 				if ( ! $fit_ok ) {
 					$status = 'invalid_size';
@@ -1088,6 +1114,7 @@ final class CompatibilityAdmin {
 		Ui::field( __( 'Version (optional)', 'motored-core' ), 'compat-qa-var', '<input id="compat-qa-var" type="text" name="variant" placeholder="ABS, Rally, SC28" />' );
 		Ui::field( __( 'Displacement cc (new model)', 'motored-core' ), 'compat-qa-cc', '<input id="compat-qa-cc" type="number" name="cc" min="1" max="3000" placeholder="250" />' );
 		Ui::field( __( 'Search aliases (new model)', 'motored-core' ), 'compat-qa-aliases', '<input id="compat-qa-aliases" type="text" name="aliases" placeholder="Tornado, XR250" />' );
+		Ui::field( __( 'Style (new model)', 'motored-core' ), 'compat-qa-style', $this->style_select( 'compat-qa-style' ) );
 		$st_sel = '<select id="compat-qa-status" name="status"><option value="published">' . esc_html__( 'Published (visible now)', 'motored-core' ) . '</option><option value="draft">' . esc_html__( 'Draft (review first)', 'motored-core' ) . '</option></select>';
 		Ui::field( __( 'Status', 'motored-core' ), 'compat-qa-status', $st_sel );
 		Ui::field( __( 'Notes (optional)', 'motored-core' ), 'compat-qa-notes', '<input id="compat-qa-notes" type="text" name="notes" />' );
@@ -1201,13 +1228,14 @@ final class CompatibilityAdmin {
 	 * Models tab: add/edit + brand-filtered paginated list.
 	 */
 	private function render_models_tab(): void {
-		$search   = $this->get_text( 's' );
-		$brand_id = $this->get_int( 'brand_id' );
-		$edit_id  = $this->get_int( 'edit_model' );
-		$paged    = max( 1, $this->get_int( 'paged', 1 ) );
-		$brands   = CatalogRepository::brands();
-		$list     = CatalogRepository::list_models( $brand_id, $search, $paged, 25 );
-		$filters  = array(
+		$search     = $this->get_text( 's' );
+		$brand_id   = $this->get_int( 'brand_id' );
+		$edit_id    = $this->get_int( 'edit_model' );
+		$paged      = max( 1, $this->get_int( 'paged', 1 ) );
+		$brands     = CatalogRepository::brands();
+		$style_opts = BikeStyle::options();
+		$list       = CatalogRepository::list_models( $brand_id, $search, $paged, 25 );
+		$filters    = array(
 			'brand_id' => $brand_id > 0 ? $brand_id : '',
 			's'        => $search,
 		);
@@ -1234,6 +1262,7 @@ final class CompatibilityAdmin {
 				$this->render_filter_hidden_inputs( $filters );
 				echo '<div class="motored-box__grid">';
 				Ui::field( __( 'Model name', 'motored-core' ), 'compat-em-name', '<input id="compat-em-name" type="text" name="name" required value="' . esc_attr( $edit_model['name'] ) . '" />' );
+				Ui::field( __( 'Style', 'motored-core' ), 'compat-em-style', $this->style_select( 'compat-em-style', $edit_model['style'], $style_opts ) );
 				Ui::field( __( 'Displacement (cc)', 'motored-core' ), 'compat-em-cc', '<input id="compat-em-cc" type="number" name="cc" min="1" max="3000" value="' . esc_attr( null !== $edit_model['cc'] ? (string) $edit_model['cc'] : '' ) . '" />' );
 				Ui::field( __( 'Aliases (optional)', 'motored-core' ), 'compat-em-aliases', '<input id="compat-em-aliases" type="text" name="aliases" value="' . esc_attr( $edit_model['aliases'] ) . '" />' );
 				echo '</div>';
@@ -1259,6 +1288,7 @@ final class CompatibilityAdmin {
 		echo '<div class="motored-box__grid">';
 		Ui::field( __( 'Brand', 'motored-core' ), 'compat-model-brand', $opts );
 		Ui::field( __( 'Model name', 'motored-core' ), 'compat-model-name', '<input id="compat-model-name" type="text" name="name" required placeholder="XR 250 Tornado" />' );
+		Ui::field( __( 'Style', 'motored-core' ), 'compat-model-style', $this->style_select( 'compat-model-style', '', $style_opts ) );
 		Ui::field( __( 'Displacement (cc)', 'motored-core' ), 'compat-model-cc', '<input id="compat-model-cc" type="number" name="cc" min="1" max="3000" />' );
 		Ui::field( __( 'Aliases (optional)', 'motored-core' ), 'compat-model-aliases', '<input id="compat-model-aliases" type="text" name="aliases" placeholder="Tornado, XR250" />' );
 		echo '</div>';
@@ -1293,6 +1323,7 @@ final class CompatibilityAdmin {
 			array(
 				__( 'Brand', 'motored-core' )    => 'md',
 				__( 'Model', 'motored-core' )    => 'grow',
+				__( 'Style', 'motored-core' )    => 'sm',
 				__( 'cc', 'motored-core' )       => 'xs',
 				__( 'Aliases', 'motored-core' )  => 'lg',
 				__( 'Versions', 'motored-core' ) => 'xs',
@@ -1322,7 +1353,18 @@ final class CompatibilityAdmin {
 				),
 				admin_url( 'edit.php' )
 			);
+			if ( '' !== $row['style'] ) {
+				$style_text = BikeStyle::label( $row['style'], $style_opts );
+			} else {
+				$inferred   = BikeStyle::resolve_usage( '', $row['brand_name'], $row['name'] );
+				$style_text = sprintf(
+					/* translators: %s: inferred riding style label. */
+					__( 'Auto (%s)', 'motored-core' ),
+					BikeStyle::label( $inferred, $style_opts )
+				);
+			}
 			echo '<tr><td>' . esc_html( $row['brand_name'] ) . '</td><td><strong>' . esc_html( $row['name'] ) . '</strong></td>';
+			echo '<td>' . esc_html( $style_text ) . '</td>';
 			echo '<td class="motored-cell-center">' . esc_html( null !== $row['cc'] ? (string) $row['cc'] : '—' ) . '</td>';
 			echo '<td>' . esc_html( $row['aliases'] ) . '</td>';
 			echo '<td class="motored-cell-center"><a href="' . esc_url( $motos_url ) . '">' . esc_html( (string) $row['versions_count'] ) . '</a></td><td>';
@@ -1581,6 +1623,18 @@ final class CompatibilityAdmin {
 		Ui::field( __( 'Version (optional)', 'motored-core' ), 'compat-ev-var', '<input id="compat-ev-var" type="text" name="variant" placeholder="ABS, Rally, SC28" value="' . esc_attr( (string) $ver['variant'] ) . '" />' );
 		$st_sel = '<select id="compat-ev-st" name="status"><option value="draft"' . selected( $ver['status'], 'draft', false ) . '>' . esc_html__( 'Draft', 'motored-core' ) . '</option><option value="published"' . selected( $ver['status'], 'published', false ) . '>' . esc_html__( 'Published', 'motored-core' ) . '</option></select>';
 		Ui::field( __( 'Status', 'motored-core' ), 'compat-ev-st', $st_sel );
+		$style_opts  = BikeStyle::options();
+		$model_usage = BikeStyle::sanitize( (string) ( $ver['style'] ?? '' ) );
+		$style_help  = '';
+		if ( '' === $model_usage ) {
+			$inferred   = BikeStyle::resolve_usage( '', (string) $ver['brand_name'], (string) $ver['model_name'] );
+			$style_help = sprintf(
+				/* translators: %s: automatically detected riding style label. */
+				__( 'Auto (%s)', 'motored-core' ),
+				BikeStyle::label( $inferred, $style_opts )
+			);
+		}
+		Ui::field( __( 'Style', 'motored-core' ), 'compat-ev-style', $this->style_select( 'compat-ev-style', $model_usage, $style_opts ), $style_help );
 		Ui::field( __( 'Verified', 'motored-core' ), 'compat-ev-ver', '<label class="motored-field__check"><input id="compat-ev-ver" type="checkbox" name="verified" value="1"' . checked( ! empty( $ver['verified'] ), true, false ) . ' /> ' . esc_html__( 'Verified specification', 'motored-core' ) . '</label>' );
 		echo '</div>';
 		Ui::field( __( 'Notes (source, manual, exceptions)', 'motored-core' ), 'compat-ev-notes', '<textarea id="compat-ev-notes" name="notes" rows="3">' . esc_textarea( (string) $ver['notes'] ) . '</textarea>' );
@@ -2401,6 +2455,27 @@ final class CompatibilityAdmin {
 		if ( is_string( $links ) && '' !== $links ) {
 			echo '<div class="tablenav"><div class="tablenav-pages"><span class="pagination-links">' . wp_kses_post( $links ) . '</span></div></div>';
 		}
+	}
+
+	/**
+	 * Builds a riding-style select control backed by live pa_uso terms with an Auto option.
+	 *
+	 * @param string                    $id       HTML id attribute.
+	 * @param string                    $selected Current style slug or '' for Auto.
+	 * @param array<string,string>|null $options  Optional pre-fetched pa_uso options.
+	 */
+	private function style_select( string $id, string $selected = '', ?array $options = null ): string {
+		$opts  = null !== $options ? $options : BikeStyle::options();
+		$clean = BikeStyle::sanitize( $selected );
+		$html  = '<select id="' . esc_attr( $id ) . '" name="style"><option value="">' . esc_html__( 'Auto (detected)', 'motored-core' ) . '</option>';
+		foreach ( $opts as $slug => $label ) {
+			$html .= '<option value="' . esc_attr( (string) $slug ) . '"' . selected( $clean, (string) $slug, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		if ( '' !== $clean && ! isset( $opts[ $clean ] ) ) {
+			$html .= '<option value="' . esc_attr( $clean ) . '" selected="selected">' . esc_html( BikeStyle::label( $clean, $opts ) ) . '</option>';
+		}
+		$html .= '</select>';
+		return $html;
 	}
 
 	/**

@@ -9282,3 +9282,657 @@ msgstr "No encontramos cubiertas con ese texto. Elegí tu moto para ver las que 
 #: src/Modules/CatalogFilters/SearchBikeSuggest.php
 msgid "See the tires that fit"
 msgstr "Ver cubiertas que le van"
+
+#: src/Modules/AdminExperience/AdminBar.php:41
+msgid "WordPress logo and its links (About WordPress, WordPress.org, Documentation, Support)"
+msgstr "Logo de WordPress y sus enlaces (Acerca de WordPress, WordPress.org, Documentación, Asistencia)"
+
+#: src/Modules/AdminExperience/AdminBar.php:42
+msgid "\"Post\" in the \"+ New\" menu"
+msgstr "\"Entrada\" en el menú \"+ Nuevo\""
+
+#: src/Modules/AdminExperience/AdminBar.php:43
+msgid "Comments shortcut"
+msgstr "Atajo de comentarios"
+
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:40
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:147
+#: src/Modules/AdminExperience/Config.php:122
+#: src/Modules/AdminExperience/Navigation.php:136
+#: src/Modules/AdminExperience/Navigation.php:137
+msgid "Admin experience"
+msgstr "Experiencia administrativa"
+
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:61
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:67
+msgid "Restore default navigation"
+msgstr "Restaurar organización predeterminada"
+
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:68
+msgid "Resets only the navigation mode, groups, order and custom titles. Visibility, dashboard and toolbar settings stay unchanged."
+msgstr "Restablece solo el modo de navegación, los grupos, las prioridades y los títulos personalizados. La visibilidad, el escritorio y la barra de administración quedan sin cambios."
+
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:80
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:90
+msgid "Restore the original admin"
+msgstr "Restaurar administración original"
+
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:92
+msgid "Yes, show the admin as WordPress and WooCommerce do"
+msgstr "Sí, mostrar el panel como lo muestran WordPress y WooCommerce"
+
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:96
+msgid "Turns the Motored admin experience off and puts every option of this section back to its default. Nothing else is deleted: content, products, orders, reviews, users and the settings of other modules stay as they are. Deactivating the module or the plugin also brings the original admin back."
+msgstr "Desactiva la experiencia administrativa Motored y vuelve cada opción de esta sección a su valor predeterminado. No se borra nada más: el contenido, los productos, los pedidos, las valoraciones, los usuarios y los ajustes de otros módulos quedan como están. Desactivar el módulo o el plugin también devuelve la administración original."
+
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:147
+msgid "On"
+msgstr "Activado"
+
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:169
+msgid "The original admin is back: the Motored admin experience is off and its options are at their defaults."
+msgstr "Volvió la administración original: la experiencia administrativa Motored está desactivada y sus opciones tienen los valores predeterminados."
+
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:171
+msgid "Nothing was changed: tick the confirmation box first."
+msgstr "No se cambió nada: primero marcá la casilla de confirmación."
+
+#: src/Modules/AdminExperience/AdminExperienceAdmin.php:173
+msgid "Navigation settings were restored; visibility, dashboard and toolbar settings were kept."
+msgstr "Se restauró la organización del menú; la visibilidad, el escritorio y la barra de administración se conservaron."
+
+#: src/Modules/AdminExperience/Config.php:124
+msgid "Keeps the WordPress admin focused on running the store. Hiding is not deleting or blocking: content, products, orders, reviews and permissions stay as they are, and every screen still opens from its address for users allowed to use it."
+msgstr "Mantiene el panel de WordPress enfocado en la gestión de la tienda. Ocultar no es borrar ni bloquear: el contenido, los productos, los pedidos, las valoraciones y los permisos quedan como están, y cada pantalla se sigue abriendo desde su dirección para los usuarios que tienen permiso."
+
+#: src/Modules/AdminExperience/Config.php:127
+msgid "Enable the Motored admin experience"
+msgstr "Activar experiencia administrativa Motored"
+
+#: src/Modules/AdminExperience/Config.php:127
+msgid "Applies the options below to the admin of every user. Off, the admin looks exactly as WordPress and WooCommerce show it."
+msgstr "Aplica las opciones de abajo al panel de todos los usuarios. Desactivada, la administración se ve exactamente como la muestran WordPress y WooCommerce."
+
+#: src/Modules/AdminExperience/Config.php:128
+msgid "Customize the admin menu"
+msgstr "Personalizar menú administrativo"
+
+#: src/Modules/AdminExperience/Config.php:128
+msgid "Removes the items ticked under \"Side menu\" from the left menu."
+msgstr "Quita del menú de la izquierda los elementos marcados en \"Menú lateral\"."
+
+#: src/Modules/AdminExperience/Config.php:130
+msgid "Admin menu organization"
+msgstr "Organización del menú administrativo"
+
+#: src/Modules/AdminExperience/Config.php:131
+msgid "Original keeps the native order. Commercial organizes known Motored, WordPress and WooCommerce items into commercial, storefront and system groups. Custom lets you choose each known item’s group, order and title. Unknown plugin menus remain in place."
+msgstr "Original mantiene el orden nativo. Comercial organiza los elementos conocidos de Motored, WordPress y WooCommerce en los grupos Gestión comercial, Tienda online, Motored y Sistema. Personalizada te permite elegir el grupo, la prioridad y el título de cada elemento conocido. Los menús desconocidos de otros plugins se mantienen."
+
+#: src/Modules/AdminExperience/Config.php:136
+msgid "Commercial"
+msgstr "Comercial"
+
+#: src/Modules/AdminExperience/Config.php:137
+msgid "Personalized"
+msgstr "Personalizada"
+
+#: src/Modules/AdminExperience/Config.php:142
+msgid "Simplify the dashboard"
+msgstr "Simplificar escritorio"
+
+#: src/Modules/AdminExperience/Config.php:142
+msgid "Removes the WordPress boxes ticked under \"Dashboard\". WooCommerce boxes and other plugins' boxes stay."
+msgstr "Quita las cajas de WordPress marcadas en \"Escritorio\". Las cajas de WooCommerce y de otros plugins se mantienen."
+
+#: src/Modules/AdminExperience/Config.php:143
+msgid "Customize the admin toolbar"
+msgstr "Personalizar barra de administración"
+
+#: src/Modules/AdminExperience/Config.php:143
+msgid "Removes the toolbar items ticked under \"Toolbar\", only inside the admin (the store keeps its own toolbar). Updates, your profile and Log out always stay."
+msgstr "Quita los elementos marcados en \"Barra de administración\", solo dentro del panel (la tienda conserva su propia barra). Actualizaciones, tu perfil y Cerrar sesión siempre se mantienen."
+
+#: src/Modules/AdminExperience/Config.php:149
+msgid "Side menu"
+msgstr "Menú lateral"
+
+#: src/Modules/AdminExperience/Config.php:151
+msgid "Tick what to hide. Content types added by the theme or other plugins are listed with their own name; menus that are not listed here are never touched. If you hide WooCommerce, a link to this section appears under Dashboard so you can always come back."
+msgstr "Marcá lo que querés ocultar. Los tipos de contenido que agregan el tema u otros plugins aparecen con su propio nombre; los menús que no están en esta lista nunca se tocan. Si ocultás WooCommerce, aparece un enlace a esta sección en Escritorio para que siempre puedas volver."
+
+#: src/Modules/AdminExperience/Config.php:176
+msgid "Dashboard"
+msgstr "Escritorio"
+
+#: src/Modules/AdminExperience/Config.php:180
+#: src/Modules/AdminExperience/Config.php:190
+msgid "Hide"
+msgstr "Ocultar"
+
+#: src/Modules/AdminExperience/Config.php:186
+msgid "Toolbar"
+msgstr "Barra de administración"
+
+#: src/Modules/AdminExperience/Config.php:196
+msgid "Restore"
+msgstr "Restaurar"
+
+#: src/Modules/AdminExperience/Config.php:220
+msgid "Custom navigation"
+msgstr "Navegación personalizada"
+
+#: src/Modules/AdminExperience/Config.php:222
+msgid "These controls apply only in Custom mode. Leave a title empty to keep the native title. Ordering never changes access permissions."
+msgstr "Estos controles se aplican solo en el modo Personalizada. Dejá el título vacío para conservar el título nativo. El orden nunca cambia los permisos de acceso."
+
+#: src/Modules/AdminExperience/Config.php:234
+msgid "Group"
+msgstr "Grupo"
+
+#: src/Modules/AdminExperience/Config.php:242
+msgid "Priority"
+msgstr "Prioridad"
+
+#: src/Modules/AdminExperience/Config.php:254
+msgid "Custom title (optional)"
+msgstr "Título personalizado (opcional)"
+
+#: src/Modules/AdminExperience/Dashboard.php:43
+msgid "WordPress welcome panel"
+msgstr "Panel de bienvenida de WordPress"
+
+#: src/Modules/AdminExperience/Dashboard.php:44
+msgid "WordPress Events and News"
+msgstr "Noticias y eventos de WordPress"
+
+#: src/Modules/AdminExperience/Dashboard.php:45
+msgid "Quick Draft"
+msgstr "Borrador rápido"
+
+#: src/Modules/AdminExperience/Dashboard.php:46
+msgid "At a Glance"
+msgstr "De un vistazo"
+
+#: src/Modules/AdminExperience/Dashboard.php:47
+msgid "Activity (recent posts and comments)"
+msgstr "Actividad (entradas y comentarios recientes)"
+
+#: src/Modules/AdminExperience/Navigation.php:49
+#: src/Modules/AdminExperience/Navigation.php:236
+msgid "Commercial management"
+msgstr "Gestión comercial"
+
+#: src/Modules/AdminExperience/Navigation.php:50
+msgid "Online store"
+msgstr "Tienda online"
+
+#: src/Modules/AdminExperience/Navigation.php:52
+msgid "System"
+msgstr "Sistema"
+
+#: src/Modules/AdminExperience/Navigation.php:66
+msgid "WooCommerce (orders, customers, reports, settings)"
+msgstr "WooCommerce (pedidos, clientes, informes, ajustes)"
+
+#: src/Modules/AdminExperience/Navigation.php:67
+msgid "Products"
+msgstr "Productos"
+
+#: src/Modules/AdminExperience/Navigation.php:68
+msgid "Marketing"
+msgstr "Marketing"
+
+#: src/Modules/AdminExperience/Navigation.php:70
+msgid "Pages"
+msgstr "Páginas"
+
+#: src/Modules/AdminExperience/Navigation.php:72
+msgid "Posts"
+msgstr "Entradas"
+
+#: src/Modules/AdminExperience/Navigation.php:73
+msgid "General comments (product reviews stay under Products > Reviews)"
+msgstr "Comentarios generales (las valoraciones de productos siguen en Productos > Valoraciones)"
+
+#: src/Modules/AdminExperience/Navigation.php:74
+msgid "Appearance"
+msgstr "Apariencia"
+
+#: src/Modules/AdminExperience/Navigation.php:75
+msgid "Plugins"
+msgstr "Plugins"
+
+#: src/Modules/AdminExperience/Navigation.php:76
+msgid "Users"
+msgstr "Usuarios"
+
+#: src/Modules/AdminExperience/Navigation.php:77
+msgid "Tools"
+msgstr "Herramientas"
+
+#: src/Modules/AdminExperience/Navigation.php:78
+msgid "Settings (WordPress)"
+msgstr "Ajustes (WordPress)"
+
+#: src/Modules/AdminExperience/Navigation.php:237
+msgid "Reports"
+msgstr "Informes"
+
+#: src/Modules/AdminExperience/Config.php:196
+msgid "Dashboard type"
+msgstr "Tipo de escritorio"
+
+#: src/Modules/AdminExperience/Config.php:201
+msgid "Simplified"
+msgstr "Simplificado"
+
+#: src/Modules/AdminExperience/Config.php:204
+msgid "Simplified and Motored hide the selected WordPress boxes. Only Motored adds the commercial sections for authorized users."
+msgstr "Simplificado y Motored ocultan los paneles de WordPress que marques. Solo Motored agrega las secciones comerciales para usuarios autorizados."
+
+#: src/Modules/AdminExperience/Config.php:209
+msgid "Default period"
+msgstr "Período predeterminado"
+
+#: src/Modules/AdminExperience/Config.php:217
+msgid "Show commercial summary"
+msgstr "Mostrar resumen comercial"
+
+#: src/Modules/AdminExperience/Config.php:218
+msgid "Show sales trend"
+msgstr "Mostrar evolución de ventas"
+
+#: src/Modules/AdminExperience/Config.php:219
+msgid "Show order status"
+msgstr "Mostrar estado de pedidos"
+
+#: src/Modules/AdminExperience/Config.php:220
+msgid "Show inventory status"
+msgstr "Mostrar estado del inventario"
+
+#: src/Modules/AdminExperience/Config.php:221
+msgid "Show recent orders"
+msgstr "Mostrar pedidos recientes"
+
+#: src/Modules/AdminExperience/Config.php:222
+msgid "Show quick links"
+msgstr "Mostrar accesos rápidos"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:67
+msgid "Choose a valid period of up to 90 days ending no later than today."
+msgstr "Elegí un período válido de hasta 90 días que termine hoy o antes."
+
+#: src/Modules/AdminExperience/DashboardHistory.php:71
+msgid "WooCommerce Analytics may lag behind orders. Check synchronization before interpreting empty periods."
+msgstr "WooCommerce Analytics puede demorar en reflejar los pedidos. Si no ves ventas, verificá la sincronización."
+
+#: src/Modules/AdminExperience/DashboardHistory.php:75
+msgid "Analytics unavailable. Check report permissions and historical data synchronization."
+msgstr "Analytics no está disponible. Revisá los permisos de informes y la sincronización de datos históricos."
+
+#: src/Modules/AdminExperience/DashboardHistory.php:85
+msgid "Commercial summary"
+msgstr "Resumen comercial"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:86
+msgid "Compared with:"
+msgstr "Comparado con:"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:86
+msgid "Comparison unavailable."
+msgstr "Comparación no disponible."
+
+#: src/Modules/AdminExperience/DashboardHistory.php:88
+#: src/Modules/AdminExperience/DashboardHistory.php:183
+msgid "Net sales"
+msgstr "Ventas netas"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:89
+msgid "Orders"
+msgstr "Pedidos"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:90
+msgid "Average order value"
+msgstr "Ticket promedio"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:106
+msgid "Sales period"
+msgstr "Período de ventas"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:107
+msgid "Custom date range"
+msgstr "Personalizado"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:132
+msgid "No comparable base"
+msgstr "Sin base de comparación"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:148
+msgid "Sales trend"
+msgstr "Evolución de ventas"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:159
+msgid "No net sales recorded for this period."
+msgstr "No se registraron ventas netas en este período."
+
+#: src/Modules/AdminExperience/DashboardHistory.php:178
+msgid "Daily net sales"
+msgstr "Ventas netas por día"
+
+#: src/Modules/AdminExperience/DashboardPeriod.php:37
+msgid "Today"
+msgstr "Hoy"
+
+#: src/Modules/AdminExperience/DashboardPeriod.php:38
+msgid "Yesterday"
+msgstr "Ayer"
+
+#: src/Modules/AdminExperience/DashboardPeriod.php:39
+msgid "Last 7 days"
+msgstr "Últimos 7 días"
+
+#: src/Modules/AdminExperience/DashboardPeriod.php:40
+msgid "Last 30 days"
+msgstr "Últimos 30 días"
+
+#: src/Modules/AdminExperience/DashboardPeriod.php:41
+msgid "This month"
+msgstr "Este mes"
+
+#: src/Modules/AdminExperience/DashboardPeriod.php:42
+msgid "Previous month"
+msgstr "Mes anterior"
+
+#: src/Modules/AdminExperience/DashboardView.php:22
+msgid "Motored dashboard"
+msgstr "Escritorio Motored"
+
+#: src/Modules/AdminExperience/DashboardView.php:29
+msgid "Current activity"
+msgstr "Actividad actual"
+
+#: src/Modules/AdminExperience/DashboardView.php:29
+msgid "Current status across all dates, regardless of the sales period."
+msgstr "Estado actual de todas las fechas, sin aplicar el período de ventas."
+
+#: src/Modules/AdminExperience/DashboardView.php:32
+msgid "Order status"
+msgstr "Estado de pedidos"
+
+#: src/Modules/AdminExperience/DashboardView.php:35
+msgid "Inventory status"
+msgstr "Estado del inventario"
+
+#: src/Modules/AdminExperience/DashboardView.php:39
+msgid "Recent orders"
+msgstr "Pedidos recientes"
+
+#: src/Modules/AdminExperience/DashboardView.php:43
+msgid "Quick links"
+msgstr "Accesos rápidos"
+
+#: src/Modules/AdminExperience/DashboardView.php:67
+msgid "Data unavailable. Try again later."
+msgstr "Datos no disponibles. Volvé a intentarlo más tarde."
+
+#: src/Modules/AdminExperience/DashboardView.php:88
+msgid "Published products"
+msgstr "Productos publicados"
+
+#: src/Modules/AdminExperience/DashboardView.php:90
+msgid "On backorder"
+msgstr "Por encargo"
+
+#: src/Modules/AdminExperience/DashboardView.php:91
+msgid "Low stock (including variations)"
+msgstr "Stock bajo (incluye variaciones)"
+
+#: src/Modules/AdminExperience/DashboardView.php:92
+msgid "Published products count once. The out-of-stock list also finds sold-out variations. Low stock includes private items and variations tracked by Analytics."
+msgstr "Cada producto publicado se cuenta una sola vez. El listado sin stock también muestra productos con variaciones agotadas. Stock bajo incluye productos privados y variaciones que registra Analytics."
+
+#: src/Modules/AdminExperience/DashboardView.php:138
+msgid "No recent orders to show."
+msgstr "No hay pedidos recientes para mostrar."
+
+#: src/Modules/AdminExperience/DashboardView.php:140
+msgid "View all orders"
+msgstr "Ver todos los pedidos"
+
+#: src/Modules/AdminExperience/DashboardView.php:151
+msgid "Create product"
+msgstr "Crear producto"
+
+#: src/Modules/AdminExperience/DashboardView.php:153
+msgid "Manage products"
+msgstr "Gestionar productos"
+
+#: src/Modules/AdminExperience/DashboardView.php:156
+msgid "View reviews"
+msgstr "Ver valoraciones"
+
+#: src/Modules/AdminExperience/DashboardView.php:161
+msgid "View orders"
+msgstr "Ver pedidos"
+
+#: src/Modules/AdminExperience/DashboardView.php:164
+msgid "Manage inventory"
+msgstr "Gestionar inventario"
+
+#: src/Modules/AdminExperience/DashboardView.php:167
+msgid "View store"
+msgstr "Ver tienda"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:93
+msgid "Average order value here is net sales after refunds divided by orders. Analytics calculates its average before refunds."
+msgstr "El ticket promedio se calcula dividiendo las ventas netas después de los reembolsos por la cantidad de pedidos. Analytics calcula su promedio antes de los reembolsos."
+
+#: src/Modules/AdminExperience/Config.php:220
+msgid "Show best-selling products"
+msgstr "Mostrar productos más vendidos"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:79
+msgid "Best-selling products"
+msgstr "Productos más vendidos"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:85
+msgid "No products with positive net units in this period."
+msgstr "No hubo productos con ventas netas en unidades durante este período."
+
+#: src/Modules/AdminExperience/DashboardHistory.php:87
+msgid "View the last 30 days"
+msgstr "Ver los últimos 30 días"
+
+#: src/Modules/AdminExperience/DashboardHistory.php:103
+msgid "Top 5 by net units, using the creation dates in the WooCommerce product report."
+msgstr "Los 5 productos con más unidades netas vendidas, según las fechas de creación del informe de productos de WooCommerce."
+
+#: src/Modules/AdminExperience/DashboardHistory.php:109
+msgid "Net units"
+msgstr "Unidades netas"
+
+#. translators: %s: active motorcycle label.
+#: src/Modules/MiGarage/GarageAssets.php
+#, php-format
+msgid "This tire does not fit your %s"
+msgstr "Esta cubierta no sirve para tu %s"
+
+#. translators: %s: active motorcycle label.
+#: src/Modules/MiGarage/GarageAssets.php
+#, php-format
+msgid "This kit does not fit your %s"
+msgstr "Este kit no sirve para tu %s"
+
+
+#: src/Modules/MiGarage/GarageAssets.php
+msgid "View tires that fit"
+msgstr "Ver cubiertas que sirven"
+
+#. translators: %d: matching tire count.
+#: src/Modules/MiGarage/GarageAssets.php
+#, php-format
+msgid "View tires that fit (%d)"
+msgstr "Ver cubiertas que sirven (%d)"
+
+#. translators: %s: active motorcycle label.
+#: src/Modules/MiGarage/GarageAssets.php
+#, php-format
+msgid "We do not have tires for your %s yet."
+msgstr "Todavía no tenemos cubiertas para tu %s."
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Which version is your motorcycle?"
+msgstr "¿Qué versión es tu moto?"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Dual-purpose (mixed)"
+msgstr "Doble propósito (mixtas)"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Knobby (off-road)"
+msgstr "Con tacos (off-road)"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "We have no dual-purpose (mixed) tires for your motorcycle in this position yet. These are all the tires that fit it."
+msgstr "Todavía no tenemos cubiertas doble propósito (mixtas) para tu moto en esta posición. Estas son todas las que le sirven."
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "We have no knobby tires for your motorcycle in this position yet. These are all the tires that fit it."
+msgstr "Todavía no tenemos cubiertas con tacos para tu moto en esta posición. Estas son todas las que le sirven."
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "Product banners"
+msgstr "Banners de producto"
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "Design"
+msgstr "Diseño"
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "Edit design"
+msgstr "Editar diseño"
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "Remove design"
+msgstr "Quitar diseño"
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "Design banner"
+msgstr "Diseñar banner"
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "Sorry, you are not allowed to edit this item."
+msgstr "No tenés permiso para editar este elemento."
+
+#. translators: %s: product name.
+#: src/Modules/ProductBanner/BannerAdmin.php
+#, php-format
+msgid "Banner: %s"
+msgstr "Banner: %s"
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "General product banner"
+msgstr "Banner general de producto"
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "Save the product first to design its banner."
+msgstr "Guardá el producto para diseñar su banner."
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "A banner at the top of every product page (a sale, free installation, a launch), designed with the visual editor: background image or animated GIF, texts, link, effects, end date and countdown. Each product can use this banner, its own or none (\"Product banner\" box)."
+msgstr "Un banner arriba de cada página de producto (una oferta, instalación gratis, un lanzamiento), diseñado con el editor visual: imagen de fondo o GIF animado, textos, enlace, efectos, fecha de fin y cuenta regresiva. Cada producto puede usar este banner, el suyo o ninguno (box \"Banner del producto\")."
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "Opens the visual editor on a real product page: background image, texts, link and effects in the banner; end date and countdown in its settings."
+msgstr "Abre el editor visual sobre una página de producto real: imagen de fondo, textos, enlace y efectos en el banner; fecha de fin y cuenta regresiva en sus ajustes."
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "Remove this banner? Its design is deleted for good."
+msgstr "¿Quitar este banner? Su diseño se borra definitivamente."
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "This product's banner"
+msgstr "Banner de este producto"
+
+#: src/Modules/ProductBanner/BannerAdmin.php
+msgid "Opens the visual editor on this product page: background image, texts, link and effects in the banner; end date and countdown in its settings."
+msgstr "Abre el editor visual sobre esta página de producto: imagen de fondo, textos, enlace y efectos en el banner; fecha de fin y cuenta regresiva en sus ajustes."
+
+#: src/Modules/Shipping/PickupCheckout.php
+msgid "Surname"
+msgstr "Apellido"
+
+#: src/Modules/Shipping/PickupCheckout.php
+msgid "Street and number"
+msgstr "Calle y número"
+
+#: src/Modules/Shipping/PickupCheckout.php
+msgid "Floor / Apartment"
+msgstr "Piso / Depto."
+
+#: src/Modules/Shipping/PickupCheckout.php
+msgid "Floor / Apartment (optional)"
+msgstr "Piso / Depto. (opcional)"
+
+#: src/Modules/Shipping/PickupCheckout.php
+msgid "Town / City"
+msgstr "Localidad"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "More technical filters"
+msgstr "Más filtros técnicos"
+
+#: src/Modules/Compatibility/AttributeInstaller.php
+msgid "Street / Urban"
+msgstr "Street / Urbano"
+
+#: src/Modules/Compatibility/AttributeInstaller.php
+msgid "Sport / Track"
+msgstr "Sport / Pista"
+
+#: src/Modules/Compatibility/AttributeInstaller.php
+msgid "Trail / Adventure"
+msgstr "Trail / Adventure"
+
+#: src/Modules/Compatibility/AttributeInstaller.php
+msgid "Scooter / City"
+msgstr "Scooter / Ciudad"
+
+#: src/Modules/Compatibility/AttributeInstaller.php
+msgid "Custom / Classic"
+msgstr "Custom / Clásica"
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php
+msgid "Style"
+msgstr "Estilo"
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php
+msgid "Style (new model)"
+msgstr "Estilo (modelo nuevo)"
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php
+msgid "Auto (detected)"
+msgstr "Automático (detectado)"
+
+#: src/Modules/Compatibility/CompatibilityAdmin.php
+msgid "Auto (%s)"
+msgstr "Auto (%s)"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Last search"
+msgstr "Última búsqueda"
+
+#. translators: %s: motorcycle label.
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Remove %s from My Garage"
+msgstr "Quitar %s de Mi Garage"
+
+#. translators: %s: motorcycle label.
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "%s removed from My Garage."
+msgstr "Quitamos %s de Mi Garage."
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Clear last search"
+msgstr "Quitar última búsqueda"

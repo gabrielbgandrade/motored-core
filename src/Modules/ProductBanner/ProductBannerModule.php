@@ -42,12 +42,15 @@ final class ProductBannerModule implements Module {
 	 */
 	public function register(): void {
 		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		// Designed banners (contract 2.11): the post type exists wherever a builder may read or save one.
+		BannerPostType::register();
 		$context = new Context();
 		if ( $context->is_frontend() ) {
 			ProductPageHooks::register_summary_top( array( new BannerDisplay(), 'render' ) );
 		}
 		if ( $context->is_admin() ) {
 			( new BannerAdmin() )->register();
+			( new BannerMigration() )->register();
 		}
 	}
 }

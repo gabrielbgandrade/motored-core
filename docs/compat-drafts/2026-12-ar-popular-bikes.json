@@ -1,0 +1,323 @@
+{
+  "schema_version": 1,
+  "brands": [
+    {
+      "name": "Honda",
+      "slug": "honda",
+      "models": [
+        {
+          "name": "Wave 110S",
+          "slug": "wave-110s",
+          "cc": 109,
+          "aliases": "Wave 110, Wave",
+          "versions": [
+            {
+              "year_from": 2023,
+              "year_to": 0,
+              "variant": "",
+              "status": "draft",
+              "verified": false,
+              "notes": "Año inicial = año del documento citado, NO el lanzamiento: revisar antes de publicar. Fuentes: https://lamoto.com.ar/motos/honda-wave110/ (70/90-17 38P / 80/90-17 50P); https://www.monkeymotor.net/2023/02/honda-wave-110s-2023-precio-argentina.html; Los Andes abril 2026. Falta ficha oficial de Honda Argentina.",
+              "fitments": [
+                {
+                  "position": "front",
+                  "size": "70/90-17",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "38P según lamoto.com.ar"
+                },
+                {
+                  "position": "rear",
+                  "size": "80/90-17",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "50P según lamoto.com.ar"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "XR150L",
+          "slug": "xr150l",
+          "cc": 149,
+          "aliases": "XR 150, XR 150L",
+          "versions": [
+            {
+              "year_from": 2025,
+              "year_to": 0,
+              "variant": "",
+              "status": "draft",
+              "verified": false,
+              "notes": "Año inicial = año del documento citado, NO el lanzamiento: revisar antes de publicar. Fuentes: https://lamoto.com.ar/motos/honda-xr150l/ ; https://www.losandes.com.ar/automotores/honda-revelo-el-precio-actual-la-xr150l-n5967571 . Ficha oficial de Ecuador/Perú en el mismo sentido; falta la de Honda Argentina.",
+              "fitments": [
+                {
+                  "position": "front",
+                  "size": "90/90-19",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "Prensa argentina"
+                },
+                {
+                  "position": "rear",
+                  "size": "110/90-17",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "Prensa argentina"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "CB190R",
+          "slug": "cb190r",
+          "cc": 184,
+          "aliases": "CB 190R, CB 190",
+          "versions": [
+            {
+              "year_from": 2026,
+              "year_to": 0,
+              "variant": "",
+              "status": "draft",
+              "verified": false,
+              "notes": "Año inicial = año del documento citado, NO el lanzamiento: revisar antes de publicar. Fuentes: https://www.monkeymotor.net/2026/01/honda-cb-190-r-precio-ficha-tecnica.html (versión 2.0, tubeless); https://lamoto.com.ar/motos/honda-cb190r/ (versión anterior, mismas medidas). La versión anterior probablemente va con las mismas: confirmar años.",
+              "fitments": [
+                {
+                  "position": "front",
+                  "size": "110/70-17",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "Tubeless según monkeymotor"
+                },
+                {
+                  "position": "rear",
+                  "size": "140/70-17",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "Tubeless según monkeymotor"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Yamaha",
+      "slug": "yamaha",
+      "models": [
+        {
+          "name": "YBR125 Z",
+          "slug": "ybr125-z",
+          "cc": 124,
+          "aliases": "YBR 125, YBR125",
+          "versions": [
+            {
+              "year_from": 2024,
+              "year_to": 0,
+              "variant": "",
+              "status": "draft",
+              "verified": false,
+              "notes": "Año inicial = año del documento citado, NO el lanzamiento: revisar antes de publicar. Fuentes: ficha oficial https://www.yamaha-motor.com.ar/modelo/pdf/ybr125-z (delantera 2.75-18 42P); trasera 90/90-18 57P según https://somosmoto.pe/yamaha/pistera/ybr125z-2025/xLkD/print y otras: confirmar en la ficha oficial completa.",
+              "fitments": [
+                {
+                  "position": "front",
+                  "size": "2.75-18",
+                  "fit_type": "oem",
+                  "source": "manufacturer",
+                  "note": "Ficha oficial Yamaha Argentina, 42P"
+                },
+                {
+                  "position": "rear",
+                  "size": "90/90-18",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "57P, fuente secundaria"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "FZ25",
+          "slug": "fz25",
+          "cc": 249,
+          "aliases": "FZ 25, FZ-25",
+          "versions": [
+            {
+              "year_from": 2018,
+              "year_to": 0,
+              "variant": "",
+              "status": "draft",
+              "verified": false,
+              "notes": "Año inicial = año del documento citado, NO el lanzamiento: revisar antes de publicar. Fuentes: ficha oficial https://www.yamaha-motor.com.ar/modelo/pdf/fz25 (100/80-17 52P / 140/70-17 66S); lanzamiento local Los Andes 24/03/2018. OJO: lamoto 2026 dice que la FZ25 ABS puede llevar 110/80-17 adelante según versión; esta versión cubre la FZ25 sin ABS.",
+              "fitments": [
+                {
+                  "position": "front",
+                  "size": "100/80-17",
+                  "fit_type": "oem",
+                  "source": "manufacturer",
+                  "note": "Ficha oficial Yamaha Argentina, 52P"
+                },
+                {
+                  "position": "rear",
+                  "size": "140/70-17",
+                  "fit_type": "oem",
+                  "source": "manufacturer",
+                  "note": "Ficha oficial Yamaha Argentina, 66S"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Bajaj",
+      "slug": "bajaj",
+      "models": [
+        {
+          "name": "Rouser NS160",
+          "slug": "rouser-ns160",
+          "cc": 160,
+          "aliases": "NS 160, Rouser NS 160",
+          "versions": [
+            {
+              "year_from": 2024,
+              "year_to": 0,
+              "variant": "",
+              "status": "draft",
+              "verified": false,
+              "notes": "Año inicial = año del documento citado, NO el lanzamiento: revisar antes de publicar. Fuente única: https://lamoto.com.ar/motos/bajaj-rouserns160/ . Sin ficha oficial de Bajaj/Corven: confirmar años y medidas.",
+              "fitments": [
+                {
+                  "position": "front",
+                  "size": "80/100-17",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "lamoto.com.ar"
+                },
+                {
+                  "position": "rear",
+                  "size": "110/80-17",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "lamoto.com.ar"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Rouser AS200",
+          "slug": "rouser-as200",
+          "cc": 199,
+          "aliases": "AS 200, Rouser AS 200",
+          "versions": [
+            {
+              "year_from": 2016,
+              "year_to": 0,
+              "variant": "",
+              "status": "draft",
+              "verified": false,
+              "notes": "Año inicial = año del documento citado, NO el lanzamiento: revisar antes de publicar. Fuente única: https://lamoto.com.ar/motos/bajaj-rouseras200/ (mismas medidas que la N250 en esa web, posible copia). Confirmar con ficha oficial.",
+              "fitments": [
+                {
+                  "position": "front",
+                  "size": "100/80-17",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "lamoto.com.ar"
+                },
+                {
+                  "position": "rear",
+                  "size": "130/70-17",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "lamoto.com.ar"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Gilera",
+      "slug": "gilera",
+      "models": [
+        {
+          "name": "Smash 110",
+          "slug": "smash-110",
+          "cc": 107,
+          "aliases": "Smash, Smash R, Smash Full, Smash Tuning",
+          "versions": [
+            {
+              "year_from": 2024,
+              "year_to": 0,
+              "variant": "",
+              "status": "draft",
+              "verified": false,
+              "notes": "Año inicial = año del documento citado, NO el lanzamiento: revisar antes de publicar. Fuente oficial: https://gilera.com.ar/wp-content/uploads/2024/12/GLR_FICHA_SMASH_R_FULL.pdf (60/100-17 / 80/100-14); coincide https://lamoto.com.ar/motos/gilera-smash110/ . Hay kits de reemplazo 2.50-17 adelante: no es la medida de fábrica.",
+              "fitments": [
+                {
+                  "position": "front",
+                  "size": "60/100-17",
+                  "fit_type": "oem",
+                  "source": "manufacturer",
+                  "note": "Ficha oficial Gilera Argentina"
+                },
+                {
+                  "position": "rear",
+                  "size": "80/100-14",
+                  "fit_type": "oem",
+                  "source": "manufacturer",
+                  "note": "Ficha oficial Gilera Argentina"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Motomel",
+      "slug": "motomel",
+      "models": [
+        {
+          "name": "Blitz One 110",
+          "slug": "blitz-one-110",
+          "cc": 107,
+          "aliases": "Blitz 110, Blitz One",
+          "versions": [
+            {
+              "year_from": 2024,
+              "year_to": 0,
+              "variant": "",
+              "status": "draft",
+              "verified": false,
+              "notes": "Año inicial = año del documento citado, NO el lanzamiento: revisar antes de publicar. Fuente única: https://lamoto.com.ar/motos/motomel-blitzone110/ . No hay medidas para las versiones Plus/Tunning/Full/Automática: no asumir que son iguales.",
+              "fitments": [
+                {
+                  "position": "front",
+                  "size": "2.50-17",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "lamoto.com.ar"
+                },
+                {
+                  "position": "rear",
+                  "size": "80/100-14",
+                  "fit_type": "oem",
+                  "source": "third_party",
+                  "note": "lamoto.com.ar"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **2.7** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **2.14** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -70,7 +70,7 @@ specificity), so a theme value always wins.
 ## 2. Markup (plugin → theme)
 
 - **Shortcodes:** `[motored_buscador]` (`layout="tabs|split"`: "by motorcycle" (brand > model > year) and "by size" (width > aspect ratio > rim) selects; 1.17: `show="moto"` or `show="size"` renders only that search, without tabs, so each can be placed on its own; 2.0: `layout="smart"` is the header field that opens the full-screen tire finder, see "Tire finder (2.0)"; the 1.16 `smart="yes"` tab was removed and the attribute is ignored), `[motored_filtros]` (`layout="quick"` (1.4): the
-  bar above the grid with the "In stock" toggle and the quick filters, `.motored-quick*`),
+  bar above the grid with the quick filters (the "In stock" toggle was removed; `?stock=1` still works), `.motored-quick*`),
   `[motored_compat_selector]`, `[motored_compat_list]`, `[motored_mi_garage]`, `[motored_moto]` (1.22: `part="hero|sizes|versions|front|rear|kits|pair|legend|trust|faq|links"` renders one section alone in its own `.motored-bike-page.motored-bike-page--part.motored-bike-page--{part}` root, nothing when the section is empty; `title="…"` overrides the heading of sizes, front, rear, kits, legend and faq, `{count}` = number of tires, 1.33 also `{moto}`; no `part` = the whole page as before. 1.33: `part="head"` (never in the whole page) prints the page's only H1 with its breadcrumb; per-section options `show="…"` (comma list of pieces: head `crumbs`, `title`; hero `stock`, `price`, `installments`, `shipping`, `jumps`, `garage`, `shop`; sizes `hint`; front / rear / kits `more`; pair `kits` = show it next to ready-made kits too), `layout="inline|table"` (sizes, default `inline`) or `"grid|slider"` (tire rows, default `grid`), `columns` / `columns__md` / `columns__sm` (tire rows, 1–6) and `text="…"` (head kicker, tire row empty-state message, trust note); see "Motorcycle page (1.33)" below),
   `[motored_medida]` (1.34: `part="head"` breadcrumb + H1 + what the size means on a size page, or the `/medidas/` header on that archive; `part="hub"` every size page grouped by rim; no `part` = the size page body), `[motored_bike_hub]` (1.34: `part="head|directory|sizes|faq"` on `/cubiertas-para/` and brand hubs; no `part` = the whole hub body), `[motored_payment_plans]`, `[motored_install_gallery]`,
   `[motored_envio]` (1.19, optional `product="ID"`: the shipping box anywhere, printed once per page),
@@ -83,7 +83,11 @@ specificity), so a theme value always wins.
   `.motored-install-gallery`, `.motored-ig-*`, `.motored-plans--loop` / `.motored-plans-cash*` (1.5, payment block on
   product cards: list line, transfer price, "See payment methods" button; 2.2: its `__label` / `__label-short` spans
   allow a compact mobile label while preserving the accessible full name; 1.8: the product page `.motored-plans`
-  also prints `.motored-plans-line__amount` and `.motored-plans-cash` after the line, kept in sync on variations), `.motored-finder*` (2.0), `.motored-search-bikes` (2.7). Renaming one
+  also prints `.motored-plans-line__amount` and `.motored-plans-cash` after the line, kept in sync on variations), `.motored-finder*` (2.0), `.motored-search-bikes` (2.7). 2.12: the filter
+  sidebar lists position, brand, riding style, width, aspect ratio, rim and offers first; load index, speed rating,
+  construction and tube sit inside one `details.motored-acc.motored-acc--more` ("Más filtros técnicos", open only while
+  one of them is active) > `summary.motored-acc__btn` + `div.motored-acc__panel.motored-acc__panel--more` > the usual
+  `details.motored-acc` per facet. Renaming one
   is a breaking change. 2.0 removed the smart-search dropdowns `.motored-suggest__*`, `.motored-trending__*`,
   `.motored-search__suggest*`, `.motored-search__option`, `.motored-search__clear` and `.motored-search__panel--smart`.
 - **Tire finder (2.0):** `[motored_buscador layout="smart"]` prints `div.motored-search.motored-search--smart[data-motored-search-open]` >
@@ -92,28 +96,17 @@ specificity), so a theme value always wins.
   runs). Any element with `[data-motored-search-open]` (optional value `moto` or `size` = tab to open) opens the
   finder; a theme that renders its own one fires `do_action( 'motored_search_trigger' )` and keeps a real `href`.
   Clicking, Enter or typing in the field opens it with the typed text. The plugin prints, once, in the footer
-  `dialog#motored-finder.motored-finder[data-tab="moto|size"]` (`.is-loading`, `.is-result`) > `div.__inner` > `div.__top`
+  `dialog#motored-finder.motored-finder[data-tab="moto|size"]` (`.is-loading`) > `div.__inner` > `div.__top`
   (`img.__logo` from `motored_finder_logo`, `p.__title`, `form.__dismiss` > `button.__x`), `div.__tabs[role=tablist]` >
   `button.__tab[data-finder-tab="moto|size"]` (`.is-active`, `svg.__tab-icon`), `form.__form` > `div.__field`
-  (`span.__placeholder` for multi-line wrapping prompts + `input.__input`), `div.__body` > `div.__chips` >
+  (`span.__placeholder` for multi-line wrapping prompts + `input.__input`), `div.__body` > `div.__chips` (`__chips--grouped` on the initial screen, holding `div.__chip-group.__chip-group--garage` > `p.__chip-heading` "Mi Garage" + `div.__chip-row` > `span.__chip.__chip--garage[data-bike-style]` (`.is-active` on the active bike) > `button.__chip-pick` (`span.__chip-icon`, `strong.__chip-value`) + `button.__chip-remove`; and `div.__chip-group.__chip-group--recent` > `p.__chip-heading` "Última búsqueda" + `div.__chip-row` > `span.__chip.__chip--recent` > `button.__chip-pick` + `button.__chip-remove`) >
   `button.__chip` (`__chip-name` "Marca:", `strong.__chip-value`, `__chip-x`), `p.__label` (uppercase step title),
   2.1: `span.__loading[aria-hidden]` (a spinning ring shown while `.is-loading`; its `::before` is free for the
-  theme's loading mark), `ul.__list[role=listbox][aria-busy]` > `li.__option` (`.is-bike`, `.is-garage`, 2.1
+  theme's loading mark), `ul.__list[role=listbox][aria-busy]` > `li.__option` (`.is-bike`, 2.1
   `.is-kit` with `span.__main` "Kit" as a tag, `.is-search`, `.is-active`, 2.7 `.is-usage`: "Cubiertas doble propósito
-  (mixtas)" / "Cubiertas con tacos (off-road)", the catalog filtered by `filter_uso`) > `span.__main` + `span.__rest` +
-  `span.__meta`, and `div.__result` > 2.1 `div.__nav` > `button.__back` (`span.__back-text` "Editar búsqueda",
-  visually hidden on phones so only the arrow circle shows) + `button.__new` ("Nueva búsqueda", forgets the kept
-  search), `p.__summary-title`, `dl.__facts` > `div.__fact` > `dt` + `dd`, `div.__cta` (`.is-empty`) > `p.__cta-text`
-  > `strong.__count` + `a.__show` ("Ver cubiertas"; 2.1 `.is-pending[aria-busy]` while the catalog opens: transparent
-  label, a ring in `::after`, `::before` free for the theme's mark), and `a.__page` (the motorcycle page). Motorcycle:
-  brand or model > year (when the model has several versions) > front / rear / front and rear (kit) (`pos=front|rear|kit`,
-  with counts) > summary; "Ver cubiertas" saves the bike in Mi Garage and opens `?moto=…&pos=…`. Size: the catalog sizes (most
-  stocked first when empty) > summary > the catalog filtered by width, aspect ratio, rim (and construction when the
-  size comes in several); 2.1: two sizes ("120/80-18 + 90/90-21", "," or a space also work) list only the kits made of
-  exactly those sizes, either axle, and open `?kit_medida=90/90-21+120/80-18`; a complete single size also lists the
-  kits that carry it after the unit tires. 2.1: the last summary is kept in this browser and shown again when the
-  finder reopens without typed text; placeholders stay static and full-length (with multi-line wrapping inside the
-  finder on narrow screens). 2.3: `li.__option.is-brand` (tire brand suggestion: `span.__main` brand label + `span.__meta`
+  (mixtas)" / "Cubiertas con tacos (off-road)", the catalog filtered by `filter_uso`; 2.10: only when the text names no
+  motorcycle, never in a motorcycle list) > `span.__main` + `span.__rest` +
+  `span.__meta`. All finder flows go straight to the catalog without a summary screen: Motorcycle (brand or model > year as `ul.__list.is-grid` of buttons, skipped when only one; version step when several cover that year > front / rear / kit with counts, click saves the bike in Mi Garage and opens `?moto=…&pos=…`; when a bike has no tires in stock, the list shows the no-stock notice and a link row to its motorcycle page) and Size (most stocked sizes when empty, unit sizes, rim-only rows, and exact kit pairs `?kit_medida=…`; clicking any row opens the filtered catalog directly). Typing a size on `moto` switches to `size`, and typing a motorcycle name on `size` switches to `moto`. 2.3: `li.__option.is-brand` (tire brand suggestion: `span.__main` brand label + `span.__meta`
   count) links to the shop filtered by `?product_brand=<slug>`; shown when the typed text matches a tire brand and no
   motorcycle or size; a plain `li.__option` "Try again" (no modifier) shows when the motorcycle data fails to load. 2.3
   lazy styles: the page loads only the small header-field stylesheet; the dialog stylesheet is added by the finder script
@@ -227,12 +220,26 @@ specificity), so a theme value always wins.
 - **Garage sizes on the product page (1.11):** with an active Mi Garage bike, the compatibility badge of the product
   page (`.motored-compat-badge--ok` / `--no`) adds `.motored-compat-badge__sizes`: `__sizes-label` ("Tu moto usa:")
   and one `a.motored-compat-badge__size[data-pos="front|rear"]` per factory size ("Delantera 120/70ZR17 (3)") linking
-  to the catalog filtered by the bike and that axis (`?moto=…&pos=…`).
+  to the catalog filtered by the bike and that axis (`?moto=…&pos=…`). In `--no` the badge prints `__title`
+  ("Esta cubierta no sirve para tu X"), `__sizes`, and in `__actions` an `a.__link` "Ver cubiertas que sirven (N)"
+  (left out when N is 0; a `__meta` "Todavía no tenemos cubiertas para tu X." replaces it) + the garage `__link`.
 - **Product banner (1.10):** at the top of the product summary (priority 3), `.motored-promo-banner` holds
   `__link` (only with a link) > `__img` (full-size image, animated GIFs keep moving) and, with an end date and the
   countdown on, `__countdown[data-motored-countdown="<ms>"]` > `__ends` ("Termina en") + four `__unit` >
   `__num[data-u="d|h|m|s"]` + `__lbl`. The banner gets `[hidden]` when the countdown reaches zero. Optional
-  token: none (the countdown band uses `--motored-soft-color`).
+  token: none (the countdown band uses `--motored-soft-color`). 2.11 designed banners: every banner (the product's own
+  or the general one) is a private `motored_banner` post edited in the theme's builder; it prints
+  `.motored-promo-banner.motored-promo-banner--design` > `div.__design` (the post content: shortcodes / blocks, read
+  with `get_post_field( 'post_content' )` so a builder previewing it can swap it for its live editor) + the same
+  `__countdown`. The product's "Banner del producto" box only chooses general / this product's / none and has
+  "Diseñar banner" / "Editar diseño" / "Quitar diseño"; Motored > Banners only has "Mostrar el banner general" and the
+  same buttons. Image, link and effects live in the design; the end date and the countdown band are the design post's
+  meta `_motored_banner_until` (local "Y-m-d H:i"; "dd/mm/aaaa hh:mm" and a date alone, ending 23:59, are read too)
+  and `_motored_banner_countdown` (`yes` | `no`), registered with sanitizing and meant for the builder's settings
+  sidebar. Designing a product's banner also sets it to "Usar el banner de este producto". Image banners made before
+  2.11 become designs once, on `admin_init` (image as background, same link, end date and countdown). Hooks for the
+  theme's builder: `motored_product_banner_builder_url`, `motored_product_banner_preview`,
+  `motored_product_banner_seed` (table below).
 - **Data attributes:** `[data-motored-garage-open]` on any link opens the garage drawer (its `href` is the
   no-JS fallback); `[data-motored-filters]` marks the filter sidebar; `[data-motored-swap="key"]` (1.4) on any
   element outside the grid that depends on the active filters (catalog title, sort form, tag tiles, the quick bar): after an
@@ -242,6 +249,30 @@ specificity), so a theme value always wins.
   The badge holds the bike icon (`__icon`) and a tooltip (`__tip`) shown on hover, keyboard focus or tap
   (`.is-open`; tap elsewhere or Escape closes it). Its text is also the badge's `aria-label`. The slot stays empty
   without a confirmed match. Themes can place the slot over the image, outside the product link.
+- **Catalog bars (2.12):** `[motored_filtros layout="positions"]` prints the position bar in the quick bar's markup:
+  `div.motored-quick.motored-quick--positions[data-motored-quick][data-motored-swap="motored-positions"]` >
+  `div.__popular` > `span.__title` ("Posición") + `ul.__list` > `li` > `a.motored-opt` (`.is-active`, `aria-pressed`) or,
+  for the current "Todas", `span.motored-opt.is-active[aria-current]` > `__box` + `__label` + `span.motored-opt__cnt`
+  ("(13)", left out for "Todas" while a position is on). With a motorcycle it drives `?pos=` (one at a time), otherwise
+  the `pa_posicion` filter; counts follow the other active filters. Theme supports: `motored-position-bar` (the theme
+  prints that bar: the sidebar leaves out its "Position" group, and `Api::active_bike_bar()` / the default bar become
+  `div.motored-compat-bar.motored-compat-bar--compact`, `[hidden]` while the bike has tires there, otherwise only
+  `p.__empty` + the `__notify` mount); `motored-quick-in-sidebar` (the sidebar shortcode/widget prints the quick bar,
+  `div.motored-quick[data-motored-quick]`, right before `aside.motored-filters`).
+- **Riding style bar and quick suggestions (2.12):** `[motored_filtros layout="usage"]` prints the `Api::usage_tiles()`
+  values as `div.motored-quick.motored-quick--usage[data-motored-quick][data-motored-swap="motored-usage"]` (same
+  children as the position bar, several can be on); the position bar is left out when there is a single position and
+  none is on. The quick filters (`.motored-quick__popular` of the quick bar) suggest only values that narrow the current
+  results (0 < count < total: with a motorcycle or a size, values every tire shares are left out), ranked by how often
+  shoppers use them (persistent object cache counters, 60 days; by product count without one), at most 2 per filter and
+  5 in all, active ones first (an active width / aspect ratio / rim is left out: the size is the heading). Usage names
+  ("Trail / Adventure", "Sport / Pista"…) come from the plugin, whatever the stored term names say.
+- **Catalog heading (2.12):** `Api::catalog_subject()` (PHP table).
+- **Riding style tiles (2.12):** `Api::usage_tiles()` (PHP table) gives the "Uso" values of the current results; a
+  theme that prints them as tiles declares `add_theme_support( 'motored-usage-tiles' )` and the filter sidebar leaves
+  out its own "Uso" group (catalog and product search). A product tag whose name equals an "Uso" value name
+  (`/etiqueta-producto/adventure/`, `?product_tag=adventure`) answers 301 to the same catalog with
+  `?filter_uso=trail&query_type_uso=or` (keeping `moto` / `pos`); other tags keep their pages.
 - **Catalog URLs:** native WooCommerce filters plus `?oferta=1`, `?stock=1` (1.4, only products in stock),
   `?moto=`, `&pos=`, `?kit_medida=` (one size: kits with it on either axle; 2.1: `A+B`, the exact front + rear pair in
   either order, sizes in natural order, e.g. `90/90-21+120/80-18`).
@@ -256,6 +287,8 @@ specificity), so a theme value always wins.
 | `\Motored\Core\Api::tire_card( $product )` | Technical card title of a tire (1.5): `size` "160/60R17 69H TL" (kits "120/70ZR17 + 160/60ZR17"), `model` "MT60 RS", `kit`; 1.9: `load` `{code:"69", kg:325}` and `speed` `{code:"H", kmh:210}` (empty arrays for kits or missing data); empty array for non-tires. The product name never changes |
 | `\Motored\Core\Api::product_title( $product )` | Display name of a product (2.6): the standardized name the SEO module also gives search engines, built from the tire attributes, front size first: "Cubierta Pirelli 110/80-18 58T TT MT60", "Kit de cubiertas Metzeler 120/70ZR17 + 160/60ZR17 Roadtec SE 01". Products that are not indexed tires get their plain name. Plain text (the theme escapes it); the product name never changes. The theme prints it on product cards and as the product page title |
 | `\Motored\Core\Api::active_bike_bar()` | Catalog motorcycle bar (1.7): with `?moto=` the `.motored-compat-bar` (`__actions` with `__change` "Elegir otra moto" opening the garage and `__clear` "Quitar moto", `__title`, `__count`, `__sizes`, `__positions` with `__tab`, `__switch`), otherwise the cache-safe `.motored-garage-cta` mount (`__lead`, `__link`); '' when it does not apply. Printed once per request: a theme that prints it above the catalog takes it from its default place above the grid. AJAX filters replace `.motored-compat-bar` wherever it sits, so do not wrap it in `[data-motored-swap]` |
+| `\Motored\Core\Api::catalog_subject()` | What the catalog shows, for its heading (2.12): `{ moto, size, kit, search, labels }`: motorcycle label, complete size ("110/70-17"), kit pair label, product search text, and the values of the other active filters ("Delantera", "Pirelli"; the motorcycle, kit and size parts are left out). Empty strings / array when nothing applies |
+| `\Motored\Core\Api::usage_tiles()` | Riding style tiles (2.12): `[{ slug, label, count, active, url }]`, the `pa_uso` values with products in the current catalog or product search results (moto, position, brand… applied; the other styles keep their counts while one is on), plus the active ones; `url` toggles the value (several can be on, `query_type_uso=or`). Empty when the catalog filters are off or elsewhere. Pair with `add_theme_support( 'motored-usage-tiles' )` (the sidebar then drops its "Uso" group) |
 | `\Motored\Core\Api::active_filter_labels()` | Values of the active catalog filters for headings (1.4), e.g. `["Michelin", "Rodado 17", "En stock"]` |
 | `\Motored\Core\Api::search_finder()` | 2.3: mounts the finder like the action below and returns whether it is available (`false`: module off, checkout, AJAX fragment, after `wp_footer`). A theme renders its `[data-motored-search-open]` trigger (with `aria-haspopup="dialog"`) only on `true`; guard with `method_exists` for older plugins |
 | `do_action( 'motored_search_trigger' )` | The theme fires it where it renders its own `[data-motored-search-open]` element (2.0); the plugin loads the finder assets and prints `#motored-finder` once (not on checkout). Still works; it cannot tell the theme whether the plugin mounted, so prefer `Api::search_finder()` |
@@ -263,6 +296,7 @@ specificity), so a theme value always wins.
 | `do_action( 'motored_location_trigger' )` | The theme fires it where it renders its own `[data-motored-location-open]` link (1.20); the plugin loads the shipping assets and mounts the location dialog once (not on checkout) |
 | `do_action( 'motored_garage_trigger' )` | The theme fires it where it renders a garage link; the plugin mounts the drawer once (not on checkout) |
 | `do_action( 'motored_stories_bar' )` | The theme fires it where the mobile Instagram stories bar should appear (e.g. above header, below top bar; 1.23) |
+| `apply_filters( 'motored_product_banner_builder_url', $url, $design_id, $product_id )`, `apply_filters( 'motored_product_banner_preview', 0, $product )`, `apply_filters( 'motored_product_banner_seed', '', $owner, $image_id, $link )`, `motored_banner` CPT + meta `_motored_banner_until` / `_motored_banner_countdown` | Plugin → theme (2.11): designed product banners. `builder_url`: where "Diseñar banner" / "Editar diseño" goes (default the post editor; `$product_id` is the owner or, for the general banner, the newest published product, 0 when none) — a theme returns its builder on that product page. `preview`: return the `motored_banner` id being edited on this product page and the plugin prints it whatever the banner settings say (checked against `edit_post`). `seed`: starter content of a new design (`$owner` product id, 0 = general; `$image_id` / `$link` the old image banner when it is being migrated, else 0 / ''; '' = the plugin's fallback, the image as plain HTML). The theme shows the two meta keys in its builder's settings sidebar. `motored_banner`: private (no URL, search, sitemap or menu), product capabilities, `post_parent` + `_motored_banner_owner` = product id (0 = general); deleted with its product or by "Quitar diseño". The plugin never knows which builder edits it |
 | `apply_filters( 'motored_stories_render_overlay' / 'motored_stories_builder_url' )`, `do_action( 'motored_story_deleted' )`, `motored_story` CPT, `Api::story_media()` / `Api::story_ensure_canvas_post()` / `Api::story_update_from_builder()` / `Api::story_set_overlay()` | Plugin ↔ theme (1.24/1.25/1.28): lets a theme's visual page builder edit each story directly as an internal `motored_story` WP post (without creating theme blocks) on a live 9:16 canvas with all story metadata editable in the builder sidebar; `motored_story` posts and all meta/revisions are permanently deleted when the story expires or is deleted |
 | `add_theme_support( 'motored-garage-modal' )` | Theme → plugin (1.3): the garage opens as a centered dialog instead of the side drawer. Same `#motored-garage-drawer` dialog with `.motored-garage-drawer--modal`: close button first, `__header` with `h2 > .motored-garage-drawer__icon` (empty span the theme fills) and `.motored-garage-drawer__lead`; `.motored-garage-page--modal` shows `.motored-garage-current` (`__links`, `__link`, `__sep`, `__remove`, `__name`, `__primary`), `.motored-garage-others` (`__title`, `__list`, `__item`, `__name`, `__use`), `.motored-garage-pick` (the selector, `__cancel`) and `.motored-garage-guest--inline` (`__title`, `__login`) |
 | `apply_filters( 'motored_bike_product_grid_html', null, $ids, $position, $args )` | Plugin → theme (1.21): lets the theme render the compatible tire list on `motored_bike` pages (e.g. a responsive horizontal slider) from the ordered `$ids` (capped at 24) and `$position` (`front`, `rear`, `kit`). 1.33: `$args` `{ layout: 'grid'\|'slider', columns, columns__md, columns__sm }` from the section options (0 = theme default). Return `null` to keep the default WooCommerce loop |
@@ -270,6 +304,7 @@ specificity), so a theme value always wins.
 | `apply_filters( 'motored_bike_page_preview', false, $part )` | Plugin → theme (1.22): outside a `motored_bike` page, `[motored_moto part="…"]` renders nothing; return `true` (e.g. while a page builder edits the layout block on its own) and it previews the most recently changed indexable motorcycle instead of an empty element |
 | `\Motored\Core\Api::bike_page_tokens( $post_id = 0 )` | Plugin → theme (1.33): raw values a page builder may print in its own text on a motorcycle page: `{moto}`, `{marca}`, `{modelo}`, `{anos}`, `{medidas}`, `{stock}`, `{precio_desde}`, `{cuotas}`, `{catalogo_url}`, `{url}` (0 = the queried page, or the preview bike while `motored_bike_page_preview` returns true for `'tokens'`); empty array elsewhere. The caller escapes them |
 | `apply_filters( 'motored_seo_org_logo', '' )` | Plugin → theme (1.32): fallback Organization logo URL for JSON-LD and default Open Graph image when the SEO module's own logo setting and WordPress' `custom_logo` theme mod are empty (e.g. a theme that stores its logo in its own option). Return a full image URL or `''` |
+| `apply_filters( 'motored_admin_experience_menu_items', $items )` | Theme → plugin, admin only. Admin experience menu items (2.8; additive priority support in 2.9): the theme or a Motored module declares an admin menu entry, so the store owner can configure its visibility and organization in WooCommerce > Ajustes > Motored > Experiencia administrativa. Add `$items['<stable_id>'] = array( 'slug' => '<native-menu-slug>', 'group' => 'storefront', 'label' => <translated>, 'default' => 'yes'\|'no' )`; optional `parent` targets a submenu and optional `priority` (integer `0..9999`) supplies its default order in Commercial/Custom mode. Existing 2.8 declarations remain valid. Only the native menu presentation changes: the screen, route, permissions, post type, items, templates and builder stay. Fired only on admin screens; with the plugin off nothing calls it |
 | `MOTORED_CORE_VERSION` | Plugin is active |
 
 ## 4. JavaScript (both directions)
@@ -277,8 +312,8 @@ specificity), so a theme value always wins.
 | Surface | Direction | Meaning |
 |---|---|---|
 | `window.Motored.garage.version` | plugin → theme | `1` |
-| `window.Motored.garage.active()` | plugin → theme | `{ slug, label }` of the active motorcycle, or `null` |
-| `window.Motored.garage.bikes()` | plugin → theme | `[{ slug, label }]` |
+| `window.Motored.garage.active()` | plugin → theme | `{ slug, label, shortLabel, style }` of the active motorcycle, or `null` (2.13: `shortLabel` is the compact, identifiable name for tight slots such as a header icon label — "Brand Model" when short, else "Model", falling back to `label` without its trailing year range; 2.14: `style` is mapped from the model's `pa_uso` riding style or inferred automatically into one of the 6 canonical icon groups `'sport' \| 'touring' \| 'trail' \| 'scooter' \| 'custom' \| 'motocross'`) |
+| `window.Motored.garage.bikes()` | plugin → theme | `[{ slug, label, shortLabel, style }]` |
 | `document` event `motored:garage` | plugin → theme | The garage changed; read it again through the API |
 | `document` event `motored:filters-loading` | plugin → theme | An AJAX catalog swap started (`detail.url`). `motored:filters-updated` follows, or a full page load to `detail.url` if the request fails. The theme may show a progress indicator (1.2) |
 | `document` event `motored:filters-updated` | plugin → theme | The catalog was replaced by AJAX. `detail.url`, `detail.root` (new grid). The theme re-attaches its behaviors on `root` and closes its off-canvas filter panel |

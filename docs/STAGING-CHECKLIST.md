@@ -308,3 +308,44 @@ Run on a classic theme (Flatsome or a fork) AND a block theme; see `docs/REVIEW-
 - [ ] Mobile (320–414 px): account lightbox shows the Google button full width above "o con tu email"; checkout card readable; no horizontal scroll.
 - [ ] Mi cuenta > Detalles de la cuenta: "Desvincular Google" removes the link (notice), and the next Google login links again.
 - [ ] WooCommerce > Status > Logs, source `motored-google-login`: only result codes and user IDs, never code/token/secret/e-mail.
+
+## Admin experience (Motored > Experiencia administrativa)
+- [ ] After installing/updating the plugin, the admin looks exactly as before (master switch off by default).
+- [ ] The "Menú lateral" list shows "Portfolio" (declared by the theme, ticked) and "UX Blocks" (detected, not ticked);
+      with another theme active, Portfolio disappears from the list and nothing breaks.
+- [ ] Tick only "Activar experiencia administrativa Motored", save: Entradas, Comentarios and Portfolio leave the menu;
+      WooCommerce, Productos, Pagos, Analytics, Marketing, Páginas, Medios, UX Blocks, Historias, Mercado Pago, Apariencia,
+      Plugins, Usuarios, Herramientas and Ajustes stay.
+- [ ] Hidden screens still open from their URL (`edit.php`, `edit-comments.php`, `edit.php?post_type=featured_item`);
+      no post, comment or portfolio item disappeared (compare counts with WP-CLI before/after).
+- [ ] Productos > Valoraciones lists, approves, replies and trashes reviews; a new review from the storefront arrives.
+- [ ] Orders (HPOS list and edit), products (create, edit, stock), coupons, customers, Analytics and Pagos work normally.
+- [ ] `Organización del menú administrativo`: an existing Phase 1 setup stays in `Original` after update; choose
+      `Comercial` explicitly and confirm only catalogued items are grouped/reordered, existing native separators move
+      to group boundaries without creating new menu entries, and
+      unknown plugin menus are still present. In `Personalizada`, change a known item's group/order/title, save, reload,
+      and confirm the menu still opens the same native screen with unchanged capability checks.
+- [ ] Return to `Original`: native order is restored but each `hide_menu_*` selection remains unchanged. Restore
+      organization defaults without using the global restore; then verify Dashboard/toolbar settings still persist.
+- [ ] Legacy "Simplificar escritorio" resolves to `Simplificado`; WordPress welcome/news/quick draft/at a glance/activity
+      gone, WooCommerce and Site Health stay. `Original` restores those boxes without changing the side menu.
+- [ ] With the standalone MU policy installed, verify the fixed current-month dashboard, no settings/restore controls
+      even for administrators, and the temporary 30-day best sellers against Analytics > Products. Check the policy
+      survives replacing the core ZIP. Run editable settings tests only without the policy on an isolated copy.
+- [ ] Select `Motored` explicitly. Save/reload all seven switches and the preset. Check desktop, folded menu, 375px,
+      keyboard access, accessible daily table, empty results, refunds, Analytics disabled/backfilling, and invalid
+      dates. Change the period and verify current counts remain independent. Compare the same status/date settings in
+      Analytics; ticket here includes refunds. Test stock thresholds, independent variations and backorders.
+- [ ] In both storage modes verify order status links, individual edit permissions and review links with administrator,
+      Shop Manager and a noncommercial account. Confirm no overview CSS or data on unrelated screens. Check cold and
+      warm query counts on a representative catalog. Enter in a custom title must save settings, never reset them.
+- [ ] "Personalizar barra de administración": in the admin no WordPress logo, comments or "Entrada" under "+ Nuevo"
+      ("+ Nuevo" opens a new product); updates, Visitar tienda, profile and Cerrar sesión stay; the storefront toolbar unchanged.
+- [ ] Hide WooCommerce: "Experiencia administrativa" appears under Escritorio and opens the section; open Pedidos and
+      Analytics by URL and check the browser console and active-menu state (VERIFY #156). Repeat with HPOS both enabled
+      and disabled in isolated local/staging copies only; do not toggle production HPOS.
+- [ ] Shop manager: no "Experiencia administrativa" section in Motored, direct URL shows the denied notice, restore POST 403.
+- [ ] "Restaurar administración original" without the confirmation box: nothing changes; with it: the native admin is
+      back and other Motored sections keep their values. Deactivating motored-core also restores everything.
+- [ ] Query Monitor on an admin page with the module on: no extra query beyond the primed options, no Motored asset
+      outside the Motored screens; the storefront has no new query or asset.
