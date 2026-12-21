@@ -7,6 +7,7 @@
 
 namespace Motored\Core\Modules\ProductBanner;
 
+use Motored\Core\Support\Db;
 use Motored\Core\Support\Options;
 
 defined( 'ABSPATH' ) || exit;
@@ -19,8 +20,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class BannerMigration {
 
-	public const FLAG   = 'designs_migrated';
-	private const LIMIT = 50;
+	public const FLAG      = 'designs_migrated';
+	public const LOCK      = 'motored_banner_migration_lock';
+	private const LIMIT    = 50;
+	private const LOCK_TTL = 120;
 
 	/**
 	 * Registers the admin hook.
@@ -36,9 +39,17 @@ final class BannerMigration {
 		if ( 'yes' === Options::get( Config::OPTION_KEY, self::FLAG, 'no' ) || wp_doing_ajax() || ! function_exists( 'wc_get_product' ) ) {
 			return;
 		}
-		$done = $this->general() && $this->products();
-		if ( $done ) {
-			Options::update( Config::OPTION_KEY, array( self::FLAG => 'yes' ) );
+		// Two admin pages loading at once would both miss the design the other is creating and insert a duplicate.
+		if ( ! Db::acquire_expiring_lock( self::LOCK, self::LOCK_TTL ) ) {
+			return;
+		}
+		try {
+			$done = $this->general() && $this->products();
+			if ( $done ) {
+				Options::update( Config::OPTION_KEY, array( self::FLAG => 'yes' ) );
+			}
+		} finally {
+			delete_option( self::LOCK );
 		}
 	}
 
@@ -73,12 +84,13 @@ final class BannerMigration {
 	}
 
 	/**
-	 * One batch of products that still hold old keys. True when none is left.
+	 * One batch of products that still hold old keys. True when none is left: a product whose design could not be
+	 * created keeps its old keys (and its image banner), so the next admin page load tries it again.
 	 */
 	private function products(): bool {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time admin migration over a handful of rows.
-		$ids = $wpdb->get_col(
+		$ids    = $wpdb->get_col(
 			$wpdb->prepare(
 				"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND ( meta_value LIKE %s OR meta_value LIKE %s OR meta_value LIKE %s ) LIMIT %d",
 				Config::META_KEY,
@@ -88,24 +100,26 @@ final class BannerMigration {
 				self::LIMIT
 			)
 		);
-		$ids = is_array( $ids ) ? $ids : array();
+		$ids    = is_array( $ids ) ? $ids : array();
+		$failed = false;
 		foreach ( $ids as $id ) {
 			$product = is_numeric( $id ) ? wc_get_product( (int) $id ) : null;
 			if ( ! $product instanceof \WC_Product ) {
 				delete_post_meta( (int) $id, Config::META_KEY );
 				continue;
 			}
-			$this->product( $product );
+			$failed = ! $this->product( $product ) || $failed;
 		}
-		return count( $ids ) < self::LIMIT;
+		return ! $failed && count( $ids ) < self::LIMIT;
 	}
 
 	/**
 	 * Moves one product's image banner into a design (only when it really used its own banner) and strips old keys.
 	 *
 	 * @param \WC_Product $product Product.
+	 * @return bool False when its design could not be created (old keys kept for the next try).
 	 */
-	private function product( \WC_Product $product ): void {
+	private function product( \WC_Product $product ): bool {
 		$raw    = $product->get_meta( Config::META_KEY );
 		$raw    = is_array( $raw ) ? $raw : array();
 		$mode   = Config::mode( $raw['mode'] ?? '' );
@@ -117,7 +131,7 @@ final class BannerMigration {
 			/* translators: %s: product name. */
 			$design = BannerPostType::ensure( 0, $product->get_id(), sprintf( __( 'Banner: %s', 'motored-core' ), $product->get_name() ), BannerPostType::seed( $product->get_id(), $image, $link ) );
 			if ( $design < 1 ) {
-				return; // Keep the image banner as it is; the next admin page load tries again.
+				return false; // Keep the image banner as it is; the next admin page load tries again.
 			}
 			BannerPostType::set_settings( $design, $until, ! empty( $raw['countdown'] ) );
 		} elseif ( BannerPostType::exists( $design ) && '' !== $until && '' === (string) get_post_meta( $design, Config::META_UNTIL, true ) ) {
@@ -134,5 +148,6 @@ final class BannerMigration {
 			$product->update_meta_data( Config::META_KEY, $clean );
 		}
 		$product->save();
+		return true;
 	}
 }
