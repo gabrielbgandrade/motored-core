@@ -263,7 +263,10 @@ final class FacetEngine {
 				$by_id[ $pid ]['attrs'][ $attr_slug ][ $slug ] = true;
 				$labels[ $attr_slug ][ $slug ]                 = $name;
 
-				if ( TireSpecs::ATTR_POSITION === $attr_slug && TireSpecs::POS_KIT === TireSpecs::normalize_position( $slug ) ) {
+				if ( TireSpecs::ATTR_POSITION === $attr_slug
+					&& ( TireSpecs::POS_KIT === TireSpecs::normalize_position( $slug )
+						|| TireSpecs::POS_KIT === TireSpecs::normalize_position( $name ) )
+				) {
 					$by_id[ $pid ]['is_kit'] = true;
 				}
 			}

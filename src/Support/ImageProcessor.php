@@ -145,7 +145,7 @@ final class ImageProcessor {
 	 * @param string              $dest_dir   Destination directory.
 	 * @param string              $base_name  Filename stem (without extension).
 	 * @param string              $source_ext Canonical extension (jpg|jpeg|png|webp).
-	 * @param array<string,mixed> $opts       Options: max_side, quality, prefer_webp, prefer_gd, crop.
+	 * @param array<string,mixed> $opts       Options: max_side, quality, prefer_webp, prefer_gd, crop, crop_width, crop_height.
 	 * @return array{ok:bool,path:string,mime:string,ext:string,error:string}
 	 */
 	public static function process_upload( string $tmp_path, string $dest_dir, string $base_name, string $source_ext, array $opts = array() ): array {
@@ -154,6 +154,8 @@ final class ImageProcessor {
 		$prefer_webp = ! empty( $opts['prefer_webp'] );
 		$prefer_gd   = ! array_key_exists( 'prefer_gd', $opts ) || (bool) $opts['prefer_gd'];
 		$crop        = ! empty( $opts['crop'] );
+		$crop_w      = isset( $opts['crop_width'] ) && is_numeric( $opts['crop_width'] ) ? max( 1, (int) $opts['crop_width'] ) : $max_side;
+		$crop_h      = isset( $opts['crop_height'] ) && is_numeric( $opts['crop_height'] ) ? max( 1, (int) $opts['crop_height'] ) : $max_side;
 
 		$source_ext = strtolower( $source_ext );
 		if ( 'jpeg' === $source_ext ) {
@@ -174,7 +176,7 @@ final class ImageProcessor {
 		}
 		$size = $editor->get_size();
 		if ( $crop ) {
-			if ( is_wp_error( $editor->resize( $max_side, $max_side, true ) ) ) {
+			if ( is_wp_error( $editor->resize( $crop_w, $crop_h, true ) ) ) {
 				return self::upload_error( 'resize_failed' );
 			}
 		} else {

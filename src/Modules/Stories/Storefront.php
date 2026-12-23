@@ -150,8 +150,6 @@ final class Storefront {
 		}
 
 		$stories       = $this->active_stories();
-		$allow_upload  = Config::on( 'allow_customer_upload' );
-		$is_logged_in  = is_user_logged_in();
 		$payload_items = array();
 
 		// Prime linked product and overlay posts in one query to avoid N+1 lookups on storefront pages.
@@ -222,29 +220,17 @@ final class Storefront {
 			);
 		}
 
-		// The browser must refuse what PHP would drop anyway (upload_max_filesize / post_max_size).
-		$server_max = function_exists( 'wp_max_upload_size' ) ? (int) wp_max_upload_size() : 0;
-		$cap        = static fn( int $bytes ): int => $server_max > 0 ? min( $bytes, $server_max ) : $bytes;
-		$has_ajax   = class_exists( \WC_AJAX::class );
+		$has_ajax = class_exists( \WC_AJAX::class );
 
 		$config = array(
 			'stories'          => $payload_items,
 			'maxVideoDuration' => Config::max_video_duration(),
-			'maxVideoBytes'    => $cap( Config::max_video_bytes() ),
-			'maxImageBytes'    => $cap( Config::max_image_bytes() ),
 			'viewsUrl'         => $has_ajax && array() !== $payload_items ? \WC_AJAX::get_endpoint( ViewTracker::AJAX_ACTION ) : '',
-			'canUpload'        => $allow_upload && $is_logged_in,
-			'uploadUrl'        => $allow_upload && $is_logged_in && $has_ajax
-				? \WC_AJAX::get_endpoint( CustomerUpload::AJAX_ACTION )
-				: '',
-			'uploadNonce'      => $allow_upload && $is_logged_in ? wp_create_nonce( CustomerUpload::NONCE_ACTION ) : '',
+			'canUpload'        => false,
+			'uploadUrl'        => '',
+			'uploadNonce'      => '',
 			'i18n'             => array(
 				'defaultCta' => __( 'View more', 'motored-core' ),
-				'uploading'  => __( 'Uploading your story...', 'motored-core' ),
-				/* translators: %d: upload progress percentage */
-				'uploadPct'  => __( 'Uploading your story... %d%%', 'motored-core' ),
-				'error'      => __( 'Could not upload your story. Please try again.', 'motored-core' ),
-				'tooLarge'   => __( 'The selected file exceeds the maximum allowed size.', 'motored-core' ),
 				'mute'       => __( 'Mute', 'motored-core' ),
 				'unmute'     => __( 'Unmute', 'motored-core' ),
 				'pause'      => __( 'Pause', 'motored-core' ),
@@ -286,11 +272,6 @@ final class Storefront {
 		echo '<svg class="motored-stories-viewer__icon" data-motored-icon="pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
 		echo '<svg class="motored-stories-viewer__icon" data-motored-icon="play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><polygon points="7 4 20 12 7 20 7 4"/></svg>';
 		echo '</button>';
-		if ( $allow_upload && $is_logged_in ) {
-			echo '<button type="button" class="motored-stories-viewer__btn" data-motored-stories-upload-open aria-label="' . esc_attr__( 'Add your story', 'motored-core' ) . '">';
-			echo '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
-			echo '</button>';
-		}
 		echo '<button type="button" class="motored-stories-viewer__btn motored-stories-viewer__close" data-motored-stories-close aria-label="' . esc_attr__( 'Close', 'motored-core' ) . '">';
 		echo '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 		echo '</button>';
@@ -306,50 +287,18 @@ final class Storefront {
 		echo '<a class="motored-stories-viewer__cta" href="#" data-motored-stories-cta hidden></a>';
 		echo '</div>';
 		echo '</div></dialog>';
-
-		// Logged-in customer upload dialog.
-		if ( $allow_upload && $is_logged_in ) {
-			echo '<dialog id="motored-stories-upload" class="motored-stories-upload" aria-labelledby="motored-stories-upload-title">';
-			echo '<form method="dialog" class="motored-stories-upload__dismiss"><button type="submit" class="motored-stories-upload__x" aria-label="' . esc_attr__( 'Close', 'motored-core' ) . '">';
-			echo '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-			echo '</button></form>';
-			echo '<h2 id="motored-stories-upload-title" class="motored-stories-upload__title">' . esc_html__( 'Share your story', 'motored-core' ) . '</h2>';
-			$ttl = Config::ttl_hours();
-			echo '<p class="motored-stories-upload__lead">' . esc_html(
-				sprintf(
-					/* translators: %d: hours a story stays live */
-					_n( 'Your story will be reviewed before appearing on the store. Once approved, it stays live for %d hour.', 'Your story will be reviewed before appearing on the store. Once approved, it stays live for %d hours.', $ttl, 'motored-core' ),
-					$ttl
-				)
-			) . '</p>';
-			echo '<form class="motored-stories-upload__form" data-motored-stories-upload-form>';
-			echo '<label class="motored-stories-upload__picker">';
-			echo '<input type="file" name="story_media" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" required data-motored-stories-upload-input />';
-			echo '<span class="motored-stories-upload__picker-label">' . esc_html__( 'Choose a photo or short video', 'motored-core' ) . '</span>';
-			echo '</label>';
-			echo '<div class="motored-stories-upload__preview" data-motored-stories-upload-preview hidden></div>';
-			echo '<label class="motored-stories-upload__field">';
-			echo '<span class="motored-stories-upload__field-label">' . esc_html__( 'Caption (optional)', 'motored-core' ) . '</span>';
-			echo '<input type="text" name="caption" maxlength="240" placeholder="' . esc_attr__( 'Tell us about your bike or tires...', 'motored-core' ) . '" />';
-			echo '</label>';
-			echo '<p class="motored-stories-upload__status" data-motored-stories-upload-status hidden></p>';
-			echo '<button type="submit" class="motored-stories-upload__submit" data-motored-stories-upload-submit>' . esc_html__( 'Submit for approval', 'motored-core' ) . '</button>';
-			echo '</form>';
-			echo '</dialog>';
-		}
 	}
 
 	/**
-	 * Renders the Instagram-style horizontal stories strip.
+	 * Renders the horizontal vertical-card stories carousel.
 	 *
 	 * @param string $context     Layout context (`bar` or `shortcode`).
 	 * @param string $title       Optional heading above the strip.
-	 * @param bool   $show_labels Whether to display author labels under each bubble.
+	 * @param bool   $show_labels Whether to display author labels under each card.
 	 */
 	private function render_strip( string $context, string $title = '', bool $show_labels = false ): string {
-		$stories      = $this->active_stories();
-		$allow_upload = Config::on( 'allow_customer_upload' );
-		if ( array() === $stories && ! $allow_upload ) {
+		$stories = $this->active_stories();
+		if ( array() === $stories ) {
 			return '';
 		}
 
@@ -361,12 +310,11 @@ final class Storefront {
 		if ( '' !== $title ) {
 			$out .= '<p class="motored-stories-strip__title">' . esc_html( $title ) . '</p>';
 		}
+		$out .= '<div class="motored-stories-strip__viewport">';
+		$out .= '<button type="button" class="motored-stories-strip__nav motored-stories-strip__nav--prev" data-motored-stories-strip-prev aria-label="' . esc_attr__( 'Previous stories', 'motored-core' ) . '" hidden disabled>';
+		$out .= '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 6 9 12 15 18"/></svg>';
+		$out .= '</button>';
 		$out .= '<div class="motored-stories-strip__track">';
-
-		// First circle: "Your story" (+) when customer uploads are enabled.
-		if ( $allow_upload ) {
-			$out .= $this->render_add_story_item( $show_labels );
-		}
 
 		foreach ( $stories as $index => $row ) {
 			$id         = (int) ( $row['id'] ?? 0 );
@@ -381,18 +329,18 @@ final class Storefront {
 				: $author;
 
 			$out .= '<button type="button" class="' . esc_attr( $item_cls ) . '" data-motored-story-open="' . esc_attr( (string) $index ) . '" data-motored-story-id="' . esc_attr( (string) $id ) . '" aria-label="' . esc_attr( $aria_label ) . '">';
-			$out .= '<span class="motored-stories-strip__ring">';
-			$out .= '<span class="motored-stories-strip__avatar-wrap">';
+			$out .= '<span class="motored-stories-strip__card">';
+			$out .= '<span class="motored-stories-strip__media">';
 			if ( '' !== $poster_url ) {
-				$out .= '<img class="motored-stories-strip__avatar" src="' . esc_url( $poster_url ) . '" alt="' . esc_attr( $author ) . '" width="72" height="72" loading="' . esc_attr( $loading ) . '" decoding="async" />';
+				$out .= '<img class="motored-stories-strip__avatar" src="' . esc_url( $poster_url ) . '" alt="' . esc_attr( $author ) . '" width="108" height="192" loading="' . esc_attr( $loading ) . '" decoding="async" />';
 			} else {
 				$out .= '<span class="motored-stories-strip__placeholder" aria-hidden="true">';
-				$out .= '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="8 5 19 12 8 19 8 5"/></svg>';
+				$out .= '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="8 5 19 12 8 19 8 5"/></svg>';
 				$out .= '</span>';
 			}
 			$out .= '</span>';
 			if ( $is_pinned ) {
-				$out .= '<span class="motored-stories-strip__pin" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg></span>';
+				$out .= '<span class="motored-stories-strip__pin" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg></span>';
 			}
 			$out .= '</span>';
 			if ( $show_labels ) {
@@ -401,33 +349,12 @@ final class Storefront {
 			$out .= '</button>';
 		}
 
+		$out .= '</div>';
+		$out .= '<button type="button" class="motored-stories-strip__nav motored-stories-strip__nav--next" data-motored-stories-strip-next aria-label="' . esc_attr__( 'Next stories', 'motored-core' ) . '" hidden disabled>';
+		$out .= '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
+		$out .= '</button>';
 		$out .= '</div></section>';
 		return $out;
-	}
-
-	/**
-	 * Renders the "+ Your story" first circle (button for logged-in customers, My Account link for guests).
-	 *
-	 * @param bool $show_labels Whether to display the label under the bubble.
-	 */
-	private function render_add_story_item( bool $show_labels = false ): string {
-		$label = __( 'Your story', 'motored-core' );
-		$inner = '<span class="motored-stories-strip__ring motored-stories-strip__ring--add">'
-			. '<span class="motored-stories-strip__avatar-wrap motored-stories-strip__avatar-wrap--add">'
-			. '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
-			. '</span>'
-			. '<span class="motored-stories-strip__plus" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>'
-			. '</span>';
-		if ( $show_labels ) {
-			$inner .= '<span class="motored-stories-strip__name">' . esc_html( $label ) . '</span>';
-		}
-
-		if ( is_user_logged_in() ) {
-			return '<button type="button" class="motored-stories-strip__item motored-stories-strip__item--add" data-motored-stories-upload-open aria-label="' . esc_attr( $label ) . '">' . $inner . '</button>';
-		}
-
-		$account_url = function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'myaccount' ) : wp_login_url();
-		return '<a class="motored-stories-strip__item motored-stories-strip__item--add" href="' . esc_url( $account_url ) . '" aria-label="' . esc_attr( $label ) . '">' . $inner . '</a>';
 	}
 
 	/**
@@ -532,7 +459,7 @@ final class Storefront {
 		if ( ! Config::show_bar() && ! Config::show_floating() ) {
 			return false;
 		}
-		return array() !== $this->active_stories() || ( Config::show_bar() && Config::on( 'allow_customer_upload' ) );
+		return array() !== $this->active_stories();
 	}
 
 	/**

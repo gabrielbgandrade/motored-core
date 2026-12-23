@@ -188,6 +188,9 @@ final class SearchShortcode {
 				<div class="motored-search__global-field" data-finder-field>
 					<label class="screen-reader-text" for="<?php echo esc_attr( $uid ); ?>-q"><?php esc_html_e( 'Search tires, sizes or your motorcycle', 'motored-core' ); ?></label>
 					<input id="<?php echo esc_attr( $uid ); ?>-q" class="motored-search__input" type="search" name="s" value="<?php echo esc_attr( get_search_query( false ) ); ?>" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="<?php esc_attr_e( 'Search tires, sizes or your motorcycle', 'motored-core' ); ?>" data-finder-input />
+					<?php if ( $enhanced ) : ?>
+						<button type="button" class="motored-search__clear" data-finder-clear hidden aria-label="<?php esc_attr_e( 'Clear search', 'motored-core' ); ?>"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+					<?php endif; ?>
 					<button class="motored-search__submit" type="submit" aria-label="<?php esc_attr_e( 'Search', 'motored-core' ); ?>">
 						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
 					</button>

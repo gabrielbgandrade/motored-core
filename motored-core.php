@@ -28,6 +28,13 @@ require_once MOTORED_CORE_PATH . 'src/Autoloader.php';
 \Motored\Core\Autoloader::register( MOTORED_CORE_PATH . 'src/' );
 
 /*
+ * SMTP is infrastructure, not a module: register before Plugin::boot() so every
+ * wp_mail() call (frontend, admin, cron, Action Scheduler) can authenticate.
+ * No-op when MOTORED_SMTP_PASS is missing or empty.
+ */
+\Motored\Core\Support\SmtpMailer::register();
+
+/*
  * Order storage uses WooCommerce CRUD. PaymentPlans supports classic checkout.
  */
 add_action(

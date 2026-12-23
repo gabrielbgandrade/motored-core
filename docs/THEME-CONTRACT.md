@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **2.17** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **2.19** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -59,8 +59,14 @@ private short names (`--motored-accent`, `--motored-radius`, `--motored-ig-*` �
 | `--motored-backdrop-color` | `::backdrop` of drawers and dialogs | dark translucent |
 | `--motored-scrim-color` / `--motored-on-scrim-color` | Labels over photos | dark translucent / `#fff` |
 | `--motored-media-color` | Stage behind photos in the lightbox | `#111` |
-| `--motored-story-ring-start` / `-mid` / `-end` | Instagram-style gradient ring on unseen stories (1.23) | `#feda75` / `#d62976` / `#962fbf` |
-| `--motored-story-seen-color` | Ring color on already-viewed stories (1.23) | 26% of `currentColor` |
+| `--motored-story-ring-start` / `-mid` / `-end` | Instagram-style gradient ring on unseen floating story bubble (1.23) | `#feda75` / `#d62976` / `#962fbf` |
+| `--motored-story-seen-color` | Ring color on already-viewed floating story bubble (1.23) | 26% of `currentColor` |
+| `--motored-story-card-radius` | Corner radius of vertical story carousel cards (2.19) | `8px` |
+| `--motored-story-nav-bg` / `--motored-story-nav-hover-bg` | Background and hover background of carousel prev/next arrows (2.19) | `#222222` / `#111111` |
+| `--motored-story-nav-color` | Icon color of carousel prev/next arrows (2.19) | `#ffffff` |
+| `--motored-story-pin-bg` | Background of pinned corner badge on story cards (2.19) | `--motored-accent-color` |
+| `--motored-story-pad-inline` / `--motored-story-pad-inline-sm` | Horizontal padding inside carousel viewport on desktop / mobile (2.19) | `56px` / `16px` |
+| `--motored-story-max-width` | Max width of the story carousel viewport (2.19) | `1536px` |
 | `--motored-overlay-color` / `--motored-on-overlay-color` | Background and text of the full-screen tire finder (2.0) | dark translucent / `#fff` |
 | `--motored-overlay-accent-color` / `--motored-on-overlay-accent-color` | Active tab, chips, counts and "Show tires" on the finder, and the text on it (2.0) | on-overlay / `#111` |
 
@@ -95,6 +101,10 @@ specificity), so a theme value always wins.
   It shares the finder’s motorcycle model, year, version, position, garage, size and kit selection logic.
   `GET /motored/v1/finder/products?q=…` returns a bounded preview from `ProductSearch` plus catalog-backed
   suggested queries and category archives. A native product search works without JavaScript.
+- **Global search clear control (2.18):** `.motored-search__global-field` includes
+  `button.motored-search__clear[data-finder-clear]` (hidden while empty) before the submit button so shoppers can
+  reset the field cleanly on desktop and mobile. Global search uses the responsive anchored dropdown on all
+  viewports (no DOM reparenting or fullscreen sheet).
 - **Tire finder (2.0):** `[motored_buscador layout="smart"]` prints `div.motored-search.motored-search--smart[data-motored-search-open]` >
   `form.motored-search__form--smart` (a real `?s=…&post_type=product` search, the no-JS / checkout fallback) >
   `div.__smart-wrap` > `span.__icon` + `input.motored-search__input[aria-haspopup=dialog]` (read-only once the script
@@ -190,14 +200,14 @@ specificity), so a theme value always wins.
   redirects to the cart. Tokens: raised, ink, line, muted, ok, link, focus, radius, shadow, backdrop.
 - **Motorcycle page (1.33):** `[motored_moto part="head"]` prints `header.motored-bike-head` > `nav.motored-bike-crumbs[aria-label]` > `ol.__list` > `li.__item` (links; the last one `span[aria-current=page]`), then `h1.motored-bike-head__title` > `span.__kicker` ("Cubiertas para", or `text`) + the bike name (the page title without its "Cubiertas para" lead); 1.34: then `p.motored-bike-head__answer` ("La Benelli TRK 502 usa de fábrica una cubierta delantera 120/70ZR17 y una trasera 160/60ZR17.", show piece `answer`, nothing without factory sizes). The FAQ opens with "¿Qué cubiertas le van a la …?" (factory sizes + stock, lowest price and tire brands). The hero (`div.motored-bike-hero`) holds `div.__badges` > `span.motored-bike-hero__stat.motored-bike-hero__stat--stock|price|installments|shipping` (the stock count is `strong.motored-bike-hero__num`) and `div.__nav` > `nav.motored-bike-hero__jumps[aria-label]` > `a.__jump` (kits only when there are kits) + `div.__actions` > `button.motored-bike-hero__garage[data-motored-use-bike]` (the garage script hides it, `[hidden]`, once the bike is the active one), `span.motored-bike-hero__chip[data-motored-bike-chip][hidden]` ("En tu garage") and `a.motored-bike-hero__shop` (catalog filtered by the bike, only with stock). Sizes `layout="inline"`: `section.motored-bike-sizes.motored-bike-sizes--inline` > `h2.__label` + `ul.__list` > `li.__item` > `span.__axis`, `strong.__size`, `span.__meta` (construction · index); `layout="table"` keeps the table and leaves out a column no row fills. Tire rows: `p.motored-bike-section__more` ("see all") when there are more than 24 or `show="more"`. Complete the set: `.motored-bike-pair__card` > `a.__media` > `img.motored-bike-pair__img` + `span.__body` (`__pos`, `__title`, `__price`); the front/rear pair prefers one brand. Related links: `p.motored-bike-links__group` > `span.__label` + `a.motored-bike-links__link` (no separators). The plugin's product card rules are zero-specificity fallbacks (`:where()`), so the theme's own catalog cards win without overrides.
 - **Hubs and size pages (1.34):** `[motored_bike_hub part="head"]` and `[motored_medida part="head"]` print the same `header.motored-bike-head` (`--hub` / `--size`) > `nav.motored-bike-crumbs` + `h1.motored-bike-head__title` (brand hub: `span.__kicker` "Cubiertas para motos" + brand) + `p.motored-bike-head__answer`. Brand hub body: `div.motored-bike-hub.motored-bike-hub--brand` > `h2.motored-bike-hub__title` + `ul.motored-bike-hub__models.motored-bike-hub__models--cards` > `li.__model` > `a.__link` > `span.__name` + `span.__sizes` > `span.__size` > `span.__axis`; `section.motored-bike-hub__common` > `ul.motored-bike-hub__tags` > `li.__tag` > `a` > `strong.__tag-size` + `span.__tag-meta`; `section.motored-bike-faq` > `details.motored-bike-faq__item`. Size page body: `div.motored-bike-page.motored-size-page` > tire row, `section.motored-size-explain` (`p.__text`, `p.__note`), `section.motored-size-equivs` and `section.motored-size-bikes` (both `ul.motored-bike-hub__tags`), FAQ. `/medidas/` hub: `div.motored-size-hub` > `section.__group` (one per rim) > `h2.motored-bike-hub__title` + `ul.motored-bike-hub__tags`. The plugin prints FAQPage / ItemList JSON-LD for the default layout, so a theme layout that leaves out the FAQ part should not exist (keep `part="faq"` or the size page body). The main query of these hubs loads one post without a row count and `/page/N/` 301s to the first page (the directory is never paginated). No plugin CSS for them: the theme styles them.
-- **Stories / Reels (1.23/1.28):** `do_action( 'motored_stories_bar' )` prints `.motored-stories-strip` (horizontal scrollable rings: optional `+ Tu historia` item + active story rings `.is-unseen`/`.is-seen`, plus `.is-pinned` with `.motored-stories-strip__pin` corner badge on pinned stories), `wp_footer` prints the draggable floating button `.motored-stories-fab` (`--left`/`--right`) and native `<dialog>` elements `#motored-stories-viewer.motored-stories-viewer` (with `.motored-stories-viewer__pin` badge on pinned slides) and `#motored-stories-upload.motored-stories-upload` (logged-in customers only). Never loads on checkout.
+- **Stories card carousel (2.19):** `do_action( 'motored_stories_bar' )` and `[motored_stories layout="strip"]` print `.motored-stories-strip` > `.motored-stories-strip__viewport` > `button.motored-stories-strip__nav--prev[data-motored-stories-strip-prev]` + `.motored-stories-strip__track` (horizontal scrollable 9:16 portrait rounded cards `.motored-stories-strip__item` > `.motored-stories-strip__card` with `108×192` `<img>`, hover scale zoom, and top-right `.motored-stories-strip__pin` badge on pinned stories; hidden scrollbars, no pagination dots, no edge-fade mask) + `button.motored-stories-strip__nav--next[data-motored-stories-strip-next]` (`24×44px` sharp rectangles shown only while overflowing). Frontend customer publish UI (`+ Your story`, viewer `+` button, `#motored-stories-upload` dialog) is removed while backend moderation stays available. `wp_footer` prints the draggable floating button `.motored-stories-fab` (`--left`/`--right`) and native `<dialog>` `#motored-stories-viewer.motored-stories-viewer` (with `.motored-stories-viewer__pin` badge on pinned slides). Never loads on checkout.
 - **Google sign-in (2.4):** when the module is on and configured, guests get `div.motored-google-login.motored-google-login--login|register|shortcode` >
   `a.motored-google.motored-google--login|register|checkout|shortcode[rel=nofollow]` (`span.__icon` = the official multicolor "G" svg,
   `span.__label` "Continue with Google" / "Sign up with Google") + (login and register only) `p.motored-google-login__divider` > `span` ("or with your
   e-mail"). The box is printed by WooCommerce's own `woocommerce_login_form_start` and `woocommerce_register_form_start` hooks, so it appears
   in the theme's account lightbox, My Account and the checkout login form (skipped there while the checkout card shows). On checkout, before the
-  form (`woocommerce_before_checkout_form` 5), guests get `div.motored-google-checkout` > `p.__title`, `p.__text`, the button and
-  `p.__trust` (lock svg + text). My Account > account details (`woocommerce_after_edit_account_form`) prints for a linked customer
+  form (`woocommerce_before_checkout_form` 5), guests get `p.motored-google-checkout.motored-google-checkout--line`:
+  "Already have an account?", a My Account link, and the Google button. My Account > account details (`woocommerce_after_edit_account_form`) prints for a linked customer
   `section.motored-google-account` > `p.__status`, `form.__form` > `button.__unlink`, `p.__note`. The button follows Google's brand
   guidelines (white, grey border, dark label); it is full width inside forms and the card. Tokens: line, muted, surface, radius, focus. Notices
   from the sign-in result use WooCommerce notices on the page the customer lands on. The result query argument, the OAuth routes and the

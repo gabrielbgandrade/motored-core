@@ -178,6 +178,9 @@ function createHarness(opts = {}) {
 	const input = new Node('input');
 	input.setAttribute('data-finder-input', '');
 	input.value = '';
+	const clearBtn = new Node('button');
+	clearBtn.setAttribute('data-finder-clear', '');
+	clearBtn.hidden = true;
 	const ph = new Node('span');
 	ph.setAttribute('data-finder-placeholder', '');
 	const chips = new Node('div');
@@ -194,6 +197,7 @@ function createHarness(opts = {}) {
 	help.setAttribute('data-finder-help', '');
 	help.hidden = true;
 	field.appendChild(input);
+	field.appendChild(clearBtn);
 	field.appendChild(ph);
 	form.appendChild(field);
 	panel.appendChild(chips);
@@ -271,6 +275,7 @@ function createHarness(opts = {}) {
 	const windowObj = {
 		motoredGarageRemove: opts.remove,
 		innerHeight: 800,
+		matchMedia: opts.matchMedia || ((q) => ({ matches: false, media: q, addEventListener() {} })),
 		location: { href: 'http://localhost:8888/' },
 		addEventListener() {},
 		Motored: {
@@ -365,6 +370,8 @@ function createHarness(opts = {}) {
 		root,
 		panel,
 		input,
+		clearBtn,
+		doc,
 		list,
 		label,
 		chips,
@@ -575,7 +582,7 @@ test('missing motorcycle year shows explicit confirmation warning in dropdown', 
 	assert.equal(opts[0].meta, '2026+ · Confirmar año');
 });
 
-test('two-size kit query shows only matching kits and ignores unrelated products', async () => {
+test('two-size kit query shows matching kits and strict product results', async () => {
 	let productCalls = 0;
 	const h = createHarness({
 		fetch: async (url) => {
@@ -597,7 +604,14 @@ test('two-size kit query shows only matching kits and ignores unrelated products
 			}
 			if (u.pathname.endsWith('/finder/products')) {
 				productCalls++;
-				return { ok: true, json: async () => ({ products: [{ label: 'Unrelated', url: 'http://localhost:8888/p/1' }], suggestions: [], categories: [] }) };
+				return {
+					ok: true,
+					json: async () => ({
+						products: [{ label: 'Kit Pirelli 110/70-17 + 140/70-17 Diablo Rosso', url: 'http://localhost:8888/p/kit-1' }],
+						suggestions: [],
+						categories: [],
+					}),
+				};
 			}
 			return { ok: true, json: async () => ({ models: [], more: 0 }) };
 		},
@@ -605,10 +619,11 @@ test('two-size kit query shows only matching kits and ignores unrelated products
 	h.focus();
 	h.type('110/70-17 + 140/70-17');
 	await new Promise((r) => setTimeout(r, 250));
-	assert.equal(productCalls, 0);
+	assert.equal(productCalls, 1);
 	const opts = h.options();
 	assert.equal(opts[0].main, 'Kit');
 	assert.equal(opts[0].rest, '110/70-17 + 140/70-17');
+	assert.equal(opts[1].main, 'Kit Pirelli 110/70-17 + 140/70-17 Diablo Rosso');
 	assert.equal(opts.filter((o) => o.rest === '110/70-17 + 150/70-17').length, 0);
 });
 
@@ -705,4 +720,144 @@ test('single-bike query renders compatible products heading and position metadat
 	assert.equal(opts[1].meta, 'Kit completo');
 	assert.equal(opts[2].meta, 'Delantero');
 	assert.equal(opts[3].meta, 'Trasero');
+});
+
+test('clear button stays hidden when empty, appears when typing, and resets input cleanly', async () => {
+	const h = createHarness();
+	assert.equal(h.clearBtn.hidden, true);
+	h.focus();
+	assert.equal(h.clearBtn.hidden, true);
+	h.type('150/70');
+	assert.equal(h.clearBtn.hidden, false);
+	let prevented = false;
+	h.clearBtn.dispatchEvent({ type: 'mousedown', preventDefault() { prevented = true; } });
+	assert.equal(prevented, true);
+	h.clearBtn.dispatchEvent({ type: 'click' });
+	assert.equal(h.input.value, '');
+	assert.equal(h.clearBtn.hidden, true);
+});
+
+test('mobile viewport keeps anchored dropdown without reparenting or eager sizes fetch', async () => {
+	let sizesCalls = 0;
+	const h = createHarness({
+		matchMedia: (q) => ({ matches: q === '(max-width: 849px)', media: q, addEventListener() {} }),
+		fetch: async (url) => {
+			if (new URL(url).pathname.endsWith('/filters/sizes')) {
+				sizesCalls++;
+				return { ok: true, json: async () => ({ version: 'v1', inStockOnly: true, sizes: [], kits: [], brands: [] }) };
+			}
+			return { ok: true, json: async () => ({ models: [], products: [], suggestions: [], categories: [] }) };
+		},
+	});
+	h.focus();
+	await flush();
+	assert.equal(h.root.classList.contains('is-sheet'), false);
+	assert.equal(h.doc.documentElement.classList.contains('motored-search-lock'), false);
+	assert.equal(h.doc.body.contains(h.root), false);
+	assert.equal(h.panel.hidden, true);
+	assert.equal(sizesCalls, 0);
+});
+
+test('kit queries with 8+ digits or missing from /filters/sizes still display /finder/products matches', async () => {
+	for (const query of ['80/100-14+2.50', '90/90-18+80/100-18']) {
+		let productQueries = [];
+		const h = createHarness({
+			fetch: async (url) => {
+				const u = new URL(url);
+				if (u.pathname.endsWith('/filters/sizes')) {
+					return { ok: true, json: async () => ({ version: 'v1', inStockOnly: true, sizes: [], kits: [], brands: [] }) };
+				}
+				if (u.pathname.endsWith('/finder/products')) {
+					productQueries.push(u.searchParams.get('q'));
+					return {
+						ok: true,
+						json: async () => ({
+							products: [{ label: 'Kit matching ' + query, url: 'http://localhost:8888/p/kit' }],
+							suggestions: [],
+							categories: [],
+						}),
+					};
+				}
+				return { ok: true, json: async () => ({ models: [], more: 0 }) };
+			},
+		});
+		h.focus();
+		h.type(query);
+		await new Promise((r) => setTimeout(r, 250));
+		assert.deepEqual(productQueries, [query]);
+		assert.equal(h.label.textContent, '');
+		assert.equal(h.options()[0].main, 'Kit matching ' + query);
+	}
+});
+
+test('radial kit query matches plain size kit rows', async () => {
+	const h = createHarness({
+		sizes: {
+			version: 'v1',
+			inStockOnly: true,
+			sizes: [],
+			kits: [{ k: '120/70-17+180/55-17', f: '120/70-17', r: '180/55-17', c: 2 }],
+			brands: [],
+		},
+	});
+	h.focus();
+	h.type('120/70ZR17 + 180/55ZR17');
+	await new Promise((r) => setTimeout(r, 250));
+	const opts = h.options();
+	assert.equal(opts[0].main, 'Kit');
+	assert.equal(opts[0].rest, '120/70-17 + 180/55-17');
+});
+
+test('imperial partials, decimal commas, 7-digit SKUs and glued pairs before sizes load work cleanly', async () => {
+	for (const query of ['2.50', '2.50+80/100-14', '80/100-14 + 2,50', '2795800', '909018+8010018']) {
+		let productCalls = 0;
+		let bikeCalls = 0;
+		let resolveSizes;
+		const h = createHarness({
+			fetch: async (url) => {
+				const u = new URL(url);
+				if (u.pathname.endsWith('/filters/sizes')) {
+					return new Promise((resolve) => {
+						resolveSizes = () => resolve({ ok: true, json: async () => ({ version: 'v1', inStockOnly: true, sizes: [], kits: [], brands: [] }) });
+					});
+				}
+				if (u.pathname.endsWith('/finder/bikes')) {
+					bikeCalls++;
+					return { ok: true, json: async () => ({ models: [], more: 0 }) };
+				}
+				if (u.pathname.endsWith('/finder/products')) {
+					productCalls++;
+					return {
+						ok: true,
+						json: async () => ({
+							products: [{ label: 'Result for ' + query, url: 'http://localhost:8888/p/1' }],
+							suggestions: [],
+							categories: [],
+						}),
+					};
+				}
+				return { ok: true, json: async () => ({}) };
+			},
+		});
+		h.focus();
+		h.type(query);
+		await new Promise((r) => setTimeout(r, 240));
+		assert.equal(productCalls, 1, 'products called for ' + query);
+		if (query !== '2795800') {
+			assert.equal(bikeCalls, 0, 'bikes skipped for size ' + query);
+		}
+		resolveSizes();
+		await flush();
+		assert.equal(h.options()[0].main, 'Result for ' + query);
+	}
+});
+
+test('truly missing kit pair shows noKits message', async () => {
+	const h = createHarness({
+		sizes: { version: 'v1', inStockOnly: true, sizes: [], kits: [], brands: [] },
+	});
+	h.focus();
+	h.type('80/100-14+3.00');
+	await new Promise((r) => setTimeout(r, 250));
+	assert.equal(h.label.textContent, 'No encontramos un kit con esas medidas');
 });

@@ -24,6 +24,7 @@ final class StoriesAdmin {
 	public const EDIT_ACTION        = 'motored_stories_admin_edit';
 	public const MANAGE_ACTION      = 'motored_stories_admin_manage';
 	public const REORDER_ACTION     = 'motored_stories_admin_reorder';
+	public const POSTER_ACTION      = 'motored_stories_admin_poster';
 	public const PURGE_ACTION       = 'motored_stories_admin_purge';
 	public const AUDIO_UP_ACTION    = 'motored_stories_audio_upload';
 	public const AUDIO_START_ACTION = 'motored_stories_audio_start';
@@ -33,6 +34,7 @@ final class StoriesAdmin {
 	public const EDIT_NONCE         = 'motored_stories_edit';
 	public const MANAGE_NONCE       = 'motored_stories_manage';
 	public const REORDER_NONCE      = 'motored_stories_reorder';
+	public const POSTER_NONCE       = 'motored_stories_poster';
 	public const PURGE_NONCE        = 'motored_stories_purge';
 	public const AUDIO_NONCE        = 'motored_stories_audio';
 	public const PRODUCT_CHOICES    = 300;
@@ -61,6 +63,7 @@ final class StoriesAdmin {
 		add_action( 'admin_post_' . self::EDIT_ACTION, array( $this, 'handle_edit' ) );
 		add_action( 'admin_post_' . self::MANAGE_ACTION, array( $this, 'handle_manage' ) );
 		add_action( 'admin_post_' . self::REORDER_ACTION, array( $this, 'handle_reorder' ) );
+		add_action( 'admin_post_' . self::POSTER_ACTION, array( $this, 'handle_poster' ) );
 		add_action( 'admin_post_' . self::PURGE_ACTION, array( $this, 'handle_purge' ) );
 		add_action( 'admin_post_' . self::AUDIO_UP_ACTION, array( $this, 'handle_audio_upload' ) );
 		add_action( 'admin_post_' . self::AUDIO_START_ACTION, array( $this, 'handle_audio_start' ) );
@@ -304,6 +307,16 @@ final class StoriesAdmin {
 			MediaProcessor::schedule_video_optimization( $story_id );
 		}
 
+		// Optional custom 9:16 portrait card cover uploaded from the Edit form.
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside MediaProcessor::replace_poster().
+		$poster = isset( $_FILES['story_poster'] ) && is_array( $_FILES['story_poster'] ) ? $_FILES['story_poster'] : null;
+		if ( is_array( $poster ) && isset( $poster['error'] ) && UPLOAD_ERR_OK === (int) $poster['error'] ) {
+			$replaced = MediaProcessor::replace_poster( $story, $poster );
+			if ( ! $replaced['ok'] ) {
+				$this->redirect_with_notice( 'error', $replaced['error'] );
+			}
+		}
+
 		if ( $publish_now ) {
 			$this->redirect_with_notice( 'published', 'ok' );
 		}
@@ -383,6 +396,44 @@ final class StoriesAdmin {
 	}
 
 	/**
+	 * Handles replacing or regenerating a story's 450×800 (9:16) card cover poster.
+	 */
+	public function handle_poster(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( esc_html__( 'You do not have permission to manage stories.', 'motored-core' ), 403 );
+		}
+		check_admin_referer( self::POSTER_NONCE );
+
+		$is_xhr = isset( $_SERVER['HTTP_X_REQUESTED_WITH'] )
+			&& is_string( $_SERVER['HTTP_X_REQUESTED_WITH'] )
+			&& 'xmlhttprequest' === strtolower( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_REQUESTED_WITH'] ) ) );
+
+		$story_id = isset( $_POST['story_id'] ) && is_numeric( $_POST['story_id'] ) ? absint( $_POST['story_id'] ) : 0;
+		$story    = StoryRepository::find( $story_id );
+		if ( null === $story ) {
+			if ( $is_xhr ) {
+				wp_send_json_error( array( 'message' => $this->error_message( 'invalid_story' ) ), 404 );
+			}
+			$this->redirect_with_notice( 'error', 'invalid_story' );
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside MediaProcessor::replace_poster().
+		$poster = isset( $_FILES['story_poster'] ) && is_array( $_FILES['story_poster'] ) ? $_FILES['story_poster'] : null;
+		$result = MediaProcessor::replace_poster( $story, $poster );
+
+		if ( $is_xhr ) {
+			if ( $result['ok'] ) {
+				$updated    = StoryRepository::find( $story_id );
+				$poster_url = null !== $updated ? Storage::media_urls( $updated )['poster_url'] : '';
+				wp_send_json_success( array( 'poster_url' => $poster_url ) );
+			}
+			wp_send_json_error( array( 'message' => $this->error_message( $result['error'] ) ), 400 );
+		}
+
+		$this->redirect_with_notice( $result['ok'] ? 'updated' : 'error', $result['ok'] ? 'ok' : $result['error'] );
+	}
+
+	/**
 	 * Handles manual purge of expired stories and their files.
 	 */
 	public function handle_purge(): void {
@@ -449,17 +500,47 @@ final class StoriesAdmin {
 		}
 
 		// Stats & top actions box.
+		$local_regen_items = array();
+		foreach ( $stories as $row ) {
+			if ( 0 !== (int) ( $row['attachment_id'] ?? 0 ) ) {
+				continue;
+			}
+			$row_urls = Storage::media_urls( $row );
+			if ( '' === $row_urls['file_url'] ) {
+				continue;
+			}
+			$local_regen_items[] = array(
+				'id'        => (int) ( $row['id'] ?? 0 ),
+				'mediaType' => (string) ( $row['media_type'] ?? 'image' ),
+				'fileUrl'   => $row_urls['file_url'],
+			);
+		}
+
 		Ui::box_open();
 		echo '<div class="motored-box__head">';
 		echo '<h2 class="motored-box__title">' . esc_html__( 'Status & storage', 'motored-core' ) . '</h2>';
 		echo '<div class="motored-actions">';
 		echo '<a class="button" href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Technical settings', 'motored-core' ) . '</a>';
+		if ( array() !== $local_regen_items ) {
+			echo '<button type="button" class="button" data-motored-story-regen'
+				. ' data-poster-url="' . esc_url( admin_url( 'admin-post.php' ) ) . '"'
+				. ' data-poster-action="' . esc_attr( self::POSTER_ACTION ) . '"'
+				. ' data-poster-nonce="' . esc_attr( wp_create_nonce( self::POSTER_NONCE ) ) . '"'
+				. ' data-stories="' . esc_attr( (string) wp_json_encode( $local_regen_items ) ) . '"'
+				. ' data-msg-running="' . esc_attr__( 'Regenerating covers...', 'motored-core' ) . '"'
+				. ' data-msg-done="' . esc_attr__( 'HD covers updated.', 'motored-core' ) . '"'
+				. ' data-msg-error="' . esc_attr__( 'Could not regenerate some covers.', 'motored-core' ) . '"'
+				. '>' . esc_html__( 'Regenerate HD covers', 'motored-core' ) . '</button>';
+		}
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::PURGE_ACTION ) . '" />';
 		wp_nonce_field( self::PURGE_NONCE );
 		echo '<button type="submit" class="button">' . esc_html__( 'Clean expired now', 'motored-core' ) . '</button>';
 		echo '</form>';
 		echo '</div></div>';
+		if ( array() !== $local_regen_items ) {
+			echo '<p class="description" data-motored-regen-status></p>';
+		}
 
 		echo '<div class="motored-box__stats">';
 		echo '<a class="motored-box__stat" href="' . esc_url( add_query_arg( 'filter', 'active', $page_url ) ) . '"><strong>' . esc_html( (string) $counts['active'] ) . '</strong> ' . esc_html__( 'Active', 'motored-core' ) . '</a>';
@@ -914,7 +995,7 @@ final class StoriesAdmin {
 			echo '<p><img class="motored-table__thumb" src="' . esc_url( $poster_url ) . '" alt="" width="48" height="48" /></p>';
 		}
 
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::EDIT_ACTION ) . '" />';
 		echo '<input type="hidden" name="story_id" value="' . esc_attr( (string) $id ) . '" />';
 		wp_nonce_field( self::EDIT_NONCE );
@@ -995,6 +1076,16 @@ final class StoriesAdmin {
 				__( 'Video audio', 'motored-core' ),
 				'motored-edit-mute-video',
 				'<label class="motored-field__check"><input id="motored-edit-mute-video" type="checkbox" name="mute_video" value="1"' . $mute_checked . ' /> ' . esc_html__( 'Mute original video sound (ideal when adding Story Music)', 'motored-core' ) . '</label>'
+			);
+			echo '</div>';
+		}
+		if ( 0 === (int) ( $story['attachment_id'] ?? 0 ) ) {
+			echo '<div class="motored-box__cell">';
+			Ui::field(
+				__( 'Card cover image (optional)', 'motored-core' ),
+				'motored-edit-poster',
+				'<input id="motored-edit-poster" type="file" name="story_poster" accept="image/jpeg,image/png,image/webp" />',
+				__( 'Upload a custom 9:16 portrait image to replace the card thumbnail.', 'motored-core' )
 			);
 			echo '</div>';
 		}

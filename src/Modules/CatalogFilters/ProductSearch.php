@@ -31,7 +31,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ProductSearch {
 
-	public const CACHE_KEY       = 'product_search_index_v5';
+	public const CACHE_KEY       = 'product_search_index_v6';
 	private const LOCK_KEY       = 'product_search_lock';
 	private const LOCK_TTL       = 30;
 	public const MAX_QUERY_CHARS = 80;
@@ -238,6 +238,7 @@ final class ProductSearch {
 	 * @param int                            $limit         Max product IDs to return.
 	 * @param list<array<string,mixed>>|null $docs          Optional preloaded docs (tests).
 	 * @param list<array<string,mixed>>|null $bikes         Optional preloaded bikes index (tests).
+	 * @param bool                           $strict_pairs  Require full pair matches for two-size/kit-pair queries (no single-size fallback).
 	 * @return list<int>
 	 */
 	public static function search(
@@ -245,7 +246,8 @@ final class ProductSearch {
 		bool $only_in_stock = true,
 		int $limit = 20,
 		?array $docs = null,
-		?array $bikes = null
+		?array $bikes = null,
+		bool $strict_pairs = false
 	): array {
 		// Long input is never a tire query and the scoring cost grows with every word: score only its start.
 		$raw_q = mb_substr( $raw_q, 0, self::MAX_QUERY_CHARS );
@@ -254,11 +256,11 @@ final class ProductSearch {
 			return array();
 		}
 		// The catalog query and the sidebar scope ask the same question in one request: score the docs once.
-		$memo_key = null === $docs && null === $bikes ? $norm . '|' . (int) $only_in_stock . '|' . $limit : '';
+		$memo_key = null === $docs && null === $bikes ? $norm . '|' . (int) $only_in_stock . '|' . $limit . '|' . (int) $strict_pairs : '';
 		if ( '' !== $memo_key && isset( self::$search_memo[ $memo_key ] ) ) {
 			return self::$search_memo[ $memo_key ];
 		}
-		$result = self::score( $raw_q, $only_in_stock, $limit, $docs, $bikes );
+		$result = self::score( $raw_q, $only_in_stock, $limit, $docs, $bikes, false, $strict_pairs );
 		if ( '' !== $memo_key ) {
 			self::$search_memo[ $memo_key ] = $result;
 		}
@@ -274,9 +276,10 @@ final class ProductSearch {
 	 * @param list<array<string,mixed>>|null $docs          Optional preloaded docs (tests).
 	 * @param list<array<string,mixed>>|null $bikes         Optional preloaded bikes index (tests).
 	 * @param bool                           $retry         Second pass after typo repair (no further repair).
+	 * @param bool                           $strict_pairs  Require full pair matches for two-size/kit-pair queries (no single-size fallback).
 	 * @return list<int>
 	 */
-	private static function score( string $raw_q, bool $only_in_stock, int $limit, ?array $docs, ?array $bikes, bool $retry = false ): array {
+	private static function score( string $raw_q, bool $only_in_stock, int $limit, ?array $docs, ?array $bikes, bool $retry = false, bool $strict_pairs = false ): array {
 		$all_docs = null !== $docs ? $docs : self::index();
 		if ( empty( $all_docs ) ) {
 			return array();
@@ -366,10 +369,14 @@ final class ProductSearch {
 				)
 			);
 		}
+		$is_pair = self::is_pair_query( $parsed_query );
+		if ( $strict_pairs && $is_pair && $best_tier < self::TIER_EXACT ) {
+			$scored = array();
+		}
 
 		// Broad fallback: if strict multi-token matching found nothing and there were 2+ text tokens,
 		// allow matching products that hit at least one full size or a majority of tokens so the shopper is never stuck.
-		if ( empty( $scored ) && ( count( $tokens ) >= 2 || ( ! empty( $parsed_query['sizes'] ) && ! empty( $tokens ) ) ) ) {
+		if ( empty( $scored ) && ! ( $strict_pairs && $is_pair ) && ( count( $tokens ) >= 2 || ( ! empty( $parsed_query['sizes'] ) && ! empty( $tokens ) ) ) ) {
 			foreach ( $all_docs as $doc ) {
 				if ( $only_in_stock && empty( $doc['in_stock'] ) ) {
 					continue;
@@ -409,7 +416,7 @@ final class ProductSearch {
 			$fixed = SearchRepair::fix_typos( $norm, self::vocabulary( $all_docs ) );
 			if ( $fixed !== $norm ) {
 				self::$repaired[ SearchText::normalize( $typed ) ] = $fixed;
-				$out = self::score( $fixed, $only_in_stock, $limit, $docs, $bikes, true );
+				$out = self::score( $fixed, $only_in_stock, $limit, $docs, $bikes, true, $strict_pairs );
 				// The page asks bike_hits() with what was typed.
 				self::$bike_hits[ $norm ] = self::$bike_hits[ $fixed ] ?? array();
 			}
@@ -491,29 +498,76 @@ final class ProductSearch {
 		$sizes      = SizeParser::parse_all( $size_query );
 		$wants_kit  = count( $sizes ) >= 2 || str_contains( $raw_q, '+' );
 
-		// Strip full size tokens from a working copy so we can detect partial 2nd sizes ("+ 120", "+ 120/70") and text words.
+		// Strip full size tokens (using the same validity ranges as SizeParser::parse_all()) so we can detect partial sizes and text words.
 		$rest = strtoupper( trim( $size_query ) );
 		$rest = str_replace( array( ',', '–', '—', '−' ), array( '.', '-', '-', '-' ), $rest );
-		$rest = (string) preg_replace( '/(?<!\d)\d{2,3}\s*(?:\/|\s+)\s*\d{2,3}\s*(?:ZR|VR|VB|R|B|D|-|\s+)\s*\d{1,2}(?!\d)/', ' ', $rest );
-		$rest = (string) preg_replace( '/\bM[HJMNPRSTUV]\d{2}\s*(?:ZR|R|B|D|-)?\s*\d{1,2}(?!\d)/', ' ', $rest );
-		$rest = (string) preg_replace( '/(?<!\d)\d+\.\d{1,2}\s*(?:R|B|X|-|\s+)\s*\d{1,2}(?!\d)/', ' ', $rest );
-
-		$partials = array();
-		// Match partial metric sizes like "120/70", "120/70zr", "120 70" or trailing width after "+" like "+ 120".
-		if ( preg_match_all( '/(?<!\d)(\d{2,3})\s*(?:\/|\s+)\s*(\d{2,3})(?:\s*(?:ZR|VR|VB|R|B|D|-))?(?!\d)/', $rest, $pm, PREG_SET_ORDER ) ) {
-			foreach ( $pm as $m ) {
+		$rest = (string) preg_replace_callback(
+			'/(?<!\d)(\d{2,3})\s*(?:\/|\s+)\s*(\d{2,3})\s*(?:ZR|VR|VB|R|B|D|-|\s+)\s*(\d{1,2})(?!\d)/',
+			static function ( array $m ): string {
 				$w = (int) $m[1];
 				$p = (int) $m[2];
-				if ( $w >= 50 && $w <= 360 && $p >= 25 && $p <= 100 && ( str_contains( $m[0], '/' ) || 0 === $p % 5 ) ) {
-					$partials[] = $w . '/' . $p;
+				$r = (int) $m[3];
+				return ( $w >= 50 && $w <= 360 && $p >= 25 && $p <= 100 && $r >= 4 && $r <= 30 ) ? ' ' : $m[0];
+			},
+			$rest
+		);
+		$rest = (string) preg_replace_callback(
+			'/\bM[HJMNPRSTUV]\d{2}\s*(?:ZR|R|B|D|-)?\s*(\d{1,2})(?!\d)/',
+			static function ( array $m ): string {
+				$r = (int) $m[1];
+				return ( $r >= 12 && $r <= 23 ) ? ' ' : $m[0];
+			},
+			$rest
+		);
+		$rest = (string) preg_replace_callback(
+			'/(?<!\d)(\d+\.\d{1,2})\s*(?:R|B|X|-|\s+)\s*(\d{1,2})(?!\d)/',
+			static function ( array $m ): string {
+				$w = (float) $m[1];
+				$r = (int) $m[2];
+				return ( $w >= 1.50 && $w <= 7.50 && $r >= 4 && $r <= 30 ) ? ' ' : $m[0];
+			},
+			$rest
+		);
+
+		$partials = array();
+		// Match partial metric sizes like "120/70", "120/70-1", "80/1", "120/70zr" or "120 70".
+		if ( preg_match_all( '/(?<!\d)(\d{2,3})\s*(?:(\/)|\s+)\s*(\d{1,3})(?:\s*(?:ZR|VR|VB|R|B|D|-)\s*(\d)?)?(?!\d)/', $rest, $pm, PREG_SET_ORDER ) ) {
+			foreach ( $pm as $m ) {
+				$w          = (int) $m[1];
+				$has_slash  = '/' === $m[2];
+				$aspect_str = $m[3];
+				$p          = (int) $aspect_str;
+				$rim_d      = $m[4] ?? '';
+				$valid_p    = $has_slash
+					? ( ( 1 === strlen( $aspect_str ) && $p >= 1 && $p <= 9 ) || ( $p >= 25 && $p <= 100 ) )
+					: ( strlen( $aspect_str ) >= 2 && $p >= 25 && $p <= 100 && 0 === $p % 5 );
+				if ( $w >= 50 && $w <= 360 && $valid_p ) {
+					$part = $w . '/' . $aspect_str;
+					if ( strlen( $aspect_str ) >= 2 && '' !== $rim_d ) {
+						$part .= '-' . $rim_d;
+					}
+					$partials[] = $part;
 					$rest       = str_replace( $m[0], ' ', $rest );
 				}
 			}
 		}
-		if ( preg_match_all( '/(?<!\d)(\d+\.\d{1,2})(?!\d)/', $rest, $im, PREG_SET_ORDER ) ) {
+		if ( preg_match_all( '/(?<!\d)(\d+\.\d{1,2})(?:\s*(?:R|B|X|-)\s*(\d)?)?(?!\d)/', $rest, $im, PREG_SET_ORDER ) ) {
 			foreach ( $im as $m ) {
-				$partials[] = $m[1];
-				$rest       = str_replace( $m[0], ' ', $rest );
+				$w_raw = $m[1];
+				$w_num = (float) $w_raw;
+				$rim_d = $m[2] ?? '';
+				if ( $w_num >= 1.50 && $w_num <= 7.50 ) {
+					if ( '' !== $rim_d ) {
+						$dot = strpos( $w_raw, '.' );
+						if ( false !== $dot && 1 === strlen( substr( $w_raw, $dot + 1 ) ) ) {
+							$w_raw .= '0';
+						}
+						$partials[] = $w_raw . '-' . $rim_d;
+					} else {
+						$partials[] = $w_raw;
+					}
+					$rest = str_replace( $m[0], ' ', $rest );
+				}
 			}
 		}
 		// Trailing 2-3 digit tire width (e.g. "160 60 17 + 120" or "120/70-17 + 160").
@@ -574,6 +628,19 @@ final class ProductSearch {
 	}
 
 	/**
+	 * Whether an analyzed query asks for a front+rear pair of sizes.
+	 *
+	 * @param array<string,mixed> $pq Analyzed query.
+	 */
+	private static function is_pair_query( array $pq ): bool {
+		$size_count    = count( $pq['sizes'] ?? array() );
+		$partial_count = count( $pq['partials'] ?? array() );
+		return $size_count >= 2
+			|| ( $size_count >= 1 && $partial_count >= 1 )
+			|| ( $partial_count >= 2 && ! empty( $pq['wants_kit'] ) );
+	}
+
+	/**
 	 * Strict relevance scorer for one product document.
 	 *
 	 * @param array<string,mixed>               $doc            Product search document.
@@ -583,14 +650,15 @@ final class ProductSearch {
 	 * @return array{0:int,1:int} Score and precision tier.
 	 */
 	private static function score_document( array $doc, array $pq, array $tm, array $bike_leftovers ): array {
-		$score      = 0;
-		$is_kit     = ! empty( $doc['is_kit'] );
-		$doc_sizes  = is_array( $doc['sizes'] ?? null ) ? $doc['sizes'] : array();
-		$doc_consts = is_array( $doc['constructions'] ?? null ) ? $doc['constructions'] : array();
-		$sizes      = $pq['sizes'];
-		$partials   = $pq['partials'];
-		$tokens     = $pq['tokens'];
-		$wants_kit  = ! empty( $pq['wants_kit'] );
+		$score              = 0;
+		$is_kit             = ! empty( $doc['is_kit'] );
+		$doc_sizes          = is_array( $doc['sizes'] ?? null ) ? $doc['sizes'] : array();
+		$doc_consts         = is_array( $doc['constructions'] ?? null ) ? $doc['constructions'] : array();
+		$sizes              = $pq['sizes'];
+		$partials           = $pq['partials'];
+		$tokens             = $pq['tokens'];
+		$wants_kit          = ! empty( $pq['wants_kit'] );
+		$partial_size_match = false;
 
 		// 1. Size matching (2+ sizes, 1 size + partial 2nd size, 1 size, or partial size).
 		if ( ! empty( $sizes ) ) {
@@ -634,9 +702,11 @@ final class ProductSearch {
 				} elseif ( $matched_sizes >= 2 ) {
 					$score += 280 + $const_bonus;
 				} elseif ( $is_kit && 1 === $matched_sizes ) {
-					$score += 110 + $const_bonus;
+					$score             += 110 + $const_bonus;
+					$partial_size_match = true;
 				} elseif ( $matched_sizes >= 1 ) {
-					$score += 65 + $const_bonus;
+					$score             += 65 + $const_bonus;
+					$partial_size_match = true;
 				} else {
 					return array( 0, 0 );
 				}
@@ -644,10 +714,14 @@ final class ProductSearch {
 				// 1 full size + partial 2nd size (e.g. "160 60 17 + 120" or "160/60-17 + 120/70").
 				if ( $is_kit && $matched_sizes >= 1 && $matched_partials >= 1 ) {
 					$score += 300 + $const_bonus;
+				} elseif ( $matched_sizes >= 1 && $matched_partials >= 1 ) {
+					$score += 260 + $const_bonus;
 				} elseif ( $is_kit && $matched_sizes >= 1 ) {
-					$score += 130 + $const_bonus;
+					$score             += 130 + $const_bonus;
+					$partial_size_match = true;
 				} elseif ( $matched_sizes >= 1 ) {
-					$score += 80 + $const_bonus;
+					$score             += 80 + $const_bonus;
+					$partial_size_match = true;
 				} else {
 					return array( 0, 0 );
 				}
@@ -663,16 +737,18 @@ final class ProductSearch {
 				}
 			}
 		} elseif ( ! empty( $partials ) ) {
-			$hit = 0;
+			$hit  = 0;
+			$used = array();
 			foreach ( $partials as $part ) {
 				$matched_p = false;
-				foreach ( $doc_sizes as $ds ) {
-					if ( str_starts_with( (string) $ds, $part ) ) {
-						$matched_p = true;
+				foreach ( $doc_sizes as $idx => $ds ) {
+					if ( ! isset( $used[ $idx ] ) && str_starts_with( (string) $ds, $part ) ) {
+						$used[ $idx ] = true;
+						$matched_p    = true;
 						break;
 					}
 				}
-				if ( ! $matched_p && self::token_in_doc( $doc, $part ) ) {
+				if ( ! $matched_p && 1 === count( $partials ) && ! $wants_kit && self::token_in_doc( $doc, $part ) ) {
 					$matched_p = true;
 				}
 				if ( $matched_p ) {
@@ -745,6 +821,10 @@ final class ProductSearch {
 			} else {
 				return array( 0, 0 );
 			}
+		}
+
+		if ( $partial_size_match ) {
+			$tier = self::TIER_PARTIAL;
 		}
 
 		if ( $wants_kit && $is_kit && $score > 0 ) {
@@ -1345,6 +1425,23 @@ final class ProductSearch {
 						if ( $pt_canon !== $front_canon ) {
 							$rear_canon      = $pt_canon;
 							$rear_desig      = (string) ( $pt['designation'] ?? $pt_canon );
+							$size_from_title = true;
+							if ( ! empty( $pt['construction'] ) ) {
+								$const_set[ (string) $pt['construction'] ] = true;
+							}
+							if ( '' === $pos ) {
+								$is_kit = true;
+							}
+							break;
+						}
+					}
+				} elseif ( '' === $front_canon && '' !== $rear_canon && count( $parsed_text ) >= 2 ) {
+					// Half-attributed kit: rear size in attributes, front distinct size only in the title.
+					foreach ( $parsed_text as $pt ) {
+						$pt_canon = (string) $pt['canonical'];
+						if ( $pt_canon !== $rear_canon ) {
+							$front_canon     = $pt_canon;
+							$front_desig     = (string) ( $pt['designation'] ?? $pt_canon );
 							$size_from_title = true;
 							if ( ! empty( $pt['construction'] ) ) {
 								$const_set[ (string) $pt['construction'] ] = true;

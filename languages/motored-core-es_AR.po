@@ -7717,6 +7717,38 @@ msgid "Next story"
 msgstr "Siguiente historia"
 
 #: src/Modules/Stories/Storefront.php
+msgid "Previous stories"
+msgstr "Historias anteriores"
+
+#: src/Modules/Stories/Storefront.php
+msgid "Next stories"
+msgstr "Siguientes historias"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Regenerate HD covers"
+msgstr "Regenerar portadas HD"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Card cover image (optional)"
+msgstr "Imagen de portada de la tarjeta (opcional)"
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Upload a custom 9:16 portrait image to replace the card thumbnail."
+msgstr "Subí una imagen vertical 9:16 personalizada para reemplazar la portada de la tarjeta."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Regenerating covers..."
+msgstr "Regenerando portadas..."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "HD covers updated."
+msgstr "Portadas HD actualizadas."
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Could not regenerate some covers."
+msgstr "No se pudieron regenerar algunas portadas."
+
+#: src/Modules/Stories/Storefront.php
 msgid "Share your story"
 msgstr "Compartí tu historia"
 
@@ -9102,16 +9134,16 @@ msgid "Sign up with Google"
 msgstr "Registrate con Google"
 
 #: src/Modules/GoogleLogin/Buttons.php
-msgid "Buy faster"
-msgstr "Comprá más rápido"
+msgid "Already have an account?"
+msgstr "¿Ya tenés cuenta?"
 
 #: src/Modules/GoogleLogin/Buttons.php
-msgid "Use your Google account: we fill in your name and e-mail and keep your cart."
-msgstr "Usá tu cuenta de Google: completamos tu nombre y email, y tu carrito queda como está."
+msgid "Sign in"
+msgstr "Iniciá sesión"
 
 #: src/Modules/GoogleLogin/Buttons.php
-msgid "We only receive your name and e-mail. We never see your Google password."
-msgstr "Solo recibimos tu nombre y email. Nunca vemos tu contraseña de Google."
+msgid "or"
+msgstr "o"
 
 #: src/Modules/GoogleLogin/Buttons.php
 msgid "or with your e-mail"
@@ -10014,6 +10046,10 @@ msgstr "No encontramos sugerencias. Probá con otra marca, modelo o medida."
 #: src/Modules/CatalogFilters/SearchFinder.php
 msgid "Ask for help"
 msgstr "Pedí ayuda"
+
+#: src/Modules/CatalogFilters/SearchShortcode.php
+msgid "Back"
+msgstr "Volver"
 
 #: src/Modules/CatalogFilters/SearchShortcode.php
 msgid "Search tires, sizes or your motorcycle"

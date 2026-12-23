@@ -81,6 +81,29 @@
 	opacity: 0.6;
 }
 
+/* Checkout line (guests). */
+.motored-google-checkout--line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35em 0.5em;
+	margin: 0 0 1em;
+	font-size: 0.875em;
+	line-height: 1.4;
+}
+
+.motored-google-checkout--line .motored-google {
+	display: inline-flex;
+	width: auto;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+}
+
 /* Checkout card (guests). */
 .motored-google-checkout {
 	margin: 0 0 1.5em;

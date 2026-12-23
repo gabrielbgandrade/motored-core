@@ -7732,6 +7732,38 @@ msgid "Next story"
 msgstr ""
 
 #: src/Modules/Stories/Storefront.php
+msgid "Previous stories"
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
+msgid "Next stories"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Regenerate HD covers"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Card cover image (optional)"
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Upload a custom 9:16 portrait image to replace the card thumbnail."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Regenerating covers..."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "HD covers updated."
+msgstr ""
+
+#: src/Modules/Stories/StoriesAdmin.php
+msgid "Could not regenerate some covers."
+msgstr ""
+
+#: src/Modules/Stories/Storefront.php
 msgid "Share your story"
 msgstr ""
 
@@ -9331,15 +9363,15 @@ msgid "Sign up with Google"
 msgstr ""
 
 #: src/Modules/GoogleLogin/Buttons.php
-msgid "Buy faster"
+msgid "Already have an account?"
 msgstr ""
 
 #: src/Modules/GoogleLogin/Buttons.php
-msgid "Use your Google account: we fill in your name and e-mail and keep your cart."
+msgid "Sign in"
 msgstr ""
 
 #: src/Modules/GoogleLogin/Buttons.php
-msgid "We only receive your name and e-mail. We never see your Google password."
+msgid "or"
 msgstr ""
 
 #: src/Modules/GoogleLogin/Buttons.php
@@ -10216,6 +10248,10 @@ msgstr ""
 
 #: src/Modules/CatalogFilters/SearchFinder.php
 msgid "Ask for help"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchShortcode.php
+msgid "Back"
 msgstr ""
 
 #: src/Modules/CatalogFilters/SearchShortcode.php

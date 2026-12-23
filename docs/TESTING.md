@@ -10,6 +10,9 @@ the real by-reference `$found` signature (Brain Monkey cannot propagate by-ref a
 - `Cache`: versioned keys, `false` values, `bump()`, wipe/outage behavior, `remember`, `add` lock,
   `incr`/`counter`, transient fallback (TTL never 0).
 - `Logger`: phone/e-mail masks, threshold logic, `source` passed to `WC_Logger`.
+- `SmtpMailer`: missing/empty `MOTORED_SMTP_PASS` registers no hooks; a present constant configures
+  PHPMailer (Hostinger 465/SSL then 587/TLS), forces From `Motored <ventas@motored.com.ar>`, and logs
+  send failures with masked addresses and without the password.
 - `Context`: each signal, early REST/`wc-ajax` detection, memoization.
 - `Migrations`: ordering, idempotence, skip applied, stop on failure/exception, lock release, no I/O when empty.
 - `Db`: table naming/validation. `SectionRegistry`: ordering and validation.

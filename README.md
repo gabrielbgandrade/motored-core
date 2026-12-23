@@ -82,6 +82,31 @@ bin/build-zip.sh          # writes build/motored-core.zip
 Then activate **WooCommerce** and **Motored Core**, and open **WooCommerce > Settings > Motored**.
 The zip contains runtime files only (no `vendor/`, tests, docs or skills).
 
+## Outgoing mail (Hostinger SMTP)
+
+WordPress/`wp_mail()` (including WooCommerce) sends through Hostinger when the mailbox password is
+defined in `wp-config.php`. The password must never be committed.
+
+```php
+define( 'MOTORED_SMTP_PASS', 'mailbox-password-here' );
+```
+
+Optional: if the constant is missing or empty (typical local wp-env), Motored Core leaves mail
+unchanged.
+
+When the constant is set:
+
+- Host `smtp.hostinger.com`, SMTP auth, user `ventas@motored.com.ar`
+- PHPMailer tries port **465 / SSL**, then **587 / TLS**
+- From address `ventas@motored.com.ar`, From name `Motored` (also forced on `wp_mail_from` /
+  `wp_mail_from_name` so WooCommerce cannot override them)
+
+To test a real send: define the constant, place a WooCommerce order or use a mail test that calls
+`wp_mail()`, and confirm the message is received from `Motored <ventas@motored.com.ar>`. Failures
+are written to WooCommerce > Status > Logs (source `motored-core`) with masked addresses and
+without the password. On a local copy that swallows `pre_wp_mail`, allow outbound mail in that
+environment before expecting a delivery.
+
 ### Keeping the copy up to date
 
 ```bash

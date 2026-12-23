@@ -70,19 +70,17 @@ final class InvoicingTest extends TestCase {
 
 		$a = CheckoutFields::errors(
 			array(
-				Config::FIELD_TAX_ID   => '30123456',
-				Config::FIELD_INVOICE  => '1',
-				Config::FIELD_BUSINESS => '',
+				Config::FIELD_TAX_ID  => '30123456',
+				Config::FIELD_INVOICE => '1',
 			)
 		);
-		$this->assertSame( array( Config::FIELD_TAX_ID, Config::FIELD_BUSINESS ), array_keys( $a ), 'A invoice needs CUIT + business name' );
+		$this->assertSame( array( Config::FIELD_TAX_ID ), array_keys( $a ), 'A invoice needs a valid CUIT' );
 		$this->assertSame(
 			array(),
 			CheckoutFields::errors(
 				array(
-					Config::FIELD_TAX_ID   => '30712345671',
-					Config::FIELD_INVOICE  => '1',
-					Config::FIELD_BUSINESS => 'Motos SRL',
+					Config::FIELD_TAX_ID  => '30712345671',
+					Config::FIELD_INVOICE => '1',
 				)
 			)
 		);
@@ -92,7 +90,7 @@ final class InvoicingTest extends TestCase {
 		$fields = ( new CheckoutFields() )->fields( array( 'billing' => array() ) );
 		$this->assertTrue( $fields['billing'][ Config::FIELD_TAX_ID ]['required'] );
 		$this->assertSame( 'checkbox', $fields['billing'][ Config::FIELD_INVOICE ]['type'] );
-		$this->assertArrayHasKey( Config::FIELD_BUSINESS, $fields['billing'] );
+		$this->assertArrayNotHasKey( Config::FIELD_BUSINESS, $fields['billing'] );
 
 		Options::update(
 			Config::OPTION_KEY,

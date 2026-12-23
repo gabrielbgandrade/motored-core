@@ -82,6 +82,7 @@
 	max-height: calc(var(--motored-search-space, 55dvh) - env(safe-area-inset-bottom, 0px));
 	overflow: auto;
 	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
 }
 
 .motored-search--global ul {
@@ -104,4 +105,25 @@
 	gap: inherit;
 	width: 100%;
 	color: inherit;
+}
+
+.motored-search--global .motored-search__input::-webkit-search-cancel-button {
+	display: none;
+}
+
+.motored-search__clear {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+
+.motored-search__clear[hidden] {
+	display: none;
 }

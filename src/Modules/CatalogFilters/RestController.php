@@ -120,7 +120,7 @@ final class RestController {
 		}
 
 		$in_stock   = Config::grid_hides_out_of_stock();
-		$ids        = ProductSearch::search( $query, $in_stock, 25, ProductSearch::index( true ) );
+		$ids        = ProductSearch::search( $query, $in_stock, 25, ProductSearch::index( true ), null, true );
 		$bike_slug  = '';
 		$bike_label = '';
 		$kit_ids    = array();
@@ -190,11 +190,9 @@ final class RestController {
 				continue;
 			}
 			$seen[ $url ] = true;
-			$image        = $product->get_image_id();
 			$row          = array(
 				'label' => $title,
 				'url'   => $url,
-				'image' => $image ? (string) wp_get_attachment_image_url( (int) $image, 'thumbnail' ) : '',
 			);
 			if ( '' !== $bike_slug ) {
 				if ( isset( $kit_ids[ $id ] ) ) {
@@ -293,10 +291,13 @@ final class RestController {
 		$only_in_stock = Config::only_in_stock();
 		$combos        = FacetEngine::size_combinations( $snapshot, $only_in_stock );
 		$version       = SnapshotInvalidator::version();
-		// Kit sizes live in the Compatibility index (one query, cached per catalog version and capped at an hour).
-		$pairs = \Motored\Core\Modules\Compatibility\Config::enabled()
-			? Cache::remember( 'kit_pairs_' . $version, array( ProductIndexRepository::class, 'kit_size_pairs' ), HOUR_IN_SECONDS, SnapshotInvalidator::BUCKET )
-			: array();
+		// Kit sizes live in the Compatibility index (one query, cached per catalog version and capped at an hour when persistent).
+		$pairs = array();
+		if ( \Motored\Core\Modules\Compatibility\Config::enabled() ) {
+			$pairs = Cache::is_persistent()
+				? Cache::remember( 'kit_pairs_' . $version, array( ProductIndexRepository::class, 'kit_size_pairs' ), HOUR_IN_SECONDS, SnapshotInvalidator::BUCKET )
+				: ProductIndexRepository::kit_size_pairs();
+		}
 		return RestCache::response(
 			$request,
 			array(

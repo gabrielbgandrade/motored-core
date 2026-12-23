@@ -280,16 +280,130 @@
 		});
 	}
 
-	function capturePoster(file) {
+	// Bulk regenerate crisp 450x800 (9:16) HD covers for existing local stories.
+	var regenBtn = document.querySelector('[data-motored-story-regen]');
+	var regenStatus = document.querySelector('[data-motored-regen-status]');
+	if (regenBtn) {
+		regenBtn.addEventListener('click', function () {
+			var raw = regenBtn.getAttribute('data-stories') || '[]';
+			var list = [];
+			try {
+				list = JSON.parse(raw);
+			} catch (e) {
+				list = [];
+			}
+			if (!Array.isArray(list) || !list.length) {
+				return;
+			}
+			var url = regenBtn.getAttribute('data-poster-url') || '';
+			var action = regenBtn.getAttribute('data-poster-action') || '';
+			var nonce = regenBtn.getAttribute('data-poster-nonce') || '';
+			if (!url || !action || !nonce) {
+				return;
+			}
+			var msgRunning = regenBtn.getAttribute('data-msg-running') || 'Regenerating covers...';
+			var msgDone = regenBtn.getAttribute('data-msg-done') || 'HD covers updated.';
+			var msgError = regenBtn.getAttribute('data-msg-error') || 'Could not regenerate some covers.';
+
+			regenBtn.disabled = true;
+			var okCount = 0;
+			var failCount = 0;
+
+			function runNext(index) {
+				if (index >= list.length) {
+					regenBtn.disabled = false;
+					if (regenStatus) {
+						regenStatus.textContent = failCount > 0 ? msgError + ' (' + okCount + '/' + list.length + ')' : msgDone + ' (' + okCount + '/' + list.length + ')';
+					}
+					return;
+				}
+				var item = list[index] || {};
+				if (regenStatus) {
+					regenStatus.textContent = msgRunning + ' (' + (index + 1) + '/' + list.length + ')';
+				}
+				var uploadBlob = function (blob) {
+					var fd = new FormData();
+					fd.append('action', action);
+					fd.append('_wpnonce', nonce);
+					fd.append('story_id', String(item.id || 0));
+					if (blob) {
+						fd.append('story_poster', blob, 'poster.jpg');
+					}
+					fetch(url, {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'X-Requested-With': 'XMLHttpRequest' },
+						body: fd
+					})
+						.then(function (res) {
+							return res.json();
+						})
+						.then(function (data) {
+							if (data && data.success) {
+								okCount += 1;
+								var newUrl = data.data && data.data.poster_url ? data.data.poster_url : '';
+								if (newUrl) {
+									var row = document.querySelector('[data-motored-story-row="' + String(item.id) + '"]');
+									var thumb = row ? row.querySelector('.motored-table__thumb') : null;
+									if (thumb) {
+										thumb.src = newUrl;
+									}
+								}
+							} else {
+								failCount += 1;
+							}
+						})
+						.catch(function () {
+							failCount += 1;
+						})
+						.finally(function () {
+							runNext(index + 1);
+						});
+				};
+
+				if (item.mediaType === 'video' && item.fileUrl) {
+					captureFrameFromUrl(item.fileUrl, true, function (blob) {
+						if (blob) {
+							uploadBlob(blob);
+						} else {
+							failCount += 1;
+							runNext(index + 1);
+						}
+					});
+				} else {
+					uploadBlob(null);
+				}
+			}
+
+			runNext(0);
+		});
+	}
+
+	function captureFrameFromUrl(src, isExternal, done) {
 		var video = document.createElement('video');
-		var objUrl = URL.createObjectURL(file);
 		video.muted = true;
 		video.playsInline = true;
-		video.preload = 'metadata';
-		video.src = objUrl;
+		video.preload = 'auto';
+		video.crossOrigin = 'anonymous';
+		video.src = src;
 
-		function cleanup() {
-			URL.revokeObjectURL(objUrl);
+		var finished = false;
+		var timer = setTimeout(function () {
+			finish(null);
+		}, 15000);
+
+		function finish(blob) {
+			if (finished) {
+				return;
+			}
+			finished = true;
+			clearTimeout(timer);
+			if (!isExternal) {
+				URL.revokeObjectURL(src);
+			}
+			video.removeAttribute('src');
+			video.load();
+			done(blob);
 		}
 
 		video.addEventListener('loadeddata', function () {
@@ -301,37 +415,49 @@
 		}, { once: true });
 
 		video.addEventListener('seeked', drawFrame, { once: true });
-		video.addEventListener('error', cleanup, { once: true });
+		video.addEventListener('error', function () {
+			finish(null);
+		}, { once: true });
 
 		function drawFrame() {
 			try {
-				var vw = video.videoWidth || 240;
-				var vh = video.videoHeight || 240;
-				var size = 240;
+				var vw = video.videoWidth || 450;
+				var vh = video.videoHeight || 800;
+				var targetW = 450;
+				var targetH = 800;
 				var canvas = document.createElement('canvas');
-				canvas.width = size;
-				canvas.height = size;
+				canvas.width = targetW;
+				canvas.height = targetH;
 				var ctx = canvas.getContext('2d');
 				if (!ctx) {
-					cleanup();
+					finish(null);
 					return;
 				}
-				var side = Math.min(vw, vh);
-				var sx = (vw - side) / 2;
-				var sy = (vh - side) / 2;
-				ctx.drawImage(video, sx, sy, side, side, 0, 0, size, size);
+				var scale = Math.max(targetW / vw, targetH / vh);
+				var sw = targetW / scale;
+				var sh = targetH / scale;
+				var sx = (vw - sw) / 2;
+				var sy = (vh - sh) / 2;
+				ctx.imageSmoothingEnabled = true;
+				ctx.imageSmoothingQuality = 'high';
+				ctx.drawImage(video, sx, sy, sw, sh, 0, 0, targetW, targetH);
 				canvas.toBlob(function (blob) {
-					cleanup();
-					if (!blob || typeof DataTransfer === 'undefined') {
-						return;
-					}
-					var dt = new DataTransfer();
-					dt.items.add(new File([blob], 'poster.jpg', { type: 'image/jpeg' }));
-					ensurePosterInput().files = dt.files;
-				}, 'image/jpeg', 0.8);
+					finish(blob);
+				}, 'image/jpeg', 0.92);
 			} catch (e) {
-				cleanup();
+				finish(null);
 			}
 		}
+	}
+
+	function capturePoster(file) {
+		captureFrameFromUrl(URL.createObjectURL(file), false, function (blob) {
+			if (!blob || typeof DataTransfer === 'undefined') {
+				return;
+			}
+			var dt = new DataTransfer();
+			dt.items.add(new File([blob], 'poster.jpg', { type: 'image/jpeg' }));
+			ensurePosterInput().files = dt.files;
+		});
 	}
 })();

@@ -176,43 +176,134 @@
 	var session = null;
 
 	refreshRingStates();
-	initStripEdgeFades();
+	initStripCarousel();
 
-	function initStripEdgeFades() {
+	function initStripCarousel() {
 		var bound = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
-		var tracks = [];
+		var strips = [];
 
-		function updateTrack(track, state) {
+		function prefersReducedMotion() {
+			return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+		}
+
+		function updateStrip(entry) {
+			var track = entry.track;
+			var prevBtn = entry.prevBtn;
+			var nextBtn = entry.nextBtn;
 			var left = Math.max(0, track.scrollLeft);
 			var right = Math.max(0, track.scrollWidth - track.clientWidth - left);
-			var nextL = left > 2 ? Math.min(48, Math.round(left)) + 'px' : '';
-			var nextR = right > 2 ? Math.min(48, Math.round(right)) + 'px' : '';
-			if (nextL !== state.l) {
-				state.l = nextL;
-				track.classList.toggle('is-fade-left', nextL !== '');
-				track.style.setProperty('--_fade-l', nextL || '0px');
+			var canPrev = left > 2;
+			var canNext = right > 2;
+
+			if (canPrev !== entry.canPrev) {
+				entry.canPrev = canPrev;
+				track.classList.toggle('is-overflow-left', canPrev);
+				if (prevBtn) {
+					prevBtn.hidden = !canPrev;
+					prevBtn.disabled = !canPrev;
+				}
 			}
-			if (nextR !== state.r) {
-				state.r = nextR;
-				track.classList.toggle('is-fade-right', nextR !== '');
-				track.style.setProperty('--_fade-r', nextR || '0px');
+			if (canNext !== entry.canNext) {
+				entry.canNext = canNext;
+				track.classList.toggle('is-overflow-right', canNext);
+				if (nextBtn) {
+					nextBtn.hidden = !canNext;
+					nextBtn.disabled = !canNext;
+				}
 			}
 		}
 
-		function bindTrack(track) {
-			if (bound) {
-				if (bound.has(track)) {
-					return;
+		function stepTrack(entry, dir) {
+			var track = entry.track;
+			var items = track.querySelectorAll ? track.querySelectorAll('.motored-stories-strip__item') : [];
+			var visible = [];
+			for (var i = 0; i < items.length; i++) {
+				if (!items[i].hidden && items[i].offsetWidth > 0) {
+					visible.push(items[i]);
 				}
-				bound.add(track);
-			} else if (track.getAttribute('data-motored-fade-bound')) {
-				return;
-			} else {
-				track.setAttribute('data-motored-fade-bound', '1');
 			}
 
-			var state = { l: null, r: null };
+			var maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+			var cur = Math.max(0, track.scrollLeft);
+			var target = null;
+
+			if (visible.length > 0 && typeof visible[0].offsetLeft === 'number') {
+				var base = visible[0].offsetLeft;
+				var offsets = [];
+				for (var j = 0; j < visible.length; j++) {
+					offsets.push(Math.max(0, visible[j].offsetLeft - base));
+				}
+				if (dir > 0) {
+					for (var k = 0; k < offsets.length; k++) {
+						if (offsets[k] > cur + 4) {
+							target = Math.min(maxScroll, offsets[k]);
+							break;
+						}
+					}
+					if (target === null || maxScroll - target <= 4) {
+						target = maxScroll;
+					}
+				} else {
+					for (var m = offsets.length - 1; m >= 0; m--) {
+						if (offsets[m] < cur - 4) {
+							target = offsets[m];
+							break;
+						}
+					}
+					if (target === null || target <= 4) {
+						target = 0;
+					}
+				}
+			} else {
+				var itemWidth = visible.length > 0 ? visible[0].offsetWidth : 108;
+				var gap = 10;
+				if (window.getComputedStyle) {
+					var cs = window.getComputedStyle(track);
+					var parsedGap = parseFloat(cs.columnGap || cs.gap || '');
+					if (isFinite(parsedGap) && parsedGap >= 0) {
+						gap = parsedGap;
+					}
+				}
+				var step = itemWidth + gap;
+				if (dir < 0) {
+					target = cur <= step * 1.15 ? 0 : Math.max(0, cur - step);
+				} else {
+					target = (maxScroll - cur) <= step * 1.15 ? maxScroll : Math.min(maxScroll, cur + step);
+				}
+			}
+
+			if (typeof track.scrollTo === 'function') {
+				track.scrollTo({
+					left: target,
+					behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+				});
+			} else {
+				track.scrollLeft = target;
+				updateStrip(entry);
+			}
+		}
+
+		function bindStrip(strip) {
+			var track = strip.querySelector ? strip.querySelector('.motored-stories-strip__track') : null;
+			if (!track) {
+				return;
+			}
+			if (bound) {
+				if (bound.has(strip)) {
+					return;
+				}
+				bound.add(strip);
+			} else if (strip.getAttribute('data-motored-carousel-bound')) {
+				return;
+			} else {
+				strip.setAttribute('data-motored-carousel-bound', '1');
+			}
+
+			var prevBtn = strip.querySelector ? strip.querySelector('[data-motored-stories-strip-prev]') : null;
+			var nextBtn = strip.querySelector ? strip.querySelector('[data-motored-stories-strip-next]') : null;
+			var entry = { strip: strip, track: track, prevBtn: prevBtn, nextBtn: nextBtn, canPrev: null, canNext: null };
 			var pending = false;
+
 			function schedule() {
 				if (pending) {
 					return;
@@ -220,31 +311,47 @@
 				pending = true;
 				requestAnimationFrame(function () {
 					pending = false;
-					updateTrack(track, state);
+					updateStrip(entry);
 				});
 			}
 
-			tracks.push({ track: track, state: state });
+			strips.push(entry);
 			track.addEventListener('scroll', schedule, { passive: true });
-			if (typeof ResizeObserver !== 'undefined') {
-				new ResizeObserver(schedule).observe(track);
+			if (prevBtn) {
+				prevBtn.addEventListener('click', function () {
+					stepTrack(entry, -1);
+				});
 			}
-			updateTrack(track, state);
+			if (nextBtn) {
+				nextBtn.addEventListener('click', function () {
+					stepTrack(entry, 1);
+				});
+			}
+			if (typeof ResizeObserver !== 'undefined') {
+				var ro = new ResizeObserver(schedule);
+				ro.observe(strip);
+				ro.observe(track);
+			}
+			updateStrip(entry);
 		}
 
 		function scan() {
-			var list = document.querySelectorAll('[data-motored-stories-strip] .motored-stories-strip__track');
+			var list = document.querySelectorAll('[data-motored-stories-strip]');
 			for (var i = 0; i < list.length; i++) {
-				bindTrack(list[i]);
+				bindStrip(list[i]);
 			}
-			for (var j = 0; j < tracks.length; j++) {
-				if (tracks[j].track.isConnected !== false) {
-					updateTrack(tracks[j].track, tracks[j].state);
+			for (var j = 0; j < strips.length; j++) {
+				if (strips[j].strip.isConnected !== false) {
+					updateStrip(strips[j]);
 				}
 			}
 		}
 
 		scan();
+		if (typeof requestAnimationFrame === 'function') {
+			requestAnimationFrame(scan);
+		}
+		window.addEventListener('load', scan, { once: true });
 
 		var resizeRaf = 0;
 		window.addEventListener('resize', function () {
@@ -345,9 +452,16 @@
 			}
 		}
 
-		// Initial synchronous check before first paint.
-		strips.forEach(checkStripBox);
-		syncFab();
+		// Initial synchronous check before first paint, plus post-layout and load re-checks.
+		function recheckAll() {
+			strips.forEach(checkStripBox);
+			syncFab();
+		}
+		recheckAll();
+		if (typeof requestAnimationFrame === 'function') {
+			requestAnimationFrame(recheckAll);
+		}
+		window.addEventListener('load', recheckAll, { once: true });
 
 		if (typeof IntersectionObserver !== 'undefined') {
 			var observer = new IntersectionObserver(function (entries) {
@@ -1193,18 +1307,24 @@
 
 				vid.addEventListener('loadeddata', function () {
 					try {
-						var vw = vid.videoWidth || 240;
-						var vh = vid.videoHeight || 240;
-						var side = Math.min(vw, vh);
+						var vw = vid.videoWidth || 450;
+						var vh = vid.videoHeight || 800;
+						var targetW = 450;
+						var targetH = 800;
+						var scale = Math.max(targetW / vw, targetH / vh);
+						var sw = targetW / scale;
+						var sh = targetH / scale;
 						var canvas = document.createElement('canvas');
-						canvas.width = 240;
-						canvas.height = 240;
+						canvas.width = targetW;
+						canvas.height = targetH;
 						var ctx = canvas.getContext('2d');
 						if (ctx) {
-							ctx.drawImage(vid, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, 240, 240);
+							ctx.imageSmoothingEnabled = true;
+							ctx.imageSmoothingQuality = 'high';
+							ctx.drawImage(vid, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, targetW, targetH);
 							canvas.toBlob(function (blob) {
 								capturedPosterBlob = blob;
-							}, 'image/jpeg', 0.8);
+							}, 'image/jpeg', 0.92);
 						}
 					} catch (err) {
 						capturedPosterBlob = null;

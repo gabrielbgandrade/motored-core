@@ -12,10 +12,9 @@ use Motored\Core\Support\StorefrontAssets;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * When every chosen shipping method is a local pickup, the street, apartment and city rows are hidden (structural
- * CSS with `:has()` on the shipping method WooCommerce redraws, no script) and not required on the server. Postcode
- * and province stay: they pick the shipping zone the pickup belongs to. An A invoice keeps the full address (the
- * fiscal address goes on it). Browsers without `:has()` show the rows, optional only server side.
+ * When every chosen shipping method is a local pickup, the street, apartment, city and alternate shipping rows
+ * are hidden (structural CSS with `:has()` on the shipping method WooCommerce redraws, no script) and not required
+ * on the server. Postcode and province stay: they pick the shipping zone the pickup belongs to.
  * Also gives the address fields Argentine labels ("Apellido", "Calle y número", "Provincia").
  */
 final class PickupCheckout {
@@ -42,12 +41,13 @@ final class PickupCheckout {
 	 */
 	public function on_process(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified the checkout nonce before this action.
-		$methods = isset( $_POST['shipping_method'] ) ? (array) wp_unslash( $_POST['shipping_method'] ) : array();
-		$invoice = ! empty( $_POST['billing_motored_invoice_a'] );
+		$methods   = isset( $_POST['shipping_method'] ) ? (array) wp_unslash( $_POST['shipping_method'] ) : array();
+		$is_pickup = self::is_pickup( array_map( 'strval', array_map( 'sanitize_text_field', $methods ) ) );
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
-		if ( $invoice || ! self::is_pickup( array_map( 'strval', array_map( 'sanitize_text_field', $methods ) ) ) ) {
+		if ( ! $is_pickup ) {
 			return;
 		}
+		add_filter( 'woocommerce_cart_needs_shipping_address', '__return_false', 99 );
 		add_filter( 'woocommerce_checkout_fields', array( self::class, 'relax' ), 99 );
 	}
 

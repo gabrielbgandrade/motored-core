@@ -8,6 +8,7 @@ use Motored\Core\Modules\Stories\MediaProcessor;
 use Motored\Core\Modules\Stories\PendingNotifier;
 use Motored\Core\Modules\Stories\Purger;
 use Motored\Core\Modules\Stories\Storage;
+use Motored\Core\Modules\Stories\Storefront;
 use Motored\Core\Modules\Stories\StoriesMigration;
 use Motored\Core\Modules\Stories\StoriesModule;
 use Motored\Core\Modules\Stories\StoryPostType;
@@ -302,6 +303,144 @@ final class StoriesModuleTest extends TestCase {
 		$this->assertSame( 'yes', Config::DEFAULTS['notify_pending'] );
 		$this->assertFalse( PendingNotifier::schedule( 10 ) );
 		$this->assertFalse( PendingNotifier::schedule( 0 ) );
+	}
+
+	public function test_storefront_shortcode_returns_empty_without_active_stories_even_if_uploads_enabled(): void {
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		Functions\when( 'get_option' )->justReturn(
+			array(
+				'enabled'               => 'yes',
+				'allow_customer_upload' => 'yes',
+			)
+		);
+		Functions\when( 'is_checkout' )->justReturn( false );
+		Functions\when( 'is_cart' )->justReturn( false );
+		Functions\when( 'sanitize_key' )->returnArg();
+		Functions\when( 'sanitize_text_field' )->returnArg();
+
+		$storefront = new Storefront();
+		$this->set_storefront_stories( $storefront, array() );
+
+		$this->assertSame( '', $storefront->shortcode( array( 'layout' => 'strip' ) ) );
+	}
+
+	public function test_storefront_renders_card_carousel_without_frontend_publish_ui(): void {
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		Functions\when( 'get_option' )->justReturn(
+			array(
+				'enabled'               => 'yes',
+				'allow_customer_upload' => 'yes',
+			)
+		);
+		Functions\when( 'is_checkout' )->justReturn( false );
+		Functions\when( 'is_cart' )->justReturn( false );
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'sanitize_key' )->returnArg();
+		Functions\when( 'sanitize_text_field' )->returnArg();
+		Functions\when( '__' )->returnArg();
+		Functions\when( 'esc_attr' )->returnArg();
+		Functions\when( 'esc_attr__' )->returnArg();
+		Functions\when( 'esc_html' )->returnArg();
+		Functions\when( 'esc_html__' )->returnArg();
+		Functions\when( 'esc_url' )->returnArg();
+		Functions\when( 'wp_enqueue_style' )->justReturn( null );
+		Functions\when( 'wp_enqueue_script' )->justReturn( null );
+		Functions\when( 'wp_upload_dir' )->justReturn(
+			array(
+				'basedir' => '/tmp/uploads',
+				'baseurl' => 'https://example.test/wp-content/uploads',
+			)
+		);
+		Functions\when( 'wp_json_encode' )->alias( static fn( $val ) => json_encode( $val ) );
+		if ( ! defined( 'MOTORED_CORE_URL' ) ) {
+			define( 'MOTORED_CORE_URL', 'https://example.test/wp-content/plugins/motored-core/' );
+		}
+
+		$storefront = new Storefront();
+		$this->set_storefront_stories(
+			$storefront,
+			array(
+				array(
+					'id'          => 7,
+					'author_name' => 'Motored',
+					'author_type' => 'store',
+					'media_type'  => 'image',
+					'file_path'   => '2026/12/st_a.webp',
+					'poster_path' => '2026/12/st_a_poster.webp',
+					'is_pinned'   => 1,
+					'duration_sec'=> 5,
+				),
+			)
+		);
+
+		$html = $storefront->shortcode( array( 'layout' => 'strip' ) );
+		$this->assertStringContainsString( 'motored-stories-strip__viewport', $html );
+		$this->assertStringContainsString( 'data-motored-stories-strip-prev', $html );
+		$this->assertStringContainsString( 'data-motored-stories-strip-next', $html );
+		$this->assertStringContainsString( 'motored-stories-strip__card', $html );
+		$this->assertStringContainsString( 'motored-stories-strip__media', $html );
+		$this->assertStringContainsString( 'width="108" height="192"', $html );
+		$this->assertStringContainsString( 'motored-stories-strip__pin', $html );
+		$this->assertStringNotContainsString( 'motored-stories-strip__item--add', $html );
+		$this->assertStringNotContainsString( 'data-motored-stories-upload-open', $html );
+		$this->assertStringNotContainsString( 'motored-stories-strip__ring', $html );
+
+		ob_start();
+		$storefront->render_dialogs();
+		$dialogs = (string) ob_get_clean();
+		$this->assertStringNotContainsString( 'id="motored-stories-upload"', $dialogs );
+		$this->assertStringNotContainsString( 'data-motored-stories-upload-open', $dialogs );
+		$this->assertStringContainsString( '"canUpload":false', $dialogs );
+		$this->assertStringContainsString( '"uploadUrl":""', $dialogs );
+		$this->assertStringContainsString( '"uploadNonce":""', $dialogs );
+	}
+
+	public function test_poster_dimensions_are_hd_portrait_and_local_urls_bust_cache(): void {
+		$this->assertSame( 450, MediaProcessor::POSTER_WIDTH );
+		$this->assertSame( 800, MediaProcessor::POSTER_HEIGHT );
+
+		$tmp_base = sys_get_temp_dir() . '/motored-story-cache-test-' . uniqid();
+		$dir      = $tmp_base . '/motored-stories/2026/12';
+		mkdir( $dir, 0777, true );
+		$poster_file = $dir . '/st_test_poster.webp';
+		file_put_contents( $poster_file, "\x89PNG\r\n\x1a\n" . pack( 'N', 13 ) . 'IHDR' . pack( 'NNCCCCC', 450, 800, 8, 2, 0, 0, 0 ) . pack( 'N', 0 ) );
+		$mtime = (int) filemtime( $poster_file );
+
+		Functions\when( 'wp_upload_dir' )->justReturn(
+			array(
+				'basedir' => $tmp_base,
+				'baseurl' => 'https://example.test/wp-content/uploads',
+			)
+		);
+		Functions\when( 'trailingslashit' )->alias( static fn( string $s ): string => rtrim( $s, '/\\' ) . '/' );
+
+		try {
+			$urls = Storage::media_urls(
+				array(
+					'media_type'  => 'video',
+					'file_path'   => '2026/12/st_test.mp4',
+					'poster_path' => '2026/12/st_test_poster.webp',
+				)
+			);
+			$this->assertSame( 'https://example.test/wp-content/uploads/motored-stories/2026/12/st_test_poster.webp?v=' . $mtime, $urls['poster_url'] );
+		} finally {
+			unlink( $poster_file );
+			rmdir( $dir );
+			rmdir( dirname( $dir ) );
+			rmdir( dirname( $dir, 2 ) );
+			rmdir( $tmp_base );
+		}
+	}
+
+	/**
+	 * Injects memoized stories into Storefront without hitting the database.
+	 *
+	 * @param Storefront                    $storefront Storefront instance.
+	 * @param list<array<string,mixed>>     $stories    Story rows.
+	 */
+	private function set_storefront_stories( Storefront $storefront, array $stories ): void {
+		$prop = new \ReflectionProperty( Storefront::class, 'stories' );
+		$prop->setValue( $storefront, $stories );
 	}
 
 	/**

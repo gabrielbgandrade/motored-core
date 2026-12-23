@@ -150,6 +150,7 @@ final class SearchFinder {
 				'globalEmpty'              => __( 'Search for tires by model, size or brand.', 'motored-core' ),
 				'globalNoResults'          => __( 'We found no suggestions. Try a different brand, model or size.', 'motored-core' ),
 				'globalHelp'               => __( 'Ask for help', 'motored-core' ),
+				'globalClear'              => __( 'Clear search', 'motored-core' ),
 				'pickBike'                 => __( 'Choose the brand or model of your motorcycle', 'motored-core' ),
 				'bikeHint'                 => __( 'For example: Honda CB 190R, Yamaha FZ 25 or Benelli TRK 251', 'motored-core' ),
 				'noBikes'                  => __( 'We could not find that motorcycle', 'motored-core' ),

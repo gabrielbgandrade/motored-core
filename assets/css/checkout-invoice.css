@@ -1,11 +1,4 @@
-/* Invoicing (docs/THEME-CONTRACT.md 1.30): structural only. The business name row shows while "I need an A invoice"
-   is ticked; browsers without :has() always show it (it is optional unless the box is ticked). */
-form.checkout:has(#billing_motored_invoice_a):not(:has(#billing_motored_invoice_a:checked)) #billing_motored_business_name_field {
-	display: none;
-}
-
-/* The box is a choice and the business name is required once it is ticked: no "(optional)" on either. */
-.motored-invoice-field--invoice-a .optional,
-.motored-invoice-field--business .optional {
+/* Invoicing (docs/THEME-CONTRACT.md 1.30): structural only. "I need an A invoice" is a choice, so drop "(optional)". */
+.motored-invoice-field--invoice-a .optional {
 	display: none;
 }

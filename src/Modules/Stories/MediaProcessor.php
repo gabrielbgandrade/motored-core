@@ -22,9 +22,11 @@ final class MediaProcessor {
 
 	public const OPTIMIZE_HOOK   = 'motored_stories_optimize_video';
 	public const IMAGE_MAX_SIDE  = 1080;
-	public const POSTER_MAX_SIDE = 200;
+	public const POSTER_WIDTH    = 450;
+	public const POSTER_HEIGHT   = 800;
+	public const POSTER_MAX_SIDE = 800;
 	public const IMAGE_QUALITY   = 80;
-	public const POSTER_QUALITY  = 75;
+	public const POSTER_QUALITY  = 88;
 
 	/**
 	 * Largest decoded image accepted (width x height). Guards GD/Imagick against
@@ -116,6 +118,212 @@ final class MediaProcessor {
 	}
 
 	/**
+	 * Replaces a story's card cover poster with a crisp 450×800 (9:16) WebP image.
+	 * Accepts an uploaded image file, re-crops from the local original image, or extracts a video frame via FFmpeg.
+	 *
+	 * @param array<string,mixed>      $story       Story DB row.
+	 * @param array<string,mixed>|null $poster_file Optional uploaded poster image from $_FILES.
+	 * @return array{ok:bool,poster_path:string,error:string}
+	 */
+	public static function replace_poster( array $story, ?array $poster_file = null ): array {
+		$story_id = isset( $story['id'] ) && is_numeric( $story['id'] ) ? (int) $story['id'] : 0;
+		if ( $story_id < 1 ) {
+			return array(
+				'ok'          => false,
+				'poster_path' => '',
+				'error'       => 'invalid_story',
+			);
+		}
+		if ( (int) ( $story['attachment_id'] ?? 0 ) > 0 ) {
+			return array(
+				'ok'          => false,
+				'poster_path' => '',
+				'error'       => 'external_attachment',
+			);
+		}
+
+		$file_rel   = (string) ( $story['file_path'] ?? '' );
+		$old_poster = (string) ( $story['poster_path'] ?? '' );
+		$media_type = (string) ( $story['media_type'] ?? 'image' );
+		$source_abs = Storage::resolve_path( $file_rel );
+
+		if ( '' !== $source_abs && is_dir( dirname( $source_abs ) ) ) {
+			$target_dir = dirname( $source_abs );
+			$rel_dir    = dirname( Storage::sanitize_relative( $file_rel ) );
+			$rel_prefix = '.' === $rel_dir ? '' : trailingslashit( $rel_dir );
+		} else {
+			$dir = Storage::ensure_month_dir();
+			if ( ! $dir['ok'] ) {
+				return array(
+					'ok'          => false,
+					'poster_path' => '',
+					'error'       => $dir['error'],
+				);
+			}
+			$target_dir = $dir['dir'];
+			$rel_prefix = trailingslashit( $dir['rel_prefix'] );
+		}
+
+		$new_poster_rel = '';
+		$stem           = Storage::random_stem( 'st_poster' );
+
+		if ( is_array( $poster_file ) && isset( $poster_file['error'] ) && UPLOAD_ERR_OK === (int) $poster_file['error'] ) {
+			$poster_tmp  = isset( $poster_file['tmp_name'] ) && is_string( $poster_file['tmp_name'] ) ? $poster_file['tmp_name'] : '';
+			$poster_name = isset( $poster_file['name'] ) && is_string( $poster_file['name'] ) ? $poster_file['name'] : 'poster.jpg';
+			$poster_size = isset( $poster_file['size'] ) && is_numeric( $poster_file['size'] ) ? (int) $poster_file['size'] : 0;
+			$poster_ok   = '' !== $poster_tmp && is_file( $poster_tmp ) && $poster_size > 0 && $poster_size <= self::MAX_POSTER_BYTES
+				&& self::pixels_within_limit( $poster_tmp );
+			if ( ! $poster_ok ) {
+				return array(
+					'ok'          => false,
+					'poster_path' => '',
+					'error'       => 'image_too_large',
+				);
+			}
+			$poster_mime = self::detect_mime( $poster_tmp, $poster_name );
+			if ( ! isset( self::IMAGE_MIMES[ $poster_mime ] ) ) {
+				return array(
+					'ok'          => false,
+					'poster_path' => '',
+					'error'       => 'unsupported_format',
+				);
+			}
+			$saved = ImageProcessor::process_upload(
+				$poster_tmp,
+				$target_dir,
+				$stem,
+				self::IMAGE_MIMES[ $poster_mime ],
+				array(
+					'max_side'    => self::POSTER_MAX_SIDE,
+					'quality'     => self::POSTER_QUALITY,
+					'prefer_webp' => true,
+					'crop'        => true,
+					'crop_width'  => self::POSTER_WIDTH,
+					'crop_height' => self::POSTER_HEIGHT,
+				)
+			);
+			if ( ! $saved['ok'] ) {
+				return array(
+					'ok'          => false,
+					'poster_path' => '',
+					'error'       => $saved['error'],
+				);
+			}
+			$new_poster_rel = $rel_prefix . basename( $saved['path'] );
+		} elseif ( 'image' === $media_type && '' !== $source_abs && is_file( $source_abs ) ) {
+			$src_mime = self::detect_mime( $source_abs, basename( $source_abs ) );
+			$src_ext  = self::IMAGE_MIMES[ $src_mime ] ?? 'webp';
+			$saved    = ImageProcessor::process_upload(
+				$source_abs,
+				$target_dir,
+				$stem,
+				$src_ext,
+				array(
+					'max_side'    => self::POSTER_MAX_SIDE,
+					'quality'     => self::POSTER_QUALITY,
+					'prefer_webp' => true,
+					'crop'        => true,
+					'crop_width'  => self::POSTER_WIDTH,
+					'crop_height' => self::POSTER_HEIGHT,
+				)
+			);
+			if ( ! $saved['ok'] ) {
+				return array(
+					'ok'          => false,
+					'poster_path' => '',
+					'error'       => $saved['error'],
+				);
+			}
+			$new_poster_rel = $rel_prefix . basename( $saved['path'] );
+		} elseif ( 'video' === $media_type && '' !== $source_abs && is_file( $source_abs ) ) {
+			$ffmpeg = self::ffmpeg_binary();
+			if ( '' === $ffmpeg ) {
+				return array(
+					'ok'          => false,
+					'poster_path' => '',
+					'error'       => 'ffmpeg_unavailable',
+				);
+			}
+			$raw_poster = trailingslashit( $target_dir ) . Storage::random_stem( 'st_frame' ) . '.jpg';
+			$pw         = (string) self::POSTER_WIDTH;
+			$ph         = (string) self::POSTER_HEIGHT;
+			$frame_cmd  = array_merge(
+				self::ffmpeg_input_args( $ffmpeg, $source_abs ),
+				array(
+					'-ss',
+					'00:00:00.5',
+					'-frames:v',
+					'1',
+					'-vf',
+					'scale=w=' . $pw . ':h=' . $ph . ':force_original_aspect_ratio=increase,crop=' . $pw . ':' . $ph,
+					$raw_poster,
+				)
+			);
+			if ( self::run_process( $frame_cmd, 30 ) && is_file( $raw_poster ) ) {
+				$saved = ImageProcessor::process_upload(
+					$raw_poster,
+					$target_dir,
+					$stem,
+					'jpg',
+					array(
+						'max_side'    => self::POSTER_MAX_SIDE,
+						'quality'     => self::POSTER_QUALITY,
+						'prefer_webp' => true,
+						'crop'        => true,
+						'crop_width'  => self::POSTER_WIDTH,
+						'crop_height' => self::POSTER_HEIGHT,
+					)
+				);
+				if ( $saved['ok'] ) {
+					$new_poster_rel = $rel_prefix . basename( $saved['path'] );
+				}
+			}
+			if ( is_file( $raw_poster ) ) {
+				wp_delete_file( $raw_poster );
+			}
+			if ( '' === $new_poster_rel ) {
+				return array(
+					'ok'          => false,
+					'poster_path' => '',
+					'error'       => 'poster_extract_failed',
+				);
+			}
+		} else {
+			return array(
+				'ok'          => false,
+				'poster_path' => '',
+				'error'       => 'missing_file',
+			);
+		}
+
+		$updated = StoryRepository::update_media(
+			$story_id,
+			$file_rel,
+			$new_poster_rel,
+			(string) ( $story['mime_type'] ?? '' ),
+			(int) ( $story['file_size'] ?? 0 )
+		);
+		if ( ! $updated ) {
+			Storage::delete_files( $new_poster_rel );
+			return array(
+				'ok'          => false,
+				'poster_path' => '',
+				'error'       => 'db_update_failed',
+			);
+		}
+
+		if ( '' !== $old_poster && $old_poster !== $new_poster_rel && $old_poster !== $file_rel ) {
+			Storage::delete_files( $old_poster );
+		}
+
+		return array(
+			'ok'          => true,
+			'poster_path' => $new_poster_rel,
+			'error'       => '',
+		);
+	}
+
+	/**
 	 * Schedules background FFmpeg video optimization for a story ID.
 	 *
 	 * @param int $story_id Story ID.
@@ -184,11 +392,12 @@ final class MediaProcessor {
 			wp_delete_file( $out_mp4 );
 		}
 
-		// Extract a lightweight square poster frame if the story has none.
+		// Extract a lightweight 9:16 portrait poster frame if the story has none.
 		$new_poster = $old_poster;
 		if ( '' === $new_poster ) {
 			$raw_poster = trailingslashit( $dir ) . Storage::random_stem( 'st_frame' ) . '.jpg';
-			$side       = (string) self::POSTER_MAX_SIDE;
+			$pw         = (string) self::POSTER_WIDTH;
+			$ph         = (string) self::POSTER_HEIGHT;
 			$frame_cmd  = array_merge(
 				self::ffmpeg_input_args( $ffmpeg, $playable ),
 				array(
@@ -197,7 +406,7 @@ final class MediaProcessor {
 					'-frames:v',
 					'1',
 					'-vf',
-					'scale=w=' . $side . ':h=' . $side . ':force_original_aspect_ratio=increase,crop=' . $side . ':' . $side,
+					'scale=w=' . $pw . ':h=' . $ph . ':force_original_aspect_ratio=increase,crop=' . $pw . ':' . $ph,
 					$raw_poster,
 				)
 			);
@@ -212,6 +421,8 @@ final class MediaProcessor {
 						'quality'     => self::POSTER_QUALITY,
 						'prefer_webp' => true,
 						'crop'        => true,
+						'crop_width'  => self::POSTER_WIDTH,
+						'crop_height' => self::POSTER_HEIGHT,
 					)
 				);
 				if ( $thumb['ok'] ) {
@@ -466,6 +677,8 @@ final class MediaProcessor {
 				'quality'     => self::POSTER_QUALITY,
 				'prefer_webp' => true,
 				'crop'        => true,
+				'crop_width'  => self::POSTER_WIDTH,
+				'crop_height' => self::POSTER_HEIGHT,
 			)
 		);
 
@@ -533,6 +746,8 @@ final class MediaProcessor {
 						'quality'     => self::POSTER_QUALITY,
 						'prefer_webp' => true,
 						'crop'        => true,
+						'crop_width'  => self::POSTER_WIDTH,
+						'crop_height' => self::POSTER_HEIGHT,
 					)
 				);
 				if ( $saved_poster['ok'] ) {

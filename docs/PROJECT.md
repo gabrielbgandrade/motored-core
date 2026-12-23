@@ -2,6 +2,7 @@
 
 ## Decisions
 
+- 2026-12-22 — Outgoing `wp_mail()` uses Hostinger SMTP when `MOTORED_SMTP_PASS` is set in `wp-config.php`. No admin UI, no plugin, no DB option. From is forced to `Motored <ventas@motored.com.ar>`. PHPMailer tries 465/SSL then 587/TLS. Missing constant leaves mail unchanged (local wp-env). — Owner request; secrets stay constants.
 - 2026-12-16 — `dashboard_type=motored` opts authorized operators into a full-width commercial section before
   the native WordPress widget columns. No migration, theme API change, SPA or new role. Ticket is net revenue
   per included order after refunds. See [definitions](../src/Modules/AdminExperience/README.md#commercial-dashboard).

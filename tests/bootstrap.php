@@ -36,13 +36,19 @@ if ( ! defined( 'MOTORED_CORE_BASENAME' ) ) {
 
 // Test classes (Motored\Core\Tests\...) are autoloaded by Composer (autoload-dev).
 
+// Minimal PHPMailer for SMTP unit tests (WordPress is not loaded).
+if ( ! class_exists( '\PHPMailer\PHPMailer\PHPMailer' ) ) {
+	require_once __DIR__ . '/stubs/phpmailer.php';
+}
+
 // Minimal WP_Error for transport-failure tests.
 if ( ! class_exists( 'WP_Error' ) ) {
 	// phpcs:ignore
 	class WP_Error {
-		public function __construct( private string $code = '', private string $message = '' ) {}
+		public function __construct( private string $code = '', private string $message = '', private mixed $data = null ) {}
 		public function get_error_message(): string { return $this->message; }
 		public function get_error_code(): string { return $this->code; }
+		public function get_error_data(): mixed { return $this->data; }
 	}
 }
 

@@ -96,9 +96,9 @@ final class ButtonsTest extends TestCase {
 		$this->ready();
 		Functions\when( 'is_checkout' )->justReturn( true );
 		$card = $this->out( array( Buttons::class, 'checkout_card' ) );
-		$this->assertStringContainsString( 'class="motored-google-checkout"', $card );
-		$this->assertStringContainsString( 'Buy faster', $card );
-		$this->assertStringContainsString( 'We only receive your name and e-mail.', $card );
+		$this->assertStringContainsString( 'class="motored-google-checkout motored-google-checkout--line"', $card );
+		$this->assertStringContainsString( 'Already have an account?', $card );
+		$this->assertStringContainsString( 'Continue with Google', $card );
 		$this->assertStringContainsString( 'motored-google--checkout', $card );
 		$this->assertStringContainsString( 'redirect_to=' . rawurlencode( 'https://shop.test/checkout/' ), $card );
 		$this->assertSame( '', $this->out( array( Buttons::class, 'login_form' ) ), 'the card already offers the button' );

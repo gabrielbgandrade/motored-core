@@ -103,4 +103,82 @@ final class ProductSearchPrecisionTest extends TestCase {
 		// Words the catalog explains never trigger the motorcycle path.
 		$this->assertEqualsCanonicalizing( array( 101, 105 ), $this->search( 'trail 3', $bikes ) );
 	}
+
+	public function test_kit_pair_queries_handle_imperial_partials_mid_typing_and_strict_mode(): void {
+		$docs = array(
+			ProductSearch::compile_document(
+				array(
+					'id'       => 201,
+					'title'    => 'Kit de cubiertas Pirelli 2.50-17 + 80/100-14 Super City',
+					'in_stock' => true,
+				)
+			),
+			ProductSearch::compile_document(
+				array(
+					'id'       => 202,
+					'title'    => 'Kit de cubiertas Pirelli 2.75-17 + 80/100-14 Supercity',
+					'in_stock' => true,
+				)
+			),
+			ProductSearch::compile_document(
+				array(
+					'id'       => 203,
+					'title'    => 'Cubierta Pirelli 80/100-14 49L TT Super City',
+					'in_stock' => true,
+				)
+			),
+			ProductSearch::compile_document(
+				array(
+					'id'       => 204,
+					'title'    => 'Kit de cubiertas Pirelli 90/90-18 + 80/100-18 MT60',
+					'in_stock' => true,
+				)
+			),
+			ProductSearch::compile_document(
+				array(
+					'id'       => 205,
+					'title'    => 'Cubierta Pirelli 120/70-17 Angel City',
+					'in_stock' => true,
+				)
+			),
+		);
+
+		foreach ( array( '80/100-14+2.50', '80/100-14+2.5', '80/100-14+2,50', '80/100-14+2.50-1', '80/100-14+2.50-17', '2.50-17+80/100-14', '2.50+80/100-14' ) as $q ) {
+			$this->assertSame( array( 201 ), ProductSearch::search( $q, true, 10, $docs, array() ), $q );
+			$this->assertSame( array( 201 ), ProductSearch::search( $q, true, 10, $docs, array(), true ), 'strict ' . $q );
+		}
+
+		foreach ( array( '90/90-18+80/100-18', '90/90-18+80/100-1', '90/90-18+80/1' ) as $q ) {
+			$this->assertSame( array( 204 ), ProductSearch::search( $q, true, 10, $docs, array() ), $q );
+			$this->assertSame( array( 204 ), ProductSearch::search( $q, true, 10, $docs, array(), true ), 'strict ' . $q );
+		}
+
+		// Mid-typing single size rim prefix keeps matching.
+		$this->assertSame( array( 205 ), ProductSearch::search( '120/70-1', true, 10, $docs, array() ) );
+
+		// Non-existent kit pair: strict mode returns empty; shop mode falls back to single-size matches.
+		$this->assertSame( array(), ProductSearch::search( '80/100-14+3.00', true, 10, $docs, array(), true ) );
+		$fallback = ProductSearch::search( '80/100-14+3.00', true, 10, $docs, array(), false );
+		$this->assertContains( 201, $fallback );
+		$this->assertContains( 202, $fallback );
+		$this->assertContains( 203, $fallback );
+	}
+
+	public function test_compile_document_handles_half_attributed_kit_with_rear_attribute_only(): void {
+		$doc = ProductSearch::compile_document(
+			array(
+				'id'       => 301,
+				'title'    => 'Kit de cubiertas Pirelli 2.50-17 + 80/100-14 Super City',
+				'in_stock' => true,
+				'attr_map' => array(
+					TireSpecs::ATTR_REAR_SIZE => array( array( 'slug' => '80-100-14', 'name' => '80/100-14' ) ),
+				),
+			)
+		);
+
+		$this->assertTrue( $doc['is_kit'] );
+		$this->assertSame( '2.50-17', $doc['front'] );
+		$this->assertSame( '80/100-14', $doc['rear'] );
+		$this->assertSame( array( '2.50-17', '80/100-14' ), $doc['sizes'] );
+	}
 }

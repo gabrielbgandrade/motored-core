@@ -30,6 +30,12 @@
 	function mount(dlg, inline) {
 	var panel = inline && dlg.querySelector('[data-finder-panel]');
 	var help = inline && dlg.querySelector('[data-finder-help]');
+	var clearBtn = inline && dlg.querySelector('[data-finder-clear]');
+	var fitRaf = 0;
+	var lastSpace = -1;
+	function syncClear() {
+		if (clearBtn) { clearBtn.hidden = !input.value; }
+	}
 	var source = inline ? 'header' : 'finder';
 	var T = C.i18n || {};
 	var input = dlg.querySelector('[data-finder-input]');
@@ -333,6 +339,12 @@
 			return '';
 		}
 		return t.toLowerCase();
+	}
+
+	/** Whether typed text is valid to query the public finder endpoints (allows kit pairs, glued sizes and SKUs). */
+	function canQuery(raw) {
+		var t = String(raw || '').replace(/\s+/g, ' ').trim();
+		return t.length >= 2 && t.length <= 80 && !/[\u0000-\u001f\u007f<>@]|:\/\/|\bwww\./i.test(t);
 	}
 
 	function track(name, data) {
@@ -1126,12 +1138,11 @@
 		var intent = intentOf(raw);
 		var query = intent.bike || raw;
 		var isSize = isSizeText(query) || looksLikeSize(query);
-		var safe = !!term(raw);
+		var safe = canQuery(raw);
 		timer = setTimeout(function () {
 			// All datasets finish before declaring a miss. Ignore every old response, including failures.
-			var earlyPair = isSize && kitQuery(query);
 			var bikes = safe && C.bikes && !isSize && (intent.bike || !intent.usage) ? bikesJson(query) : null;
-			var catalog = safe && C.products && !earlyPair ? productsJson(raw) : null;
+			var catalog = safe && C.products ? productsJson(raw) : null;
 			Promise.allSettled([loadSizes(), bikes, catalog]).then(function (results) {
 				if (mine !== seq) {
 					return;
@@ -1139,7 +1150,7 @@
 				busy(false);
 				var options = [];
 				var pair = isSize && kitQuery(query);
-				var sizeRows = isSize && sizes ? (pair ? (sizeKind(query) ? [] : kitsFor(pair)).map(function (k) {
+				var sizeRows = isSize && sizes ? (pair ? kitsFor(pair).map(function (k) {
 					return kitOption(k, pair);
 				}) : sizeOptions(query)) : [];
 				var models = (results[1].value || {}).models || [];
@@ -1151,6 +1162,7 @@
 				var brandsFound = !isSize && safe ? brandOptions(brandsFor(query), query) : [];
 				if (pair) {
 					addGroup(options, T.globalSizes, sizeRows, 5);
+					addGroup(options, T.globalProducts, catalogOptions(data.products, 'product'), 5);
 				} else if (isSize && !models.length) {
 					addGroup(options, T.globalSizes, sizeRows, 5);
 					addGroup(options, T.globalProducts, catalogOptions(data.products, 'product'), 4);
@@ -1165,7 +1177,7 @@
 					addGroup(options, productsTitle, catalogOptions(data.products, 'product'), 4);
 				}
 				var failed = results.some(function (result) { return result.status === 'rejected'; });
-				var emptyLabel = pair && !sizeRows.length ? T.noKits : (failed ? T.error : T.globalNoResults);
+				var emptyLabel = failed ? T.error : (pair ? T.noKits : T.globalNoResults);
 				setLabel(options.length ? '' : emptyLabel);
 				help.hidden = options.length > 0 || !C.help;
 				if (!help.hidden) {
@@ -1269,7 +1281,7 @@
 	}
 
 	function looksLikeSize(q) {
-		return /^\d{2,3}(?:[\/\s.,x-]|$)/i.test(q) || /^\d{6,8}$/.test(q) || /^(?:r|rodado|aro)\s*\d{2}$/i.test(q);
+		return /^\d{2,3}(?:[\/\s.,x-]|$)/i.test(q) || /^[2-7][.,]\d{1,2}(?:[\s\/+,xrb-]|$)/i.test(q) || /^\d{6,8}$/.test(q) || /^(?:r|rodado|aro)\s*\d{2}$/i.test(q);
 	}
 
 	/* "TRK-502", "trk 502" and "Benelli TRK502" compare equal. */
@@ -1280,9 +1292,9 @@
 			.replace(/[^a-z0-9]/g, '');
 	}
 
-	/** Unmistakably a tire size ("120/70", "3.50-18", "rodado 17"): no model request needed. "120" alone is ambiguous. */
+	/** Unmistakably a tire size ("120/70", "3.50-18", "2.50", "rodado 17"): no model request needed. "120" alone is ambiguous. */
 	function isSizeText(q) {
-		return /^\d{6,8}(?:$|\s*[+,]\s*\d)/.test(q) || /^\d{2,3}[\s-]+\d{2,3}[\s-]+\d{2}\b/.test(q) || /^\d{2,3}\s*\/\s*\d{2,3}/.test(q) || /^\d{1,2}[.,]\d{2}\s*[-x\/r]?\s*\d{2}/i.test(q) || /^(?:rodado|aro)\s*\d{2}$/i.test(q);
+		return /^\d{6,8}(?:$|\s*[+,&]\s*\d|\s+y\s+\d)/i.test(q) || /^\d{2,3}[\s-]+\d{2,3}[\s-]+\d{2}\b/.test(q) || /^\d{2,3}\s*\/\s*\d{1,3}/.test(q) || /^[2-7][.,]\d{1,2}(?:$|[\s\/+,xrb-])/i.test(q) || /^(?:rodado|aro)\s*\d{2}$/i.test(q);
 	}
 
 	/**
@@ -1720,7 +1732,7 @@
 	/** "1407017" / "909021" / "8010018": the one way to split the digits into a size we sell (SearchRepair::split_digits). */
 	function gluedKey(q) {
 		var t = String(q).trim();
-		if (!/^\d{6,8}$/.test(t)) {
+		if (!sizes || !/^\d{6,8}$/.test(t)) {
 			return '';
 		}
 		var found = {};
@@ -1842,12 +1854,13 @@
 
 	/** "120/80-18 + 90/90-21", "120/80-18, 90" or two full sizes split by a space: the two typed parts. */
 	function kitQuery(q) {
-		var parts = q.replace(/\b(\d{1,2}),(\d{2})\s*(?=[-xr])/gi, '$1.$2').split(/\s*[+,]\s*/).filter(Boolean);
+		var normalized = String(q || '').trim().replace(/\b([2-7]),(\d{1,2})(?=\s*(?:[-xrb+,&]|$))/gi, '$1.$2');
+		var parts = normalized.split(/\s*(?:[+,&]|\by\b)\s*/i).filter(Boolean);
 		if (parts.length !== 2) {
-			var m = /^(\d\S*[\/.-]\S+)\s+(\d\S*[\/.-]\S+)$/.exec(q);
+			var m = /^(\d\S*[\/.-]\S+)\s+(\d\S*[\/.-]\S+)$/.exec(normalized);
 			parts = m ? [m[1], m[2]] : null;
 		}
-		if (!parts || parts.length !== 2) {
+		if (!parts || parts.length !== 2 || !/^\d/.test(parts[0]) || !/^\d/.test(parts[1])) {
 			return null;
 		}
 		var a = gluedKey(parts[0]) || digits(parts[0]);
@@ -1946,7 +1959,7 @@
 			return sizeOption(row, kind, row.key === qd);
 		}));
 		// A complete size also lists the kits that carry it ("90/90-21" > its kits after the unit tires).
-		if (!kind && qd.split('-').length >= 3) {
+		if (!kind && (qd.split('-').length >= 3 || /^\d+\.\d{1,2}-\d{1,2}$/.test(qd))) {
 			opts = opts.concat(
 				kits
 					.filter(function (k) {
@@ -2325,6 +2338,7 @@
 			inlineOpen = true;
 			panel.hidden = false;
 			input.setAttribute('aria-expanded', 'true');
+			syncClear();
 			fitPanel();
 			document.dispatchEvent(new CustomEvent('motored:global-search-open', { detail: { root: dlg } }));
 		} else {
@@ -2348,12 +2362,33 @@
 	}
 
 	function fitPanel() {
-		if (inline && isOpen()) {
-			var view = window.visualViewport;
-			var bottom = view ? view.offsetTop + view.height : window.innerHeight;
-			var height = Math.max(0, Math.floor(bottom - panel.getBoundingClientRect().top - 8));
+		if (!inline || !isOpen()) {
+			return;
+		}
+		var view = window.visualViewport;
+		var bottom = view ? view.offsetTop + view.height : window.innerHeight;
+		var height = Math.max(0, Math.floor(bottom - panel.getBoundingClientRect().top - 10));
+		if (height !== lastSpace) {
+			lastSpace = height;
 			panel.style.setProperty('--motored-search-space', height + 'px');
 		}
+	}
+
+	function scheduleFitPanel() {
+		if (!inline || !isOpen()) {
+			return;
+		}
+		if (typeof window.requestAnimationFrame !== 'function') {
+			fitPanel();
+			return;
+		}
+		if (fitRaf) {
+			return;
+		}
+		fitRaf = window.requestAnimationFrame(function () {
+			fitRaf = 0;
+			fitPanel();
+		});
 	}
 
 	function closeInline() {
@@ -2361,6 +2396,7 @@
 		inlineOpen = false;
 		panel.hidden = true;
 		input.setAttribute('aria-expanded', 'false');
+		lastSpace = -1;
 		setOptions([]);
 		onClose();
 	}
@@ -2402,8 +2438,27 @@
 				open(which, undefined, bike);
 			},
 		});
+		syncClear();
 		input.addEventListener('focus', function () { open(); });
 		input.addEventListener('click', function () { open(); });
+		input.addEventListener('input', syncClear);
+		if (clearBtn) {
+			clearBtn.addEventListener('mousedown', function (event) {
+				event.preventDefault();
+			});
+			clearBtn.addEventListener('click', function () {
+				input.value = '';
+				syncClear();
+				state = {};
+				renderChips();
+				input.focus({ preventScroll: true });
+				if (!isOpen()) {
+					open();
+				} else {
+					refresh();
+				}
+			});
+		}
 		document.addEventListener('motored:global-search-dismiss', closeInline);
 		document.addEventListener('motored:global-search-open', function (event) {
 			if (event.detail.root !== dlg) { closeInline(); }
@@ -2417,11 +2472,11 @@
 			if (!event.target.closest('.motored-search__garage-remove')) { event.preventDefault(); }
 		});
 		if (window.visualViewport) {
-			window.visualViewport.addEventListener('resize', fitPanel);
-			window.visualViewport.addEventListener('scroll', fitPanel);
+			window.visualViewport.addEventListener('resize', scheduleFitPanel);
+			window.visualViewport.addEventListener('scroll', scheduleFitPanel);
 		}
-		window.addEventListener('resize', fitPanel);
-		window.addEventListener('scroll', fitPanel, { passive: true });
+		window.addEventListener('resize', scheduleFitPanel);
+		window.addEventListener('scroll', scheduleFitPanel, { passive: true });
 	} else {
 		dlg.addEventListener('close', onClose);
 		legacyOpen = open;

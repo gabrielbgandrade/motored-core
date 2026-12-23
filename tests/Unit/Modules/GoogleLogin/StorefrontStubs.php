@@ -61,6 +61,7 @@ trait StorefrontStubs {
 		Functions\when( 'shortcode_atts' )->alias( static fn( array $pairs, array $atts ): array => array_merge( $pairs, array_intersect_key( $atts, $pairs ) ) );
 		Functions\when( 'wp_validate_redirect' )->alias( static fn( string $url, string $fallback = '' ): string => str_starts_with( $url, 'https://shop.test' ) ? $url : $fallback );
 		Functions\when( 'wc_get_checkout_url' )->justReturn( 'https://shop.test/checkout/' );
+		Functions\when( 'wc_get_page_permalink' )->alias( static fn( string $page = '' ): string => 'https://shop.test/' . ( 'myaccount' === $page ? 'mi-cuenta/' : $page . '/' ) );
 		Functions\when( 'wp_style_is' )->justReturn( false );
 		Functions\when( 'wp_enqueue_style' )->justReturn( null );
 		$_SERVER['REQUEST_URI'] = '/mi-cuenta/?a=1&motored_google=failed';

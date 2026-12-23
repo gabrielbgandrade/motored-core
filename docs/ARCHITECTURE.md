@@ -2,10 +2,10 @@
 
 ## Layers
 1. **Bootstrap** (`motored-core.php`): constants, autoloader, HPOS/Blocks compatibility, activation hook,
-   `plugins_loaded@20` -> `Plugin::instance()->boot()`. This registers the core and the module entry points
-   on public requests.
+   `Support\SmtpMailer` when `MOTORED_SMTP_PASS` is set, then `plugins_loaded@20` -> `Plugin::instance()->boot()`.
+   This registers the core and the module entry points on public requests.
 2. **Core** (`Plugin`, `Contracts\Module`): lifecycle and module registry.
-3. **Support** (`Context`, `Options`, `Logger`, `Cache`, `Db`, `Migrations`): small, static-friendly
+3. **Support** (`Context`, `Options`, `Logger`, `Cache`, `Db`, `Migrations`, `SmtpMailer`): small, static-friendly
    helpers loaded on demand by the autoloader.
 4. **Admin** (`SettingsTab`, `SectionRegistry`): only autoloaded inside WooCommerce settings screens. The
    admin chrome itself (menu, dashboard, toolbar) is shaped by the `AdminExperience` module (see below).
@@ -24,7 +24,9 @@ Public components own the spacing of their controls. Set the margins of buttons 
 
 ## Lifecycle
 - **Activation:** `Plugin::activate()` -> `Options::ensure('general')` (autoload=false) -> `Migrations::run()`.
-- **Every request:** `plugins_loaded@20` -> `boot()`:
+- **Every request:** `SmtpMailer::register()` runs at plugin load. With a non-empty `MOTORED_SMTP_PASS` it hooks
+  `phpmailer_init`, `wp_mail_from`, `wp_mail_from_name` and `wp_mail_failed` (no queries). Otherwise it returns
+  immediately. Then `plugins_loaded@20` -> `boot()`:
   1. hook `init` -> `load_textdomain` (no translation function runs earlier);
   2. if WooCommerce is absent: add an `admin_notices` hook (es_AR) and STOP;
   3. register in-memory defaults of the `general` options (no I/O);

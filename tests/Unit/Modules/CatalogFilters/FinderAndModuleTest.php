@@ -475,13 +475,13 @@ final class FinderAndModuleTest extends TestCase {
 			$this->assertContains( 103, $ids );
 		}
 
-		// Dual-size kit queries rank matching kits first regardless of order.
+		// Dual-size kit queries return only the matching kits when exact full-pair matches exist.
 		foreach ( array( '120/80-18 + 90/90-21', '90/90-21 + 120/80-18', '120/80-18 + 90' ) as $kit_q ) {
 			$ids = ProductSearch::search( $kit_q, true, 10, $docs, array() );
-			$this->assertCount( 3, $ids );
-			$this->assertSame( 101, $ids[2], 'Single tire ranks after matching kits for ' . $kit_q );
-			$this->assertContains( 102, array_slice( $ids, 0, 2 ), 'Kit 102 ranks in top 2 for ' . $kit_q );
-			$this->assertContains( 103, array_slice( $ids, 0, 2 ), 'Kit 103 ranks in top 2 for ' . $kit_q );
+			$this->assertCount( 2, $ids, 'Only matching kits returned for ' . $kit_q );
+			$this->assertContains( 102, $ids, 'Kit 102 returned for ' . $kit_q );
+			$this->assertContains( 103, $ids, 'Kit 103 returned for ' . $kit_q );
+			$this->assertNotContains( 101, $ids, 'Single tire excluded for ' . $kit_q );
 		}
 	}
 }

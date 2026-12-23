@@ -1,4 +1,4 @@
-/** Exercises horizontal stories strip edge fade state on load, scroll, resize and dynamic re-render. */
+/** Exercises horizontal stories card carousel overflow arrow states, step scrolling, resize and dynamic re-render. */
 'use strict';
 
 const test = require('node:test');
@@ -27,27 +27,57 @@ function makeClassList(initial = []) {
 	};
 }
 
-function makeTrack({ scrollWidth = 500, clientWidth = 320, scrollLeft = 0 } = {}) {
+function makeButton() {
 	const listeners = new Map();
-	const props = new Map();
-	const attrs = new Map();
 	return {
-		scrollWidth,
-		clientWidth,
-		scrollLeft,
-		isConnected: true,
-		classList: makeClassList(),
-		style: {
-			setProperty: (k, v) => props.set(k, v),
-			getPropertyValue: k => props.get(k) || '',
-		},
-		setAttribute: (k, v) => attrs.set(k, String(v)),
-		getAttribute: k => attrs.get(k) ?? null,
+		hidden: true,
+		disabled: true,
 		addEventListener(type, fn) {
 			if (!listeners.has(type)) {
 				listeners.set(type, []);
 			}
 			listeners.get(type).push(fn);
+		},
+		click() {
+			for (const fn of listeners.get('click') || []) {
+				fn();
+			}
+		},
+	};
+}
+
+function makeStrip({ scrollWidth = 1200, clientWidth = 640, scrollLeft = 0, itemWidth = 108, gap = 10, offsets = null } = {}) {
+	const listeners = new Map();
+	const attrs = new Map();
+	const prevBtn = makeButton();
+	const nextBtn = makeButton();
+	const items = Array.isArray(offsets)
+		? offsets.map(left => ({ hidden: false, offsetWidth: itemWidth, offsetLeft: left }))
+		: [{ hidden: false, offsetWidth: itemWidth }];
+	const scrollCalls = [];
+
+	const track = {
+		scrollWidth,
+		clientWidth,
+		scrollLeft,
+		classList: makeClassList(),
+		gap,
+		querySelectorAll(sel) {
+			if (sel === '.motored-stories-strip__item') {
+				return items;
+			}
+			return [];
+		},
+		addEventListener(type, fn) {
+			if (!listeners.has(type)) {
+				listeners.set(type, []);
+			}
+			listeners.get(type).push(fn);
+		},
+		scrollTo(opts) {
+			scrollCalls.push(opts);
+			this.scrollLeft = opts.left;
+			this.dispatchScroll();
 		},
 		dispatchScroll() {
 			for (const fn of listeners.get('scroll') || []) {
@@ -55,10 +85,30 @@ function makeTrack({ scrollWidth = 500, clientWidth = 320, scrollLeft = 0 } = {}
 			}
 		},
 	};
+
+	const strip = {
+		isConnected: true,
+		setAttribute: (k, v) => attrs.set(k, String(v)),
+		getAttribute: k => attrs.get(k) ?? null,
+		querySelector(sel) {
+			if (sel === '.motored-stories-strip__track') {
+				return track;
+			}
+			if (sel === '[data-motored-stories-strip-prev]') {
+				return prevBtn;
+			}
+			if (sel === '[data-motored-stories-strip-next]') {
+				return nextBtn;
+			}
+			return null;
+		},
+	};
+
+	return { strip, track, prevBtn, nextBtn, scrollCalls };
 }
 
-function runStories(initialTracks) {
-	let tracks = [...initialTracks];
+function runStories(initialStrips, { reducedMotion = false } = {}) {
+	let strips = [...initialStrips];
 	const windowListeners = new Map();
 	const resizeObservers = [];
 	const mutationObservers = [];
@@ -70,7 +120,11 @@ function runStories(initialTracks) {
 			}
 			windowListeners.get(type).push(fn);
 		},
-		matchMedia: () => ({ matches: false, addEventListener() {} }),
+		matchMedia: query => ({
+			matches: reducedMotion && query === '(prefers-reduced-motion: reduce)',
+			addEventListener() {},
+		}),
+		getComputedStyle: el => ({ columnGap: `${el.gap ?? 16}px`, gap: `${el.gap ?? 16}px` }),
 		pageYOffset: 0,
 	};
 
@@ -83,8 +137,8 @@ function runStories(initialTracks) {
 		getElementById: id => (id === 'motored-stories-data' ? dataEl : null),
 		querySelector: () => null,
 		querySelectorAll(selector) {
-			if (selector === '[data-motored-stories-strip] .motored-stories-strip__track') {
-				return tracks;
+			if (selector === '[data-motored-stories-strip]') {
+				return strips.map(entry => entry.strip);
 			}
 			return [];
 		},
@@ -137,8 +191,8 @@ function runStories(initialTracks) {
 	});
 
 	return {
-		setTracks(next) {
-			tracks = [...next];
+		setStrips(next) {
+			strips = [...next];
 		},
 		resizeObservers,
 		mutationObservers,
@@ -150,61 +204,101 @@ function runStories(initialTracks) {
 	};
 }
 
-test('strip without horizontal overflow applies neither fade class', () => {
-	const track = makeTrack({ scrollWidth: 320, clientWidth: 320, scrollLeft: 0 });
-	runStories([track]);
+test('strip without horizontal overflow keeps both nav arrows hidden and disabled', () => {
+	const entry = makeStrip({ scrollWidth: 896, clientWidth: 896, scrollLeft: 0 });
+	runStories([entry]);
 
-	assert.equal(track.classList.contains('is-fade-left'), false);
-	assert.equal(track.classList.contains('is-fade-right'), false);
-	assert.equal(track.style.getPropertyValue('--_fade-l'), '0px');
-	assert.equal(track.style.getPropertyValue('--_fade-r'), '0px');
+	assert.equal(entry.prevBtn.hidden, true);
+	assert.equal(entry.prevBtn.disabled, true);
+	assert.equal(entry.nextBtn.hidden, true);
+	assert.equal(entry.nextBtn.disabled, true);
+	assert.equal(entry.track.classList.contains('is-overflow-left'), false);
+	assert.equal(entry.track.classList.contains('is-overflow-right'), false);
 });
 
-test('strip fades only overflowing edges across start, middle and end scroll positions', () => {
-	const track = makeTrack({ scrollWidth: 600, clientWidth: 320, scrollLeft: 0 });
-	runStories([track]);
+test('overflowing strip toggles prev/next arrows cleanly across start, middle and end positions', () => {
+	const entry = makeStrip({ scrollWidth: 1500, clientWidth: 640, scrollLeft: 0 });
+	runStories([entry]);
 
-	// Start: left crisp, right fades.
-	assert.equal(track.classList.contains('is-fade-left'), false);
-	assert.equal(track.classList.contains('is-fade-right'), true);
-	assert.equal(track.style.getPropertyValue('--_fade-l'), '0px');
-	assert.equal(track.style.getPropertyValue('--_fade-r'), '48px');
+	// Start: prev hidden, next visible.
+	assert.equal(entry.prevBtn.hidden, true);
+	assert.equal(entry.prevBtn.disabled, true);
+	assert.equal(entry.nextBtn.hidden, false);
+	assert.equal(entry.nextBtn.disabled, false);
 
-	// Middle (e.g. partial scroll): both sides fade smoothly.
-	track.scrollLeft = 20;
-	track.dispatchScroll();
-	assert.equal(track.classList.contains('is-fade-left'), true);
-	assert.equal(track.classList.contains('is-fade-right'), true);
-	assert.equal(track.style.getPropertyValue('--_fade-l'), '20px');
-	assert.equal(track.style.getPropertyValue('--_fade-r'), '48px');
+	// Click next: shifts by itemWidth (108) + gap (10) = 118.
+	entry.nextBtn.click();
+	assert.equal(entry.track.scrollLeft, 118);
+	assert.equal(entry.scrollCalls[0].behavior, 'smooth');
+	assert.equal(entry.prevBtn.hidden, false);
+	assert.equal(entry.prevBtn.disabled, false);
+	assert.equal(entry.nextBtn.hidden, false);
 
-	// End: left fades, right crisp.
-	track.scrollLeft = 280;
-	track.dispatchScroll();
-	assert.equal(track.classList.contains('is-fade-left'), true);
-	assert.equal(track.classList.contains('is-fade-right'), false);
-	assert.equal(track.style.getPropertyValue('--_fade-l'), '48px');
-	assert.equal(track.style.getPropertyValue('--_fade-r'), '0px');
+	// Near end: snaps directly to maxScroll (1500 - 640 = 860) and hides next.
+	entry.track.scrollLeft = 760;
+	entry.track.dispatchScroll();
+	entry.nextBtn.click();
+	assert.equal(entry.track.scrollLeft, 860);
+	assert.equal(entry.prevBtn.hidden, false);
+	assert.equal(entry.nextBtn.hidden, true);
+	assert.equal(entry.nextBtn.disabled, true);
+
+	// Near start: clicking prev snaps cleanly back to 0 and hides prev.
+	entry.track.scrollLeft = 120;
+	entry.track.dispatchScroll();
+	entry.prevBtn.click();
+	assert.equal(entry.track.scrollLeft, 0);
+	assert.equal(entry.prevBtn.hidden, true);
+	assert.equal(entry.nextBtn.hidden, false);
 });
 
-test('strip re-evaluates on resize and binds dynamically inserted UX Builder strips', () => {
-	const track1 = makeTrack({ scrollWidth: 400, clientWidth: 400, scrollLeft: 0 });
-	const env = runStories([track1]);
-	assert.equal(track1.classList.contains('is-fade-right'), false);
+test('carousel respects reduced motion and binds dynamically inserted UX Builder strips', () => {
+	const entry1 = makeStrip({ scrollWidth: 900, clientWidth: 900, scrollLeft: 0 });
+	const env = runStories([entry1], { reducedMotion: true });
+	assert.equal(entry1.nextBtn.hidden, true);
 
 	// Narrowing viewport creates overflow on right.
-	track1.clientWidth = 300;
+	entry1.track.clientWidth = 500;
 	env.resizeObservers[0].trigger();
-	assert.equal(track1.classList.contains('is-fade-right'), true);
+	assert.equal(entry1.nextBtn.hidden, false);
+	entry1.nextBtn.click();
+	assert.equal(entry1.scrollCalls[0].behavior, 'auto');
 
 	// Dynamically swapped strip node (UX Builder live preview).
-	const track2 = makeTrack({ scrollWidth: 500, clientWidth: 300, scrollLeft: 12 });
-	env.setTracks([track2]);
+	const entry2 = makeStrip({ scrollWidth: 1200, clientWidth: 600, scrollLeft: 120 });
+	env.setStrips([entry2]);
 	env.mutationObservers[0].triggerAdded({
 		nodeType: 1,
 		matches: sel => sel === '[data-motored-stories-strip]',
 	});
-	assert.equal(track2.classList.contains('is-fade-left'), true);
-	assert.equal(track2.classList.contains('is-fade-right'), true);
-	assert.equal(track2.style.getPropertyValue('--_fade-l'), '12px');
+	assert.equal(entry2.prevBtn.hidden, false);
+	assert.equal(entry2.nextBtn.hidden, false);
+});
+
+test('4-card mobile sequence steps cleanly by exact Facebook app 9:16 card offsets forward and back to 0', () => {
+	const entry = makeStrip({
+		scrollWidth: 428,
+		clientWidth: 343,
+		scrollLeft: 0,
+		itemWidth: 101,
+		gap: 8,
+		offsets: [0, 109, 218, 327],
+	});
+	runStories([entry]);
+
+	// Start: 0 -> prev hidden, next visible.
+	assert.equal(entry.prevBtn.hidden, true);
+	assert.equal(entry.nextBtn.hidden, false);
+
+	// 0 -> 85 (maxScroll = 428 - 343)
+	entry.nextBtn.click();
+	assert.equal(entry.track.scrollLeft, 85);
+	assert.equal(entry.prevBtn.hidden, false);
+	assert.equal(entry.nextBtn.hidden, true);
+
+	// 85 -> 0 (Card 0)
+	entry.prevBtn.click();
+	assert.equal(entry.track.scrollLeft, 0);
+	assert.equal(entry.prevBtn.hidden, true);
+	assert.equal(entry.nextBtn.hidden, false);
 });

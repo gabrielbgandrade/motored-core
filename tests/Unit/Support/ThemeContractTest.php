@@ -115,7 +115,9 @@ final class ThemeContractTest extends TestCase {
 		$this->assertStringContainsString( 'style', $doc, '2.14 garage style is documented' );
 		$this->assertStringContainsString( 'motored-filters-expanded', $doc, '2.15 filter groups are documented' );
 		$this->assertStringContainsString( 'Global search (2.17)', $doc );
-		$this->assertSame( '2.17', Api::CONTRACT );
+		$this->assertStringContainsString( 'Global search clear control (2.18)', $doc );
+		$this->assertStringContainsString( 'Stories card carousel (2.19)', $doc );
+		$this->assertSame( '2.19', Api::CONTRACT );
 	}
 
 	/**

@@ -41,21 +41,12 @@ final class CheckoutFields {
 			'custom_attributes' => array( 'inputmode' => 'numeric' ),
 		);
 		if ( Config::offers_invoice_a() ) {
-			$fields['billing'][ Config::FIELD_INVOICE ]  = array(
+			$fields['billing'][ Config::FIELD_INVOICE ] = array(
 				'type'     => 'checkbox',
 				'label'    => __( 'I need an A invoice (VAT registered)', 'motored-core' ),
 				'required' => false,
 				'class'    => array( 'form-row-wide', 'motored-invoice-field', 'motored-invoice-field--invoice-a' ),
 				'priority' => 24,
-			);
-			$fields['billing'][ Config::FIELD_BUSINESS ] = array(
-				'type'         => 'text',
-				'label'        => __( 'Business name', 'motored-core' ),
-				'required'     => false,
-				'class'        => array( 'form-row-wide', 'motored-invoice-field', 'motored-invoice-field--business' ),
-				'priority'     => 26,
-				'autocomplete' => 'organization',
-				'maxlength'    => 120,
 			);
 		}
 		return $fields;
@@ -111,9 +102,6 @@ final class CheckoutFields {
 		if ( $invoice ) {
 			if ( ! TaxId::is_cuit( TaxId::digits( $tax_id ) ) ) {
 				$errors[ Config::FIELD_TAX_ID ] = __( 'For an A invoice enter the company\'s CUIT: 11 numbers, e.g. 30-71234567-1.', 'motored-core' );
-			}
-			if ( '' === self::text( $data[ Config::FIELD_BUSINESS ] ?? '' ) ) {
-				$errors[ Config::FIELD_BUSINESS ] = __( 'For an A invoice enter the business name.', 'motored-core' );
 			}
 		} elseif ( '' !== $tax_id && ! TaxId::valid( $tax_id ) ) {
 			// WooCommerce already reports an empty required field.

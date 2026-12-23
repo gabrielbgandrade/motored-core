@@ -117,11 +117,19 @@ final class Storage {
 			$file_url   = (string) wp_get_attachment_url( $attachment_id );
 			$poster_url = '';
 			if ( 'image' === $media_type && function_exists( 'wp_get_attachment_image_url' ) ) {
-				$thumb      = wp_get_attachment_image_url( $attachment_id, 'thumbnail' );
-				$poster_url = is_string( $thumb ) && '' !== $thumb ? $thumb : $file_url;
+				$thumb      = wp_get_attachment_image_url( $attachment_id, 'medium_large' );
+				$poster_url = is_string( $thumb ) && '' !== $thumb ? $thumb : '';
+				if ( '' === $poster_url ) {
+					$large      = wp_get_attachment_image_url( $attachment_id, 'large' );
+					$poster_url = is_string( $large ) && '' !== $large ? $large : $file_url;
+				}
 			} elseif ( function_exists( 'get_the_post_thumbnail_url' ) ) {
-				$thumb      = get_the_post_thumbnail_url( $attachment_id, 'thumbnail' );
-				$poster_url = is_string( $thumb ) ? $thumb : '';
+				$thumb      = get_the_post_thumbnail_url( $attachment_id, 'medium_large' );
+				$poster_url = is_string( $thumb ) && '' !== $thumb ? $thumb : '';
+				if ( '' === $poster_url ) {
+					$large      = get_the_post_thumbnail_url( $attachment_id, 'large' );
+					$poster_url = is_string( $large ) ? $large : '';
+				}
 			}
 			return array(
 				'file_url'   => $file_url,
@@ -129,11 +137,33 @@ final class Storage {
 			);
 		}
 
-		$file_url   = self::resolve_url( (string) ( $story['file_path'] ?? '' ) );
-		$poster_url = self::resolve_url( (string) ( $story['poster_path'] ?? '' ) );
-		if ( '' === $poster_url && 'image' === $media_type ) {
+		$file_rel   = (string) ( $story['file_path'] ?? '' );
+		$poster_rel = (string) ( $story['poster_path'] ?? '' );
+		$file_url   = self::resolve_url( $file_rel );
+		$poster_url = self::resolve_url( $poster_rel );
+
+		if ( '' !== $poster_url ) {
+			$poster_abs = self::resolve_path( $poster_rel );
+			if ( '' !== $poster_abs && is_file( $poster_abs ) ) {
+				// Fall back to the full-resolution image for legacy small square thumbnails on photo stories.
+				if ( 'image' === $media_type && '' !== $file_url && $poster_rel !== $file_rel ) {
+					$info = @getimagesize( $poster_abs ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Unreadable header falls back to poster URL.
+					if ( is_array( $info ) && (int) $info[0] < 360 ) {
+						$poster_url = $file_url;
+						$poster_abs = self::resolve_path( $file_rel );
+					}
+				}
+				if ( '' !== $poster_abs && is_file( $poster_abs ) ) {
+					$mtime = @filemtime( $poster_abs ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+					if ( false !== $mtime ) {
+						$poster_url .= ( false === strpos( $poster_url, '?' ) ? '?' : '&' ) . 'v=' . $mtime;
+					}
+				}
+			}
+		} elseif ( 'image' === $media_type ) {
 			$poster_url = $file_url;
 		}
+
 		return array(
 			'file_url'   => $file_url,
 			'poster_url' => $poster_url,
