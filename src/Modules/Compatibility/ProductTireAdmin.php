@@ -184,7 +184,23 @@ final class ProductTireAdmin {
 			'<input id="motored-tire-fullsize" type="text" name="' . esc_attr( Storefront::FULL_SIZE_META ) . '" value="' . esc_attr( $full_override ) . '" placeholder="120/70ZR17 + 180/55ZR17" />',
 			__( 'Leave empty to build it from the sizes.', 'motored-core' )
 		);
+		echo '</div><div class="motored-box__cell" ' . $this->cell_attrs( 'kit', $pos_cur ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in cell_attrs().
+		Ui::field(
+			__( 'Inner tubes included', 'motored-core' ),
+			'motored-tire-tubes',
+			'<select id="motored-tire-tubes" name="' . esc_attr( self::FIELD ) . '[tubes]">' . $this->options_html(
+				array(
+					''         => __( 'Not specified (do not assume included)', 'motored-core' ),
+					'none'     => __( 'Does not include tubes', 'motored-core' ),
+					'included' => __( 'Includes 2 tubes', 'motored-core' ),
+				),
+				$cur['tubes']
+			) . '</select>'
+		);
 		echo '</div></div>';
+		if ( TireSpecs::POS_KIT === $pos_cur && ( '' === $cur['load'] || '' === $cur['speed'] || '' === $cur['rear_load'] || '' === $cur['rear_speed'] ) ) {
+			echo '<p class="description">' . esc_html__( 'Warning: one or more load/speed indexes in this kit are empty. Fill them in so shoppers can verify compatibility before buying.', 'motored-core' ) . '</p>';
+		}
 		echo '</div>';
 
 		if ( $pid > 0 ) {
@@ -292,7 +308,7 @@ final class ProductTireAdmin {
 		}
 
 		$in = array();
-		foreach ( array( 'position', 'size', 'rear_size', 'construction', 'speed', 'load', 'tube', 'usage', 'line', 'rear_line', 'rear_load', 'rear_speed', 'rear_construction', 'rear_tube' ) as $key ) {
+		foreach ( array( 'position', 'size', 'rear_size', 'construction', 'speed', 'load', 'tube', 'usage', 'line', 'rear_line', 'rear_load', 'rear_speed', 'rear_construction', 'rear_tube', 'tubes' ) as $key ) {
 			$in[ $key ] = isset( $raw[ $key ] ) && is_string( $raw[ $key ] ) ? sanitize_text_field( $raw[ $key ] ) : '';
 		}
 
@@ -445,7 +461,7 @@ final class ProductTireAdmin {
 	 */
 	private function current_values( int $pid ): array {
 		$cur = array_fill_keys(
-			array( 'position', 'size', 'rear_size', 'construction', 'speed', 'load', 'tube', 'usage', 'line', 'rear_line', 'rear_load', 'rear_speed', 'rear_construction', 'rear_tube' ),
+			array( 'position', 'size', 'rear_size', 'construction', 'speed', 'load', 'tube', 'usage', 'line', 'rear_line', 'rear_load', 'rear_speed', 'rear_construction', 'rear_tube', 'tubes' ),
 			''
 		);
 		if ( $pid <= 0 ) {
@@ -496,6 +512,7 @@ final class ProductTireAdmin {
 				$cur[ $prefix . 'construction' ] = $a['construction'];
 				$cur[ $prefix . 'tube' ]         = $a['tube'];
 			}
+			$cur['tubes'] = (string) ( $spec['tubes'] ?? '' );
 			return $cur;
 		}
 		$main = '' !== $front ? $front : $rear;

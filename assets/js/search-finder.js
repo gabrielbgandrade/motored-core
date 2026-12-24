@@ -1067,7 +1067,7 @@
 		setOptions(options);
 	}
 
-	function catalogOptions(items, kind) {
+	function catalogOptions(items, kind, consultedBike) {
 		return (items || []).filter(function (item) {
 			return item.label && item.url;
 		}).map(function (item) {
@@ -1075,15 +1075,28 @@
 			if (kind === 'suggestion') {
 				url.searchParams.set('motored_search_source', source);
 			}
-			return {
+			var option = {
 				main: item.label,
 				url: url.href,
 				meta: item.meta,
 				act: function () {
+					if (kind === 'product') {
+						try {
+							if (consultedBike && consultedBike.slug) {
+								sessionStorage.setItem('motored_consulted_bike_v1', JSON.stringify({ slug: String(consultedBike.slug), label: String(consultedBike.label || consultedBike.slug), ts: Date.now() }));
+							} else {
+								sessionStorage.removeItem('motored_consulted_bike_v1');
+							}
+						} catch (e) {}
+					}
 					picked(kind, item.label);
 					navigate(url.href);
 				},
 			};
+			if (item.in_stock === false) {
+				option.cls = 'is-out-of-stock';
+			}
+			return option;
 		});
 	}
 
@@ -1174,17 +1187,24 @@
 					addGroup(options, T.globalSizes, sizeRows, 5);
 					addGroup(options, T.globalCategories, brandsFound.concat(catalogOptions(data.categories, 'category')), 3);
 					var productsTitle = data.bike && data.bike.label && T.globalCompatibleProducts ? String(T.globalCompatibleProducts).replace('%s', data.bike.label) : T.globalProducts;
-					addGroup(options, productsTitle, catalogOptions(data.products, 'product'), 4);
+					addGroup(options, productsTitle, catalogOptions(data.products, 'product', data.bike), 4);
 				}
+				var hasDirect = options.length > 0;
 				var failed = results.some(function (result) { return result.status === 'rejected'; });
+				if (!hasDirect && !failed && isSize && !pair && sizes) {
+					var similar = similarSizeOptions(query);
+					if (similar.length) {
+						addGroup(options, T.globalSimilarSizes || T.globalSizes, similar, 4);
+					}
+				}
 				var emptyLabel = failed ? T.error : (pair ? T.noKits : T.globalNoResults);
 				setLabel(options.length ? '' : emptyLabel);
-				help.hidden = options.length > 0 || !C.help;
+				help.hidden = hasDirect || !C.help;
 				if (!help.hidden) {
 					help.href = C.help;
 					help.textContent = T.globalHelp;
 				}
-				if (!options.length && !failed) {
+				if (!hasDirect && !failed) {
 					missPending('global', raw, { search_intent: pair ? 'kit' : isSize ? 'size' : 'text' });
 				}
 				options.push(searchAll(raw));
@@ -1376,6 +1396,16 @@
 					hitPending('moto', raw, found.length, { search_intent: 'brand', usage: usage });
 				} else {
 					missPending('moto', raw, { search_intent: usage ? 'usage' : 'moto', usage: usage });
+					if (C.help) {
+						setOptions(tail.concat([{
+							main: T.globalHelp,
+							url: C.help,
+							cls: 'is-help',
+							act: function () {
+								navigate(C.help);
+							},
+						}]));
+					}
 				}
 				chooseIfPending();
 			});
@@ -1621,19 +1651,58 @@
 						}
 					}
 					setLabel(T.noMatch);
-					setOptions(
-						p.pageUrl
-							? [
-								{
-									main: T.bikePage,
-									cls: 'is-search',
+					var emptyOpts = [];
+					if (p.pageUrl) {
+						emptyOpts.push({
+							main: T.bikePage,
+							cls: 'is-search',
+							act: function () {
+								navigate(p.pageUrl);
+							},
+						});
+					}
+					if (p.oem && (p.oem.f || p.oem.r)) {
+						var seenOem = {};
+						[
+							{ raw: p.oem.f, label: T.posFront },
+							{ raw: p.oem.r, label: T.posRear },
+						].forEach(function (side) {
+							String(side.raw || '').split(/\s+\/\s+/).forEach(function (desig) {
+								var clean = desig.trim();
+								var key = digits(clean);
+								if (!clean || !key || seenOem[key]) {
+									return;
+								}
+								seenOem[key] = true;
+								var matchedRow = (sizes || []).find(function (row) {
+									return row.key === key;
+								});
+								emptyOpts.push({
+									main: clean,
+									meta: side.label + (T.oemSize ? ' · ' + T.oemSize : ''),
+									cls: 'is-size',
 									act: function () {
-										navigate(p.pageUrl);
+										if (matchedRow) {
+											goSize(matchedRow, '');
+										} else {
+											navigate(link(C.home, { s: clean, post_type: 'product' }));
+										}
 									},
-								},
-							]
-							: []
-					);
+								});
+							});
+						});
+					}
+					if (C.help) {
+						emptyOpts.push({
+							main: T.globalHelp,
+							url: C.help,
+							cls: 'is-help',
+							act: function () {
+								navigate(C.help);
+							},
+						});
+					}
+					setOptions(emptyOpts);
 					return;
 				}
 				positionStep();
@@ -1879,7 +1948,7 @@
 		return {
 			main: T.kit,
 			rest: kit.label,
-			meta: tires(kit.n, sizesInStockOnly),
+			meta: kitsCount(kit.n, sizesInStockOnly),
 			cls: 'is-kit',
 			exact: !!pair && ((kit.keys[0] === pair[0] && kit.keys[1] === pair[1]) || (kit.keys[1] === pair[0] && kit.keys[0] === pair[1])),
 			act: function () {
@@ -1972,6 +2041,37 @@
 			);
 		}
 		return opts;
+	}
+
+	function similarSizeOptions(q) {
+		var m = /(\d{2,3})\s*(?:\/|\s+)\s*(\d{2,3})\s*(?:zr|vr|vb|r|b|d|-|\s+)\s*(\d{1,2})/i.exec(String(q || ''));
+		if (!m || !sizes || !sizes.length) {
+			return [];
+		}
+		var w = parseFloat(m[1]);
+		var p = parseInt(m[2], 10);
+		var rim = String(parseInt(m[3], 10));
+		return sizes
+			.filter(function (row) {
+				return String(parseInt(row.c.rl, 10)) === rim;
+			})
+			.sort(function (a, b) {
+				var dwa = Math.abs(parseFloat(String(a.c.wl).replace(',', '.')) - w);
+				var dwb = Math.abs(parseFloat(String(b.c.wl).replace(',', '.')) - w);
+				if (dwa !== dwb) {
+					return dwa - dwb;
+				}
+				var dpa = Math.abs((parseInt(a.c.pl, 10) || 0) - p);
+				var dpb = Math.abs((parseInt(b.c.pl, 10) || 0) - p);
+				if (dpa !== dpb) {
+					return dpa - dpb;
+				}
+				return b.n - a.n;
+			})
+			.slice(0, 4)
+			.map(function (row) {
+				return sizeOption(row, '', false);
+			});
 	}
 
 	function sizeList() {

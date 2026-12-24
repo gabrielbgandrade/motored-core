@@ -41,6 +41,7 @@ final class Plugin {
 		Modules\CatalogFilters\CatalogFiltersModule::class,
 		Modules\Seo\SeoModule::class,
 		Modules\BikePages\BikePagesModule::class,
+		Modules\Newsletter\NewsletterModule::class,
 		Modules\ProductBanner\ProductBannerModule::class,
 		Modules\WhatsappButton\WhatsappButtonModule::class,
 		Modules\Shipping\ShippingModule::class,
@@ -119,6 +120,7 @@ final class Plugin {
 		Modules\Recovery\Retention::schedule();
 		Modules\Recovery\Scanner::schedule();
 		Modules\BikePages\DemandStore::schedule_purge();
+		Modules\Newsletter\NewsletterModule::schedule();
 		Modules\Stories\Purger::schedule();
 		delete_option( Modules\MiGarage\GarageEndpoint::REWRITE_OPT );
 		delete_option( Modules\BikePages\PostType::REWRITE_VER_OPT );
@@ -188,6 +190,7 @@ final class Plugin {
 			'2026121001' => \Closure::fromCallable( array( Modules\Seo\SeoMigration::class, 'up_2026121001' ) ),
 			// Compatibility: model riding style (sport/touring/trail/scooter/custom/motocross, empty = auto).
 			'2026121701' => \Closure::fromCallable( array( Modules\Compatibility\CompatibilityMigration::class, 'up' ) ),
+			'2026122401' => \Closure::fromCallable( array( Modules\Newsletter\NewsletterMigration::class, 'up' ) ),
 		);
 	}
 

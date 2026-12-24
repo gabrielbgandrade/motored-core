@@ -307,4 +307,19 @@ final class FacetEngineTest extends TestCase {
 		$this->assertSame( array( 'metzeler' => 2, 'pirelli' => 2, 'avon' => 1 ), array_column( $all, 'c', 's' ) );
 		$this->assertCount( 1, FacetEngine::brand_counts( $snap, true, 1 ) );
 	}
+
+	public function test_compute_facets_returns_in_stock_and_out_of_stock_totals(): void {
+		$snap = array(
+			'products' => array(
+				array( 'id' => 1, 'in_stock' => true, 'cats' => array(), 'brands' => array(), 'attrs' => array( 'rodado' => array( '17' ) ) ),
+				array( 'id' => 2, 'in_stock' => true, 'cats' => array(), 'brands' => array(), 'attrs' => array( 'rodado' => array( '17' ) ) ),
+				array( 'id' => 3, 'in_stock' => false, 'cats' => array(), 'brands' => array(), 'attrs' => array( 'rodado' => array( '17' ) ) ),
+			),
+			'labels'   => array( 'rodado' => array( '17' => '17' ) ),
+		);
+		$res  = FacetEngine::compute_facets( $snap, \Motored\Core\Modules\CatalogFilters\FilterState::from_query( array() ), array( 'only_in_stock' => false ) );
+		$this->assertSame( 3, $res['total'] );
+		$this->assertSame( 2, $res['in_stock'] );
+		$this->assertSame( 1, $res['out_of_stock'] );
+	}
 }

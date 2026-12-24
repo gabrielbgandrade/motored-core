@@ -120,12 +120,18 @@ final class CheckoutPlans {
 	}
 
 	/**
-	 * Structural CSS of the plan cards, on the checkout page only (no script).
+	 * Structural CSS of the plan cards and the tiny delegated mobile toggle script, on checkout only.
 	 */
 	public function enqueue_styles(): void {
 		if ( function_exists( 'is_checkout' ) && is_checkout() && Config::enabled() ) {
 			wp_enqueue_style( 'motored-checkout-plans', MOTORED_CORE_URL . 'assets/css/checkout-plans.css', array(), \Motored\Core\Support\Assets::version( 'assets/css/checkout-plans.css' ) );
 			\Motored\Core\Support\StorefrontAssets::inline_when_small( 'motored-checkout-plans', 'assets/css/checkout-plans.css' );
+			wp_register_script( 'motored-checkout-plans', '', array(), \Motored\Core\Support\Assets::version( 'assets/css/checkout-plans.css' ), true );
+			wp_enqueue_script( 'motored-checkout-plans' );
+			wp_add_inline_script(
+				'motored-checkout-plans',
+				"document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-motored-plans-more]');if(!b)return;var w=b.closest('.motored-plan-selector');if(!w)return;var o=w.classList.toggle('is-expanded');b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?(b.dataset.less||b.textContent):(b.dataset.more||b.textContent);});"
+			);
 		}
 	}
 
@@ -157,25 +163,38 @@ final class CheckoutPlans {
 		if ( ! Config::enabled() ) {
 			return '';
 		}
-		$wrapper = '<div class="motored-plan-selector update_totals_on_change">%s</div>';
-		$cart    = CheckoutState::cart();
-		$plans   = Config::plans();
-		$active  = $plans->active();
+		$empty  = '<div class="motored-plan-selector update_totals_on_change"></div>';
+		$cart   = CheckoutState::cart();
+		$plans  = Config::plans();
+		$active = $plans->active();
 		if ( null === $cart || CheckoutPro::GATEWAY_ID !== CheckoutState::chosen_gateway() || array() === $active ) {
-			return sprintf( $wrapper, '' );
+			return $empty;
 		}
 
 		$base     = CheckoutState::cart_base_cents( $cart );
 		$selected = $plans->resolve( CheckoutState::plan_id() );
-		$items    = '';
+		$primary  = array();
+		$extra    = array();
 		foreach ( $active as $plan ) {
-			$part   = Presenter::option( PlanCalculator::quote( $plan, $base ) );
-			$is_sel = null !== $selected && $selected->id === $plan->id;
-			// Contract 1.12: one card per plan (radio + name/detail + main amount/badge).
+			if ( Plan::TYPE_CASH === $plan->type || Plans::LIST_ID === $plan->id ) {
+				$primary[ $plan->id ] = $plan;
+			} else {
+				$extra[ $plan->id ] = $plan;
+			}
+		}
+		$has_extra         = count( $primary ) >= 2 && count( $extra ) >= 1;
+		$selected_is_extra = $has_extra && null !== $selected && isset( $extra[ $selected->id ] );
+		$items             = '';
+		foreach ( $active as $plan ) {
+			$part     = Presenter::option( PlanCalculator::quote( $plan, $base ) );
+			$is_sel   = null !== $selected && $selected->id === $plan->id;
+			$is_extra = $has_extra && isset( $extra[ $plan->id ] );
+			// Contract 1.12 / 2.20: one card per plan (radio + name/detail + main amount/badge).
 			$items .= sprintf(
-				'<li class="motored-plan-option%1$s%2$s"><label class="motored-plan-option__label"><input type="radio" class="motored-plan-option__input" name="%3$s" value="%4$s"%5$s> <span class="motored-plan-option__text"><span class="motored-plan-option__name">%6$s</span>%7$s</span> <span class="motored-plan-option__price"><span class="motored-plan-option__main">%8$s</span>%9$s</span></label></li>',
+				'<li class="motored-plan-option%1$s%2$s%3$s"><label class="motored-plan-option__label"><input type="radio" class="motored-plan-option__input" name="%4$s" value="%5$s"%6$s> <span class="motored-plan-option__text"><span class="motored-plan-option__name">%7$s</span>%8$s</span> <span class="motored-plan-option__price"><span class="motored-plan-option__main">%9$s</span>%10$s</span></label></li>',
 				'' !== $part['badge'] ? ' is-discount' : '',
 				$is_sel ? ' is-selected' : '',
+				$is_extra ? ' motored-plan-option--extra' : '',
 				esc_attr( self::FIELD ),
 				esc_attr( $plan->id ),
 				$is_sel ? ' checked' : '',
@@ -186,10 +205,52 @@ final class CheckoutPlans {
 			);
 		}
 
+		$classes = 'motored-plan-selector update_totals_on_change'
+			. ( $has_extra ? ' has-extra' : '' )
+			. ( $selected_is_extra ? ' is-expanded' : '' );
+		$toggle  = '';
+		if ( $has_extra ) {
+			$more_label = self::more_options_label( array_values( $extra ) );
+			$less_label = __( 'Fewer options', 'motored-core' );
+			$toggle     = sprintf(
+				'<button type="button" class="motored-plan-selector__toggle" data-motored-plans-more data-more="%1$s" data-less="%2$s" aria-expanded="%3$s" aria-controls="motored-plan-selector-list">%4$s</button>',
+				esc_attr( $more_label ),
+				esc_attr( $less_label ),
+				$selected_is_extra ? 'true' : 'false',
+				esc_html( $selected_is_extra ? $less_label : $more_label )
+			);
+		}
+
 		return sprintf(
-			$wrapper,
-			'<p class="motored-plan-selector__title">' . esc_html__( 'Choose your payment plan', 'motored-core' ) . '</p><ul class="motored-plan-selector__list">' . $items . '</ul>'
+			'<div class="%1$s"><p class="motored-plan-selector__title">%2$s</p><ul id="motored-plan-selector-list" class="motored-plan-selector__list">%3$s</ul>%4$s</div>',
+			esc_attr( $classes ),
+			esc_html__( 'Choose your payment plan', 'motored-core' ),
+			$items,
+			$toggle
 		);
+	}
+
+	/**
+	 * Label for the mobile toggle listing extra installment plans (e.g. "More options (3, 9 and 12 installments)").
+	 *
+	 * @param Plan[] $extra Non-primary active plans.
+	 */
+	private static function more_options_label( array $extra ): string {
+		$counts = array();
+		foreach ( $extra as $plan ) {
+			if ( Plan::TYPE_CARD !== $plan->type || $plan->max_installments <= 1 ) {
+				return __( 'More payment options', 'motored-core' );
+			}
+			$counts[] = (string) $plan->max_installments;
+		}
+		if ( 1 === count( $counts ) ) {
+			$joined = $counts[0];
+		} else {
+			$last   = array_pop( $counts );
+			$joined = implode( ', ', $counts ) . ' ' . __( 'and', 'motored-core' ) . ' ' . $last;
+		}
+		/* translators: %s: list of installment counts, e.g. "3, 9 and 12". */
+		return sprintf( __( 'More options (%s installments)', 'motored-core' ), $joined );
 	}
 
 	/**

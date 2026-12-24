@@ -106,7 +106,9 @@ test('sends one scrubbed pageview and one valid event emitted before Umami loads
 	run.emit({ name: 'purchase', data: { revenue: 100 } });
 	run.ready();
 	assert.equal(run.hits.length, 2);
-	assert.equal(run.hits[0].url, '/other');
+	assert.equal(run.hits[0].url, '/product/tire/?utm_source=summer');
+	assert.ok(!run.hits[0].url.includes('token'));
+	assert.ok(!run.hits[0].url.includes('sensitive'));
 	assert.equal(run.hits[0].referrer, 'https://source.example.com');
 	assert.equal(run.hits[0].title, '');
 	assert.equal(run.hits[0].name, undefined);

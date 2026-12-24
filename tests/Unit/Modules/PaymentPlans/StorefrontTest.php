@@ -113,8 +113,9 @@ final class StorefrontTest extends TestCase {
 		$this->assertStringNotContainsString( 'data-mv', $html );
 		$this->assertStringContainsString( 'See all payment methods', $html );
 		$loop_html = ( new Storefront() )->html_for( $this->product( true, '60000' ), true );
-		$this->assertStringContainsString( 'motored-plans-link__label-short', $loop_html );
-		$this->assertStringContainsString( 'aria-label="See payment methods"', $loop_html );
+		$this->assertStringContainsString( 'class="motored-plans motored-plans--loop"', $loop_html );
+		$this->assertStringContainsString( 'motored-plans-line', $loop_html );
+		$this->assertStringNotContainsString( 'motored-plans-link', $loop_html, 'compact loop cards omit the payment methods button' );
 		$this->assertNotFalse( has_action( 'wp_footer' ), 'dialog is scheduled for the footer' );
 	}
 

@@ -36,7 +36,7 @@ WC session key `motored_plan` (plan id). No tables, no cache keys.
 
 ## Main flows
 - Calculation: `total = base + base * pct` (exact integer math, half up); installment = `total / N`, leftover cents on the last one (sum is exact).
-- Product cards (loop): `.motored-plans--loop` = list line + the best active cash plan with a discount as "$total X% OFF with transfer or account money" (`.motored-plans-cash*`, view key `c`) + the "See payment methods" button opening the dialog. On phones the theme shows its compact label.
+- Product cards (loop): `.motored-plans--loop` = list line + the best active cash plan with a discount as "$total X% OFF with transfer or account money" (`.motored-plans-cash*`). Compact cards omit the "See payment methods" button and do not enqueue the dialog on archives (the dialog remains on single product and cart).
 - Storefront: base = `wc_get_price_to_display()` (variable: minimum price). The server formats every text; the link carries it in `data-motored-plans`
   (JSON); the JS only fills the shared `<dialog>` and swaps the data on `found_variation` / `reset_data`. Discounts: "$total (X% OFF)"; surcharges
   never show the percentage. No price / out of stock: nothing.

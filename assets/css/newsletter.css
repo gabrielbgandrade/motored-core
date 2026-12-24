@@ -1,0 +1,9 @@
+.motored-newsletter__row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.motored-newsletter__row input[type=email]{flex:2 1 11rem;min-width:0}
+.motored-newsletter__row button{flex:1 0 auto}
+.motored-newsletter button,.motored-newsletter input[type=email]{min-height:44px;margin:0;box-sizing:border-box}
+.motored-newsletter [hidden]{display:none}
+.motored-newsletter :focus-visible{outline:2px solid var(--motored-focus-color,currentColor);outline-offset:2px}
+.motored-newsletter small{display:block;line-height:1.45}
+.motored-newsletter__feedback{font-size:.92em;font-weight:600;line-height:1.4;min-height:4.2em;margin-top:8px}
+main.motored-newsletter{max-width:30rem;margin:10vh auto;padding:1rem;font-family:system-ui,sans-serif}

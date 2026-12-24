@@ -144,3 +144,6 @@ Every module has its own `README.md` under `src/Modules/<Name>/` and a skill und
 ## License
 
 GPL-2.0-or-later. See [LICENSE](LICENSE).
+
+### Newsletter
+Place `[motored_newsletter]` on the storefront. Manage confirmed, pending and withdrawn addresses in Marketing → Newsletter. See the [module guide](src/Modules/Newsletter/README.md) for confirmation, settings and retention.

@@ -1,6 +1,6 @@
 # Theme contract (engine / skin)
 
-Contract version: **2.19** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
+Contract version: **2.21** (`Motored\Core\Api::CONTRACT`; guarded by `tests/Unit/Support/ThemeContractTest.php`).
 
 Motored is **one product in two packages**:
 
@@ -87,8 +87,7 @@ specificity), so a theme value always wins.
 - **BEM classes are public API.** Block roots: `.motored-search`, `.motored-filters`, `.motored-compat-*`,
   `.motored-garage-*`, `.motored-bike-*`, `.motored-notify-*`, `.motored-plans`, `.motored-plans-dialog`,
   `.motored-install-gallery`, `.motored-ig-*`, `.motored-plans--loop` / `.motored-plans-cash*` (1.5, payment block on
-  product cards: list line, transfer price, "See payment methods" button; 2.2: its `__label` / `__label-short` spans
-  allow a compact mobile label while preserving the accessible full name; 1.8: the product page `.motored-plans`
+  product cards: list line and transfer price; compact since 2.20, no dialog button on cards; 1.8: the product page `.motored-plans`
   also prints `.motored-plans-line__amount` and `.motored-plans-cash` after the line, kept in sync on variations), `.motored-finder*` (2.0), `.motored-search-bikes` (2.7). 2.12: the filter
   sidebar lists position, brand, riding style, width, aspect ratio, rim and offers first; load index, speed rating,
   construction and tube sit inside one `details.motored-acc.motored-acc--more` ("Más filtros técnicos", open only while
@@ -186,7 +185,7 @@ specificity), so a theme value always wins.
   postal"); and `div.motored-ship-perk[data-motored-ship-perk][hidden]` (floating benefit of the zone, bottom left) >
   `__icon`, `p.__text` > `__title` ("Beneficio en tu zona") + `__body` + optional `a.__link` (link set in the module) and
   `button.__close`. Nothing on checkout. Tokens: raised, ink, muted, line, ok, link, focus, radius, shadow, backdrop, soft.
-- **Free shipping tag (1.20):** right below the price of product cards (`woocommerce_after_shop_loop_item_title` 10;
+- **Free shipping tag (1.20):** right above the price of product cards (`woocommerce_after_shop_loop_item_title` 9;
   not on the product page, which shows the shipping button): `p.motored-ship-tag.motored-ship-tag--loop
   [data-motored-ship-tag][data-price][hidden]`; with a known postcode whose zone has a free delivery at that price the
   script fills `span.__free` ("Envío gratis") + `span.__when` ("Te llega hoy" / "Te llega mañana") and adds
@@ -201,6 +200,17 @@ specificity), so a theme value always wins.
 - **Motorcycle page (1.33):** `[motored_moto part="head"]` prints `header.motored-bike-head` > `nav.motored-bike-crumbs[aria-label]` > `ol.__list` > `li.__item` (links; the last one `span[aria-current=page]`), then `h1.motored-bike-head__title` > `span.__kicker` ("Cubiertas para", or `text`) + the bike name (the page title without its "Cubiertas para" lead); 1.34: then `p.motored-bike-head__answer` ("La Benelli TRK 502 usa de fábrica una cubierta delantera 120/70ZR17 y una trasera 160/60ZR17.", show piece `answer`, nothing without factory sizes). The FAQ opens with "¿Qué cubiertas le van a la …?" (factory sizes + stock, lowest price and tire brands). The hero (`div.motored-bike-hero`) holds `div.__badges` > `span.motored-bike-hero__stat.motored-bike-hero__stat--stock|price|installments|shipping` (the stock count is `strong.motored-bike-hero__num`) and `div.__nav` > `nav.motored-bike-hero__jumps[aria-label]` > `a.__jump` (kits only when there are kits) + `div.__actions` > `button.motored-bike-hero__garage[data-motored-use-bike]` (the garage script hides it, `[hidden]`, once the bike is the active one), `span.motored-bike-hero__chip[data-motored-bike-chip][hidden]` ("En tu garage") and `a.motored-bike-hero__shop` (catalog filtered by the bike, only with stock). Sizes `layout="inline"`: `section.motored-bike-sizes.motored-bike-sizes--inline` > `h2.__label` + `ul.__list` > `li.__item` > `span.__axis`, `strong.__size`, `span.__meta` (construction · index); `layout="table"` keeps the table and leaves out a column no row fills. Tire rows: `p.motored-bike-section__more` ("see all") when there are more than 24 or `show="more"`. Complete the set: `.motored-bike-pair__card` > `a.__media` > `img.motored-bike-pair__img` + `span.__body` (`__pos`, `__title`, `__price`); the front/rear pair prefers one brand. Related links: `p.motored-bike-links__group` > `span.__label` + `a.motored-bike-links__link` (no separators). The plugin's product card rules are zero-specificity fallbacks (`:where()`), so the theme's own catalog cards win without overrides.
 - **Hubs and size pages (1.34):** `[motored_bike_hub part="head"]` and `[motored_medida part="head"]` print the same `header.motored-bike-head` (`--hub` / `--size`) > `nav.motored-bike-crumbs` + `h1.motored-bike-head__title` (brand hub: `span.__kicker` "Cubiertas para motos" + brand) + `p.motored-bike-head__answer`. Brand hub body: `div.motored-bike-hub.motored-bike-hub--brand` > `h2.motored-bike-hub__title` + `ul.motored-bike-hub__models.motored-bike-hub__models--cards` > `li.__model` > `a.__link` > `span.__name` + `span.__sizes` > `span.__size` > `span.__axis`; `section.motored-bike-hub__common` > `ul.motored-bike-hub__tags` > `li.__tag` > `a` > `strong.__tag-size` + `span.__tag-meta`; `section.motored-bike-faq` > `details.motored-bike-faq__item`. Size page body: `div.motored-bike-page.motored-size-page` > tire row, `section.motored-size-explain` (`p.__text`, `p.__note`), `section.motored-size-equivs` and `section.motored-size-bikes` (both `ul.motored-bike-hub__tags`), FAQ. `/medidas/` hub: `div.motored-size-hub` > `section.__group` (one per rim) > `h2.motored-bike-hub__title` + `ul.motored-bike-hub__tags`. The plugin prints FAQPage / ItemList JSON-LD for the default layout, so a theme layout that leaves out the FAQ part should not exist (keep `part="faq"` or the size page body). The main query of these hubs loads one post without a row count and `/page/N/` 301s to the first page (the directory is never paginated). No plugin CSS for them: the theme styles them.
 - **Stories card carousel (2.19):** `do_action( 'motored_stories_bar' )` and `[motored_stories layout="strip"]` print `.motored-stories-strip` > `.motored-stories-strip__viewport` > `button.motored-stories-strip__nav--prev[data-motored-stories-strip-prev]` + `.motored-stories-strip__track` (horizontal scrollable 9:16 portrait rounded cards `.motored-stories-strip__item` > `.motored-stories-strip__card` with `108×192` `<img>`, hover scale zoom, and top-right `.motored-stories-strip__pin` badge on pinned stories; hidden scrollbars, no pagination dots, no edge-fade mask) + `button.motored-stories-strip__nav--next[data-motored-stories-strip-next]` (`24×44px` sharp rectangles shown only while overflowing). Frontend customer publish UI (`+ Your story`, viewer `+` button, `#motored-stories-upload` dialog) is removed while backend moderation stays available. `wp_footer` prints the draggable floating button `.motored-stories-fab` (`--left`/`--right`) and native `<dialog>` `#motored-stories-viewer.motored-stories-viewer` (with `.motored-stories-viewer__pin` badge on pinned slides). Never loads on checkout.
+- **Storefront audit fixes (2.20):**
+  - Stock is a strict precondition for `.motored-ship-tag`, `[motored_envio]` and the product shipping widget (`is_in_stock()` checked on both server and client).
+  - Global search product previews (`GET /motored/v1/finder/products`) sort in-stock items ahead of out-of-stock ones, expose `in_stock`, append `Out of stock` metadata when unavailable, and mark unavailable dropdown options with `.is-out-of-stock`.
+  - `Api::catalog_subject()` adds `in_stock` and `out_of_stock` integer totals so themes can disclose availability breakdowns in the catalog H1 without altering breadcrumb headings or SEO.
+  - Product compatibility banners support explicit consulted-motorcycle context (`.motored-compat-badge__context`, `.motored-compat-badge__saved.is-ok|.is-no`) without overwriting the customer's saved Mi Garage bike (`window.motoredGarageConsult` for plugin scripts).
+  - Kit technical information always prints `motored_kit_contents` (never assuming inner tubes are included) plus complete `motored_front_tire` / `motored_rear_tire` rows (explicitly stating when a load/speed index is not specified).
+  - Cart payment plans append `.motored-plans-note` explaining that the plan and final total are confirmed at checkout.
+  - `.motored-plan-selector.is-loading` provides a structural skeleton state while checkout payment plans synchronize.
+  - `.motored-plan-selector.has-extra` marks the checkout plan selector when non-primary plans exist; extra plans carry `.motored-plan-option--extra` and are collapsed on mobile (`<= 849px`) behind `button.motored-plan-selector__toggle[data-motored-plans-more]` (adding `.is-expanded` when opened, or server-side when an extra plan is selected). All plans stay visible on desktop.
+  - Zero-result product searches render `.motored-search-bikes--empty` with optional `.motored-search-bikes__sizes` (`.motored-search-bikes__sizes-title`, `.motored-search-bikes__size-list`, `.motored-search-bikes__size-item`, `.motored-search-bikes__size-link`) and `.motored-search-bikes__help` > `.motored-search-bikes__wa` WhatsApp link. The global search/finder also suggests similar stocked sizes on unmatched size queries and appends `.motored-finder__option.is-help` (or OEM sizes) when no tires match.
+  - Loop product cards (`.motored-plans--loop`) omit `.motored-plans-link` and do not enqueue the payment-methods dialog on archives (keeping cards compact; the dialog remains on single product and cart).
 - **Google sign-in (2.4):** when the module is on and configured, guests get `div.motored-google-login.motored-google-login--login|register|shortcode` >
   `a.motored-google.motored-google--login|register|checkout|shortcode[rel=nofollow]` (`span.__icon` = the official multicolor "G" svg,
   `span.__label` "Continue with Google" / "Sign up with Google") + (login and register only) `p.motored-google-login__divider` > `span` ("or with your
@@ -357,6 +367,13 @@ budget). There `window.Motored` is absent and the theme shows its empty state.
 
 Option names, table names, REST routes, localStorage/sessionStorage keys, `window.motoredGarage*`,
 `window.motoredCompatCfg`, `window.motoredUi`, private CSS custom properties, PHP classes other than `Api`.
+
+### Empty product searches
+
+A rendered search panel replaces the native WooCommerce notice for that loop only. The header help link and the search panel use the same green WhatsApp button with a white label on hover and focus.
+
+### Newsletter (2.21)
+`[motored_newsletter source="footer"]` renders a self-contained form. Default source is shortcode. The public selectors are `.motored-newsletter`, `.motored-newsletter__row` and `.motored-newsletter__feedback`. Core provides structural styles, --motored-focus-color, live feedback, consent, privacy link and conditional assets. Themes own placement and color. Keep the feedback area reserved. No form on checkout or while disabled. Never cache the wc-ajax endpoint.
 
 ## Planned (not implemented yet)
 

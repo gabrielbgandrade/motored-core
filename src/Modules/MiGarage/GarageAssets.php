@@ -134,6 +134,19 @@ final class GarageAssets {
 				'verifySpecs'          => __( 'Check load/speed rating against your manual.', 'motored-core' ),
 				'equivNote'            => __( 'replaces', 'motored-core' ),
 				'viewGarage'           => __( 'View my garage', 'motored-core' ),
+				/* translators: %s: consulted motorcycle label. */
+				'consultingFor'        => __( 'Checking for %s', 'motored-core' ),
+				/* translators: %s: saved active motorcycle label. */
+				'savedBikeLabel'       => __( 'Your saved motorcycle (%s):', 'motored-core' ),
+				'checkAnotherBike'     => __( 'Check another motorcycle', 'motored-core' ),
+				/* translators: %s: consulted motorcycle label. */
+				'useConsultedBike'     => __( 'Save %s to My Garage', 'motored-core' ),
+				/* translators: %s: saved active motorcycle label. */
+				'backToSavedBike'      => __( 'Back to %s', 'motored-core' ),
+				/* translators: %s: consulted motorcycle label. */
+				'compatConsulted'      => __( 'Fits %s', 'motored-core' ),
+				/* translators: %s: consulted motorcycle label. */
+				'incompatConsulted'    => __( 'Does not fit %s', 'motored-core' ),
 				'askFit'               => __( 'Does it fit your motorcycle?', 'motored-core' ),
 				'pickBike'             => __( 'Select your motorcycle', 'motored-core' ),
 				'changeBike'           => __( 'Change motorcycle', 'motored-core' ),

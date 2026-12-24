@@ -349,3 +349,9 @@ Run on a classic theme (Flatsome or a fork) AND a block theme; see `docs/REVIEW-
       back and other Motored sections keep their values. Deactivating motored-core also restores everything.
 - [ ] Query Monitor on an admin page with the module on: no extra query beyond the primed options, no Motored asset
       outside the Motored screens; the storefront has no new query or asset.
+
+### Newsletter (#161)
+- Use an isolated mailbox and blocked external recipients. Verify the sender, es_AR content, preserved fragments, one scheduled delivery and a pending record before explicit POST.
+- Exercise duplicate POSTs, expired links, cancellation while disabled, new consent and 30-day cleanup. Test a failed mail transport followed by a controlled resend.
+- Verify trusted proxy address restoration and no request-body logging. Compare cached and uncached footer submissions with cold and warm Redis. Bypass all wc-ajax requests and purge HTML after changing the switch.
+- Check both checkout types, keyboard navigation, 390px, admin permissions and exports. Test destructive uninstall only in an isolated installation.

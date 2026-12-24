@@ -76,8 +76,9 @@ assert.equal(scenario({ ignoreHook: true }).sent.length, 0);
 assert.equal(scenario({ nav: { webdriver: true } }).scripts.length, 0);
 assert.equal(scenario({ href: 'https://shop.example.test/shop/?uxb_iframe' }).scripts.length, 0);
 assert.equal(scenario({ href: 'https://mirror.example.test/shop/' }).scripts.length, 0);
-assert.equal(scenario({ href: 'https://shop.example.test/shop/?password_token=private' }).sent[0].url, '/other');
-assert.equal(scenario({ href: 'https://shop.example.test/unknown/private' }).sent[0].url, '/other');
+assert.equal(scenario({ href: 'https://shop.example.test/shop/?password_token=private' }).sent[0].url, '/shop/');
+assert.equal(scenario({ href: 'https://shop.example.test/unknown/private' }).sent[0].url, '/shop/');
+assert.equal(scenario({ href: 'https://shop.example.test/unknown/private?utm_source=newsletter', runtime: { route: { path: '/other', verified: false } } }).sent[0].url, '/other');
 
 const signal = scenario({ nav: { globalPrivacyControl: true } });
 assert.equal(signal.scripts.length, 0);

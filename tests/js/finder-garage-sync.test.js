@@ -130,7 +130,7 @@ function makeNode(tag = 'div', onFocus = null) {
 	return node;
 }
 
-function setupHarness(initialStorage = {}, initialBikes = [], initialActiveSlug = '', bikePayloadOverride = null) {
+function setupHarness(initialStorage = {}, initialBikes = [], initialActiveSlug = '', bikePayloadOverride = null, extraCfg = {}) {
 	const storeMap = new Map(Object.entries(initialStorage));
 	const localStorage = {
 		getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
@@ -238,6 +238,7 @@ function setupHarness(initialStorage = {}, initialBikes = [], initialActiveSlug 
 			bikes: 'https://example.test/wp-json/motored/v1/finder/bikes',
 			bike: 'https://example.test/wp-json/motored/v1/compat/bike/',
 			sizes: 'https://example.test/wp-json/motored/v1/filters/sizes',
+			help: extraCfg.help || '',
 			css: '',
 			shop: 'https://example.test/tienda/',
 			home: 'https://example.test/',
@@ -276,6 +277,8 @@ function setupHarness(initialStorage = {}, initialBikes = [], initialActiveSlug 
 				show: 'Ver cubiertas',
 				noMatch: 'Sin cubiertas',
 				bikePage: 'Ver ficha',
+				oemSize: 'Medida original',
+				globalHelp: 'Consultanos por WhatsApp',
 			},
 		},
 		Motored: {
@@ -483,6 +486,31 @@ test('a motorcycle with zero tires in stock shows inline noMatch message and bik
 	assert.equal(h.list.children[0].textContent, 'Ver ficha');
 	h.list.children[0].click();
 	assert.equal(h.location.href, 'https://example.test/motos/empty-bike-2025/');
+});
+
+test('a motorcycle with zero tires in stock offers OEM sizes and WhatsApp when configured', async () => {
+	const h = setupHarness(
+		{},
+		[{ slug: 'empty-bike-2025', label: 'Empty Bike 2025+', style: 'sport' }],
+		'empty-bike-2025',
+		{
+			slug: 'empty-bike-2025',
+			label: 'Empty Bike 2025+',
+			counts: { all: 0 },
+			oem: { f: '100/90-18', r: '130/70-18' },
+			pageUrl: 'https://example.test/motos/empty-bike-2025/',
+		},
+		{ help: 'https://wa.me/5491100000000' }
+	);
+
+	h.openFinder();
+	h.chipsBox.querySelector('.motored-finder__chip--garage .motored-finder__chip-pick').click();
+	await new Promise((r) => setImmediate(r));
+	assert.equal(h.label.textContent, 'Sin cubiertas');
+	assert.equal(h.list.children.length, 4);
+	assert.match(h.list.children[1].textContent, /100\/90-18/);
+	assert.match(h.list.children[2].textContent, /130\/70-18/);
+	assert.match(h.list.children[3].textContent, /Consultanos por WhatsApp/);
 });
 
 test('removing from MI GARAGE removes immediately with no inline undo bar', () => {

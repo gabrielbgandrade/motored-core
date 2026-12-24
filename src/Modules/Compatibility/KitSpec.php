@@ -31,6 +31,13 @@ final class KitSpec {
 	public const TUBE_SLUGS = array( 'tl', 'tt', 'tl-tt' );
 
 	/**
+	 * Allowed kit inner-tube inclusion flags ('' = not specified, never assume included).
+	 *
+	 * @var list<string>
+	 */
+	public const KIT_TUBES = array( 'none', 'included' );
+
+	/**
 	 * Builds one axle from form values, or null when the size is not valid.
 	 *
 	 * Load and speed typed after the size ("130/70-17 62H") fill the empty fields.
@@ -74,7 +81,7 @@ final class KitSpec {
 	 * Reads a stored spec (array or JSON string) and returns a clean copy, or null when it is not a usable kit sheet.
 	 *
 	 * @param mixed $raw Stored meta value.
-	 * @return array{v:int,front:array{size:string,designation:string,line:string,load:int|null,speed:string,construction:string,tube:string},rear:array{size:string,designation:string,line:string,load:int|null,speed:string,construction:string,tube:string}}|null
+	 * @return array{v:int,front:array{size:string,designation:string,line:string,load:int|null,speed:string,construction:string,tube:string},rear:array{size:string,designation:string,line:string,load:int|null,speed:string,construction:string,tube:string},tubes:string}|null
 	 */
 	public static function normalize( $raw ): ?array {
 		if ( is_string( $raw ) && '' !== $raw ) {
@@ -92,7 +99,18 @@ final class KitSpec {
 			'v'                  => self::VERSION,
 			TireSpecs::POS_FRONT => $front,
 			TireSpecs::POS_REAR  => $rear,
+			'tubes'              => self::clean_tubes( $raw['tubes'] ?? '' ),
 		);
+	}
+
+	/**
+	 * Sanitizes the optional kit inner-tube inclusion flag ('' = not specified).
+	 *
+	 * @param mixed $raw Raw value.
+	 */
+	public static function clean_tubes( $raw ): string {
+		$value = is_string( $raw ) ? strtolower( trim( $raw ) ) : '';
+		return in_array( $value, self::KIT_TUBES, true ) ? $value : '';
 	}
 
 	/**

@@ -299,6 +299,31 @@
 	line-height: 1.35;
 }
 
+.motored-compat-badge__context {
+	margin: 0 0 0.2rem;
+	font-size: 0.78em;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	color: var(--motored-muted-color, color-mix(in srgb, currentColor 72%, transparent));
+}
+
+.motored-compat-badge__saved {
+	margin: 0.45rem 0 0;
+	padding-top: 0.4rem;
+	border-top: 1px solid var(--motored-line-color, color-mix(in srgb, currentColor 20%, transparent));
+	font-size: 0.84em;
+	line-height: 1.35;
+}
+
+.motored-compat-badge__saved.is-no {
+	color: var(--motored-no);
+}
+
+.motored-compat-badge__saved.is-ok {
+	color: var(--motored-ok);
+}
+
 .motored-compat-badge__actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -1090,6 +1115,13 @@ button.motored-compat-badge__link {
 .motored-plans--loop .motored-plans-link {
 	display: block;
 	text-align: center;
+}
+
+.motored-plans-note {
+	margin: 0.5rem 0 0;
+	font-size: 0.85em;
+	line-height: 1.35;
+	color: var(--motored-muted-color, color-mix(in srgb, currentColor 72%, transparent));
 }
 
 /* Compact loop badge ([data-motored-fit-slot], contract 1.6): the bike icon with a tooltip on hover, focus or tap. */

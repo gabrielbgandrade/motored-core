@@ -32,7 +32,7 @@ final class ProductWidget {
 			return;
 		}
 		$product = $GLOBALS['product'] ?? null;
-		if ( ! $product instanceof \WC_Product || ! $product->needs_shipping() ) {
+		if ( ! $product instanceof \WC_Product || ! $product->needs_shipping() || ! $product->is_in_stock() ) {
 			return;
 		}
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in QuoteRenderer.
@@ -48,13 +48,13 @@ final class ProductWidget {
 		if ( ! Config::enabled() ) {
 			return '';
 		}
-		$atts = shortcode_atts( array( 'product' => 0 ), is_array( $atts ) ? $atts : array(), self::SHORTCODE );
-		$id   = absint( $atts['product'] );
-		if ( 0 === $id ) {
-			$current = $GLOBALS['product'] ?? null;
-			$id      = $current instanceof \WC_Product ? $current->get_id() : 0;
+		$atts    = shortcode_atts( array( 'product' => 0 ), is_array( $atts ) ? $atts : array(), self::SHORTCODE );
+		$id      = absint( $atts['product'] );
+		$product = $id > 0 && function_exists( 'wc_get_product' ) ? wc_get_product( $id ) : ( $GLOBALS['product'] ?? null );
+		if ( ! $product instanceof \WC_Product || ! $product->needs_shipping() || ! $product->is_in_stock() ) {
+			return '';
 		}
-		return $id > 0 ? $this->html( $id ) : '';
+		return $this->html( $product->get_id() );
 	}
 
 	/**

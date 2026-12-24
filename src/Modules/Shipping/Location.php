@@ -59,7 +59,7 @@ final class Location {
 	}
 
 	/**
-	 * Card tag (after the price in the loop).
+	 * Card tag (above the price in the loop, priority 9).
 	 */
 	public function loop_tag(): void {
 		$this->tag( 'loop' );
@@ -75,7 +75,7 @@ final class Location {
 			return;
 		}
 		$product = $GLOBALS['product'] ?? null;
-		if ( ! $product instanceof \WC_Product || ! $product->needs_shipping() ) {
+		if ( ! $product instanceof \WC_Product || ! $product->needs_shipping() || ! $product->is_in_stock() ) {
 			return;
 		}
 		$price = (float) wc_get_price_to_display( $product );

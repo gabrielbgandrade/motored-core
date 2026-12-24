@@ -155,4 +155,46 @@ final class SearchIntentSearchTest extends TestCase {
 		$this->assertStringContainsString( 'Interceptor 650 &quot;Doble propósito&quot;', $html );
 		$this->assertSame( 2, substr_count( $html, 'motored-search-bikes__item' ) );
 	}
+
+	public function test_empty_search_suggests_oem_or_similar_sizes_and_whatsapp(): void {
+		foreach ( array( 'esc_html', 'esc_attr', 'esc_url', 'esc_html__' ) as $fn ) {
+			Functions\when( $fn )->alias( static fn( $v ) => htmlspecialchars( (string) $v, ENT_QUOTES ) );
+		}
+		Functions\when( 'add_query_arg' )->alias(
+			static function ( $args, $url ) {
+				return $url . '?' . http_build_query( $args );
+			}
+		);
+		Functions\when( 'home_url' )->justReturn( 'https://shop.test/' );
+		Functions\when( 'wc_get_page_permalink' )->justReturn( 'https://shop.test/tienda/' );
+		Functions\when( 'get_option' )->justReturn( array() );
+
+		$combos = array(
+			array( 'w' => '150', 'wl' => '150', 'p' => '70', 'pl' => '70', 'r' => '17', 'rl' => '17', 'c' => 7, 'd' => array() ),
+			array( 'w' => '140', 'wl' => '140', 'p' => '70', 'pl' => '70', 'r' => '17', 'rl' => '17', 'c' => 4, 'd' => array() ),
+			array( 'w' => '100', 'wl' => '100', 'p' => '90', 'pl' => '90', 'r' => '18', 'rl' => '18', 'c' => 9, 'd' => array() ),
+			array( 'w' => '130', 'wl' => '130', 'p' => '70', 'pl' => '70', 'r' => '18', 'rl' => '18', 'c' => 6, 'd' => array() ),
+		);
+
+		$similar = SearchBikeSuggest::suggested_sizes( '155/70-17', array(), $combos );
+		$this->assertSame( array( '150/70-17', '140/70-17' ), array_column( $similar, 'label' ) );
+
+		$models   = SearchBikeSuggest::models_for( 'royal enfield interceptor', $this->finder_index() );
+		$profiles = array(
+			'royal-enfield-interceptor-650-2019-actual' => array(
+				'front' => array( '1009018' => array( 'type' => 'oem', 'desig' => '100/90-18' ) ),
+				'rear'  => array( '1307018' => array( 'type' => 'oem', 'desig' => '130/70-18' ) ),
+			),
+		);
+		$oem = SearchBikeSuggest::suggested_sizes( 'interceptor', $models, $combos, $profiles );
+		$this->assertSame( array( '100/90-18', '130/70-18' ), array_column( $oem, 'label' ) );
+		$this->assertSame( 9, $oem[0]['count'] );
+
+		$html = SearchBikeSuggest::html( array(), false, $similar, 'https://wa.me/5491100000000' );
+		$this->assertStringContainsString( 'We could not find tires for that search', $html );
+		$this->assertStringContainsString( 'Similar sizes in stock', $html );
+		$this->assertStringContainsString( '150/70-17', $html );
+		$this->assertStringContainsString( 'href="https://wa.me/5491100000000"', $html );
+		$this->assertStringContainsString( 'Ask us on WhatsApp', $html );
+	}
 }

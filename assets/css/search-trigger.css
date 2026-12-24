@@ -99,6 +99,10 @@
 	cursor: pointer;
 }
 
+.motored-search--global .motored-finder__option.is-out-of-stock {
+	opacity: 0.72;
+}
+
 .motored-search__option-link {
 	display: flex;
 	align-items: inherit;

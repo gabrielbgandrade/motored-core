@@ -22,7 +22,7 @@ final class Api {
 	 * Contract version. Bump the minor for additions, the major for breaking changes
 	 * (and update docs/THEME-CONTRACT.md plus the theme in the same change).
 	 */
-	public const CONTRACT = '2.19';
+	public const CONTRACT = '2.21';
 
 	/**
 	 * The current page's configured WhatsApp button target, empty when hidden.
@@ -73,7 +73,7 @@ final class Api {
 	 * `kit` (kit size pair label), `search` (product search text) and `labels` (values of the other active filters,
 	 * e.g. "Delantera", "Pirelli"). Empty strings / array when the catalog filters are off or nothing applies.
 	 *
-	 * @return array{heading:string,moto:string,size:string,kit:string,search:string,labels:list<string>}
+	 * @return array{heading:string,moto:string,size:string,kit:string,search:string,labels:list<string>,in_stock:int,out_of_stock:int}
 	 */
 	public static function catalog_subject(): array {
 		return \Motored\Core\Modules\CatalogFilters\FilterRenderer::catalog_subject();

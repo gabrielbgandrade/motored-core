@@ -195,6 +195,7 @@ final class TireAttributePlan {
 			'v'                  => KitSpec::VERSION,
 			TireSpecs::POS_FRONT => $axles[ TireSpecs::POS_FRONT ],
 			TireSpecs::POS_REAR  => $axles[ TireSpecs::POS_REAR ],
+			'tubes'              => KitSpec::clean_tubes( $in['tubes'] ?? '' ),
 		);
 
 		$terms[ TireSpecs::ATTR_FRONT_SIZE ]   = self::size_term( $axles[ TireSpecs::POS_FRONT ]['size'] );

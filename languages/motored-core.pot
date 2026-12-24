@@ -10261,3 +10261,109 @@ msgstr ""
 #: src/Modules/CatalogFilters/SearchFinder.php
 msgid "Available tire sizes"
 msgstr ""
+
+msgid "Accept signups and send confirmation emails"
+msgstr ""
+
+msgid "Access denied."
+msgstr ""
+
+msgid "Action unavailable. Check the status or try again later."
+msgstr ""
+
+msgid "By subscribing, you agree to receive news by email. You can unsubscribe at any time."
+msgstr ""
+
+msgid "Confirm permanent deletion"
+msgstr ""
+
+msgid "Confirm subscription"
+msgstr ""
+
+msgid "Confirm within 24 hours to receive news from Motored. If you did not request this, ignore this email."
+msgstr ""
+
+msgid "Confirm your newsletter subscription"
+msgstr ""
+
+msgid "Confirmation date"
+msgstr ""
+
+msgid "Done."
+msgstr ""
+
+msgid "Email address"
+msgstr ""
+
+msgid "Enter a valid email address."
+msgstr ""
+
+msgid "Get news, offers and launches from Motored."
+msgstr ""
+
+msgid "Leave empty"
+msgstr ""
+
+msgid "Newsletter"
+msgstr ""
+
+msgid "Newsletter confirmation"
+msgstr ""
+
+msgid "Open the original link with JavaScript enabled."
+msgstr ""
+
+msgid "Pending confirmation"
+msgstr ""
+
+msgid "Privacy policy"
+msgstr ""
+
+msgid "Registration date"
+msgstr ""
+
+msgid "Resend confirmation"
+msgstr ""
+
+msgid "Search by email"
+msgstr ""
+
+msgid "Source"
+msgstr ""
+
+msgid "Subscribe"
+msgstr ""
+
+msgid "Subscribed"
+msgstr ""
+
+msgid "Thank you! Check your email to confirm your subscription."
+msgstr ""
+
+msgid "This link is invalid or expired."
+msgstr ""
+
+msgid "Unsubscribed"
+msgstr ""
+
+msgid "We could not process your request. Please try again later."
+msgstr ""
+
+msgid "You have unsubscribed."
+msgstr ""
+
+msgid "Your email address"
+msgstr ""
+
+msgid "Your subscription is confirmed."
+msgstr ""
+
+msgid "Footer"
+msgstr ""
+
+msgid "Shortcode"
+msgstr ""
+
+msgctxt "Newsletter subscribers"
+msgid "All"
+msgstr ""

@@ -1435,3 +1435,12 @@ Each finding was checked against the code; only confirmed ones were changed.
 - **Theme:** standard and UX Products cards place the positive badge outside the image link, with a round white background. KIT uses the structured flag from `Api::tire_card()`. The compact mobile row wraps only between complete kit sizes when necessary. On mobile, a shipping arrival estimate replaces "Envío gratis"; without an estimate, the label remains.
 - **Header:** mobile reveal-on-up uses a 40px threshold and the existing Sticky settings. Guest account links in the mobile header and menu use the existing WooCommerce lightbox when enabled.
 - **Review:** fixed the image-link nesting, added the slot to the alternate UX Products renderer, and corrected a reveal timer race. In the local paired store, checked the popup login and register tabs, sticky reveal, the kit at 320px and 375px, free shipping at CP 1425, and the same kit with both a compatible TRK 502 and an incompatible TRK 502 X.
+
+### Empty search review
+
+Verified a single search panel for “honda wa” at 390 and 1280 px in local Chromium. Both WhatsApp links retained white text on hover. The native notice remains registered when no panel is available.
+
+### Newsletter double opt-in (contract 2.21)
+Migration 2026122401 stores consent separately from customer accounts. Marketing owns subscriber operations. WooCommerce settings control intake. No campaigns. Review covered the atomic worker claim, failure release, limiter scope, admin screen scheduling, nonce markup and checkout asset budget. Local checks used mock transport, synthetic addresses, two concurrent POSTs, browser confirmation, filtered CSV, privacy callbacks and a disposable WordPress prefix for activation and both uninstall modes. See VERIFY #161 for infrastructure checks.
+
+Local validation used a cached HTML replay without Redis, zero idle newsletter requests, a real cart and checkout without newsletter assets, and a subscriber-role export denial. Composer passed 1,328 tests with one PHPUnit deprecation. The newsletter JS regression passed. Two Analytics path assertions also failed against their original HEAD sources and remain outside this change.

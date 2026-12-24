@@ -291,6 +291,7 @@ function createHarness(opts = {}) {
 			products: 'http://localhost:8888/wp-json/motored/v1/finder/products',
 			shop: 'http://localhost:8888/tienda/',
 			home: 'http://localhost:8888/',
+			help: opts.help || '',
 			brandParam: 'product_brand',
 			inStockOnly: true,
 			attrs: { w: 'ancho', p: 'perfil', r: 'rodado', k: 'construccion', u: 'uso' },
@@ -314,7 +315,8 @@ function createHarness(opts = {}) {
 				globalAll: 'Ver todos los resultados',
 				globalEmpty: 'Buscá cubiertas.',
 				globalNoResults: 'Sin sugerencias.',
-				globalHelp: 'Pedí ayuda',
+				globalHelp: 'Consultanos por WhatsApp',
+				globalSimilarSizes: 'Medidas similares en stock',
 				posFront: 'Delantera',
 				posRear: 'Trasera',
 				posKit: 'Delantera y trasera (kit)',
@@ -371,6 +373,7 @@ function createHarness(opts = {}) {
 		panel,
 		input,
 		clearBtn,
+		help,
 		doc,
 		list,
 		label,
@@ -394,6 +397,8 @@ function createHarness(opts = {}) {
 					main: main ? main.textContent : '',
 					rest: rest ? rest.textContent : '',
 					meta: meta ? meta.textContent : '',
+					className: o.className || '',
+					liClassName: (o.parentNode && o.parentNode.className) || o.className || '',
 					href: o.href || o.getAttribute('href'),
 					node: o,
 				};
@@ -860,4 +865,97 @@ test('truly missing kit pair shows noKits message', async () => {
 	h.type('80/100-14+3.00');
 	await new Promise((r) => setTimeout(r, 250));
 	assert.equal(h.label.textContent, 'No encontramos un kit con esas medidas');
+});
+
+test('size kit rows use kits en stock copy and out-of-stock products get is-out-of-stock class', async () => {
+	const h = createHarness({
+		sizes: {
+			version: 'v1',
+			inStockOnly: true,
+			sizes: [{ s: '150/70-17', w: '150', p: '70', r: '17', c: 7, d: [] }],
+			kits: [{ k: '110/80-19+150/70-17', f: '110/80-19', r: '150/70-17', c: 3 }],
+			brands: [],
+		},
+		i18n: {
+			tireOneInStock: '1 cubierta en stock',
+			tireManyInStock: '%d cubiertas en stock',
+			kitOneInStock: '1 kit en stock',
+			kitManyInStock: '%d kits en stock',
+		},
+		fetch: async (url) => {
+			const u = new URL(url);
+			if (u.pathname.endsWith('/filters/sizes')) {
+				return {
+					ok: true,
+					json: async () => ({
+						version: 'v1',
+						inStockOnly: true,
+						sizes: [{ s: '150/70-17', w: '150', p: '70', r: '17', c: 7, d: [] }],
+						kits: [{ k: '110/80-19+150/70-17', f: '110/80-19', r: '150/70-17', c: 3 }],
+						brands: [],
+					}),
+				};
+			}
+			if (u.pathname.endsWith('/finder/products')) {
+				return {
+					ok: true,
+					json: async () => ({
+						products: [
+							{ label: 'Cubierta disponible', url: 'http://localhost:8888/p/in', in_stock: true },
+							{ label: 'Cubierta agotada', url: 'http://localhost:8888/p/out', meta: 'Sin stock', in_stock: false },
+						],
+						suggestions: [],
+						categories: [],
+					}),
+				};
+			}
+			return { ok: true, json: async () => ({ models: [], more: 0 }) };
+		},
+	});
+	h.focus();
+	h.type('110/80-19+150/70-17');
+	await new Promise((r) => setTimeout(r, 250));
+	const opts = h.options();
+	assert.equal(opts[0].main, 'Kit');
+	assert.equal(opts[0].meta, '3 kits en stock');
+	const outOpt = opts.find((o) => o.main === 'Cubierta agotada');
+	assert.ok(outOpt, 'out-of-stock product is rendered');
+	assert.equal(outOpt.meta, 'Sin stock');
+	assert.match(outOpt.liClassName, /is-out-of-stock/);
+});
+
+test('unmatched size in global search suggests same-rim stocked sizes and shows WhatsApp help', async () => {
+	const h = createHarness({
+		help: 'https://wa.me/5491100000000',
+		fetch: async (url) => {
+			const u = new URL(url);
+			if (u.pathname.endsWith('/filters/sizes')) {
+				return {
+					ok: true,
+					json: async () => ({
+						version: 'v1',
+						inStockOnly: true,
+						sizes: [
+							{ w: '150', wl: '150', p: '70', pl: '70', r: '17', rl: '17', c: 7, d: [] },
+							{ w: '140', wl: '140', p: '70', pl: '70', r: '17', rl: '17', c: 4, d: [] },
+							{ w: '100', wl: '100', p: '90', pl: '90', r: '18', rl: '18', c: 9, d: [] },
+						],
+						kits: [],
+						brands: [],
+					}),
+				};
+			}
+			return { ok: true, json: async () => ({ products: [], suggestions: [], categories: [], models: [], more: 0 }) };
+		},
+	});
+	h.focus();
+	h.type('155/70-17');
+	await new Promise((r) => setTimeout(r, 250));
+	assert.ok(h.groups().includes('Medidas similares en stock'));
+	const labels = h.options().map((o) => o.main);
+	assert.ok(labels.includes('150/70-17'));
+	assert.ok(labels.includes('140/70-17'));
+	assert.ok(!labels.includes('100/90-18'));
+	assert.equal(h.help.hidden, false);
+	assert.equal(h.help.textContent, 'Consultanos por WhatsApp');
 });

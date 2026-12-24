@@ -7,7 +7,9 @@ use Brain\Monkey\Functions;
 use Motored\Core\Modules\Shipping\Arrival;
 use Motored\Core\Modules\Shipping\CartRates;
 use Motored\Core\Modules\Shipping\Config;
+use Motored\Core\Modules\Shipping\Location;
 use Motored\Core\Modules\Shipping\Postcode;
+use Motored\Core\Modules\Shipping\ProductWidget;
 use Motored\Core\Modules\Shipping\QuoteRenderer;
 use Motored\Core\Modules\Shipping\RateRules;
 use Motored\Core\Modules\Shipping\ShippingModule;
@@ -343,5 +345,39 @@ final class ShippingRulesTest extends TestCase {
 		Actions\expectAdded( 'wc_ajax_motored_shipping_zone' )->never();
 		Functions\expect( 'add_shortcode' )->twice();
 		$module->register();
+	}
+
+	public function test_shipping_tag_and_widget_skip_out_of_stock_products(): void {
+		$this->fake_storage();
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		$this->options[ 'motored_' . Config::OPTION_KEY ] = array(
+			'enabled'        => 'yes',
+			'loop_tags'      => 'yes',
+			'product_widget' => 'yes',
+		);
+
+		$oos = \Mockery::mock( 'WC_Product' );
+		$oos->shouldReceive( 'needs_shipping' )->andReturn( true );
+		$oos->shouldReceive( 'is_in_stock' )->andReturn( false );
+		$oos->shouldReceive( 'get_id' )->andReturn( 101 );
+
+		$GLOBALS['product'] = $oos;
+		Functions\when( 'shortcode_atts' )->alias( static fn( array $pairs, array $atts ) => array_merge( $pairs, $atts ) );
+		Functions\when( 'absint' )->alias( static fn( $v ) => abs( (int) $v ) );
+		Functions\when( 'wc_get_product' )->alias( static fn( $id ) => 101 === (int) $id ? $oos : null );
+		Functions\when( 'wc_get_price_to_display' )->justReturn( 100000.0 );
+
+		ob_start();
+		( new Location() )->loop_tag();
+		$loop_html = (string) ob_get_clean();
+		$this->assertSame( '', $loop_html, 'out-of-stock card must not render shipping tag' );
+
+		ob_start();
+		( new ProductWidget() )->render();
+		$widget_html = (string) ob_get_clean();
+		$this->assertSame( '', $widget_html, 'out-of-stock product page must not render shipping widget' );
+		$this->assertSame( '', ( new ProductWidget() )->shortcode( array( 'product' => 101 ) ), 'shortcode must skip out-of-stock product' );
+
+		unset( $GLOBALS['product'] );
 	}
 }

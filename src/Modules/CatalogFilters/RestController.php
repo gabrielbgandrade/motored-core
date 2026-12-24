@@ -119,8 +119,37 @@ final class RestController {
 			return RestCache::response( $request, $payload, 60, 60 );
 		}
 
-		$in_stock   = Config::grid_hides_out_of_stock();
-		$ids        = ProductSearch::search( $query, $in_stock, 25, ProductSearch::index( true ), null, true );
+		$in_stock = Config::grid_hides_out_of_stock();
+		$ids      = ProductSearch::search( $query, $in_stock, 25, ProductSearch::index( true ), null, true );
+		if ( $ids ) {
+			_prime_post_caches( $ids );
+			CompatStorefront::prime_product_ids( $ids );
+		}
+		$products_by_id = array();
+		$stock_map      = array();
+		$in_stock_ids   = array();
+		$out_stock_ids  = array();
+		foreach ( $ids as $id ) {
+			$product = wc_get_product( $id );
+			if ( ! $product instanceof \WC_Product || 'publish' !== $product->get_status() || post_password_required( $id ) ||
+				in_array( $product->get_catalog_visibility(), array( 'catalog', 'hidden' ), true )
+			) {
+				continue;
+			}
+			$is_available = $product->is_in_stock();
+			if ( $in_stock && ! $is_available ) {
+				continue;
+			}
+			$products_by_id[ $id ] = $product;
+			$stock_map[ $id ]      = $is_available;
+			if ( $is_available ) {
+				$in_stock_ids[] = $id;
+			} else {
+				$out_stock_ids[] = $id;
+			}
+		}
+		$ids = array_merge( $in_stock_ids, $out_stock_ids );
+
 		$bike_slug  = '';
 		$bike_label = '';
 		$kit_ids    = array();
@@ -146,25 +175,16 @@ final class RestController {
 				);
 			}
 		}
-		if ( $ids ) {
-			_prime_post_caches( $ids );
-			CompatStorefront::prime_product_ids( $ids );
-		}
 		$parts = SearchText::query_parts( $query );
 		$seen  = array();
 		foreach ( $ids as $id ) {
-			$product = wc_get_product( $id );
-			if ( ! $product instanceof \WC_Product || 'publish' !== $product->get_status() || post_password_required( $id ) ||
-				in_array( $product->get_catalog_visibility(), array( 'catalog', 'hidden' ), true ) ||
-				( $in_stock && ! $product->is_in_stock() )
-			) {
-				continue;
-			}
-			$card  = TireCard::for_product( $product );
-			$size  = $card['size'] ?? '';
-			$model = $card['model'] ?? '';
-			$brand = ProductSchemaEnhancer::resolve_brand( $product );
-			$label = trim( str_starts_with( SearchText::normalize( $model ), SearchText::normalize( $brand ) . ' ' ) ? $model : $brand . ' ' . $model );
+			$product      = $products_by_id[ $id ];
+			$is_available = $stock_map[ $id ];
+			$card         = TireCard::for_product( $product );
+			$size         = $card['size'] ?? '';
+			$model        = $card['model'] ?? '';
+			$brand        = ProductSchemaEnhancer::resolve_brand( $product );
+			$label        = trim( str_starts_with( SearchText::normalize( $model ), SearchText::normalize( $brand ) . ' ' ) ? $model : $brand . ' ' . $model );
 			if ( '' !== $model && SearchText::matches_parts( SearchText::haystack( $label ), $parts ) ) {
 				$skey = SearchText::normalize( $label );
 				if ( '' !== $skey && ! isset( $payload['suggestions'][ $skey ] ) ) {
@@ -191,19 +211,27 @@ final class RestController {
 			}
 			$seen[ $url ] = true;
 			$row          = array(
-				'label' => $title,
-				'url'   => $url,
+				'label'    => $title,
+				'url'      => $url,
+				'in_stock' => $is_available,
 			);
+			$meta_parts   = array();
 			if ( '' !== $bike_slug ) {
 				if ( isset( $kit_ids[ $id ] ) ) {
-					$row['meta'] = __( 'Complete kit', 'motored-core' );
+					$meta_parts[] = __( 'Complete kit', 'motored-core' );
 				} elseif ( isset( $front_ids[ $id ] ) && isset( $rear_ids[ $id ] ) ) {
-					$row['meta'] = __( 'Front / Rear', 'motored-core' );
+					$meta_parts[] = __( 'Front / Rear', 'motored-core' );
 				} elseif ( isset( $front_ids[ $id ] ) ) {
-					$row['meta'] = __( 'Front', 'motored-core' );
+					$meta_parts[] = __( 'Front', 'motored-core' );
 				} elseif ( isset( $rear_ids[ $id ] ) ) {
-					$row['meta'] = __( 'Rear', 'motored-core' );
+					$meta_parts[] = __( 'Rear', 'motored-core' );
 				}
+			}
+			if ( ! $is_available ) {
+				$meta_parts[] = __( 'Out of stock', 'motored-core' );
+			}
+			if ( ! empty( $meta_parts ) ) {
+				$row['meta'] = implode( ' · ', $meta_parts );
 			}
 			$payload['products'][] = $row;
 		}

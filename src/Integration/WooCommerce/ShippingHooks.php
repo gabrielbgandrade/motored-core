@@ -121,13 +121,12 @@ final class ShippingHooks {
 	}
 
 	/**
-	 * Product cards: right below the price (WooCommerce prints it at 10 and registers first), above the payment
-	 * block (11).
+	 * Product cards: right above the price (WooCommerce prints it at 10) so price, installments and transfer stay grouped.
 	 *
 	 * @param callable $callback Callback.
 	 */
 	public static function register_loop_tag( callable $callback ): void {
-		add_action( 'woocommerce_after_shop_loop_item_title', $callback, 10 );
+		add_action( 'woocommerce_after_shop_loop_item_title', $callback, 9 );
 	}
 
 	/**

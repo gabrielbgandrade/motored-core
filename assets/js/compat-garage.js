@@ -9,6 +9,8 @@
 	'use strict';
 
 	var GUEST_KEY = 'motored_garage_guest_v2';
+	var CONSULT_KEY = 'motored_consulted_bike_v1';
+	var CONSULT_TTL = 18e5; // 30 min
 	var EVENT = 'motored:garage';
 	var PRIORITY = { oem: 3, alt: 2, equiv: 1 };
 	var STYLES = { sport: 1, touring: 1, trail: 1, scooter: 1, custom: 1, motocross: 1 };
@@ -103,6 +105,101 @@
 		var s = read();
 		var profile = s.profiles[s.active];
 		return profile && profile.schema === 2 ? profile : null;
+	}
+
+	function readConsulted() {
+		try {
+			var raw = JSON.parse(getItem(true, CONSULT_KEY) || 'null');
+			if (!raw || typeof raw !== 'object' || typeof raw.slug !== 'string' || !raw.slug) {
+				return null;
+			}
+			if (!raw.ts || Date.now() - raw.ts > CONSULT_TTL) {
+				removeItem(true, CONSULT_KEY);
+				return null;
+			}
+			return raw;
+		} catch (e) {
+			return null;
+		}
+	}
+
+	function writeConsulted(entry) {
+		if (!entry || !entry.slug) {
+			return;
+		}
+		var payload = {
+			slug: String(entry.slug),
+			label: String(entry.label || (entry.profile && entry.profile.label) || entry.slug),
+			profile: entry.profile && entry.profile.schema === 2 ? entry.profile : null,
+			ts: Date.now(),
+		};
+		setItem(true, CONSULT_KEY, JSON.stringify(payload));
+	}
+
+	function clearConsulted() {
+		removeItem(true, CONSULT_KEY);
+	}
+
+	var consultedFetching = '';
+	function fetchConsultedProfile(slug) {
+		if (!base || !slug || consultedFetching === slug) {
+			return;
+		}
+		consultedFetching = slug;
+		fetch(restUrl('/compat/bike/' + encodeURIComponent(slug)), { credentials: 'omit' })
+			.then(function (r) { return r.ok ? r.json() : null; })
+			.then(function (p) {
+				consultedFetching = '';
+				if (p && p.slug === slug && p.schema === 2) {
+					writeConsulted({ slug: p.slug, label: p.label, profile: p });
+					D.dispatchEvent(new Event(EVENT));
+				} else {
+					clearConsulted();
+				}
+			})
+			.catch(function () {
+				consultedFetching = '';
+			});
+	}
+
+	function syncConsultedFromContext() {
+		if (!D || typeof D.querySelector !== 'function') {
+			return;
+		}
+		var bar = D.querySelector('.motored-compat-bar');
+		var singleMarker = D.querySelector('.motored-fit-marker[data-ctx="single"]');
+		if (bar && bar.dataset.moto && bar.dataset.fitProfile) {
+			try {
+				var barProfile = JSON.parse(bar.dataset.fitProfile);
+				if (barProfile && barProfile.slug === bar.dataset.moto) {
+					writeConsulted({ slug: barProfile.slug, label: barProfile.label, profile: barProfile });
+				}
+			} catch (e) {}
+			return;
+		}
+		if (!singleMarker && D.querySelector('[data-motored-filters], .motored-garage-cta')) {
+			clearConsulted();
+			return;
+		}
+		if (singleMarker) {
+			var urlMoto = '';
+			try {
+				urlMoto = new URL(location.href).searchParams.get('moto') || '';
+			} catch (e) {}
+			urlMoto = urlMoto.trim().toLowerCase();
+			if (urlMoto) {
+				var existing = readConsulted();
+				if (!existing || existing.slug !== urlMoto || !existing.profile) {
+					writeConsulted({ slug: urlMoto, label: urlMoto, profile: null });
+					fetchConsultedProfile(urlMoto);
+				}
+				return;
+			}
+			var savedConsult = readConsulted();
+			if (savedConsult && !savedConsult.profile) {
+				fetchConsultedProfile(savedConsult.slug);
+			}
+		}
 	}
 
 	function restUrl(path) {
@@ -574,7 +671,13 @@
 			return;
 		}
 		status.textContent = '';
-		if (!pf) {
+
+		var consulted = readConsulted();
+		var consultedPf = consulted && consulted.profile && consulted.profile.schema === 2 ? consulted.profile : null;
+		var showConsulted = !!(consultedPf && (!pf || consultedPf.slug !== pf.slug));
+		var primaryPf = showConsulted ? consultedPf : pf;
+
+		if (!primaryPf) {
 			var ask = el('div', BADGE + ' ' + BADGE + '--empty');
 			var lead = el('div', BADGE + '__lead');
 			lead.append(bikeIcon(), el('p', BADGE + '__title', t.askFit || ''));
@@ -586,27 +689,32 @@
 			status.appendChild(ask);
 			return;
 		}
-		var r = ev(fit, pf);
+
+		var r = ev(fit, primaryPf);
 		var checkPid = Number(marker.dataset.productId || (window.motoredAnalyticsConfig && window.motoredAnalyticsConfig.page && window.motoredAnalyticsConfig.page.product));
-		var checkKey = checkPid + ':' + pf.slug + ':' + (r.ok ? '1' : '0');
+		var checkKey = checkPid + ':' + primaryPf.slug + ':' + (r.ok ? '1' : '0');
 		if (Number.isSafeInteger(checkPid) && checkPid > 0 && banner && banner.dataset.analyticsCheck !== checkKey) {
 			banner.dataset.analyticsCheck = checkKey;
-			D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'compatibility_check', data: { product_id: checkPid, moto: pf.slug, fits: !!r.ok } } }));
+			D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'compatibility_check', data: { product_id: checkPid, moto: primaryPf.slug, fits: !!r.ok } } }));
 		}
 		var actions = el('div', BADGE + '__actions');
 		// From a product page, always send the shopper straight to the filtered catalog (?moto=...) for fast comparison.
-		var catalogUrl = urlWithMoto(pf.slug, '', shopUrl());
+		var catalogUrl = urlWithMoto(primaryPf.slug, '', shopUrl());
 		var box = el('div', BADGE + ' ' + (r.ok ? BADGE + '--ok' : BADGE + '--no'));
 		var body = el('div', BADGE + '__body');
-		var totalCnt = pf.counts && typeof pf.counts.all === 'number' ? pf.counts.all : null;
+		var totalCnt = primaryPf.counts && typeof primaryPf.counts.all === 'number' ? primaryPf.counts.all : null;
 		var allLabel = totalCnt !== null && t.seeCompatCount ? fmt(t.seeCompatCount, totalCnt) : (t.seeCompat || '');
+
+		if (showConsulted) {
+			body.appendChild(el('p', BADGE + '__context', fmt(t.consultingFor || 'Checking for %s', primaryPf.label)));
+		}
 
 		if (r.ok) {
 			// A kit is not "una cubierta": say what the shopper is looking at.
-			var okTpl = r.ps[0] === 'kit' && t.compatWithKit ? t.compatWithKit : t.compatWith;
-			body.appendChild(el('p', BADGE + '__title', '✓ ' + fmt(okTpl, pf.label)));
+			var okTpl = showConsulted ? (t.compatConsulted || t.compatWith) : (r.ps[0] === 'kit' && t.compatWithKit ? t.compatWithKit : t.compatWith);
+			body.appendChild(el('p', BADGE + '__title', '✓ ' + fmt(okTpl, primaryPf.label)));
 			body.appendChild(el('p', BADGE + '__meta', detailText(r, fit)));
-			var okSizes = sizeLinks(pf);
+			var okSizes = sizeLinks(primaryPf);
 			if (okSizes) {
 				body.appendChild(okSizes);
 			}
@@ -614,16 +722,16 @@
 			all.href = catalogUrl;
 			actions.appendChild(all);
 		} else {
-			// With an active bike the product page always tells the truth; same shape as the fitting state, one way out.
-			var noTpl = fit && fit.p === 'kit' && t.incompatWithKit ? t.incompatWithKit : t.incompatWith;
-			body.appendChild(el('p', BADGE + '__title', fmt(noTpl || '', pf.label)));
-			var noSizes = sizeLinks(pf);
+			// With an active or consulted bike the product page always tells the truth.
+			var noTpl = showConsulted ? (t.incompatConsulted || t.incompatWith) : (fit && fit.p === 'kit' && t.incompatWithKit ? t.incompatWithKit : t.incompatWith);
+			body.appendChild(el('p', BADGE + '__title', fmt(noTpl || '', primaryPf.label)));
+			var noSizes = sizeLinks(primaryPf);
 			if (noSizes) {
 				body.appendChild(noSizes);
 			}
 			if (totalCnt === 0) {
 				if (t.noTiresForBike) {
-					body.appendChild(el('p', BADGE + '__meta', fmt(t.noTiresForBike, pf.label)));
+					body.appendChild(el('p', BADGE + '__meta', fmt(t.noTiresForBike, primaryPf.label)));
 				}
 			} else {
 				var fitLabel = totalCnt !== null && t.seeFitCount ? fmt(t.seeFitCount, totalCnt) : t.seeFit || allLabel;
@@ -633,9 +741,46 @@
 			}
 		}
 
-		var gTrigger = garageTriggerLink(t.viewGarage || '', BADGE + '__link', picker);
-		if (gTrigger) {
-			actions.appendChild(gTrigger);
+		if (showConsulted && pf) {
+			var savedRes = ev(fit, pf);
+			var savedMsg = savedRes.ok
+				? '✓ ' + fmt(savedRes.ps[0] === 'kit' && t.compatWithKit ? t.compatWithKit : t.compatWith, pf.label)
+				: fmt(fit && fit.p === 'kit' && t.incompatWithKit ? t.incompatWithKit : t.incompatWith, pf.label);
+			var savedNote = el('p', BADGE + '__saved ' + (savedRes.ok ? 'is-ok' : 'is-no'));
+			savedNote.appendChild(el('strong', '', fmt(t.savedBikeLabel || 'Your saved motorcycle (%s):', pf.label) + ' '));
+			savedNote.appendChild(D.createTextNode(savedMsg));
+			body.appendChild(savedNote);
+		}
+
+		if (showConsulted) {
+			var saveBtn = el('button', BADGE + '__link', fmt(t.useConsultedBike || 'Save %s to My Garage', primaryPf.label));
+			saveBtn.type = 'button';
+			saveBtn.addEventListener('click', function () {
+				window.motoredGarageSave(primaryPf).then(function () {
+					clearConsulted();
+					D.dispatchEvent(new Event(EVENT));
+				});
+			});
+			actions.appendChild(saveBtn);
+
+			if (pf) {
+				var backBtn = el('button', BADGE + '__link', fmt(t.backToSavedBike || 'Back to %s', pf.label));
+				backBtn.type = 'button';
+				backBtn.addEventListener('click', function () {
+					clearConsulted();
+					D.dispatchEvent(new Event(EVENT));
+				});
+				actions.appendChild(backBtn);
+			}
+		}
+
+		if (picker) {
+			actions.appendChild(pickerButton(picker, t.checkAnotherBike || t.changeBike || '', BADGE + '__link'));
+		} else {
+			var gTrigger = garageTriggerLink(t.viewGarage || '', BADGE + '__link', picker);
+			if (gTrigger) {
+				actions.appendChild(gTrigger);
+			}
 		}
 		body.appendChild(actions);
 		box.append(bikeIcon(), body);
@@ -986,6 +1131,14 @@
 		syncGuest: syncGuest, guestSync: function () { return guestSync; },
 	};
 	window.motoredGarageSetActive = setActive;
+	window.motoredGarageConsult = function (profile) {
+		if (!profile || !profile.slug) {
+			return Promise.resolve();
+		}
+		writeConsulted({ slug: profile.slug, label: profile.label, profile: profile });
+		D.dispatchEvent(new Event(EVENT));
+		return Promise.resolve();
+	};
 	window.motoredGarageSave = function (profile) {
 		var before = read();
 		var wasSaved = before.bikes.some(function (bike) { return bike.slug === profile.slug; });
@@ -1078,13 +1231,17 @@
 	}
 
 	D.addEventListener(EVENT, draw);
-	D.addEventListener('motored:filters-updated', draw);
+	D.addEventListener('motored:filters-updated', function () {
+		syncConsultedFromContext();
+		draw();
+	});
 	// Another tab changed the garage: re-render here too.
 	window.addEventListener('storage', function (e) {
 		if (e.key === KEY) {
 			D.dispatchEvent(new CustomEvent(EVENT));
 		}
 	});
+	syncConsultedFromContext();
 	draw();
 
 	var start = read();

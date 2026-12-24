@@ -227,8 +227,43 @@ final class CheckoutPlansTest extends TestCase {
 		$this->assertSame( 5, substr_count( $html, 'type="radio"' ) );
 		$this->assertMatchesRegularExpression( '/value="c9" checked/', $html );
 		$this->assertStringContainsString( '<span class="motored-plan-option__badge">10% OFF</span>', $html, 'cash plan shows its percentage' );
-		$this->assertMatchesRegularExpression( '/motored-plan-option is-selected"><label[^>]*><input[^>]*value="c9" checked/', $html );
+		$this->assertMatchesRegularExpression( '/motored-plan-option[^"]*is-selected[^"]*"><label[^>]*><input[^>]*value="c9" checked/', $html );
 		$this->assertStringNotContainsString( '10%', substr( $html, (int) strpos( $html, 'c9' ) ), 'surcharges never show a percentage' );
 		$this->assertStringNotContainsString( '20%', $html );
+	}
+
+	public function test_selector_collapses_extra_plans_on_mobile_and_expands_when_extra_selected(): void {
+		$this->cart( 1000.0 );
+		$checkout = new CheckoutPlans();
+
+		// Default (c6) selected: collapsed with cash + c6 primary and c3/c9/c12 as extra.
+		$this->session = array( 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_plan' => 'c6' );
+		$html          = $checkout->selector_html();
+		$this->assertStringContainsString( 'motored-plan-selector update_totals_on_change has-extra"', $html );
+		$this->assertStringNotContainsString( 'is-expanded', $html );
+		$this->assertSame( 3, substr_count( $html, 'motored-plan-option--extra' ) );
+		$this->assertStringContainsString( 'aria-expanded="false"', $html );
+		$this->assertStringContainsString( 'More options (3, 9 and 12 installments)', $html );
+		$this->assertMatchesRegularExpression( '/<li class="motored-plan-option is-discount"><label[^>]*><input[^>]*value="cash"/', $html );
+		$this->assertMatchesRegularExpression( '/<li class="motored-plan-option is-selected"><label[^>]*><input[^>]*value="c6"/', $html );
+
+		// Extra plan (c9) selected: auto-expanded server-side.
+		$this->session = array( 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_plan' => 'c9' );
+		$expanded      = $checkout->selector_html();
+		$this->assertStringContainsString( 'has-extra is-expanded"', $expanded );
+		$this->assertStringContainsString( 'aria-expanded="true"', $expanded );
+		$this->assertStringContainsString( '>Fewer options</button>', $expanded );
+
+		// Only 2 active plans (cash + c6): no mobile toggle needed.
+		$raw = Plans::defaults();
+		$raw[1]['active'] = 'no'; // c3
+		$raw[3]['active'] = 'no'; // c9
+		$raw[4]['active'] = 'no'; // c12
+		$this->options['motored_payment_plans']['plans'] = $raw;
+		Options::reset();
+		Options::register_defaults( 'payment_plans', \Motored\Core\Modules\PaymentPlans\Config::defaults() );
+		$minimal = $checkout->selector_html();
+		$this->assertStringNotContainsString( 'has-extra', $minimal );
+		$this->assertStringNotContainsString( 'motored-plan-selector__toggle', $minimal );
 	}
 }

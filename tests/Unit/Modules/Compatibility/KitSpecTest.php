@@ -216,6 +216,7 @@ final class KitSpecTest extends TestCase {
 				'construction' => 'diagonal',
 				'tube'         => 'tl',
 			),
+			'tubes' => '',
 		);
 	}
 }

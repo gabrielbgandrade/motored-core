@@ -323,19 +323,21 @@ final class FilterRenderer {
 	 * the complete size ("110/70-17", from width + aspect ratio + rim), the kit size pair label, the product search text,
 	 * and the values of the other active filters (position, brand, riding style…, without the ones already named).
 	 *
-	 * @return array{heading:string,moto:string,size:string,kit:string,search:string,labels:list<string>}
+	 * @return array{heading:string,moto:string,size:string,kit:string,search:string,labels:list<string>,in_stock:int,out_of_stock:int}
 	 */
 	public static function catalog_subject(): array {
 		$ctx    = self::context();
 		$search = function_exists( 'is_search' ) && is_search() ? trim( (string) get_search_query( false ) ) : '';
 		if ( null === $ctx ) {
 			return array(
-				'heading' => '',
-				'moto'    => '',
-				'size'    => '',
-				'kit'     => '',
-				'search'  => $search,
-				'labels'  => array(),
+				'heading'      => '',
+				'moto'         => '',
+				'size'         => '',
+				'kit'          => '',
+				'search'       => $search,
+				'labels'       => array(),
+				'in_stock'     => 0,
+				'out_of_stock' => 0,
 			);
 		}
 		$size   = (string) $ctx['size'];
@@ -349,12 +351,14 @@ final class FilterRenderer {
 		}
 		$state = $ctx['state'];
 		return array(
-			'heading' => self::catalog_heading( $state, (string) $ctx['moto_label'], $size ),
-			'moto'    => (string) $ctx['moto_label'],
-			'size'    => $size,
-			'kit'     => '' !== $state->kit_size() ? FilterState::kit_label( $state->kit_size() ) : '',
-			'search'  => $search,
-			'labels'  => $labels,
+			'heading'      => self::catalog_heading( $state, (string) $ctx['moto_label'], $size ),
+			'moto'         => (string) $ctx['moto_label'],
+			'size'         => $size,
+			'kit'          => '' !== $state->kit_size() ? FilterState::kit_label( $state->kit_size() ) : '',
+			'search'       => $search,
+			'labels'       => $labels,
+			'in_stock'     => (int) ( $ctx['computed']['in_stock'] ?? 0 ),
+			'out_of_stock' => (int) ( $ctx['computed']['out_of_stock'] ?? 0 ),
 		);
 	}
 

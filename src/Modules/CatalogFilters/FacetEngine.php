@@ -303,7 +303,7 @@ final class FacetEngine {
 	 * @param array{products:list<array<string,mixed>>,labels:array<string,array<string,string>>} $snapshot Compact snapshot.
 	 * @param FilterState                                                                         $state    Active URL filter state.
 	 * @param array<string,mixed>                                                                 $context  Request context (only_in_stock, moto_ids, moto_positions, kit_ids, cat_slug, cat_slugs, universe_ids, sale_ids).
-	 * @return array{total:int,facets:array<string,list<array{slug:string,label:string,count:int,active:bool}>>}
+	 * @return array{total:int,in_stock:int,out_of_stock:int,facets:array<string,list<array{slug:string,label:string,count:int,active:bool}>>}
 	 */
 	public static function compute_facets( array $snapshot, FilterState $state, array $context = array() ): array {
 		$only_in_stock   = ! array_key_exists( 'only_in_stock', $context ) || ! empty( $context['only_in_stock'] );
@@ -339,7 +339,9 @@ final class FacetEngine {
 		foreach ( Config::ALL_FACETS as $facet ) {
 			$counts[ $facet ] = array();
 		}
-		$total = 0;
+		$total              = 0;
+		$in_stock_total     = 0;
+		$out_of_stock_total = 0;
 
 		foreach ( $snapshot['products'] as $p ) {
 			if ( $only_in_stock && empty( $p['in_stock'] ) ) {
@@ -405,6 +407,11 @@ final class FacetEngine {
 
 			if ( 0 === $fail_count ) {
 				++$total;
+				if ( ! empty( $p['in_stock'] ) ) {
+					++$in_stock_total;
+				} else {
+					++$out_of_stock_total;
+				}
 				foreach ( Config::ATTRIBUTE_SLUGS as $attr_slug ) {
 					foreach ( $p['attrs'][ $attr_slug ] ?? array() as $t_slug ) {
 						$counts[ $attr_slug ][ $t_slug ] = ( $counts[ $attr_slug ][ $t_slug ] ?? 0 ) + 1;
@@ -488,8 +495,10 @@ final class FacetEngine {
 		}
 
 		return array(
-			'total'  => $total,
-			'facets' => $facets,
+			'total'        => $total,
+			'in_stock'     => $in_stock_total,
+			'out_of_stock' => $out_of_stock_total,
+			'facets'       => $facets,
 		);
 	}
 

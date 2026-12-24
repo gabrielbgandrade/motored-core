@@ -586,6 +586,10 @@ html.motored-finder-lock {
 	text-transform: uppercase;
 }
 
+.motored-finder__option.is-out-of-stock {
+	opacity: 0.72;
+}
+
 /* Loading: the line under the field pulses. */
 .motored-finder.is-loading .motored-finder__field {
 	animation: motored-finder-pulse 0.9s ease-in-out infinite alternate;

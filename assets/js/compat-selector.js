@@ -86,7 +86,10 @@
 					}
 					ui.track('moto_select', { moto: profile.slug, source: mode || 'shop' });
 					if (ui.trackAnalytics) { ui.trackAnalytics('moto_select', { moto: profile.slug, source: mode || 'shop' }); }
-					var save = window.motoredGarageSave ? window.motoredGarageSave(profile) : Promise.resolve({});
+					var hasActiveBike = window.Motored && window.Motored.garage && typeof window.Motored.garage.active === 'function' && !!window.Motored.garage.active();
+					var save = mode === 'check' && hasActiveBike && window.motoredGarageConsult
+						? window.motoredGarageConsult(profile).then(function () { return {}; })
+						: (window.motoredGarageSave ? window.motoredGarageSave(profile) : Promise.resolve({}));
 					return save.then(function (res) {
 						var dropped = res && res.dropped;
 						if (mode === 'garage' || mode === 'check') {

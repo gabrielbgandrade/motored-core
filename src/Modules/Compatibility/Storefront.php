@@ -791,24 +791,63 @@ final class Storefront {
 			'value' => '<p>' . esc_html( $full ) . '</p>',
 		);
 
-		// 4 & 5. Front / Rear sizes (kits only — single tires already display Full size).
-		if ( null !== $kit_spec ) {
-			// Kit sheet: one row per tire (size, model, index, construction, tube).
-			$out['motored_front_tire'] = array(
-				'label' => __( 'Front tire', 'motored-core' ),
-				'value' => '<p>' . esc_html( self::axle_summary( $kit_spec[ TireSpecs::POS_FRONT ] ) ) . '</p>',
+		// 4 & 5. Kit contents + Front / Rear component breakdown (always complete, never assuming tubes included).
+		if ( $is_kit ) {
+			$tubes_flag = null !== $kit_spec ? (string) ( $kit_spec['tubes'] ?? '' ) : '';
+			if ( 'included' === $tubes_flag ) {
+				$contents_text = __( '2 tires (1 front + 1 rear) + 2 inner tubes', 'motored-core' );
+			} elseif ( 'none' === $tubes_flag ) {
+				$contents_text = __( '2 tires (1 front + 1 rear) · Inner tubes not included', 'motored-core' );
+			} else {
+				$contents_text = __( '2 tires (1 front + 1 rear) · Inner tubes not included unless stated in the description', 'motored-core' );
+			}
+			$out['motored_kit_contents'] = array(
+				'label' => __( 'Kit contents', 'motored-core' ),
+				'value' => '<p>' . esc_html( $contents_text ) . '</p>',
 			);
-			$out['motored_rear_tire']  = array(
-				'label' => __( 'Rear tire', 'motored-core' ),
-				'value' => '<p>' . esc_html( self::axle_summary( $kit_spec[ TireSpecs::POS_REAR ] ) ) . '</p>',
-			);
-		} elseif ( $is_kit ) {
-			foreach ( array( TireSpecs::ATTR_FRONT_SIZE, TireSpecs::ATTR_REAR_SIZE ) as $sz_slug ) {
-				$sz_key = 'attribute_pa_' . $sz_slug;
-				if ( isset( $rows[ $sz_key ] ) && is_array( $rows[ $sz_key ] ) ) {
-					$sz_row          = $rows[ $sz_key ];
-					$sz_row['label'] = $attr_lbl[ $sz_slug ] ?? ( $sz_row['label'] ?? '' );
-					$out[ $sz_key ]  = $sz_row;
+
+			$brand_names = AttributeHooks::product_brand_names( $product->get_id() );
+			$brand_label = ! empty( $brand_names ) ? implode( ', ', $brand_names ) : '';
+			if ( null !== $kit_spec ) {
+				$out['motored_front_tire'] = array(
+					'label' => __( 'Front tire', 'motored-core' ),
+					'value' => '<p>' . esc_html( self::axle_summary( $kit_spec[ TireSpecs::POS_FRONT ], $brand_label, true ) ) . '</p>',
+				);
+				$out['motored_rear_tire']  = array(
+					'label' => __( 'Rear tire', 'motored-core' ),
+					'value' => '<p>' . esc_html( self::axle_summary( $kit_spec[ TireSpecs::POS_REAR ], $brand_label, true ) ) . '</p>',
+				);
+			} else {
+				$line_key  = 'attribute_pa_' . TireSpecs::ATTR_LINE;
+				$tube_key  = 'attribute_pa_' . TireSpecs::ATTR_TUBE;
+				$raw_line  = isset( $rows[ $line_key ]['value'] ) ? trim( self::plain_text( (string) $rows[ $line_key ]['value'] ) ) : '';
+				$raw_tube  = isset( $rows[ $tube_key ]['value'] ) ? trim( self::plain_text( (string) $rows[ $tube_key ]['value'] ) ) : '';
+				$tube_code = '' !== $raw_tube ? TireCard::tube_code( $raw_tube ) : '';
+				$tube_slug = 'TL/TT' === $tube_code || 'TT/TL' === $tube_code ? 'tl-tt' : strtolower( $tube_code );
+				foreach ( array(
+					TireSpecs::POS_FRONT => array( 'motored_front_tire', __( 'Front tire', 'motored-core' ), 'front_canonical', 'front_load', 'front_speed_rank' ),
+					TireSpecs::POS_REAR  => array( 'motored_rear_tire', __( 'Rear tire', 'motored-core' ), 'rear_canonical', 'rear_load', 'rear_speed_rank' ),
+				) as $axle_pos => $meta ) {
+					$canon  = (string) ( $fit[ $meta[2] ] ?? '' );
+					$parsed = '' !== $canon ? SizeParser::parse( $canon ) : null;
+					$const  = MatchEngine::axle_construction( $fit, $axle_pos );
+					$speed  = isset( $fit[ $meta[4] ] ) ? TireSpecs::speed_code_for_rank( (int) $fit[ $meta[4] ] ) : '';
+					$desig  = null !== $parsed ? SizeParser::format_full_size( $parsed, $const, $speed ) : $canon;
+					if ( '' === $desig ) {
+						continue;
+					}
+					$axle_data       = array(
+						'designation'  => $desig,
+						'line'         => $raw_line,
+						'load'         => isset( $fit[ $meta[3] ] ) ? (int) $fit[ $meta[3] ] : null,
+						'speed'        => $speed,
+						'construction' => $const,
+						'tube'         => $tube_slug,
+					);
+					$out[ $meta[0] ] = array(
+						'label' => $meta[1],
+						'value' => '<p>' . esc_html( self::axle_summary( $axle_data, $brand_label, true ) ) . '</p>',
+					);
 				}
 			}
 		}
@@ -904,19 +943,31 @@ final class Storefront {
 	}
 
 	/**
-	 * One-line summary of a kit tire: "100/80-17 · MT60 RS · 52H (up to 200 kg · 210 km/h) · Diagonal · Tubeless (TL)".
+	 * One-line summary of a kit tire: "Pirelli MT60 RS · 100/80-17 · 52H (up to 200 kg · 210 km/h) · Diagonal · Tubeless (TL)".
 	 *
-	 * @param array<string,mixed> $axle Kit sheet axle.
+	 * @param array<string,mixed> $axle  Kit sheet axle.
+	 * @param string              $brand Optional brand name to prefix the component name.
+	 * @param bool                $explicit_missing Explicitly state when load/speed index is missing.
 	 */
-	public static function axle_summary( array $axle ): string {
+	public static function axle_summary( array $axle, string $brand = '', bool $explicit_missing = false ): string {
 		$fx    = AttributeInstaller::fixed_term_sets();
-		$parts = array( (string) $axle['designation'] );
-		if ( '' !== (string) $axle['line'] ) {
-			$parts[] = (string) $axle['line'];
+		$parts = array();
+		$line  = trim( (string) ( $axle['line'] ?? '' ) );
+		$brand = trim( $brand );
+		if ( '' !== $brand || '' !== $line ) {
+			$name = '' !== $brand && '' !== $line && str_starts_with( strtolower( $line ), strtolower( $brand ) . ' ' )
+				? $line
+				: trim( $brand . ' ' . $line );
+			if ( '' !== $name ) {
+				$parts[] = $name;
+			}
 		}
-		$index = TireSpecs::format_load_speed( null !== $axle['load'] ? (int) $axle['load'] : null, (string) $axle['speed'] );
+		$parts[] = (string) $axle['designation'];
+		$index   = TireSpecs::format_load_speed( null !== $axle['load'] ? (int) $axle['load'] : null, (string) $axle['speed'] );
 		if ( '' !== $index ) {
 			$parts[] = $index;
+		} elseif ( $explicit_missing ) {
+			$parts[] = __( 'Load/speed index: not specified', 'motored-core' );
 		}
 		foreach ( array(
 			TireSpecs::ATTR_CONSTRUCTION => (string) $axle['construction'],

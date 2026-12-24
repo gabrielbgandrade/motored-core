@@ -10047,6 +10047,11 @@ msgstr "No encontramos sugerencias. Probá con otra marca, modelo o medida."
 msgid "Ask for help"
 msgstr "Pedí ayuda"
 
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Ask us on WhatsApp"
+msgstr "Consultanos por WhatsApp"
+
 #: src/Modules/CatalogFilters/SearchShortcode.php
 msgid "Back"
 msgstr "Volver"
@@ -10106,3 +10111,222 @@ msgstr "Compatibles con %s"
 #: src/Modules/CatalogFilters/RestController.php
 msgid "Front / Rear"
 msgstr "Delantero / Trasero"
+
+#: src/Modules/MiGarage/GarageAssets.php
+msgid "Checking for %s"
+msgstr "Consultando para %s"
+
+#: src/Modules/MiGarage/GarageAssets.php
+msgid "Your saved motorcycle (%s):"
+msgstr "Tu moto guardada (%s):"
+
+#: src/Modules/MiGarage/GarageAssets.php
+msgid "Check another motorcycle"
+msgstr "Consultar otra moto"
+
+#: src/Modules/MiGarage/GarageAssets.php
+msgid "Save %s to My Garage"
+msgstr "Guardar %s en Mi Garage"
+
+#: src/Modules/MiGarage/GarageAssets.php
+msgid "Back to %s"
+msgstr "Volver a tu %s"
+
+#: src/Modules/MiGarage/GarageAssets.php
+msgid "Fits %s"
+msgstr "Sirve para %s"
+
+#: src/Modules/MiGarage/GarageAssets.php
+msgid "Does not fit %s"
+msgstr "No sirve para %s"
+
+#: src/Modules/Compatibility/ProductTireAdmin.php
+msgid "Inner tubes included"
+msgstr "Cámaras incluidas"
+
+#: src/Modules/Compatibility/ProductTireAdmin.php
+msgid "Not specified (do not assume included)"
+msgstr "No especificado (no asumir incluidas)"
+
+#: src/Modules/Compatibility/ProductTireAdmin.php
+msgid "Does not include tubes"
+msgstr "No incluye cámaras"
+
+#: src/Modules/Compatibility/ProductTireAdmin.php
+msgid "Includes 2 tubes"
+msgstr "Incluye 2 cámaras"
+
+#: src/Modules/Compatibility/ProductTireAdmin.php
+msgid "Warning: one or more load/speed indexes in this kit are empty. Fill them in so shoppers can verify compatibility before buying."
+msgstr "Aviso: uno o más índices de carga/velocidad de este kit están vacíos. Completalos para que los clientes puedan verificar la compatibilidad antes de comprar."
+
+#: src/Modules/Compatibility/Storefront.php
+msgid "Kit contents"
+msgstr "Contenido del kit"
+
+#: src/Modules/Compatibility/Storefront.php
+msgid "2 tires (1 front + 1 rear) + 2 inner tubes"
+msgstr "2 cubiertas (1 delantera + 1 trasera) + 2 cámaras"
+
+#: src/Modules/Compatibility/Storefront.php
+msgid "2 tires (1 front + 1 rear) · Inner tubes not included"
+msgstr "2 cubiertas (1 delantera + 1 trasera) · No incluye cámaras"
+
+#: src/Modules/Compatibility/Storefront.php
+msgid "2 tires (1 front + 1 rear) · Inner tubes not included unless stated in the description"
+msgstr "2 cubiertas (1 delantera + 1 trasera) · No incluye cámaras salvo que se indique en la descripción"
+
+#: src/Modules/Compatibility/Storefront.php
+msgid "Load/speed index: not specified"
+msgstr "Índice de carga/velocidad: no especificado"
+
+#: src/Modules/PaymentPlans/Storefront.php
+msgid "You will choose your payment plan and confirm the final total in the next step."
+msgstr "Elegís el plan de pago y confirmás el total final en el próximo paso."
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "We could not find tires for that search"
+msgstr "No encontramos cubiertas para esa búsqueda"
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Check these similar sizes in stock or write to us with your motorcycle model."
+msgstr "Mirá estas medidas similares en stock o escribinos con el modelo de tu moto."
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Write to us with your motorcycle model or tire size and we will recommend the right option."
+msgstr "Escribinos con el modelo de tu moto o la medida de tu cubierta y te pasamos las opciones compatibles."
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Compatible sizes"
+msgstr "Medidas compatibles"
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Similar sizes in stock"
+msgstr "Medidas similares en stock"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Original size"
+msgstr "Medida original"
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "and"
+msgstr "y"
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "More options (%s installments)"
+msgstr "Más opciones (%s cuotas)"
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "More payment options"
+msgstr "Más opciones de pago"
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "Fewer options"
+msgstr "Menos opciones"
+
+msgid "Accept signups and send confirmation emails"
+msgstr "Aceptar suscripciones y enviar correos de confirmación"
+
+msgid "Access denied."
+msgstr "Acceso denegado."
+
+msgid "Action unavailable. Check the status or try again later."
+msgstr "Acción no disponible. Revisá el estado o intentá de nuevo más tarde."
+
+msgid "By subscribing, you agree to receive news by email. You can unsubscribe at any time."
+msgstr "Al suscribirte, aceptás recibir novedades por correo. Podés darte de baja cuando quieras."
+
+msgid "Confirm permanent deletion"
+msgstr "Confirmar eliminación permanente"
+
+msgid "Confirm subscription"
+msgstr "Confirmar suscripción"
+
+msgid "Confirm within 24 hours to receive news from Motored. If you did not request this, ignore this email."
+msgstr "Confirmá tu suscripción en las próximas 24 horas para recibir novedades de Motored. Si no la solicitaste, ignorá este correo."
+
+msgid "Confirm your newsletter subscription"
+msgstr "Confirmá tu suscripción al newsletter"
+
+msgid "Confirmation date"
+msgstr "Fecha de confirmación"
+
+msgid "Done."
+msgstr "Listo."
+
+msgid "Email address"
+msgstr "Correo electrónico"
+
+msgid "Enter a valid email address."
+msgstr "Ingresá un correo electrónico válido."
+
+msgid "Get news, offers and launches from Motored."
+msgstr "Recibí novedades, ofertas y lanzamientos de Motored."
+
+msgid "Leave empty"
+msgstr "Dejá este campo vacío"
+
+msgid "Newsletter"
+msgstr "Newsletter"
+
+msgid "Newsletter confirmation"
+msgstr "Confirmación del newsletter"
+
+msgid "Open the original link with JavaScript enabled."
+msgstr "Abrí el enlace original con JavaScript habilitado."
+
+msgid "Pending confirmation"
+msgstr "Pendientes"
+
+msgid "Privacy policy"
+msgstr "Política de privacidad"
+
+msgid "Registration date"
+msgstr "Fecha de registro"
+
+msgid "Resend confirmation"
+msgstr "Reenviar confirmación"
+
+msgid "Search by email"
+msgstr "Buscar por correo electrónico"
+
+msgid "Source"
+msgstr "Origen"
+
+msgid "Subscribe"
+msgstr "Suscribirme"
+
+msgid "Subscribed"
+msgstr "Suscriptos"
+
+msgid "Thank you! Check your email to confirm your subscription."
+msgstr "¡Gracias! Revisá tu correo para confirmar la suscripción."
+
+msgid "This link is invalid or expired."
+msgstr "Este enlace no es válido o ya venció."
+
+msgid "Unsubscribed"
+msgstr "Dados de baja"
+
+msgid "We could not process your request. Please try again later."
+msgstr "No pudimos procesar tu solicitud. Intentá de nuevo más tarde."
+
+msgid "You have unsubscribed."
+msgstr "Te diste de baja."
+
+msgid "Your email address"
+msgstr "Tu correo electrónico"
+
+msgid "Your subscription is confirmed."
+msgstr "Confirmaste tu suscripción."
+
+msgid "Footer"
+msgstr "Pie de página"
+
+msgid "Shortcode"
+msgstr "Shortcode"
+
+msgctxt "Newsletter subscribers"
+msgid "All"
+msgstr "Todos"

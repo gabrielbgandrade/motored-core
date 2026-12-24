@@ -125,6 +125,11 @@
 
 	// "Envío gratis · Te llega mañana" when the price reaches a free delivery of the zone.
 	function tag(n) {
+		if (n.closest && n.closest('.out-of-stock, .outofstock')) {
+			n.textContent = '';
+			n.hidden = true;
+			return;
+		}
 		var z = state.zone, price = parseFloat(n.getAttribute('data-price')) || 0, best = null;
 		(z ? z.deliveries : []).forEach(function (d) {
 			if (d.from >= 0 && price >= d.from && (!best || d.offset < best.offset)) { best = d; }

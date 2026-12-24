@@ -117,8 +117,6 @@ final class Storefront {
 	 * @param bool                $variable Variable product on its page (payment-plans.js swaps the data).
 	 */
 	private function markup( array $view, string $variant, bool $variable ): string {
-		PlanDialog::request();
-
 		$cash = '';
 		if ( isset( $view['c'] ) && is_array( $view['c'] ) ) {
 			$cash = sprintf(
@@ -141,25 +139,28 @@ final class Storefront {
 
 		if ( 'loop' === $variant ) {
 			return sprintf(
-				'<div class="motored-plans motored-plans--loop"><span class="motored-plans-line">%1$s</span>%2$s <a href="#%3$s" class="motored-plans-link" aria-label="%5$s" data-motored-plans="%4$s"><span class="motored-plans-link__label">%5$s</span><span class="motored-plans-link__label-short" aria-hidden="true">%6$s</span></a></div>',
+				'<div class="motored-plans motored-plans--loop"><span class="motored-plans-line">%1$s</span>%2$s</div>',
 				$line,
-				$cash,
-				esc_attr( PlanDialog::DOM_ID ),
-				esc_attr( (string) wp_json_encode( $view ) ),
-				esc_attr__( 'See payment methods', 'motored-core' ),
-				esc_html__( 'Payment methods', 'motored-core' )
+				$cash
 			);
 		}
 
+		PlanDialog::request();
+
+		$note = 'cart' === $variant
+			? '<p class="motored-plans-note">' . esc_html__( 'You will choose your payment plan and confirm the final total in the next step.', 'motored-core' ) . '</p>'
+			: '';
+
 		return sprintf(
-			'<div class="motored-plans%7$s"%1$s><span class="motored-plans-line">%2$s</span>%6$s <a href="#%3$s" class="motored-plans-link" data-motored-plans="%4$s">%5$s</a></div>',
+			'<div class="motored-plans%7$s"%1$s><span class="motored-plans-line">%2$s</span>%6$s <a href="#%3$s" class="motored-plans-link" data-motored-plans="%4$s">%5$s</a>%8$s</div>',
 			$variable ? ' data-mv="1"' : '',
 			$line,
 			esc_attr( PlanDialog::DOM_ID ),
 			esc_attr( (string) wp_json_encode( $view ) ),
 			esc_html__( 'See all payment methods', 'motored-core' ),
 			$cash,
-			'cart' === $variant ? ' motored-plans--cart' : ''
+			'cart' === $variant ? ' motored-plans--cart' : '',
+			$note
 		);
 	}
 

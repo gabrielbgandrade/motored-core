@@ -55,6 +55,7 @@ foreach ( $motored_options as $motored_option ) {
 delete_option( 'woocommerce_motored_abandoned_cart_settings' );
 delete_option( 'woocommerce_motored_pending_payment_settings' );
 delete_option( 'woocommerce_motored_tracking_settings' );
+delete_option( 'woocommerce_motored_newsletter_settings' );
 
 // Recovery & Compatibility tables (WooCommerce pa_* attributes and terms are preserved on purpose).
 foreach ( array(
@@ -70,6 +71,7 @@ foreach ( array(
 	'motored_compat_product_index',
 	'motored_seo_redirects',
 	'motored_bike_demand',
+	'motored_newsletter_subscribers',
 	'motored_stories',
 ) as $motored_table ) {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- One-off uninstall cleanup; fixed table names.
