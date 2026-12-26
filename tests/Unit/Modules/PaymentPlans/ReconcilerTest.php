@@ -266,4 +266,35 @@ final class ReconcilerTest extends TestCase {
 		( new Reconciler() )->on_status_changed( 77, 'pending', 'processing', $this->order() );
 		$this->assertSame( array( 'on-hold' ), $this->status_changes );
 	}
+
+	public function test_checkout_api_sync_and_webhook_meta_are_parsed_and_reconciled(): void {
+		$this->meta['_Mercado_Pago_Payment_IDs'] = '9988';
+		$this->meta['mp_installments']           = 6;
+		$this->meta['mp_transaction_amount']     = 1000.0;
+		$this->meta['mp_total_paid_amount']      = 1000.0;
+		$this->meta['Payment type']              = 'credit_card';
+		$this->meta['Payment method']            = 'visa';
+
+		$payments = CheckoutPro::payments( $this->order() );
+		$this->assertSame(
+			array(
+				array( 'id' => '9988', 'type' => 'credit_card', 'method' => 'visa', 'amount' => 1000.0, 'paid' => 1000.0, 'installments' => 6 ),
+			),
+			$payments
+		);
+
+		// Enriches a single WebhookNotification payment line missing [Payment Type] and installments meta.
+		$this->meta['Mercado Pago - Payment 9988'] = '[Date 2026-12-26 14:00:00]/[Amount 1000]/[Paid 1000]/[Coupon 0]/[Refund 0]';
+		$this->assertSame( $payments, CheckoutPro::payments( $this->order() ) );
+
+		// Diverges immediately when mp_installments > plan max even before webhook sets Payment type.
+		unset( $this->meta['Payment type'], $this->meta['Payment method'] );
+		$this->plan( 3 );
+		( new Reconciler() )->on_status_changed( 77, 'pending', 'processing', $this->order() );
+		$this->assertSame( array( 'on-hold' ), $this->status_changes );
+
+		// Recognizes digital_currency as Mercado Pago credit.
+		$this->assertTrue( Reconciler::is_mp_credit( 'digital_currency', 'consumer_credits' ) );
+		$this->assertTrue( Reconciler::is_mp_credit( 'digital_currency', '' ) );
+	}
 }

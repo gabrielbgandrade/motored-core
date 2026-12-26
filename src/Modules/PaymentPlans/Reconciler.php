@@ -42,7 +42,7 @@ final class Reconciler {
 	 * @param string $method Payment method id recorded by the plugin.
 	 */
 	public static function is_mp_credit( string $type, string $method ): bool {
-		return 'consumer_credits' === $method || ( str_contains( $type, 'credit' ) && 'credit_card' !== $type );
+		return 'consumer_credits' === $method || 'digital_currency' === $type || ( str_contains( $type, 'credit' ) && 'credit_card' !== $type );
 	}
 
 	/**
@@ -64,7 +64,7 @@ final class Reconciler {
 
 		foreach ( self::settled( $payments ) as $payment ) {
 			$card = str_contains( $payment['type'], 'card' );
-			if ( $card && null !== $payment['installments'] && $payment['installments'] > $max ) {
+			if ( null !== $payment['installments'] && $payment['installments'] > $max ) {
 				$reasons[] = sprintf(
 					/* translators: 1: installments used, 2: maximum of the plan */
 					__( 'paid in %1$d installments but the plan allows up to %2$d', 'motored-core' ),

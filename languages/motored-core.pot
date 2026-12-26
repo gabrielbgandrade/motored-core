@@ -4382,7 +4382,41 @@ msgid "Mercado Pago plugin %1$s is active but the installments limit was validat
 msgstr ""
 
 #: src/Modules/PaymentPlans/PaymentPlansAdmin.php:104
-msgid "The product price (ERP) is the price of the 6 interest-free installments. Each plan adds a percentage to it (negative = discount). Applies to the classic checkout with Mercado Pago Checkout Pro."
+msgid "The product price (ERP) is the price of the 6 interest-free installments. Each plan adds a percentage to it (negative = discount). Applies to the classic checkout with Mercado Pago Checkout API (cards) and Checkout Pro."
+msgstr ""
+
+#: src/Integration/MercadoPago/PreferenceFilter.php:75
+#: src/Modules/PaymentPlans/CheckoutPlans.php:116
+msgid "The selected number of installments exceeds the limit of your payment plan. Choose a valid number of installments or another plan."
+msgstr ""
+
+#: src/Integration/MercadoPago/PreferenceFilter.php:76
+#: src/Modules/PaymentPlans/CheckoutPlans.php:105
+msgid "The selected payment plan does not allow card payments. Choose another plan or switch to cash/transfer."
+msgstr ""
+
+#: src/Integration/MercadoPago/PreferenceFilter.php:77
+#: src/Modules/PaymentPlans/CheckoutPlans.php:110
+msgid "The selected payment plan does not allow Cuotas sin Tarjeta. Choose another payment method or plan."
+msgstr ""
+
+#. translators: %s: discount percentage for transfer/cash, e.g. "10".
+#: src/Modules/PaymentPlans/CheckoutPlans.php:290
+msgid "Want %s%% OFF with transfer, account money or cash?"
+msgstr ""
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php:296
+msgid "Switch to Mercado Pago"
+msgstr ""
+
+#. translators: %s: percentage configured in the gateway
+#: src/Modules/PaymentPlans/GatewayCheck.php:52
+msgid "Mercado Pago Checkout API has a discount of %s%%. Set it to 0: the plans already apply the discounts."
+msgstr ""
+
+#. translators: %s: percentage configured in the gateway
+#: src/Modules/PaymentPlans/GatewayCheck.php:59
+msgid "Mercado Pago Checkout API has a commission of %s%%. Set it to 0: the plans already apply the surcharges."
 msgstr ""
 
 #: src/Modules/PaymentPlans/PaymentPlansAdmin.php:108

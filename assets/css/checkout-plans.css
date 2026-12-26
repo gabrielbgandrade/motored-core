@@ -95,6 +95,31 @@
 	display: none;
 }
 
+.motored-plan-selector__hint {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.5rem;
+	margin: 0 0 1rem;
+	padding: 0.625rem 0.875rem;
+	border: 1px dashed var(--motored-line-color, color-mix(in srgb, currentColor 25%, transparent));
+	border-radius: var(--motored-radius-size, 8px);
+	font-size: 0.85em;
+	line-height: 1.4;
+}
+
+.motored-plan-selector__switch {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: 700;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
 @media (max-width: 849px) {
 	.motored-plan-selector.has-extra:not(.is-expanded) .motored-plan-option--extra:not(.is-selected):not(:has(:checked)) {
 		display: none;

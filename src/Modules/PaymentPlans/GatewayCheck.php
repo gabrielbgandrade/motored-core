@@ -17,11 +17,12 @@ final class GatewayCheck {
 	/**
 	 * Warnings for the admin (translated, plain text).
 	 *
-	 * @param array{discount:?float,commission:?float,installments:?int} $gateway      Gateway settings.
+	 * @param array{discount:?float,commission:?float,installments:?int} $gateway       Checkout Pro gateway settings.
 	 * @param int                                                        $plan_max_inst Highest installment count among active plans.
+	 * @param array{enabled:bool,discount:float,commission:float}|null   $custom        Optional Checkout API gateway settings.
 	 * @return list<string>
 	 */
-	public static function warnings( array $gateway, int $plan_max_inst ): array {
+	public static function warnings( array $gateway, int $plan_max_inst, ?array $custom = null ): array {
 		$warnings = array();
 
 		if ( null !== $gateway['discount'] && 0.0 !== $gateway['discount'] ) {
@@ -45,6 +46,22 @@ final class GatewayCheck {
 				$gateway['installments'],
 				$plan_max_inst
 			);
+		}
+		if ( null !== $custom ) {
+			if ( 0.0 !== $custom['discount'] ) {
+				$warnings[] = sprintf(
+					/* translators: %s: percentage configured in the gateway */
+					__( 'Mercado Pago Checkout API has a discount of %s%%. Set it to 0: the plans already apply the discounts.', 'motored-core' ),
+					Presenter::percent( $custom['discount'] )
+				);
+			}
+			if ( 0.0 !== $custom['commission'] ) {
+				$warnings[] = sprintf(
+					/* translators: %s: percentage configured in the gateway */
+					__( 'Mercado Pago Checkout API has a commission of %s%%. Set it to 0: the plans already apply the surcharges.', 'motored-core' ),
+					Presenter::percent( $custom['commission'] )
+				);
+			}
 		}
 
 		return $warnings;

@@ -19,12 +19,55 @@ final class CheckoutState {
 	public const SESSION_KEY = 'motored_plan';
 
 	/**
-	 * Gateway id currently chosen (WooCommerce session), or ''.
+	 * Gateway id currently chosen (WooCommerce session, falling back to the pre-selected available gateway), or ''.
 	 */
 	public static function chosen_gateway(): string {
 		$session = self::session();
 		$value   = null !== $session ? $session->get( 'chosen_payment_method' ) : '';
-		return is_string( $value ) ? $value : '';
+		if ( is_string( $value ) && '' !== $value ) {
+			return $value;
+		}
+		$gateways = self::available_gateways();
+		if ( null !== $gateways ) {
+			foreach ( $gateways as $id => $gateway ) {
+				if ( is_object( $gateway ) && true === ( $gateway->chosen ?? false ) ) {
+					return (string) $id;
+				}
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Whether the given gateway is currently available to the customer (or enabled when gateways are unavailable).
+	 *
+	 * @param string $gateway_id Gateway id.
+	 */
+	public static function is_gateway_available( string $gateway_id ): bool {
+		$gateways = self::available_gateways();
+		if ( null !== $gateways ) {
+			return isset( $gateways[ $gateway_id ] );
+		}
+		$raw = get_option( 'woocommerce_' . $gateway_id . '_settings', array() );
+		return is_array( $raw ) && 'yes' === ( $raw['enabled'] ?? '' );
+	}
+
+	/**
+	 * Available payment gateways map, or null when WooCommerce gateways cannot be inspected.
+	 *
+	 * @return array<string,mixed>|null
+	 */
+	private static function available_gateways(): ?array {
+		$wc = function_exists( 'WC' ) ? WC() : null;
+		if ( ! is_object( $wc ) || ! method_exists( $wc, 'payment_gateways' ) ) {
+			return null;
+		}
+		$manager = $wc->payment_gateways();
+		if ( ! is_object( $manager ) || ! method_exists( $manager, 'get_available_payment_gateways' ) ) {
+			return null;
+		}
+		$list = $manager->get_available_payment_gateways();
+		return is_array( $list ) ? $list : null;
 	}
 
 	/**

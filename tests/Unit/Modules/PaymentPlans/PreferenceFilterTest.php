@@ -191,4 +191,43 @@ final class PreferenceFilterTest extends TestCase {
 		$this->assertSame( 0, CheckoutPro::order_id_from_reference( 'SHOP2-' ) );
 		$this->assertSame( 0, CheckoutPro::order_id_from_reference( 'abc' ) );
 	}
+
+	public function test_payment_endpoint_allows_valid_and_blocks_invalid_direct_payments(): void {
+		$payment_url = 'https://api.mercadopago.com/v1/asgard/payments';
+		$this->plan( 'c3', 3 );
+
+		$valid = $this->args( '{"external_reference":"WC-77","transaction_amount":12600.5,"payment_method_id":"visa","installments":3,"token":"tok_abc"}' );
+		$out   = PreferenceFilter::filter_args( $valid, $payment_url );
+		$this->assertArrayNotHasKey( PreferenceFilter::FLAG, $out );
+
+		$too_many = $this->args( '{"external_reference":"WC-77","transaction_amount":12600.5,"payment_method_id":"visa","installments":6,"token":"tok_abc"}' );
+		$blocked  = PreferenceFilter::filter_args( $too_many, $payment_url );
+		$this->assertSame( 'installments', $blocked[ PreferenceFilter::FLAG ] );
+		$err = PreferenceFilter::block( false, $blocked, $payment_url );
+		$this->assertInstanceOf( \WP_Error::class, $err );
+		$this->assertStringContainsString( 'installments', $err->get_error_message() );
+
+		$cash_card = $this->args( '{"external_reference":"WC-77","transaction_amount":12600.5,"payment_type_id":"credit_card","installments":1,"token":"tok_abc"}' );
+		$this->plan( 'cash', 1, 'cash' );
+		$blocked_cash = PreferenceFilter::filter_args( $cash_card, $payment_url );
+		$this->assertSame( 'card_on_cash', $blocked_cash[ PreferenceFilter::FLAG ] );
+		$err_cash = PreferenceFilter::block( false, $blocked_cash, $payment_url );
+		$this->assertStringContainsString( 'card payments', $err_cash->get_error_message() );
+
+		$this->plan( 'c6', 6 );
+		$credit     = $this->args( '{"external_reference":"WC-77","transaction_amount":12600.5,"payment_type_id":"digital_currency","payment_method_id":"consumer_credits","installments":6}' );
+		$blk_credit = PreferenceFilter::filter_args( $credit, $payment_url );
+		$this->assertSame( 'credit', $blk_credit[ PreferenceFilter::FLAG ] );
+		$err_credit = PreferenceFilter::block( false, $blk_credit, $payment_url );
+		$this->assertStringContainsString( 'Cuotas sin Tarjeta', $err_credit->get_error_message() );
+
+		// Order without a plan is left untouched.
+		$this->meta = array();
+		$this->assertSame( $too_many, PreferenceFilter::filter_args( $too_many, $payment_url ) );
+
+		// Saved plan is enforced even when the module is disabled.
+		$this->plan( 'c3', 3 );
+		$this->options['motored_payment_plans'] = array( 'enabled' => 'no' );
+		$this->assertSame( 'installments', PreferenceFilter::filter_args( $too_many, $payment_url )[ PreferenceFilter::FLAG ] );
+	}
 }

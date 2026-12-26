@@ -79,6 +79,7 @@ final class PaymentPlansModule implements Module {
 		PlanHooks::register_fragments( array( $checkout, 'add_fragment' ) );
 		PlanHooks::register_update_order_review( array( $checkout, 'on_update_order_review' ) );
 		PlanHooks::register_posted_data( array( $checkout, 'on_posted_data' ) );
+		PlanHooks::register_after_validation( array( $checkout, 'validate_checkout' ) );
 		PlanHooks::register_fees( array( $checkout, 'add_fee' ) );
 		PlanHooks::register_create_order( array( $checkout, 'save_order' ) );
 	}

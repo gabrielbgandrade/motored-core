@@ -95,6 +95,15 @@ final class PlanHooks {
 	}
 
 	/**
+	 * Classic checkout: server-side validation before order creation.
+	 *
+	 * @param callable $callback fn( array $data, \WP_Error $errors ): void.
+	 */
+	public static function register_after_validation( callable $callback ): void {
+		add_action( 'woocommerce_after_checkout_validation', $callback, 10, 2 );
+	}
+
+	/**
 	 * Cart fees.
 	 *
 	 * @param callable $callback fn( WC_Cart $cart ): void.

@@ -109,6 +109,20 @@ final class Plans {
 	}
 
 	/**
+	 * Active plans, optionally filtered by plan type (`cash` | `card`).
+	 *
+	 * @param string|null $type Plan type or null for all active plans.
+	 * @return array<string,Plan>
+	 */
+	public function active_for_type( ?string $type ): array {
+		$active = $this->active();
+		if ( null === $type ) {
+			return $active;
+		}
+		return array_filter( $active, static fn( Plan $plan ): bool => $plan->type === $type );
+	}
+
+	/**
 	 * An ACTIVE plan by id, or null (unknown or inactive).
 	 *
 	 * @param string $id Plan id.
@@ -116,6 +130,18 @@ final class Plans {
 	public function find_active( string $id ): ?Plan {
 		$plan = $this->plans[ $id ] ?? null;
 		return null !== $plan && $plan->active ? $plan : null;
+	}
+
+	/**
+	 * First active cash plan, or null when none is active.
+	 */
+	public function cash_plan(): ?Plan {
+		foreach ( $this->active() as $plan ) {
+			if ( Plan::TYPE_CASH === $plan->type ) {
+				return $plan;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -136,12 +162,46 @@ final class Plans {
 	}
 
 	/**
+	 * Default plan restricted to a plan type (or the global default when `$type` is null).
+	 *
+	 * @param string|null $type Plan type or null.
+	 */
+	public function default_plan_for_type( ?string $type ): ?Plan {
+		if ( null === $type ) {
+			return $this->default_plan();
+		}
+		$list = $this->find_active( self::LIST_ID );
+		if ( null !== $list && $list->type === $type ) {
+			return $list;
+		}
+		$matching = $this->active_for_type( $type );
+		return array() === $matching ? null : reset( $matching );
+	}
+
+	/**
 	 * Validates a requested plan id: an existing, active plan, otherwise the default.
 	 *
 	 * @param string $requested Id from the browser or the session (untrusted).
 	 */
 	public function resolve( string $requested ): ?Plan {
 		return $this->find_active( $requested ) ?? $this->default_plan();
+	}
+
+	/**
+	 * Validates a requested plan id for a specific plan type, falling back to that type's default.
+	 *
+	 * @param string      $requested Id from the browser or the session (untrusted).
+	 * @param string|null $type      Plan type (`cash` | `card`) or null for any type.
+	 */
+	public function resolve_for_type( string $requested, ?string $type ): ?Plan {
+		if ( null === $type ) {
+			return $this->resolve( $requested );
+		}
+		$found = $this->find_active( $requested );
+		if ( null !== $found && $found->type === $type ) {
+			return $found;
+		}
+		return $this->default_plan_for_type( $type );
 	}
 
 	/**

@@ -228,7 +228,7 @@ final class CheckoutPlansTest extends TestCase {
 		$this->assertMatchesRegularExpression( '/value="c9" checked/', $html );
 		$this->assertStringContainsString( '<span class="motored-plan-option__badge">10% OFF</span>', $html, 'cash plan shows its percentage' );
 		$this->assertMatchesRegularExpression( '/motored-plan-option[^"]*is-selected[^"]*"><label[^>]*><input[^>]*value="c9" checked/', $html );
-		$this->assertStringNotContainsString( '10%', substr( $html, (int) strpos( $html, 'c9' ) ), 'surcharges never show a percentage' );
+		$this->assertStringNotContainsString( '10%', substr( $html, (int) strpos( $html, 'value="c9"' ) ), 'surcharges never show a percentage' );
 		$this->assertStringNotContainsString( '20%', $html );
 	}
 
@@ -265,5 +265,82 @@ final class CheckoutPlansTest extends TestCase {
 		$minimal = $checkout->selector_html();
 		$this->assertStringNotContainsString( 'has-extra', $minimal );
 		$this->assertStringNotContainsString( 'motored-plan-selector__toggle', $minimal );
+	}
+
+	public function test_custom_gateway_shows_card_plans_only_falls_back_from_cash_and_renders_hint(): void {
+		$this->cart( 1000.0, 210.0 );
+		$this->options['woocommerce_woo-mercado-pago-basic_settings'] = array( 'enabled' => 'yes' );
+		$checkout = new CheckoutPlans();
+
+		// Switching from Checkout Pro cash plan falls back to c6.
+		$checkout->on_update_order_review( 'payment_method=woo-mercado-pago-custom&motored_plan=cash' );
+		$this->assertSame( 'c6', $this->session['motored_plan'] );
+
+		// Valid card plan persists and applies fee.
+		$checkout->on_update_order_review( 'payment_method=woo-mercado-pago-custom&motored_plan=c12' );
+		$this->assertSame( 'c12', $this->session['motored_plan'] );
+		$this->session['chosen_payment_method'] = 'woo-mercado-pago-custom';
+		$checkout->add_fee( $this->wc->cart );
+		$this->assertCount( 1, $this->fees );
+		$this->assertEqualsWithDelta( 242.0, $this->fees[0]['amount'], 0.001 );
+
+		// Selector renders 4 card plans only, data attributes, mobile toggle (c3 + c6 primary, c9 + c12 extra), and cash hint.
+		$this->session['motored_plan'] = 'c6';
+		$html = $checkout->selector_html();
+		$this->assertSame( 4, substr_count( $html, 'type="radio"' ) );
+		$this->assertStringNotContainsString( 'value="cash"', $html );
+		$this->assertStringContainsString( 'data-motored-gateway="woo-mercado-pago-custom"', $html );
+		$this->assertStringContainsString( 'data-motored-plan-max="6"', $html );
+		$this->assertStringContainsString( 'data-motored-plan-type="card"', $html );
+		$this->assertStringContainsString( 'data-plan-max="12"', $html );
+		$this->assertStringContainsString( 'motored-plan-selector__hint', $html );
+		$this->assertStringContainsString( 'data-motored-switch-gateway="woo-mercado-pago-basic"', $html );
+		$this->assertStringContainsString( 'data-motored-switch-plan="cash"', $html );
+		$this->assertStringContainsString( 'has-extra', $html );
+		$this->assertSame( 2, substr_count( $html, 'motored-plan-option--extra' ) );
+
+		// Hint disappears when Checkout Pro is disabled.
+		$this->options['woocommerce_woo-mercado-pago-basic_settings'] = array( 'enabled' => 'no' );
+		$this->assertStringNotContainsString( 'motored-plan-selector__hint', $checkout->selector_html() );
+	}
+
+	public function test_validate_checkout_rejects_tampered_checkout_api_and_super_token_payloads(): void {
+		$checkout = new CheckoutPlans();
+		$make_err = static function (): array {
+			$bucket        = new \stdClass();
+			$bucket->codes = array();
+			$err           = \Mockery::mock( \WP_Error::class );
+			$err->shouldReceive( 'add' )->andReturnUsing(
+				static function ( string $code ) use ( $bucket ): void {
+					$bucket->codes[] = $code;
+				}
+			);
+			return array( $err, $bucket );
+		};
+
+		$this->session['motored_plan'] = 'c3';
+		[ $errors, $codes ]            = $make_err();
+		$_POST['mercadopago_custom']   = array( 'checkout_type' => 'custom', 'installments' => '6', 'token' => 'tok_1' );
+		$checkout->validate_checkout( array( 'payment_method' => 'woo-mercado-pago-custom' ), $errors );
+		$this->assertSame( array( 'motored_plan_installments' ), $codes->codes );
+
+		[ $errors_credit, $codes_credit ] = $make_err();
+		$_POST['mercadopago_custom']      = array( 'checkout_type' => 'super_token', 'payment_type_id' => 'digital_currency', 'payment_method_id' => 'consumer_credits', 'installments' => '3' );
+		$checkout->validate_checkout( array( 'payment_method' => 'woo-mercado-pago-basic' ), $errors_credit );
+		$this->assertSame( array( 'motored_plan_credit' ), $codes_credit->codes );
+
+		$this->session['motored_plan'] = 'cash';
+		[ $errors_cash, $codes_cash ]  = $make_err();
+		$_POST['mercadopago_custom']   = array( 'checkout_type' => 'super_token', 'payment_type_id' => 'credit_card', 'installments' => '1' );
+		$checkout->validate_checkout( array( 'payment_method' => 'woo-mercado-pago-basic' ), $errors_cash );
+		$this->assertSame( array( 'motored_plan_method' ), $codes_cash->codes );
+
+		[ $errors_ok, $codes_ok ]      = $make_err();
+		$this->session['motored_plan'] = 'c3';
+		$_POST['mercadopago_custom']   = array( 'checkout_type' => 'custom', 'installments' => '3', 'token' => 'tok_1' );
+		$checkout->validate_checkout( array( 'payment_method' => 'woo-mercado-pago-custom' ), $errors_ok );
+		$this->assertSame( array(), $codes_ok->codes );
+
+		unset( $_POST['mercadopago_custom'] );
 	}
 }

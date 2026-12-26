@@ -81,7 +81,7 @@ final class PaymentPlansAdmin {
 	 */
 	public function settings(): array {
 		$notice = '';
-		foreach ( GatewayCheck::warnings( CheckoutPro::settings(), Config::plans()->max_active_installments() ) as $warning ) {
+		foreach ( GatewayCheck::warnings( CheckoutPro::settings(), Config::plans()->max_active_installments(), CheckoutPro::custom_settings() ) as $warning ) {
 			$notice .= '<div class="notice notice-warning inline"><p>' . esc_html( $warning ) . '</p></div>';
 		}
 
@@ -101,7 +101,7 @@ final class PaymentPlansAdmin {
 			array(
 				'title' => __( 'Payment plans', 'motored-core' ),
 				'type'  => 'title',
-				'desc'  => __( 'The product price (ERP) is the price of the 6 interest-free installments. Each plan adds a percentage to it (negative = discount). Applies to the classic checkout with Mercado Pago Checkout Pro.', 'motored-core' ) . $notice,
+				'desc'  => __( 'The product price (ERP) is the price of the 6 interest-free installments. Each plan adds a percentage to it (negative = discount). Applies to the classic checkout with Mercado Pago Checkout API (cards) and Checkout Pro.', 'motored-core' ) . $notice,
 				'id'    => 'motored_payment_plans_title',
 			),
 			array(
