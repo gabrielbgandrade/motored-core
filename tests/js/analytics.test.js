@@ -130,6 +130,61 @@ test('retains only eligible campaign labels; does not send sensitive paths or fr
 	assert.equal(checkout.hits[0].url, '/checkout');
 });
 
+test('allows non-monetary browser purchase on /checkout/order-received and rejects missing transaction_ref', () => {
+	const run = boot({
+		url: 'https://store.example.com/checkout/order-received/3649/?key=wc_order_secret',
+		config: {
+			route: { path: '/checkout/order-received', verified: false },
+			schemas: {
+				purchase: {
+					required: { transaction_ref: 'string' },
+					optional: {
+						attribution: 'string',
+						currency: 'string',
+						items_count: 'int',
+						total_quantity: 'int',
+						payment_method: 'string',
+						shipping_method: 'string',
+					},
+				},
+			},
+		},
+		events: [
+			{
+				name: 'purchase',
+				data: {
+					transaction_ref: '0123456789abcdef0123456789abcdef',
+					currency: 'ARS',
+					items_count: 1,
+					total_quantity: 2,
+					payment_method: 'woo-mercado-pago-basic',
+					shipping_method: 'flat_rate',
+					revenue: 250000,
+					order_value: 250000,
+					shipping_value: 5000,
+					discount_value: 0,
+					tax_value: 0,
+					email: 'buyer@example.com',
+				},
+			},
+			{ name: 'purchase', data: { currency: 'ARS', revenue: 250000 } },
+		],
+	});
+	run.ready();
+	assert.equal(run.hits.length, 2);
+	assert.equal(run.hits[0].url, '/checkout/order-received');
+	assert.equal(run.hits[1].name, 'purchase');
+	assert.equal(run.hits[1].url, '/checkout/order-received');
+	assert.deepEqual(run.hits[1].data, {
+		transaction_ref: '0123456789abcdef0123456789abcdef',
+		currency: 'ARS',
+		items_count: 1,
+		total_quantity: 2,
+		payment_method: 'woo-mercado-pago-basic',
+		shipping_method: 'flat_rate',
+	});
+});
+
 test('privacy, preview and duplicate tracker checks stop before the external script loads', () => {
 	for (const options of [
 		{ optOut: true },

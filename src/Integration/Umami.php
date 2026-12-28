@@ -15,6 +15,11 @@ defined( 'ABSPATH' ) || exit;
 final class Umami {
 
 	/**
+	 * Standard browser User-Agent so Umami's isbot filter does not discard server-side transactions.
+	 */
+	private const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+	/**
 	 * Validate an administrator-configured HTTPS endpoint, without network I/O.
 	 *
 	 * @param string $url URL to validate.
@@ -103,7 +108,7 @@ final class Umami {
 				self::request_args(),
 				array(
 					'headers'    => array( 'Content-Type' => 'application/json' ),
-					'user-agent' => 'Mozilla/5.0 (Server; Motored Analytics)',
+					'user-agent' => self::USER_AGENT,
 					'body'       => $body,
 				)
 			)

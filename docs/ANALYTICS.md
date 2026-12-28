@@ -68,8 +68,8 @@ the same time zone and date range.
 | Question | Native starting point |
 |---|---|
 | Visits and interest | Overview and Sessions for visitors and navigation. Compare `view_item`, `add_to_cart` and `begin_checkout` in Events. |
-| Confirmed purchases and gross receipts | Count `purchase`; in Revenue select **ARS** (or the actual ISO currency). Compare with WooCommerce, allowing for exclusions, queue latency, and delivery failures. |
-| Ticket médio | Divide Revenue by the count of revenue-bearing `purchase` events for the same currency and period. Exclude zero-value orders when the Revenue report excludes them. Use an export if your UI cannot filter the denominator. |
+| Confirmed purchases and gross receipts | In **Revenue**, use server `purchase` events on `/analytics/transactions` (with real `revenue`, segmented by ISO currency such as **ARS**). Do **not** mix browser and server `purchase` counts: when both record the same order, the raw `purchase` event count can show 2 events per order. Compare revenue-bearing server `purchase` events with WooCommerce, allowing for exclusions, queue latency, and delivery failures. |
+| Ticket médio | Divide Revenue by the count of revenue-bearing server `purchase` events (on `/analytics/transactions`) for the same currency and period. Exclude zero-value orders and non-monetary browser `purchase` events. Use an export if your UI cannot filter the denominator. |
 | Products, stock, brands and measurements | Compare Properties for `view_item`, `view_out_of_stock`, `add_to_cart` and `purchase_item`: product, SKU, brand and `tire_size`. An event count is not a count of units. Sum `quantity` by SKU in an export for units sold. |
 | Motorcycles and coverage | Compare Compatibility search/result events (`compatibility_search`, `compatibility_check`, `moto_select`), Mi Garage (`garage_open`, `garage_add`, `garage_switch`, `garage_remove`, `garage_cta`), `stock_notification_request` (with `moto`), and BikePages (`bike_page_view`, `bike_page_product_select`). Browser interactions do not prove conversions. |
 | Searches and filtering | Compare `search`, `search_no_results` (both include PII-scrubbed `search_term` and `tire_size` when applicable), `size_search` (with `tire_size`; `kind` `size|rim|kit` and, for kits, `kit_sizes` such as `120/80-18 + 90/90-21`), `finder_open` (`tab` `moto|size`), `search_suggestion_select` (tire finder picks: `source` `finder`, typed `search_term`, `type` includes `garage` and `brand`), `moto_select` (`source`, and `position` `front|rear|kit` from the finder), `search_no_results` (also `source` and, in the finder, `moto`), `search_intent` (`moto`, `size`, `kit`, `brand`, `usage`, `text`: what the text asked for), `usage` (`dual` = mixtas / doble propósito / doble terreno, `knobby` = con tacos), `moto` (version slug the text named) and `bike_suggestions` (motorcycles offered on the search page) on `search` / `search_no_results`; the finder sends `search` once its list stayed on screen 1.2 s (`results_count`, `tab`) and `search_abandon` (`search_term`, `tab`, `results_count`, `search_intent`, `usage`) when it closes with typed text and nothing chosen, which lists what customers looked for and did not follow; and filter events (`filter_apply`, `filter_add`/`filter_remove` with public slug `value`, `catalog_sort`, `catalog_paginate`, `result_count`). Separate the entry points with `source`: `finder` (full-screen tire finder), `search` (home "search by size" box) and `search_page` (server-side `search` / `search_no_results` on the product search results page); separate size, rim and kit searches with `size_search.kind`. |
@@ -91,17 +91,20 @@ Go to **Insights → Funnel → Add funnel**, choose **Triggered event** for eac
 
 | Funnel | Steps | Interpretation |
 |---|---|---|
-| Main | `view_item` → `add_to_cart` → `begin_checkout` → `purchase` | Use the first three steps; show confirmed purchases separately. |
-| Compatibility | `compatibility_search` → `compatibility_product_select` → `view_item` → `add_to_cart` → `purchase` | Use available visitor-side steps through cart; compare the overall purchase count separately. |
-| BikePage | `bike_page_view` → `bike_page_product_select` → `view_item` → `add_to_cart` → `purchase` | Use available visitor-side steps through cart. |
+| Main | `view_item` → `add_to_cart` → `begin_checkout` → `purchase` | Closed in the buyer's browser session by the non-monetary `purchase` emitted once on `/checkout/order-received`. |
+| Compatibility | `compatibility_search` → `compatibility_product_select` → `view_item` → `add_to_cart` → `purchase` | Visitor-side funnel closed by the browser `purchase` on `/checkout/order-received`. |
+| BikePage | `bike_page_view` → `bike_page_product_select` → `view_item` → `add_to_cart` → `purchase` | Visitor-side funnel closed by the browser `purchase` on `/checkout/order-received`. |
 | Contact | `view_item` → `whatsapp_click` | Visit-to-contact-intent rate when both steps are recorded. |
-| Shipping | `shipping_quote_request` → `shipping_quote_success` → `shipping_method_select` → `purchase` | Use the available visitor-side steps; report purchases independently. |
+| Shipping | `shipping_quote_request` → `shipping_quote_success` → `shipping_method_select` → `purchase` | Visitor-side funnel closed by the browser `purchase` on `/checkout/order-received`. |
 
-Umami funnels expect the same visitor to progress through each step. You can enter the full sequence, but
-the background purchase is not in the buyer's browser session, so a purchase-ending funnel or campaign
-attribution report would misstate conversion. The service's public collection response contains session
-and visit IDs and an internal cache token; it provides no documented durable binding of a browser visit to
-a delayed backend webhook. This integration does not call `identify()` or forward session tokens.
+### Separating funnel purchases from revenue purchases
+
+Each paid checkout order can emit two complementary `purchase` events linked by the same opaque `transaction_ref`:
+
+1. **Browser `purchase` (URL `/checkout/order-received`) — for Funnels:** fired once per paid order via `woocommerce_thankyou` (guarded by `_motored_analytics_browser_purchase`) inside the buyer's real browser session. It carries order metadata (`transaction_ref`, `currency`, `items_count`, `total_quantity`, `payment_method`, `shipping_method`) and **no monetary values** (`revenue`, `order_value`, `shipping_value`, `discount_value`, `tax_value` are stripped in both PHP and the browser schema). It never fires for pending orders, `cod` orders still in `processing`, non-checkout orders, test orders, or opted-out visitors.
+2. **Server `purchase` (URL `/analytics/transactions`) — for Revenue and late settlements:** sent by Action Scheduler with real monetary fields and `attribution=unattributed`. Orders that are paid later without the buyer returning to `order-received` (for example bank transfers or delayed gateway confirmations) are recorded only here, so they appear in **Events / Revenue** rather than in the browser funnel.
+
+Because both sources use the event name `purchase`, the raw count of `purchase` events in Umami **Events** can appear twice for an order that passes through both the thank-you page and the server worker. Read **funnels** from the browser session event (`/checkout/order-received`) and **revenue / ticket médio** from the server event (`/analytics/transactions`). Never add whole-order `revenue` and `purchase_item` values together. This integration does not call `identify()` or forward session tokens.
 
 ## Versioned references
 

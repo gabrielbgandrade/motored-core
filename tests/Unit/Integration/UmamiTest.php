@@ -52,6 +52,10 @@ final class UmamiTest extends TestCase {
 				self::assertSame( 0, $args['redirection'] );
 				self::assertTrue( $args['sslverify'] );
 				self::assertSame( array( 'Content-Type' => 'application/json' ), $args['headers'] );
+				self::assertIsString( $args['user-agent'] );
+				self::assertNotSame( '', $args['user-agent'] );
+				self::assertStringNotContainsStringIgnoringCase( 'server', $args['user-agent'] );
+				self::assertStringNotContainsStringIgnoringCase( 'motored analytics', $args['user-agent'] );
 				self::assertSame(
 					array(
 						'type'    => 'event',

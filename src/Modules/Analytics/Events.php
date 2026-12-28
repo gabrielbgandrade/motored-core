@@ -17,6 +17,14 @@ final class Events {
 	public const SCHEMA_VERSION = 1;
 	private const LIMIT         = 32;
 
+	private const MONETARY_FIELDS = array(
+		'revenue',
+		'order_value',
+		'shipping_value',
+		'discount_value',
+		'tax_value',
+	);
+
 	private const PRODUCT = array(
 		'variation_id'  => 'int',
 		'sku'           => 'string',
@@ -47,7 +55,7 @@ final class Events {
 	 *
 	 * String properties describe public product/catalog data, controlled labels or opaque references only.
 	 *
-	 * @return array<string,array{group:string,transport:'browser'|'server',required:array<string,string>,optional:array<string,string>}>
+	 * @return array<string,array{group:string,transport:'browser'|'server'|'both',required:array<string,string>,optional:array<string,string>}>
 	 */
 	public static function catalog(): array {
 		static $catalog = null;
@@ -368,7 +376,7 @@ final class Events {
 						'tax_value'       => 'number',
 						'shipping_method' => 'string',
 					),
-					'server'
+					'both'
 				),
 				'purchase_item'                => self::event(
 					'ecommerce',
@@ -400,11 +408,11 @@ final class Events {
 	/**
 	 * Make one schema definition.
 	 *
-	 * @param string               $group     Settings flag.
-	 * @param array<string,string> $required  Required properties.
-	 * @param array<string,string> $optional  Optional properties.
-	 * @param 'browser'|'server'   $transport Transport.
-	 * @return array{group:string,transport:'browser'|'server',required:array<string,string>,optional:array<string,string>}
+	 * @param string                    $group     Settings flag.
+	 * @param array<string,string>      $required  Required properties.
+	 * @param array<string,string>      $optional  Optional properties.
+	 * @param 'browser'|'server'|'both' $transport Transport.
+	 * @return array{group:string,transport:'browser'|'server'|'both',required:array<string,string>,optional:array<string,string>}
 	 */
 	private static function event( string $group, array $required = array(), array $optional = array(), string $transport = 'browser' ): array {
 		return array(
@@ -454,15 +462,44 @@ final class Events {
 	}
 
 	/**
+	 * Return the browser-safe schema for an event, stripping order-level monetary fields for dual-transport events.
+	 *
+	 * @param string $name Event name.
+	 * @return array{group:string,required:array<string,string>,optional:array<string,string>}|null
+	 */
+	public static function browser_schema( string $name ): ?array {
+		$schema = self::catalog()[ $name ] ?? null;
+		if ( null === $schema || ! in_array( $schema['transport'], array( 'browser', 'both' ), true ) ) {
+			return null;
+		}
+		$required = $schema['required'];
+		$optional = $schema['optional'];
+		if ( 'both' === $schema['transport'] ) {
+			$drop     = array_fill_keys( self::MONETARY_FIELDS, true );
+			$required = array_diff_key( $required, $drop );
+			$optional = array_diff_key( $optional, $drop );
+		}
+		return array(
+			'group'    => $schema['group'],
+			'required' => $required,
+			'optional' => $optional,
+		);
+	}
+
+	/**
 	 * Publish an eligible browser event (never send HTTP here).
 	 *
 	 * @param string              $name Browser event name.
 	 * @param array<string,mixed> $data Event properties.
 	 */
 	public static function publish( string $name, array $data ): void {
-		$schema = self::catalog()[ $name ] ?? null;
-		if ( null === $schema || 'browser' !== $schema['transport'] || count( self::$queue ) >= self::LIMIT || ! self::allows( $schema['group'] ) ) {
+		$schema = self::browser_schema( $name );
+		if ( null === $schema || count( self::$queue ) >= self::LIMIT || ! self::allows( $schema['group'] ) ) {
 			return;
+		}
+		$raw = self::catalog()[ $name ] ?? null;
+		if ( null !== $raw && 'both' === $raw['transport'] ) {
+			$data = array_diff_key( $data, array_fill_keys( self::MONETARY_FIELDS, true ) );
 		}
 		$clean = self::normalize( $name, $data );
 		if ( null !== $clean ) {

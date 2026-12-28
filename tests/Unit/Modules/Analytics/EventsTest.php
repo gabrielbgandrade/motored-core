@@ -43,18 +43,90 @@ final class EventsTest extends TestCase {
 		);
 	}
 
-	/** Transactions stay server-only, including when published by mistake. */
+	/** Server-only transaction events stay blocked; dual-transport purchase strips monetary fields in browser. */
 	public function test_transaction_contract(): void {
-		foreach ( array( 'purchase', 'purchase_item', 'refund', 'order_created', 'order_cancelled' ) as $name ) {
+		foreach ( array( 'purchase_item', 'refund', 'order_created', 'order_cancelled' ) as $name ) {
 			self::assertSame( 'server', Events::catalog()[ $name ]['transport'] );
+			self::assertNull( Events::browser_schema( $name ) );
 			Events::publish( $name, array( 'transaction_ref' => 'reference' ) );
 		}
 		self::assertSame( array(), Events::drain() );
+
+		self::assertSame( 'both', Events::catalog()['purchase']['transport'] );
+		$browser_purchase = Events::browser_schema( 'purchase' );
+		self::assertNotNull( $browser_purchase );
+		self::assertArrayHasKey( 'transaction_ref', $browser_purchase['required'] );
+		foreach ( array( 'revenue', 'order_value', 'shipping_value', 'discount_value', 'tax_value' ) as $money_key ) {
+			self::assertArrayNotHasKey( $money_key, $browser_purchase['optional'] );
+			self::assertArrayNotHasKey( $money_key, $browser_purchase['required'] );
+		}
+
+		$this->fake_storage();
+		$this->options['motored_analytics'] = array(
+			'enabled'       => 'yes',
+			'custom_events' => 'yes',
+			'ecommerce'     => 'yes',
+		);
+		foreach ( array( 'is_admin', 'wp_doing_cron', 'wp_doing_ajax', 'is_customize_preview', 'did_action' ) as $function ) {
+			Functions\when( $function )->justReturn( false );
+		}
+		Functions\when( 'rest_get_url_prefix' )->justReturn( 'wp-json' );
+		Functions\when( 'sanitize_text_field' )->returnArg();
+		Functions\when( 'wp_unslash' )->returnArg();
+		Functions\when( 'wp_get_environment_type' )->justReturn( 'production' );
+		Functions\when( 'home_url' )->justReturn( 'https://shop.example.test' );
+		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+		Functions\when( 'wp_get_current_user' )->justReturn( (object) array( 'roles' => array() ) );
+		$server = $_SERVER;
+		try {
+			$_SERVER = array(
+				'REQUEST_METHOD'  => 'GET',
+				'REQUEST_URI'     => '/checkout/order-received/1/',
+				'HTTP_HOST'       => 'shop.example.test',
+				'HTTP_USER_AGENT' => 'Mozilla/5.0',
+			);
+			Events::publish(
+				'purchase',
+				array(
+					'transaction_ref' => 'reference',
+					'currency'        => 'ARS',
+					'revenue'         => 1000,
+					'order_value'     => 1000,
+					'shipping_value'  => 100,
+					'discount_value'  => 50,
+					'tax_value'       => 200,
+					'items_count'     => 2,
+				)
+			);
+			self::assertSame(
+				array(
+					array(
+						'name' => 'purchase',
+						'data' => array(
+							'transaction_ref' => 'reference',
+							'currency'        => 'ARS',
+							'items_count'     => 2,
+						),
+					),
+				),
+				Events::drain()
+			);
+		} finally {
+			$_SERVER = $server;
+		}
+
 		self::assertSame(
 			array( 'transaction_ref' => 'reference', 'refund_value' => 10.5 ),
 			Events::normalize(
 				'refund',
 				array( 'transaction_ref' => 'reference', 'refund_value' => 10.5, 'ignored' => true )
+			)
+		);
+		self::assertSame(
+			array( 'transaction_ref' => 'reference', 'revenue' => 1500 ),
+			Events::normalize(
+				'purchase',
+				array( 'transaction_ref' => 'reference', 'revenue' => 1500 )
 			)
 		);
 		self::assertSame(

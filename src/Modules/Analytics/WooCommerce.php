@@ -18,9 +18,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class WooCommerce {
 
-	private const BUFFER_KEY = 'motored_analytics_events';
-	private const BUFFER_MAX = 16;
-	private const BUFFER_TTL = 600;
+	private const BUFFER_KEY       = 'motored_analytics_events';
+	private const BUFFER_MAX       = 16;
+	private const BUFFER_TTL       = 600;
+	private const BROWSER_PURCHASE = 'browser_purchase';
 
 	private const ADD_FRAGMENT = 'template[data-motored-analytics-add]';
 	private const ADD_LIMIT    = 8;
@@ -107,6 +108,7 @@ final class WooCommerce {
 			add_action( 'template_redirect', array( self::class, 'replay' ), 99 );
 			if ( 'yes' === $options['ecommerce'] ) {
 				add_action( 'template_redirect', array( self::class, 'commerce_page' ), 100 );
+				add_action( 'woocommerce_thankyou', array( self::class, 'thankyou' ), 20 );
 			}
 			if ( 'yes' === $options['pageviews'] || 'yes' === $options['ecommerce'] || 'yes' === $options['filters'] || 'yes' === $options['modules'] ) {
 				add_action( 'template_redirect', array( self::class, 'fragment_headers' ), 98 );
@@ -248,6 +250,50 @@ final class WooCommerce {
 		$data = $cart instanceof \WC_Cart ? array( 'total_quantity' => (int) $cart->get_cart_contents_count() ) : array();
 		if ( is_cart() || ! empty( $data['total_quantity'] ) ) {
 			Events::publish( is_cart() ? 'view_cart' : 'begin_checkout', $data );
+		}
+	}
+
+	/**
+	 * Emit a single non-monetary purchase event in the buyer's session on order-received.
+	 *
+	 * @param int $order_id Order ID from woocommerce_thankyou.
+	 */
+	public static function thankyou( int $order_id ): void {
+		try {
+			if ( $order_id < 1 || 'GET' !== Eligibility::server( 'REQUEST_METHOD' ) || self::is_fragment() ||
+				! is_wc_endpoint_url( 'order-received' ) || ! Events::allows( 'ecommerce' ) ||
+				null === Settings::destination( Settings::get() ) ) {
+				return;
+			}
+			$order = wc_get_order( $order_id );
+			if ( ! $order instanceof \WC_Order || ! TransactionData::commerce_order( $order ) || ! TransactionData::paid( $order ) ) {
+				return;
+			}
+			if ( array() !== TransactionJournal::read( $order, self::BROWSER_PURCHASE ) ) {
+				return;
+			}
+			$payload = TransactionData::browser_purchase( $order );
+			if ( null === $payload ) {
+				return;
+			}
+			$lock = TransactionJournal::claim( $order_id, self::BROWSER_PURCHASE );
+			if ( null === $lock ) {
+				return;
+			}
+			try {
+				$locked_order = clone $order;
+				if ( array() !== TransactionJournal::read( $locked_order, self::BROWSER_PURCHASE ) ) {
+					return;
+				}
+				if ( ! TransactionJournal::write( $locked_order, self::BROWSER_PURCHASE, array( 'queued' => true ) ) ) {
+					return;
+				}
+				Events::publish( 'purchase', $payload );
+			} finally {
+				delete_option( $lock );
+			}
+		} catch ( \Throwable $error ) {
+			return;
 		}
 	}
 

@@ -80,6 +80,20 @@ final class TransactionData {
 	}
 
 	/**
+	 * Build the non-monetary purchase event for the buyer's browser session.
+	 *
+	 * @param \WC_Order $order Paid checkout order.
+	 * @return array<string,string|int|float|bool>|null
+	 */
+	public static function browser_purchase( \WC_Order $order ): ?array {
+		$data = array(
+			'transaction_ref' => self::ref( 'order', $order->get_id() ),
+			'currency'        => $order->get_currency( 'edit' ),
+		) + self::purchase( $order, false );
+		return Events::normalize( 'purchase', $data );
+	}
+
+	/**
 	 * Freeze a clean sale and its lines before another order update can change them.
 	 *
 	 * @param \WC_Order $order    Order at payment confirmation.

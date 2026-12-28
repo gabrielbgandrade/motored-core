@@ -181,8 +181,9 @@ final class Tracker {
 			return array();
 		}
 		$schemas = array();
-		foreach ( Events::catalog() as $name => $schema ) {
-			if ( 'browser' !== $schema['transport'] || 'yes' !== ( $options[ $schema['group'] ] ?? 'no' ) ) {
+		foreach ( array_keys( Events::catalog() ) as $name ) {
+			$schema = Events::browser_schema( $name );
+			if ( null === $schema || 'yes' !== ( $options[ $schema['group'] ] ?? 'no' ) ) {
 				continue;
 			}
 			$schemas[ $name ] = array(
@@ -246,7 +247,10 @@ final class Tracker {
 			'title'    => $title,
 			'verified' => false,
 		);
-		if ( is_checkout() || is_wc_endpoint_url( 'order-pay' ) || is_wc_endpoint_url( 'order-received' ) ) {
+		if ( is_wc_endpoint_url( 'order-received' ) ) {
+			return $mask( '/checkout/order-received' );
+		}
+		if ( is_checkout() || is_wc_endpoint_url( 'order-pay' ) ) {
 			return $mask( '/checkout' );
 		}
 		if ( is_account_page() || is_wc_endpoint_url() ) {

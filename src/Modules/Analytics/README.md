@@ -56,12 +56,23 @@ logged in), never carry identity data.
 - Checkout captures an eligibility grant only for commerce-origin orders. The worker validates the
   settings, destination fingerprint and eligibility again. Browser scripts never post purchases to
   a public WordPress endpoint.
-- A paid order emits one order-level `purchase`. Each distinct WooCommerce line is eligible for a
-  separate `purchase_item`. Use `transaction_ref` to associate these and refunds with the order
-  without exporting an order number. Line events are queued only after the purchase is acknowledged and
-  are rebuilt from the snapshot frozen at `woocommerce_payment_complete` (live order data when an order
-  was settled by a manual status change). Any non-2xx answer other than a 4xx rejection, including every
-  429, is ambiguous and never resent: the API has no documented idempotency key.
+- A paid checkout order that reaches `order-received` emits one **non-monetary** browser `purchase`
+  via `woocommerce_thankyou` (masked URL `/checkout/order-received`, deduplicated with
+  `_motored_analytics_browser_purchase`) inside the buyer's session so Umami funnels can link
+  `view_item` → `add_to_cart` → `begin_checkout` → `purchase`. Revenue and monetary fields are
+  stripped from the browser schema and from `Events::publish()`; `purchase_item`, `refund`,
+  `order_created` and `order_cancelled` remain server-only.
+- A paid order emits one order-level server `purchase` on `/analytics/transactions` (with real
+  revenue and `attribution=unattributed`, covering late settlements outside `order-received` too).
+  Each distinct WooCommerce line is eligible for a separate `purchase_item`. Use `transaction_ref`
+  to associate browser/server purchases, lines and refunds with the order without exporting an order
+  number. Line events are queued only after the server purchase is acknowledged and are rebuilt from
+  the snapshot frozen at `woocommerce_payment_complete` (live order data when an order was settled by
+  a manual status change). Any non-2xx answer other than a 4xx rejection, including every 429, is
+  ambiguous and never resent: the API has no documented idempotency key.
+- Because both browser and server use the `purchase` event name, raw `purchase` counts in Umami Events
+  can appear twice per order. Read funnels from the browser event (`/checkout/order-received`) and
+  revenue from the server event (`/analytics/transactions`).
 
 ## Revenue and refunds
 
@@ -100,12 +111,18 @@ the installed Umami server.
 ## Known limitations
 
 No durable buyer-session binding on the supported public Umami API: delayed server transactions are
-unattributed. A valid acknowledgement confirms collection, not external financial truth. Transport
-and gateway state are intentionally fail-closed. Signals blocked at the browser are lost. The existing
-Core-wide Cart and Checkout Blocks compatibility declaration is unchanged.
+unattributed and do not join the browser funnel unless the buyer visits `order-received` after payment.
+A valid acknowledgement confirms collection, not external financial truth. Transport and gateway state
+are intentionally fail-closed. Signals blocked at the browser are lost. The existing Core-wide Cart
+and Checkout Blocks compatibility declaration is unchanged.
 
 ## Changelog
 
+- 2026-12-28 — Emit a one-time non-monetary browser `purchase` on `order-received` (`/checkout/order-received`,
+  deduplicated with `_motored_analytics_browser_purchase`) so Umami funnels connect to buyer sessions while
+  keeping revenue exclusively on server `/analytics/transactions` events. Replace the bot-flagged server
+  User-Agent in `Integration\Umami` with a standard browser User-Agent while keeping `{"beep":"boop"}`
+  classified as `rejected` without automatic resends.
 - Unreleased — Add opt-in Umami integration. Fix: `purchase` without a payment snapshot and every
   `purchase_item` were never delivered; `order_value` is now monetary-only.
 - Unreleased — Wire missing browser bridge listeners (`select_item`, `compatibility_product_select`,

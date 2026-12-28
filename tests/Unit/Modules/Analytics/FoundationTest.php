@@ -11,6 +11,7 @@ use Motored\Core\Modules\Analytics\Events;
 use Motored\Core\Modules\Analytics\Settings;
 use Motored\Core\Modules\Analytics\StaffBrowser;
 use Motored\Core\Modules\Analytics\Tracker;
+use Motored\Core\Modules\Analytics\WooCommerce;
 use Motored\Core\Modules\CatalogFilters\FilterState;
 use Motored\Core\Support\Options;
 use Motored\Core\Tests\Unit\TestCase;
@@ -189,5 +190,234 @@ final class FoundationTest extends TestCase {
 		self::assertSame( '', CatalogContext::safe_title( 'Tel +54 11 4567 8910 | Motored' ) );
 		self::assertSame( '', CatalogContext::safe_title( 'Pedido 12345678 | Motored' ) );
 		self::assertSame( '', CatalogContext::safe_title( '=HYPERLINK("https://evil.test")' ) );
+	}
+
+	public function test_browser_schemas_expose_non_monetary_purchase_only(): void {
+		Options::update(
+			'analytics',
+			array(
+				'enabled'       => 'yes',
+				'custom_events' => 'yes',
+				'ecommerce'     => 'yes',
+				'website_id'    => '7801d46c-afd2-424c-8680-4ea713b2002a',
+				'base_url'      => 'https://stats.example.test',
+			)
+		);
+		Functions\when( 'is_feed' )->justReturn( false );
+		Functions\when( 'is_trackback' )->justReturn( false );
+		Functions\when( 'is_robots' )->justReturn( false );
+		Functions\when( 'is_favicon' )->justReturn( false );
+		Functions\when( 'is_product' )->justReturn( false );
+		Functions\when( 'is_singular' )->justReturn( false );
+		Functions\when( 'is_tax' )->justReturn( false );
+		Functions\when( 'is_search' )->justReturn( false );
+		Functions\when( 'is_shop' )->justReturn( false );
+		Functions\when( 'is_product_taxonomy' )->justReturn( false );
+		Functions\when( 'is_front_page' )->justReturn( false );
+		Functions\when( 'is_404' )->justReturn( false );
+		Functions\when( 'is_home' )->justReturn( false );
+		Functions\when( 'get_queried_object' )->justReturn( null );
+		Functions\when( 'wp_register_script' )->justReturn( true );
+		Functions\when( 'wp_enqueue_script' )->justReturn( true );
+		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+
+		$inline = '';
+		Functions\when( 'wp_add_inline_script' )->alias(
+			static function ( $handle, $data ) use ( &$inline ): void {
+				$inline = $data;
+			}
+		);
+
+		Tracker::enqueue();
+
+		self::assertStringStartsWith( 'window.motoredAnalyticsConfig=', $inline );
+		$json   = substr( $inline, strlen( 'window.motoredAnalyticsConfig=' ), -1 );
+		$config = json_decode( $json, true );
+		self::assertIsArray( $config );
+		self::assertArrayHasKey( 'purchase', $config['schemas'] );
+		self::assertArrayHasKey( 'transaction_ref', $config['schemas']['purchase']['required'] );
+		foreach ( array( 'revenue', 'order_value', 'shipping_value', 'discount_value', 'tax_value' ) as $money_key ) {
+			self::assertArrayNotHasKey( $money_key, $config['schemas']['purchase']['optional'] );
+			self::assertArrayNotHasKey( $money_key, $config['schemas']['purchase']['required'] );
+		}
+		foreach ( array( 'purchase_item', 'refund', 'order_created', 'order_cancelled' ) as $server_only ) {
+			self::assertArrayNotHasKey( $server_only, $config['schemas'] );
+		}
+	}
+
+	public function test_order_received_route_uses_dedicated_mask(): void {
+		$endpoint = '';
+		Functions\when( 'is_wc_endpoint_url' )->alias(
+			static function ( string $name = '' ) use ( &$endpoint ): bool {
+				return '' === $name ? '' !== $endpoint : $name === $endpoint;
+			}
+		);
+		Functions\when( 'is_checkout' )->justReturn( true );
+
+		$endpoint = 'order-received';
+		self::assertSame(
+			array(
+				'path'     => '/checkout/order-received',
+				'url'      => '/checkout/order-received',
+				'title'    => '',
+				'verified' => false,
+			),
+			Tracker::route()
+		);
+
+		$endpoint = 'order-pay';
+		self::assertSame( '/checkout', Tracker::route()['path'] );
+
+		$endpoint = '';
+		self::assertSame( '/checkout', Tracker::route()['path'] );
+	}
+
+	public function test_thankyou_emits_browser_purchase_once_for_paid_commerce_orders(): void {
+		Options::update(
+			'analytics',
+			array(
+				'enabled'       => 'yes',
+				'custom_events' => 'yes',
+				'ecommerce'     => 'yes',
+				'revenue'       => 'yes',
+				'website_id'    => '7801d46c-afd2-424c-8680-4ea713b2002a',
+				'base_url'      => 'https://stats.example.test',
+			)
+		);
+		$endpoint = 'order-received';
+		Functions\when( 'is_wc_endpoint_url' )->alias(
+			static function ( string $name = '' ) use ( &$endpoint ): bool {
+				return '' === $name ? '' !== $endpoint : $name === $endpoint;
+			}
+		);
+		Functions\when( 'get_current_blog_id' )->justReturn( 1 );
+		Functions\when( 'wp_salt' )->justReturn( 'test-only-salt' );
+		Functions\when( 'sanitize_key' )->alias( static fn( string $key ) => preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $key ) ) );
+
+		$previous_db = $GLOBALS['wpdb'] ?? null;
+		$locks       = array();
+		$db          = \Mockery::mock();
+		$db->options = 'wp_options';
+		$db->shouldReceive( 'prepare' )->andReturnUsing( static fn( $sql, $table, $name ) => $name );
+		$db->shouldReceive( 'query' )->andReturnUsing(
+			static function ( $name ) use ( &$locks ): int {
+				if ( isset( $locks[ $name ] ) ) {
+					return 0;
+				}
+				$locks[ $name ] = true;
+				return 1;
+			}
+		);
+		$GLOBALS['wpdb'] = $db;
+		Functions\when( 'delete_option' )->alias(
+			static function ( $name ) use ( &$locks ): bool {
+				unset( $locks[ $name ] );
+				return true;
+			}
+		);
+
+		$meta    = array();
+		$status  = 'processing';
+		$gateway = 'woo-mercado-pago-basic';
+		$origin  = 'checkout';
+		$order   = \Mockery::mock( 'WC_Order' );
+		$order->shouldReceive( 'get_id' )->andReturn( 99 );
+		$order->shouldReceive( 'get_created_via' )->andReturnUsing( static function () use ( &$origin ): string { return $origin; } );
+		$order->shouldReceive( 'get_status' )->andReturnUsing( static function () use ( &$status ): string { return $status; } );
+		$order->shouldReceive( 'get_payment_method' )->andReturnUsing( static function () use ( &$gateway ): string { return $gateway; } );
+		$order->shouldReceive( 'get_currency' )->andReturn( 'ARS' );
+		$order->shouldReceive( 'get_total' )->andReturn( '150000.00' );
+		$order->shouldReceive( 'get_shipping_total' )->andReturn( '5000.00' );
+		$order->shouldReceive( 'get_discount_total' )->andReturn( '0.00' );
+		$order->shouldReceive( 'get_total_tax' )->andReturn( '0.00' );
+		$order->shouldReceive( 'get_shipping_methods' )->andReturn( array() );
+		$order->shouldReceive( 'get_items' )->andReturn( array( 'line1' ) );
+		$order->shouldReceive( 'get_item_count' )->andReturn( 2 );
+		$order->shouldReceive( 'read_meta_data', 'save_meta_data' );
+		$order->shouldReceive( 'get_meta' )->andReturnUsing( static function ( string $key ) use ( &$meta ) { return $meta[ $key ] ?? ''; } );
+		$order->shouldReceive( 'update_meta_data' )->andReturnUsing(
+			static function ( string $key, $value ) use ( &$meta ): void {
+				$meta[ $key ] = $value;
+			}
+		);
+		Functions\when( 'wc_get_order' )->alias( static fn( $id ) => 99 === $id ? $order : false );
+
+		try {
+			// Negative cases must neither emit nor mark the order.
+			foreach ( array(
+				array( 'pending', 'woo-mercado-pago-basic', 'checkout', 'order-received', array() ),
+				array( 'failed', 'woo-mercado-pago-basic', 'checkout', 'order-received', array() ),
+				array( 'processing', 'cod', 'checkout', 'order-received', array() ),
+				array( 'processing', 'woo-mercado-pago-basic', 'admin', 'order-received', array() ),
+				array( 'processing', 'woo-mercado-pago-basic', 'checkout', 'order-pay', array() ),
+				array( 'processing', 'woo-mercado-pago-basic', 'checkout', 'order-received', array( '_motored_analytics_test' => 'yes' ) ),
+				array( 'processing', 'woo-mercado-pago-basic', 'checkout', 'order-received', array( '_wcpay_mode' => 'test' ) ),
+			) as [ $case_status, $case_gateway, $case_origin, $case_endpoint, $case_meta ] ) {
+				$status   = $case_status;
+				$gateway  = $case_gateway;
+				$origin   = $case_origin;
+				$endpoint = $case_endpoint;
+				$meta     = $case_meta;
+				WooCommerce::thankyou( 99 );
+				self::assertSame( array(), Events::drain() );
+				self::assertArrayNotHasKey( '_motored_analytics_browser_purchase', $meta );
+			}
+
+			// Privacy / disabled group checks.
+			$status   = 'completed';
+			$gateway  = 'cod';
+			$origin   = 'checkout';
+			$endpoint = 'order-received';
+			$meta     = array();
+			$_SERVER['HTTP_DNT'] = '1';
+			WooCommerce::thankyou( 99 );
+			self::assertSame( array(), Events::drain() );
+			self::assertArrayNotHasKey( '_motored_analytics_browser_purchase', $meta );
+			unset( $_SERVER['HTTP_DNT'] );
+
+			$_COOKIE[ Eligibility::PRIVACY_COOKIE ] = 'off';
+			WooCommerce::thankyou( 99 );
+			self::assertSame( array(), Events::drain() );
+			self::assertArrayNotHasKey( '_motored_analytics_browser_purchase', $meta );
+			unset( $_COOKIE[ Eligibility::PRIVACY_COOKIE ] );
+
+			Options::update( 'analytics', array( 'ecommerce' => 'no' ) );
+			WooCommerce::thankyou( 99 );
+			self::assertSame( array(), Events::drain() );
+			self::assertArrayNotHasKey( '_motored_analytics_browser_purchase', $meta );
+
+			// Eligible paid COD-completed order emits once without revenue, and reload emits nothing.
+			Options::update( 'analytics', array( 'ecommerce' => 'yes' ) );
+			WooCommerce::thankyou( 99 );
+			$events = Events::drain();
+			self::assertCount( 1, $events );
+			self::assertSame( 'purchase', $events[0]['name'] );
+			self::assertMatchesRegularExpression( '/^[a-f0-9]{32}$/', (string) $events[0]['data']['transaction_ref'] );
+			self::assertSame( 'ARS', $events[0]['data']['currency'] );
+			self::assertSame( 1, $events[0]['data']['items_count'] );
+			self::assertSame( 2, $events[0]['data']['total_quantity'] );
+			self::assertSame( 'cod', $events[0]['data']['payment_method'] );
+			foreach ( array( 'revenue', 'order_value', 'shipping_value', 'discount_value', 'tax_value', 'attribution' ) as $forbidden ) {
+				self::assertArrayNotHasKey( $forbidden, $events[0]['data'] );
+			}
+			self::assertSame( array( 'queued' => true ), $meta['_motored_analytics_browser_purchase'] );
+
+			// Reloading the thank-you page must not emit a second purchase.
+			WooCommerce::thankyou( 99 );
+			self::assertSame( array(), Events::drain() );
+
+			// Non-COD processing checkout order also emits once.
+			$status  = 'processing';
+			$gateway = 'woo-mercado-pago-basic';
+			$meta    = array();
+			WooCommerce::thankyou( 99 );
+			$processing_events = Events::drain();
+			self::assertCount( 1, $processing_events );
+			self::assertSame( 'purchase', $processing_events[0]['name'] );
+			self::assertSame( 'woo-mercado-pago-basic', $processing_events[0]['data']['payment_method'] );
+			self::assertArrayNotHasKey( 'revenue', $processing_events[0]['data'] );
+		} finally {
+			$GLOBALS['wpdb'] = $previous_db;
+		}
 	}
 }
