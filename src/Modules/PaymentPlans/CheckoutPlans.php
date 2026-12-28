@@ -9,7 +9,10 @@ namespace Motored\Core\Modules\PaymentPlans;
 
 use Motored\Core\Integration\MercadoPago\CheckoutPro;
 use Motored\Core\Integration\WooCommerce\CheckoutState;
+use Motored\Core\Integration\WooCommerce\CheckoutPaymentChoice;
 use Motored\Core\Integration\WooCommerce\OrderHooks;
+use Motored\Core\Integration\WooCommerce\ShippingHooks;
+use Motored\Core\Modules\Shipping\PickupCheckout;
 use Motored\Core\Support\Assets;
 
 defined( 'ABSPATH' ) || exit;
@@ -224,11 +227,10 @@ final class CheckoutPlans {
 			return;
 		}
 
-		if ( ! Config::enabled() ) {
-			return;
+		if ( Config::enabled() ) {
+			wp_enqueue_style( 'motored-checkout-plans', MOTORED_CORE_URL . 'assets/css/checkout-plans.css', array(), Assets::version( 'assets/css/checkout-plans.css' ) );
+			\Motored\Core\Support\StorefrontAssets::inline_when_small( 'motored-checkout-plans', 'assets/css/checkout-plans.css' );
 		}
-		wp_enqueue_style( 'motored-checkout-plans', MOTORED_CORE_URL . 'assets/css/checkout-plans.css', array(), Assets::version( 'assets/css/checkout-plans.css' ) );
-		\Motored\Core\Support\StorefrontAssets::inline_when_small( 'motored-checkout-plans', 'assets/css/checkout-plans.css' );
 		wp_enqueue_script(
 			'motored-checkout-plans',
 			MOTORED_CORE_URL . 'assets/js/checkout-plans.js',
@@ -247,6 +249,90 @@ final class CheckoutPlans {
 	public function render_selector(): void {
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in selector_html().
 		echo $this->selector_html();
+	}
+
+	/**
+	 * Hook before_submit: prints the active payment/plan summary and authoritative WooCommerce total right
+	 * above `#place_order` (refreshed automatically inside `#payment` by `update_order_review`).
+	 */
+	public function render_total(): void {
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in total_html().
+		echo $this->total_html();
+	}
+
+	/**
+	 * Markup for the updated final total block near the place-order button. Uses WooCommerce's cart total only.
+	 */
+	public function total_html(): string {
+		$cart = CheckoutState::cart();
+		if ( null === $cart ) {
+			return '';
+		}
+		$gateway = CheckoutState::chosen_gateway();
+		$summary = $this->active_payment_label( $gateway );
+		$label   = $this->final_total_label( $cart );
+		$total   = (string) $cart->get_total();
+
+		$plan_line = '' !== $summary
+			? '<p class="motored-checkout-total__plan">' . esc_html( $summary ) . '</p>'
+			: '';
+
+		return sprintf(
+			'<div class="motored-checkout-total" data-motored-checkout-total>%1$s<p class="motored-checkout-total__row"><span class="motored-checkout-total__label">%2$s</span> <strong class="motored-checkout-total__value">%3$s</strong><span class="motored-checkout-total__updating" aria-hidden="true">%4$s</span></p></div>',
+			$plan_line,
+			esc_html( $label ),
+			wp_kses_post( $total ),
+			esc_html__( 'Updating total...', 'motored-core' )
+		);
+	}
+
+	/**
+	 * Active gateway + plan label for the final total block.
+	 *
+	 * @param string $gateway Chosen gateway id.
+	 */
+	private function active_payment_label( string $gateway ): string {
+		$gw_title = '';
+		$wc       = function_exists( 'WC' ) ? WC() : null;
+		if ( '' !== $gateway && is_object( $wc ) && method_exists( $wc, 'payment_gateways' ) ) {
+			$manager = $wc->payment_gateways();
+			if ( is_object( $manager ) && method_exists( $manager, 'get_available_payment_gateways' ) ) {
+				$available = $manager->get_available_payment_gateways();
+				if ( is_array( $available ) && isset( $available[ $gateway ] ) && is_object( $available[ $gateway ] ) && method_exists( $available[ $gateway ], 'get_title' ) ) {
+					$gw_title = trim( wp_strip_all_tags( (string) $available[ $gateway ]->get_title() ) );
+				}
+			}
+		}
+		if ( ! Config::enabled() || ! CheckoutPro::supports_gateway( $gateway ) ) {
+			return $gw_title;
+		}
+		$plan = Config::plans()->resolve_for_type( CheckoutState::plan_id(), self::plan_type_for_gateway( $gateway ) );
+		if ( null === $plan ) {
+			return $gw_title;
+		}
+		$plan_text = $plan->pct < 0
+			/* translators: 1: plan name, 2: discount percent e.g. "10". */
+			? sprintf( __( '%1$s (%2$s%% OFF)', 'motored-core' ), $plan->name, Presenter::percent( $plan->pct ) )
+			: $plan->name;
+		return '' !== $gw_title ? $gw_title . ' · ' . $plan_text : $plan_text;
+	}
+
+	/**
+	 * Label describing the authoritative WooCommerce total based on shipping vs store pickup.
+	 *
+	 * @param \WC_Cart $cart Cart.
+	 */
+	private function final_total_label( \WC_Cart $cart ): string {
+		if ( ! $cart->needs_shipping() || '' === ShippingHooks::customer_postcode() ) {
+			return __( 'Order total', 'motored-core' );
+		}
+		$wc     = function_exists( 'WC' ) ? WC() : null;
+		$raw    = is_object( $wc ) && $wc->session instanceof \WC_Session ? $wc->session->get( 'chosen_shipping_methods' ) : array();
+		$chosen = is_array( $raw ) ? array_map( 'strval', array_filter( $raw, 'is_scalar' ) ) : array();
+		if ( PickupCheckout::is_pickup( $chosen ) ) {
+			return __( 'Total (store pickup)', 'motored-core' );
+		}
+		return __( 'Total with shipping', 'motored-core' );
 	}
 
 	/**
@@ -272,47 +358,51 @@ final class CheckoutPlans {
 		$empty   = '<div class="motored-plan-selector update_totals_on_change"></div>';
 		$cart    = CheckoutState::cart();
 		$gateway = CheckoutState::chosen_gateway();
-		$plans   = Config::plans();
-		$type    = self::plan_type_for_gateway( $gateway );
-		$active  = $plans->active_for_type( $type );
+		$preview = '' === CheckoutPaymentChoice::choice();
+		if ( $preview ) {
+			$gateway = CheckoutState::is_gateway_available( CheckoutPro::GATEWAY_ID ) ? CheckoutPro::GATEWAY_ID : '';
+			if ( '' === $gateway && CheckoutState::is_gateway_available( CheckoutPro::CUSTOM_GATEWAY_ID ) ) {
+				$gateway = CheckoutPro::CUSTOM_GATEWAY_ID;
+			}
+		}
+		$plans  = Config::plans();
+		$type   = self::plan_type_for_gateway( $gateway );
+		$active = $plans->active_for_type( $type );
+		$cash   = CheckoutPro::is_custom_gateway( $gateway ) && CheckoutState::is_gateway_available( CheckoutPro::GATEWAY_ID ) ? $plans->cash_plan() : null;
+		if ( null !== $cash ) {
+			$active[ $cash->id ] = $cash;
+		}
+		uasort(
+			$active,
+			static fn( Plan $a, Plan $b ): int => ( Plan::TYPE_CASH === $a->type ? 0 : $a->max_installments )
+				<=> ( Plan::TYPE_CASH === $b->type ? 0 : $b->max_installments )
+		);
 		if ( null === $cart || ! CheckoutPro::supports_gateway( $gateway ) || array() === $active ) {
 			return $empty;
 		}
 
-		$base          = CheckoutState::cart_base_cents( $cart );
-		$selected      = $plans->resolve_for_type( CheckoutState::plan_id(), $type );
-		$primary       = array();
-		$extra         = array();
-		$discount_card = null;
+		$base     = CheckoutState::cart_base_cents( $cart );
+		$selected = $preview ? null : $plans->resolve_for_type( CheckoutState::plan_id(), $type );
+		$items    = '';
 		foreach ( $active as $plan ) {
-			if ( null === $type ) {
-				if ( Plan::TYPE_CASH === $plan->type || Plans::LIST_ID === $plan->id ) {
-					$primary[ $plan->id ] = $plan;
-				} else {
-					$extra[ $plan->id ] = $plan;
-				}
-			} elseif ( Plans::LIST_ID === $plan->id ) {
-				$primary[ $plan->id ] = $plan;
-			} elseif ( null === $discount_card && $plan->pct < 0 ) {
-				$discount_card        = $plan;
-				$primary[ $plan->id ] = $plan;
-			} else {
-				$extra[ $plan->id ] = $plan;
+			$part = Presenter::option( PlanCalculator::quote( $plan, $base ) );
+			if ( Plan::TYPE_CASH === $plan->type ) {
+				$part['detail'] = $part['name'];
+				$part['name']   = __( 'Pay in full', 'motored-core' );
 			}
-		}
-		$has_extra         = count( $primary ) >= 2 && count( $extra ) >= 1;
-		$selected_is_extra = $has_extra && null !== $selected && isset( $extra[ $selected->id ] );
-		$items             = '';
-		foreach ( $active as $plan ) {
-			$part     = Presenter::option( PlanCalculator::quote( $plan, $base ) );
-			$is_sel   = null !== $selected && $selected->id === $plan->id;
-			$is_extra = $has_extra && isset( $extra[ $plan->id ] );
+			$is_sel         = null !== $selected && $selected->id === $plan->id;
+			$switch_gateway = null !== $cash && $cash->id === $plan->id ? CheckoutPro::GATEWAY_ID : '';
+			if ( $preview ) {
+				$switch_gateway = $gateway;
+			}
+			if ( Plan::TYPE_CARD === $plan->type && CheckoutPro::GATEWAY_ID === $gateway && CheckoutState::is_gateway_available( CheckoutPro::CUSTOM_GATEWAY_ID ) ) {
+				$switch_gateway = CheckoutPro::CUSTOM_GATEWAY_ID;
+			}
 			// Contract 1.12 / 2.20 / 2.22: one card per plan (radio + name/detail + main amount/badge).
 			$items .= sprintf(
-				'<li class="motored-plan-option%1$s%2$s%3$s"><label class="motored-plan-option__label"><input type="radio" class="motored-plan-option__input" name="%4$s" data-plan-max="%11$d" value="%5$s"%6$s> <span class="motored-plan-option__text"><span class="motored-plan-option__name">%7$s</span>%8$s</span> <span class="motored-plan-option__price"><span class="motored-plan-option__main">%9$s</span>%10$s</span></label></li>',
+				'<li class="motored-plan-option%1$s%2$s"><label class="motored-plan-option__label"><input type="radio" class="motored-plan-option__input" name="%3$s" data-plan-max="%10$d" value="%4$s"%5$s%11$s> <span class="motored-plan-option__text"><span class="motored-plan-option__name">%6$s</span>%7$s</span> <span class="motored-plan-option__price"><span class="motored-plan-option__main">%8$s</span>%9$s</span></label></li>',
 				'' !== $part['badge'] ? ' is-discount' : '',
 				$is_sel ? ' is-selected' : '',
-				$is_extra ? ' motored-plan-option--extra' : '',
 				esc_attr( self::FIELD ),
 				esc_attr( $plan->id ),
 				$is_sel ? ' checked' : '',
@@ -320,45 +410,29 @@ final class CheckoutPlans {
 				'' !== $part['detail'] ? '<span class="motored-plan-option__detail">' . esc_html( $part['detail'] ) . '</span>' : '',
 				esc_html( $part['main'] ),
 				'' !== $part['badge'] ? '<span class="motored-plan-option__badge">' . esc_html( $part['badge'] ) . '</span>' : '',
-				$plan->max_installments
+				$plan->max_installments,
+				'' !== $switch_gateway ? ' data-motored-preview-gateway="' . esc_attr( $switch_gateway ) . '"' : ''
 			);
 		}
 
-		$classes = 'motored-plan-selector update_totals_on_change'
-			. ( $has_extra ? ' has-extra' : '' )
-			. ( $selected_is_extra ? ' is-expanded' : '' );
-		$toggle  = '';
-		if ( $has_extra ) {
-			$more_label = self::more_options_label( array_values( $extra ) );
-			$less_label = __( 'Fewer options', 'motored-core' );
-			$toggle     = sprintf(
-				'<button type="button" class="motored-plan-selector__toggle" data-motored-plans-more data-more="%1$s" data-less="%2$s" aria-expanded="%3$s" aria-controls="motored-plan-selector-list">%4$s</button>',
-				esc_attr( $more_label ),
-				esc_attr( $less_label ),
-				$selected_is_extra ? 'true' : 'false',
-				esc_html( $selected_is_extra ? $less_label : $more_label )
+		$classes = 'motored-plan-selector update_totals_on_change';
+		$note    = '';
+		if ( null !== $selected && Plan::TYPE_CASH === $selected->type && $selected->pct < 0 ) {
+			$note = sprintf(
+				'<p class="motored-plan-selector__note">%s</p>',
+				esc_html(
+					sprintf(
+						/* translators: %s: discount percentage for transfer/account money/cash, e.g. "10". */
+						__( 'You will continue on Mercado Pago to pay by transfer, account money or cash (%s%% OFF on products).', 'motored-core' ),
+						Presenter::percent( $selected->pct )
+					)
+				)
 			);
 		}
 
-		$hint = '';
-		if ( CheckoutPro::is_custom_gateway( $gateway ) && CheckoutState::is_gateway_available( CheckoutPro::GATEWAY_ID ) ) {
-			$cash = $plans->cash_plan();
-			if ( null !== $cash && $cash->pct < 0 ) {
-				$hint = sprintf(
-					'<p class="motored-plan-selector__hint"><span>%1$s</span> <button type="button" class="motored-plan-selector__switch" data-motored-switch-gateway="%2$s" data-motored-switch-plan="%3$s">%4$s</button></p>',
-					esc_html(
-						sprintf(
-							/* translators: %s: discount percentage for transfer/cash, e.g. "10". */
-							__( 'Want %s%% OFF with transfer, account money or cash?', 'motored-core' ),
-							Presenter::percent( $cash->pct )
-						)
-					),
-					esc_attr( CheckoutPro::GATEWAY_ID ),
-					esc_attr( $cash->id ),
-					esc_html__( 'Switch to Mercado Pago', 'motored-core' )
-				);
-			}
-		}
+		$scope = (float) $cart->get_shipping_total() > 0.0
+			? '<p class="motored-plan-selector__scope">' . esc_html__( 'Plan discounts and installments apply to products only. Shipping is added to the final total.', 'motored-core' ) . '</p>'
+			: '';
 
 		$attrs = sprintf(
 			' data-motored-gateway="%1$s" data-motored-plan-id="%2$s" data-motored-plan-max="%3$d" data-motored-plan-type="%4$s" data-motored-plan-excl-credit="%5$s"',
@@ -370,37 +444,14 @@ final class CheckoutPlans {
 		);
 
 		return sprintf(
-			'<div class="%1$s"%2$s><p class="motored-plan-selector__title">%3$s</p><ul id="motored-plan-selector-list" class="motored-plan-selector__list">%4$s</ul>%5$s%6$s</div>',
+			'<div class="%1$s"%2$s><p class="motored-plan-selector__title">%3$s</p>%4$s<ul id="motored-plan-selector-list" class="motored-plan-selector__list">%5$s</ul>%6$s</div>',
 			esc_attr( $classes ),
 			$attrs,
 			esc_html__( 'Choose your payment plan', 'motored-core' ),
+			$scope,
 			$items,
-			$toggle,
-			$hint
+			$note
 		);
-	}
-
-	/**
-	 * Label for the mobile toggle listing extra installment plans (e.g. "More options (3, 9 and 12 installments)").
-	 *
-	 * @param Plan[] $extra Non-primary active plans.
-	 */
-	private static function more_options_label( array $extra ): string {
-		$counts = array();
-		foreach ( $extra as $plan ) {
-			if ( Plan::TYPE_CARD !== $plan->type || $plan->max_installments <= 1 ) {
-				return __( 'More payment options', 'motored-core' );
-			}
-			$counts[] = (string) $plan->max_installments;
-		}
-		if ( 1 === count( $counts ) ) {
-			$joined = $counts[0];
-		} else {
-			$last   = array_pop( $counts );
-			$joined = implode( ', ', $counts ) . ' ' . __( 'and', 'motored-core' ) . ' ' . $last;
-		}
-		/* translators: %s: list of installment counts, e.g. "3, 9 and 12". */
-		return sprintf( __( 'More options (%s installments)', 'motored-core' ), $joined );
 	}
 
 	/**
@@ -413,7 +464,7 @@ final class CheckoutPlans {
 		// Cheapest checks first: this runs on every cart calculation, including mini-cart fragments.
 		$id      = CheckoutState::plan_id();
 		$gateway = CheckoutState::chosen_gateway();
-		if ( '' === $id || ! CheckoutPro::supports_gateway( $gateway ) || ! Config::enabled() ) {
+		if ( '' === $id || CheckoutPaymentChoice::choice() !== $gateway || ! CheckoutPro::supports_gateway( $gateway ) || ! Config::enabled() ) {
 			return null;
 		}
 		$plan = Config::plans()->resolve_for_type( $id, self::plan_type_for_gateway( $gateway ) );

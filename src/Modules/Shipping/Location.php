@@ -124,7 +124,7 @@ final class Location {
 			'geo'     => Config::geolocate() ? Config::GEO_URL : '',
 			'cart'    => $cart,
 			'session' => $cart ? ShippingHooks::session_postcode() : null,
-			'perk'    => Config::perk(),
+			'perk'    => ! $cart && Config::perk(),
 			'money'   => array(
 				'symbol'   => html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ),
 				'pos'      => (string) get_option( 'woocommerce_currency_pos', 'left' ),
@@ -182,7 +182,7 @@ final class Location {
 			. '<p class="motored-loc-dialog__actions" hidden><button type="button" class="motored-loc-dialog__done" data-motored-location-done>' . esc_html__( 'Continue shopping', 'motored-core' ) . '</button>'
 			. '<button type="button" class="motored-loc-dialog__clear" data-motored-location-clear>' . esc_html__( 'Remove postcode', 'motored-core' ) . '</button></p>'
 			. '</dialog>';
-		if ( Config::perk() ) {
+		if ( Config::perk() && ! ShippingHooks::is_cart() ) {
 			$label = Config::perk_label();
 			$html .= '<div class="motored-ship-perk" data-motored-ship-perk role="status" hidden>'
 				. '<span class="motored-ship-perk__icon" aria-hidden="true">' . self::gift() . '</span>'
@@ -193,6 +193,7 @@ final class Location {
 				. '<button type="button" class="motored-ship-perk__close" aria-label="' . esc_attr__( 'Close', 'motored-core' ) . '">' . StorefrontAssets::CLOSE_ICON . '</button>'
 				. '</div>';
 		}
+		$html .= '<div class="motored-ship-progress__live" data-motored-ship-progress-live role="status" aria-live="polite" aria-atomic="true"></div>';
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Every value escaped above; SVG icons are static.
 		echo $html;
 	}

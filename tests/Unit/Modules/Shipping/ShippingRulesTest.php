@@ -7,9 +7,11 @@ use Brain\Monkey\Functions;
 use Motored\Core\Modules\Shipping\Arrival;
 use Motored\Core\Modules\Shipping\CartRates;
 use Motored\Core\Modules\Shipping\Config;
+use Motored\Core\Modules\Shipping\FreeShippingProgress;
 use Motored\Core\Modules\Shipping\Location;
 use Motored\Core\Modules\Shipping\Postcode;
 use Motored\Core\Modules\Shipping\ProductWidget;
+use Motored\Core\Modules\Shipping\Quote;
 use Motored\Core\Modules\Shipping\QuoteRenderer;
 use Motored\Core\Modules\Shipping\RateRules;
 use Motored\Core\Modules\Shipping\ShippingModule;
@@ -262,6 +264,311 @@ final class ShippingRulesTest extends TestCase {
 		$this->assertSame( 150000.0, ZoneSummary::free_from( 'flat_rate', array( 'cost' => '5000', Config::FIELD_FREE_FROM => '150.000' ) ) );
 		$this->assertSame( -1.0, ZoneSummary::free_from( 'flat_rate', array( 'cost' => '5000' ) ), 'always paid' );
 		$this->assertSame( 0.0, ZoneSummary::free_from( 'flat_rate', array( 'cost' => '0' ) ), 'free flat rate' );
+		$this->assertSame( -1.0, ZoneSummary::free_from( 'flat_rate', array( 'cost' => '0', 'class_cost_heavy' => '9500' ) ), 'shipping class cost makes flat rate paid' );
+		$this->assertSame( 150000.0, ZoneSummary::free_from( 'flat_rate', array( 'cost' => '', 'no_class_cost' => '5000', Config::FIELD_FREE_FROM => '150000' ) ), 'no_class_cost respects free_from' );
+	}
+
+	public function test_quote_result_separates_real_cart_from_projected_addition_and_falls_back_when_unresolved(): void {
+		$this->fake_storage();
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		Functions\stubTranslationFunctions();
+		Functions\when( 'esc_attr' )->returnArg();
+		Functions\when( 'esc_html' )->returnArg();
+		Functions\when( 'esc_url' )->returnArg();
+		Functions\when( 'wp_kses_post' )->returnArg();
+		Functions\when( 'wc_price' )->alias( static fn( $p ) => '$ ' . number_format( (float) $p, 0, ',', '.' ) );
+		Functions\when( 'wp_strip_all_tags' )->alias( static fn( $s ) => strip_tags( (string) $s ) );
+		Functions\when( '_n' )->alias( static fn( $s, $p, $n ) => 1 === $n ? $s : $p );
+
+		$paid_flex = RateRules::option( 'flat_rate:7', 'flat_rate', 'Envío Flex', 7900.0, array( Config::FIELD_BENEFIT => 'Colocación sin cargo' ), 150000.0 );
+		$free_flex = RateRules::option( 'flat_rate:7', 'flat_rate', 'Envío Flex', 0.0, array( Config::FIELD_BENEFIT => 'Colocación sin cargo' ), 0.0 );
+		$pickup    = RateRules::option( 'local_pickup:6', 'local_pickup', 'Retiro en local', 0.0, array( Config::FIELD_BENEFIT => 'Colocación sin cargo' ), 0.0 );
+
+		$quote = array(
+			'postcode'    => '1900',
+			'state'       => 'B',
+			'state_label' => 'Buenos Aires',
+			'zone'        => 'GBA',
+			'amount'      => 132200.0,
+			'options'     => array( $pickup, $paid_flex ),
+			'free_from'   => 150000.0,
+			'mode'        => 'cart',
+			'qty'         => 1,
+			'cart'        => array(
+				'resolved'  => true,
+				'amount'    => 132200.0,
+				'options'   => array( $pickup, $paid_flex ),
+				'free_from' => 150000.0,
+				'cart_url'  => 'https://example.test/carrito/',
+			),
+			'projected'   => array(
+				'qty'       => 1,
+				'amount'    => 264400.0,
+				'options'   => array( $free_flex, $pickup ),
+				'free_from' => 0.0,
+			),
+		);
+
+		$html = QuoteRenderer::result( $quote );
+		$this->assertStringContainsString( 'motored-ship__section--cart', $html );
+		$this->assertStringContainsString( 'In your cart', $html );
+		$this->assertStringContainsString( 'motored-ship__section--projected', $html );
+		$this->assertStringContainsString( 'If you add 1 more', $html );
+		$this->assertStringContainsString( '$ 7.900', $html );
+		$this->assertSame( 1, substr_count( $html, 'Colocación sin cargo' ), 'zone benefit is deduplicated' );
+
+		$trigger = QuoteRenderer::trigger( $quote );
+		$this->assertFalse( $trigger['free'], 'real cart is still paid' );
+		$this->assertStringContainsString( '$ 7.900', $trigger['label'] );
+
+		$summary = QuoteRenderer::summary( $quote );
+		$this->assertSame( 'cart', $summary['mode'] );
+		$this->assertFalse( $summary['free'] );
+
+		$quote['projected']['qty'] = 2;
+		$this->assertStringContainsString( 'If you add 2 more', QuoteRenderer::result( $quote ) );
+
+		$unresolved = $quote;
+		$unresolved['options']          = array();
+		$unresolved['cart']['resolved'] = false;
+		$unresolved['cart']['options']  = array();
+		$unresolved_html                = QuoteRenderer::result( $unresolved );
+		$this->assertStringContainsString( 'Check your current shipping rate in the cart.', $unresolved_html );
+		$this->assertStringContainsString( 'https://example.test/carrito/', $unresolved_html );
+		$this->assertSame( 'Check shipping in your cart', QuoteRenderer::trigger( $unresolved )['label'] );
+		$this->assertFalse( QuoteRenderer::trigger( $unresolved )['free'] );
+	}
+
+	public function test_quote_build_never_adds_current_product_to_existing_cart_for_real_rate(): void {
+		$this->fake_storage();
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		$this->options[ 'motored_' . Config::OPTION_KEY ] = array( 'enabled' => 'yes', 'hide_paid' => 'yes' );
+
+		if ( ! class_exists( 'WC_Shipping_Rate' ) ) {
+			eval( 'class WC_Shipping_Rate { public $id; public $label; public $cost; public function __construct($id,$label,$cost){$this->id=$id;$this->label=$label;$this->cost=$cost;} public function get_cost(){return $this->cost;} public function get_taxes(){return array();} public function get_label(){return $this->label;} public function get_id(){return $this->id;} public function get_method_id(){return explode(":",$this->id)[0];} public function get_instance_id(){return (int)(explode(":",$this->id)[1]??0);} }' ); // phpcs:ignore
+		}
+		if ( ! class_exists( 'WC_Shipping_Method' ) ) {
+			eval( 'class WC_Shipping_Method { public $id; public $instance_settings = array(); public function __construct($id,$s,$t){$this->id=$id;$this->instance_settings=$s;$this->title=$t;} private $title; public function get_instance_id(){return 7;} public function get_title(){return $this->title;} public function get_rates_for_package($p){return array("flat_rate:7" => new WC_Shipping_Rate("flat_rate:7","Envío Flex",7900));} }' ); // phpcs:ignore
+		}
+
+		$flex = new \WC_Shipping_Method( 'flat_rate', array( Config::FIELD_FREE_FROM => '150000' ), 'Envío Flex' );
+		$zone = \Mockery::mock( 'WC_Shipping_Zone' );
+		$zone->shouldReceive( 'get_shipping_methods' )->andReturn( array( $flex ) );
+		$zone->shouldReceive( 'get_zone_name' )->andReturn( 'GBA' );
+
+		$zones = \Mockery::mock( 'alias:WC_Shipping_Zones' );
+		$zones->shouldReceive( 'get_zone_matching_package' )->andReturn( $zone );
+
+		$product = \Mockery::mock( 'WC_Product' );
+		$product->shouldReceive( 'get_id' )->andReturn( 42 );
+
+		$cart = \Mockery::mock( 'WC_Cart' );
+		$cart->shouldReceive( 'is_empty' )->andReturn( false );
+		$cart->shouldReceive( 'needs_shipping' )->andReturn( true );
+		$cart->shouldReceive( 'get_displayed_subtotal' )->andReturn( 132200.0 );
+		$cart->shouldReceive( 'get_discount_total' )->andReturn( 0.0 );
+		$cart->shouldReceive( 'get_discount_tax' )->andReturn( 0.0 );
+		$cart->shouldReceive( 'display_prices_including_tax' )->andReturn( true );
+		$cart->shouldReceive( 'get_shipping_packages' )->andReturn(
+			array(
+				array(
+					'contents'        => array(),
+					'contents_cost'   => 132200.0,
+					'applied_coupons' => array(),
+					'destination'     => array( 'country' => 'AR', 'state' => 'B', 'postcode' => '1900' ),
+				),
+			)
+		);
+		$cart->shouldReceive( 'get_coupons' )->andReturn( array() );
+
+		$countries = \Mockery::mock();
+		$countries->shouldReceive( 'get_states' )->andReturn( array( 'B' => 'Buenos Aires' ) );
+		$wc = (object) array( 'cart' => $cart, 'countries' => $countries );
+
+		Functions\when( 'WC' )->justReturn( $wc );
+		Functions\when( 'wc_get_price_to_display' )->justReturn( 132200.0 );
+		Functions\when( 'wc_get_price_excluding_tax' )->justReturn( 132200.0 );
+		Functions\when( 'wc_get_price_decimals' )->justReturn( 0 );
+		Functions\when( 'wc_get_cart_url' )->justReturn( 'https://example.test/carrito/' );
+		Functions\when( 'get_current_user_id' )->justReturn( 0 );
+		Functions\when( 'current_datetime' )->justReturn( new \DateTimeImmutable( '2026-12-28 10:00:00', new \DateTimeZone( 'America/Argentina/Buenos_Aires' ) ) );
+
+		$quote = Quote::build( $product, 1, '1900', 'B' );
+		$this->assertSame( 'cart', $quote['mode'] );
+		$this->assertTrue( $quote['cart']['resolved'] );
+		$this->assertSame( 7900.0, $quote['options'][0]['cost'], 'real cart with $132.200 must remain paid' );
+		$this->assertFalse( $quote['options'][0]['free'] );
+		$this->assertSame( 0.0, $quote['projected']['options'][0]['cost'], 'projected +1 ($264.400) qualifies for free shipping' );
+		$this->assertTrue( $quote['projected']['options'][0]['free'] );
+	}
+
+	public function test_free_shipping_progress_rules_cover_all_threshold_and_safety_cases(): void {
+		Functions\stubTranslationFunctions();
+		Functions\when( 'wc_price' )->alias( static fn( $p ) => '$ ' . number_format( (float) $p, 0, ',', '.' ) );
+		Functions\when( 'wp_strip_all_tags' )->alias( static fn( $s ) => strip_tags( (string) $s ) );
+		Functions\when( 'wc_get_price_decimal_separator' )->justReturn( ',' );
+
+		// No postcode yet.
+		$ask = FreeShippingProgress::evaluate( false, 0, false, null, array(), 0 );
+		$this->assertSame( 'no_postcode', $ask['status'] );
+		$this->assertSame( '0%', $ask['percent_label'] );
+
+		// Reference case: $132.200 vs $150.000 Flex -> 88,13%, missing $17.800.
+		$below = FreeShippingProgress::evaluate(
+			true,
+			1,
+			false,
+			null,
+			array(
+				array( 'id' => 'flat_rate:7', 'label' => 'Envío Flex', 'threshold' => 150000.0, 'eligible' => 132200.0, 'chosen' => true ),
+			),
+			0
+		);
+		$this->assertSame( 'progress', $below['status'] );
+		$this->assertSame( 17800.0, $below['remaining'] );
+		$this->assertSame( 88.13, $below['percent'] );
+		$this->assertSame( '88,13%', $below['percent_label'] );
+		$this->assertSame( 'Add $ 17.800 more to get free Flex shipping', $below['message'] );
+
+		// Exactly at or above threshold when WooCommerce confirms free delivery -> achieved.
+		$achieved = FreeShippingProgress::evaluate( true, 1, true, 'Envío Flex', array(), 0 );
+		$this->assertSame( 'achieved', $achieved['status'] );
+		$this->assertSame( 100.0, $achieved['percent'] );
+		$this->assertSame( '100%', $achieved['percent_label'] );
+		$this->assertSame( 'You already have free Flex shipping!', $achieved['message'] );
+
+		// Fail-closed: eligible >= threshold yet WooCommerce did NOT confirm a free delivery rate -> hidden.
+		$unconfirmed = FreeShippingProgress::evaluate(
+			true,
+			1,
+			false,
+			null,
+			array(
+				array( 'id' => 'flat_rate:7', 'label' => 'Envío Flex', 'threshold' => 150000.0, 'eligible' => 150000.0, 'chosen' => true ),
+			),
+			0
+		);
+		$this->assertSame( 'hidden', $unconfirmed['status'] );
+
+		// Active chosen method is followed even when another method has a lower minimum.
+		$follow_chosen = FreeShippingProgress::evaluate(
+			true,
+			1,
+			false,
+			null,
+			array(
+				array( 'id' => 'flat_rate:7', 'label' => 'Envío Flex', 'threshold' => 150000.0, 'eligible' => 132200.0, 'chosen' => false ),
+				array( 'id' => 'flat_rate:9', 'label' => 'Envío Express', 'threshold' => 180000.0, 'eligible' => 132200.0, 'chosen' => true ),
+			),
+			0
+		);
+		$this->assertSame( 47800.0, $follow_chosen['remaining'] );
+		$this->assertSame( 'Express', $follow_chosen['qualifier'] );
+
+		// Multiple packages: hidden without full coverage, achieved when every package has free delivery.
+		$multi_partial = FreeShippingProgress::evaluate(
+			true,
+			2,
+			false,
+			'Envío Flex',
+			array(
+				array( 'id' => 'flat_rate:7', 'label' => 'Envío Flex', 'threshold' => 150000.0, 'eligible' => 132200.0, 'chosen' => true ),
+			),
+			0
+		);
+		$this->assertSame( 'hidden', $multi_partial['status'] );
+
+		$multi_all = FreeShippingProgress::evaluate( true, 2, true, 'Envío Flex', array(), 0 );
+		$this->assertSame( 'achieved', $multi_all['status'] );
+
+		// Excluded zone / no eligible minimum -> hidden.
+		$this->assertSame( 'hidden', FreeShippingProgress::evaluate( true, 1, false, null, array(), 0 )['status'] );
+
+		// Percent capped at 99.99 while remaining > 0.
+		$almost = FreeShippingProgress::evaluate(
+			true,
+			1,
+			false,
+			null,
+			array(
+				array( 'id' => 'flat_rate:7', 'label' => 'Envío Flex', 'threshold' => 100000.0, 'eligible' => 99999.99, 'chosen' => true ),
+			),
+			2
+		);
+		$this->assertSame( 99.99, $almost['percent'] );
+		$this->assertSame( 'progress', $almost['status'] );
+	}
+
+	public function test_free_shipping_progress_ignores_pickup_and_respects_coupons_and_ignore_discounts(): void {
+		$this->fake_storage();
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		$this->options[ 'motored_' . Config::OPTION_KEY ] = array( 'enabled' => 'yes' );
+		Functions\stubTranslationFunctions();
+		Functions\when( 'wc_price' )->alias( static fn( $p ) => '$ ' . number_format( (float) $p, 0, ',', '.' ) );
+		Functions\when( 'wp_strip_all_tags' )->alias( static fn( $s ) => strip_tags( (string) $s ) );
+		Functions\when( 'wc_get_price_decimal_separator' )->justReturn( ',' );
+		Functions\when( 'wc_get_price_decimals' )->justReturn( 0 );
+
+		$pickup_rate = new \WC_Shipping_Rate( 'local_pickup:6', 'Retiro en local', 0 );
+		$flex_rate   = new \WC_Shipping_Rate( 'flat_rate:7', 'Envío Flex', 7900 );
+		$shipping    = \Mockery::mock();
+		$shipping->shouldReceive( 'get_packages' )->andReturn(
+			array(
+				array(
+					'rates'       => array( 'local_pickup:6' => $pickup_rate, 'flat_rate:7' => $flex_rate ),
+					'destination' => array( 'country' => 'AR', 'state' => 'B', 'postcode' => '1900' ),
+				),
+			)
+		);
+
+		$session = \Mockery::mock( 'WC_Session' );
+		$session->shouldReceive( 'get' )->with( 'chosen_shipping_methods' )->andReturn( array( 'local_pickup:6' ) );
+
+		$customer = \Mockery::mock( 'WC_Customer' );
+		$customer->shouldReceive( 'get_shipping_postcode' )->andReturn( '1900' );
+
+		$cart = \Mockery::mock( 'WC_Cart' );
+		$cart->shouldReceive( 'is_empty' )->andReturn( false );
+		$cart->shouldReceive( 'needs_shipping' )->andReturn( true );
+		$cart->shouldReceive( 'get_displayed_subtotal' )->andReturn( 132200.0 );
+		$cart->shouldReceive( 'get_discount_total' )->andReturn( 0.0 );
+		$cart->shouldReceive( 'get_discount_tax' )->andReturn( 0.0 );
+		$cart->shouldReceive( 'display_prices_including_tax' )->andReturn( true );
+		$cart->shouldReceive( 'get_coupons' )->andReturn( array() );
+
+		$zone_method = \Mockery::mock( 'WC_Shipping_Method' );
+		$zone_method->id                = 'free_shipping';
+		$zone_method->instance_settings = array( 'requires' => 'both', 'min_amount' => '100000' );
+		$zone_method->shouldReceive( 'get_instance_id' )->andReturn( 9 );
+		$zone_method->shouldReceive( 'get_title' )->andReturn( 'Envío gratis' );
+
+		$zone = \Mockery::mock( 'WC_Shipping_Zone' );
+		$zone->shouldReceive( 'get_shipping_methods' )->andReturn( array( $zone_method ) );
+
+		$zones = \Mockery::mock( 'alias:WC_Shipping_Zones' );
+		$zones->shouldReceive( 'get_zone_matching_package' )->andReturn( $zone );
+		$zones->shouldReceive( 'get_shipping_method' )->andReturnUsing(
+			static function ( int $id ) {
+				if ( 7 === $id ) {
+					return new \WC_Shipping_Method( 'flat_rate', array( Config::FIELD_FREE_FROM => '150000' ), 'Envío Flex' );
+				}
+				return null;
+			}
+		);
+
+		$wc = \Mockery::mock();
+		$wc->cart     = $cart;
+		$wc->customer = $customer;
+		$wc->session  = $session;
+		$wc->shouldReceive( 'shipping' )->andReturn( $shipping );
+		Functions\when( 'WC' )->justReturn( $wc );
+
+		// Pickup is chosen and free, AND mandatory-coupon free_shipping (100k) has no coupon -> must NOT count pickup or coupon-gated method!
+		$state = FreeShippingProgress::from_cart();
+		$this->assertSame( 'progress', $state['status'] );
+		$this->assertSame( 'Flex', $state['qualifier'] );
+		$this->assertSame( 17800.0, $state['remaining'] );
+		$this->assertSame( '88,13%', $state['percent_label'] );
 	}
 
 	public function test_cart_amount_subtracts_discounts_and_never_goes_negative(): void {
@@ -379,5 +686,38 @@ final class ShippingRulesTest extends TestCase {
 		$this->assertSame( '', ( new ProductWidget() )->shortcode( array( 'product' => 101 ) ), 'shortcode must skip out-of-stock product' );
 
 		unset( $GLOBALS['product'] );
+	}
+
+	public function test_location_footer_suppresses_floating_perk_on_cart(): void {
+		$this->fake_storage();
+		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
+		$this->options[ 'motored_' . Config::OPTION_KEY ] = array(
+			'enabled'   => 'yes',
+			'perk'      => 'yes',
+			'geolocate' => 'no',
+			'help_url'  => '',
+			'perk_url'  => 0,
+		);
+		Functions\when( '__' )->returnArg();
+		Functions\when( 'esc_html__' )->returnArg();
+		Functions\when( 'esc_attr__' )->returnArg();
+		Functions\when( 'esc_html' )->returnArg();
+		Functions\when( 'esc_attr' )->returnArg();
+		Functions\when( 'esc_url' )->returnArg();
+
+		$is_cart = true;
+		Functions\when( 'is_cart' )->alias( static function () use ( &$is_cart ) { return $is_cart; } );
+
+		ob_start();
+		Location::footer();
+		$cart_footer = (string) ob_get_clean();
+		$this->assertStringNotContainsString( 'motored-ship-perk', $cart_footer, 'cart page must not render floating perk toast' );
+		$this->assertStringContainsString( 'motored-ship-progress__live', $cart_footer );
+
+		$is_cart = false;
+		ob_start();
+		Location::footer();
+		$non_cart_footer = (string) ob_get_clean();
+		$this->assertStringContainsString( 'motored-ship-perk', $non_cart_footer, 'non-cart pages keep floating perk toast' );
 	}
 }

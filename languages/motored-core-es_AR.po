@@ -10496,3 +10496,101 @@ msgid "Buy front + rear motorcycle tire kits: %1$s combo in stock%2$s. Shipping 
 msgid_plural "Buy front + rear motorcycle tire kits: %1$s combos in stock%2$s. Shipping nationwide."
 msgstr[0] "Comprá kits de cubiertas delantera y trasera para moto: %1$s combo en stock%2$s. Envíos a todo el país."
 msgstr[1] "Comprá kits de cubiertas delantera y trasera para moto: %1$s combos en stock%2$s. Envíos a todo el país."
+
+msgid "In your cart"
+msgstr "En tu carrito"
+
+msgid "View cart"
+msgstr "Ver carrito"
+
+msgid "Check your current shipping rate in the cart."
+msgstr "Consultá el costo de envío actual en el carrito."
+
+msgid "Check shipping in your cart"
+msgstr "Consultá el envío en tu carrito"
+
+msgid "If you add %d more"
+msgid_plural "If you add %d more"
+msgstr[0] "Si agregás %d más"
+msgstr[1] "Si agregás %d más"
+
+msgid "Current cart shipping and projection for this product. Confirmed at checkout."
+msgstr "Envío actual de tu carrito y proyección para este producto. Se confirma al finalizar la compra."
+
+msgid "Estimate for this product. It is confirmed at checkout."
+msgstr "Estimación para este producto. Se confirma al finalizar la compra."
+
+msgid "Calculate shipping to see if you qualify for free shipping."
+msgstr "Calculá el envío para ver si tenés envío gratis."
+
+msgid "Add %1$s more to get free %2$s shipping"
+msgstr "Te faltan %1$s para tener envío %2$s gratis"
+
+msgid "Add %s more to get free shipping"
+msgstr "Te faltan %s para tener envío gratis"
+
+msgid "You already have free %s shipping!"
+msgstr "¡Ya tenés envío %s gratis!"
+
+msgid "You already have free shipping!"
+msgstr "¡Ya tenés envío gratis!"
+
+msgid "Free shipping progress"
+msgstr "Progreso para envío gratis"
+
+msgid "Store pickup"
+msgstr "En tienda"
+
+msgid "%1$d approx. payment of %2$s"
+msgid_plural "%1$d approx. payments of %2$s"
+msgstr[0] "%1$d cuota aprox. de %2$s"
+msgstr[1] "%1$d cuotas aprox. de %2$s"
+
+msgid "Products · %s"
+msgstr "Productos · %s"
+
+msgid "Products: %s"
+msgstr "Productos: %s"
+
+msgid "You will continue on Mercado Pago to pay by transfer, account money or cash (%s%% OFF on products)."
+msgstr "Continuás en Mercado Pago para pagar con transferencia, dinero en cuenta o efectivo (%s%% OFF en productos)."
+
+msgid "Want %s%% OFF with transfer, account money or cash? Continue on Mercado Pago."
+msgstr "¿Querés %s%% OFF con transferencia, dinero en cuenta o efectivo? Continuás en Mercado Pago."
+
+msgid "Plan discounts and installments apply to products only. Shipping is added to the final total."
+msgstr "Los descuentos y cuotas del plan aplican solo sobre productos. El envío se suma en el total final."
+
+msgid "Updating total..."
+msgstr "Actualizando total..."
+
+msgid "Total (store pickup)"
+msgstr "Total (retiro en local)"
+
+msgid "Total with shipping"
+msgstr "Total con envío"
+
+msgid "%1$s approx. of %2$s"
+msgstr "%1$s aprox. de %2$s"
+
+msgid "on products"
+msgstr "en productos"
+
+msgid "on products with transfer or account money"
+msgstr "en productos con transferencia o dinero en cuenta"
+
+msgid "Total with shipping: %s"
+msgstr "Total con envío: %s"
+
+msgid "Shipping not included yet"
+msgstr "Falta sumar el envío"
+
+msgid "No shipping cost (store pickup)"
+msgstr "Sin costo de envío (retiro en local)"
+
+msgid "Includes free shipping"
+msgstr "Con envío gratis"
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "Pay in full"
+msgstr "Contado"

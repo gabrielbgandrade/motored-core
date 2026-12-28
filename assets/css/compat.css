@@ -1112,6 +1112,17 @@ button.motored-compat-badge__link {
 	column-gap: 0.3rem;
 }
 
+.motored-plans-cash__total {
+	flex: 1 1 100%;
+	font-size: 0.9em;
+	font-weight: 600;
+}
+
+.motored-plans-line__scope {
+	font-weight: 400;
+	color: var(--motored-muted-color, color-mix(in srgb, currentColor 72%, transparent));
+}
+
 .motored-plans--loop .motored-plans-link {
 	display: block;
 	text-align: center;

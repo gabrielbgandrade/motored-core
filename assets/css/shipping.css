@@ -225,6 +225,31 @@
 	cursor: pointer;
 }
 
+.motored-ship__section {
+	margin: 0;
+}
+
+.motored-ship__section + .motored-ship__section {
+	margin-top: 0.75rem;
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--motored-ship-line);
+}
+
+.motored-ship__section-title {
+	margin: 0 0 0.35rem;
+	color: var(--motored-ship-muted);
+	font-size: 0.8em;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+}
+
+.motored-ship__cart-link {
+	color: var(--motored-link-color, currentColor);
+	font-weight: 600;
+	text-decoration: underline;
+}
+
 .motored-ship__list,
 .motored-loc-dialog__list {
 	margin: 0;
@@ -621,6 +646,7 @@
 
 .motored-ship__trigger:focus-visible,
 .motored-ship__change:focus-visible,
+.motored-ship-progress__action:focus-visible,
 .motored-loc:focus-visible,
 .motored-loc-dialog button:focus-visible,
 .motored-loc-dialog input:focus-visible,
@@ -628,4 +654,111 @@
 .motored-ship-perk button:focus-visible {
 	outline: 2px solid var(--motored-focus-color, currentColor);
 	outline-offset: 2px;
+}
+
+/* Free-shipping progress bar (cart and mini-cart; structural only, visual values through tokens). */
+.motored-ship-progress {
+	--motored-progress-line: var(--motored-line-color, color-mix(in srgb, currentColor 20%, transparent));
+	--motored-progress-muted: var(--motored-muted-color, color-mix(in srgb, currentColor 72%, transparent));
+	--motored-progress-ok: var(--motored-ok-color, #1b7f4b);
+	--motored-progress-track: var(--motored-soft-color, color-mix(in srgb, currentColor 10%, transparent));
+	--motored-progress-fill: var(--motored-accent-color, currentColor);
+	box-sizing: border-box;
+	margin: 0 0 0.9rem;
+	padding: 0.7rem 0.85rem;
+	border: 1px solid var(--motored-progress-line);
+	border-radius: var(--motored-radius-size, 8px);
+}
+
+.motored-ship-progress.is-achieved {
+	border-color: var(--motored-progress-ok);
+	background: color-mix(in srgb, var(--motored-progress-ok) 6%, transparent);
+}
+
+.motored-ship-progress__head {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	margin: 0;
+	font-size: 0.85em;
+	line-height: 1.3;
+}
+
+.motored-ship-progress__icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+}
+
+.motored-ship-progress.is-achieved .motored-ship-progress__icon,
+.motored-ship-progress.is-achieved .motored-ship-progress__msg,
+.motored-ship-progress.is-achieved .motored-ship-progress__pct {
+	color: var(--motored-progress-ok);
+}
+
+.motored-ship-progress__msg {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-weight: 600;
+}
+
+.motored-ship-progress__pct {
+	flex: 0 0 auto;
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.motored-ship-progress__track {
+	display: block;
+	width: 100%;
+	height: 6px;
+	margin-top: 0.5rem;
+	overflow: hidden;
+	border-radius: var(--motored-pill-radius-size, 999px);
+	background: var(--motored-progress-track);
+}
+
+.motored-ship-progress__fill {
+	display: block;
+	width: var(--motored-progress, 0%);
+	height: 100%;
+	border-radius: inherit;
+	background: var(--motored-progress-fill);
+	transition: width 0.25s ease;
+}
+
+.motored-ship-progress.is-achieved .motored-ship-progress__fill {
+	background: var(--motored-progress-ok);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.motored-ship-progress__fill {
+		transition: none;
+	}
+}
+
+.motored-ship-progress__action {
+	display: inline-block;
+	margin: 0.45rem 0 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--motored-link-color, currentColor);
+	font: inherit;
+	font-size: 0.85em;
+	font-weight: 700;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.motored-ship-progress__live {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
 }

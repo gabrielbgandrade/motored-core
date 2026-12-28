@@ -109,10 +109,19 @@ final class ZoneSummary {
 		}
 		if ( 'flat_rate' === $method_id ) {
 			$cost = isset( $settings['cost'] ) && is_scalar( $settings['cost'] ) ? trim( (string) $settings['cost'] ) : '';
+			$from = RateRules::free_from( $settings );
 			if ( '' === $cost || ( is_numeric( $cost ) && (float) $cost <= 0 ) ) {
+				foreach ( $settings as $key => $val ) {
+					if ( ! is_string( $key ) || ( 'no_class_cost' !== $key && 0 !== strpos( $key, 'class_cost_' ) ) ) {
+						continue;
+					}
+					$class_cost = is_scalar( $val ) ? trim( (string) $val ) : '';
+					if ( '' !== $class_cost && ( ! is_numeric( $class_cost ) || (float) $class_cost > 0 ) ) {
+						return $from > 0 ? $from : -1.0;
+					}
+				}
 				return 0.0;
 			}
-			$from = RateRules::free_from( $settings );
 			return $from > 0 ? $from : -1.0;
 		}
 		return -1.0;

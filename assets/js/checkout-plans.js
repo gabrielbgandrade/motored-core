@@ -1,93 +1,94 @@
-(function () {
+(() => {
 	'use strict';
-	var st = new WeakMap(), busy = 0;
-	var SEL = '#form-checkout__installments,select[id^="mp-super-token-installments-select-"]';
-	var $ = function (q, r) { return (r || document).querySelector(q); };
-	var $$ = function (q, r) { return (r || document).querySelectorAll(q); };
-	var int = function (v) { return parseInt(v, 10); };
+	let st = new WeakMap(), busy = 0, lastMsg = '', seen = 0;
+	const D = document, SEL = '#form-checkout__installments,select[id^="mp-super-token-installments-select-"]';
+	const PS = '.motored-plan-selector', PM = 'input[name="payment_method"]', PI = '.motored-plan-option__input';
+	const $ = (q, r) => (r || D).querySelector(q);
+	const $$ = (q, r) => (r || D).querySelectorAll(q);
+	const int = (v) => parseInt(v, 10);
 
-	function plan() {
-		var w = $('.motored-plan-selector'), d = w && w.dataset;
+
+	const plan = () => {
+		const w = $(PS), d = w && w.dataset;
 		if (d && d.motoredPlanMax) {
-			var r = $('.motored-plan-option__input:checked', w);
-			var m = int((r && r.dataset && r.dataset.planMax) || d.motoredPlanMax);
-			if (m > 0) { return { m: m, t: d.motoredPlanType || '', c: d.motoredPlanExclCredit !== '0' }; }
+			const r = $(PI + ':checked', w);
+			const m = int((r && r.dataset && r.dataset.planMax) || d.motoredPlanMax);
+			if (m > 0) { return { m, t: d.motoredPlanType || '', c: d.motoredPlanExclCredit !== '0' }; }
 		}
-		var o = window.motoredOrderPlan;
+		const o = window.motoredOrderPlan;
 		return o && int(o.max) > 0 ? { m: int(o.max), t: o.type || '', c: o.exclCredit !== false } : null;
-	}
+	};
 
-	function cap(sel, max) {
-		var cur = Array.from($$('option', sel)), e = st.get(sel);
-		if (!e || cur.some(function (o) { return !e.s.has(o); })) {
-			st.set(sel, e = { l: cur.slice(), s: new Set(cur) });
-		}
-		var keep = e.l.filter(function (o) { var n = int(o.value); return isNaN(n) || n <= max; });
-		var val = sel.value, bad = !isNaN(int(val)) && int(val) > max;
-		var ch = cur.length !== keep.length || keep.some(function (o, i) { return o !== cur[i]; });
+	const ld = () => $$(PS + ',[data-motored-checkout-total]').forEach((e) => {
+		e.classList.add('is-loading');
+		e.setAttribute('aria-busy', 'true');
+	});
+
+	const cap = (sel, max) => {
+		const cur = Array.from($$('option', sel));
+		let e = st.get(sel);
+		(!e || cur.some((o) => !e.s.has(o))) && st.set(sel, e = { l: cur.slice(), s: new Set(cur) });
+		const keep = e.l.filter((o) => { const n = int(o.value); return isNaN(n) || n <= max; });
+		const val = sel.value, bad = !isNaN(int(val)) && int(val) > max;
+		const ch = cur.length !== keep.length || keep.some((o, i) => o !== cur[i]);
 		if (ch) {
-			keep.forEach(function (o) { sel.appendChild(o); });
-			cur.forEach(function (o) { if (keep.indexOf(o) < 0 && o.parentNode === sel) { sel.removeChild(o); } });
+			keep.forEach((o) => sel.appendChild(o));
+			cur.forEach((o) => keep.indexOf(o) < 0 && o.parentNode === sel && sel.removeChild(o));
 		}
 		if (bad) {
 			sel.value = '';
 			if (sel.id === 'form-checkout__installments') {
-				var h = $('#cardInstallments'), tx = $('#mp-installments-tax-info');
-				if (h) { h.value = ''; }
-				if (tx) { tx.style.display = 'none'; }
+				const h = $('#cardInstallments'), tx = $('#mp-installments-tax-info');
+				h && (h.value = '');
+				tx && (tx.style.display = 'none');
 			}
 		} else if (ch) { sel.value = val; }
-	}
+	};
 
-	function sync() {
-		var p = !busy && plan();
+	const sync = () => {
+		const pn = $('[data-motored-ship-progress=checkout]');
+		const m = (pn && pn.getAttribute('data-motored-ship-progress-msg')) || '';
+		const lv = seen && m && m !== lastMsg && $('.motored-ship-progress__live');
+		lv && (lv.textContent = m);
+		lastMsg = m; seen = 1;
+		const p = !busy && plan();
 		if (!p) { return; }
 		busy = 1;
 		try {
-			$$(SEL).forEach(function (s) { cap(s, p.m); });
-			$$('[data-type]', $('#payment') || document).forEach(function (el) {
-				var t = el.getAttribute('data-type') || '';
-				var hide = (p.c && t === 'digital_currency') || (p.t === 'cash' && /_card$/.test(t));
-				el.toggleAttribute ? el.toggleAttribute('hidden', hide) : (hide ? el.setAttribute('hidden', '') : el.removeAttribute('hidden'));
+			$$(SEL).forEach((s) => cap(s, p.m));
+			$$('[data-type]', $('#payment') || D).forEach((el) => {
+				const t = el.getAttribute('data-type') || '';
+				el.toggleAttribute('hidden', (p.c && t === 'digital_currency') || (p.t === 'cash' && /_card$/.test(t)));
 			});
 		} finally { busy = 0; }
-	}
+	};
 
-	document.addEventListener('click', function (e) {
-		var c = e.target.closest && e.target.closest('[data-motored-plans-more],[data-motored-switch-gateway]');
+	D.addEventListener('click', (e) => {
+		const c = e.target.closest && e.target.closest('[data-motored-plans-more]');
 		if (!c) { return; }
-		var w = c.closest('.motored-plan-selector');
-		if (c.hasAttribute('data-motored-plans-more')) {
-			if (!w) { return; }
-			var open = w.classList.toggle('is-expanded');
-			c.setAttribute('aria-expanded', open ? 'true' : 'false');
-			c.textContent = open ? (c.dataset.less || c.textContent) : (c.dataset.more || c.textContent);
-			return;
-		}
-		if (w) {
-			$$('.motored-plan-option__input', w).forEach(function (r) { r.checked = false; });
-			var sp = c.dataset.motoredSwitchPlan;
-			if (sp) {
-				var h = $('input[type="hidden"][name="motored_plan"]', w) || document.createElement('input');
-				h.type = 'hidden'; h.name = 'motored_plan'; h.value = sp;
-				if (!h.parentNode) { w.appendChild(h); }
-			}
-		}
-		var tg = $('input[name="payment_method"][value="' + c.dataset.motoredSwitchGateway + '"]');
-		if (tg) {
-			var was = tg.checked; tg.click();
-			if (!was) { tg.checked = true; tg.dispatchEvent(new Event('change', { bubbles: true })); }
-		}
+		const w = c.closest(PS), cd = c.dataset;
+		if (!w) { return; }
+		const open = w.classList.toggle('is-expanded');
+		c.setAttribute('aria-expanded', open ? 'true' : 'false');
+		c.textContent = (open ? cd.less : cd.more) || c.textContent;
 	});
 
-	document.addEventListener('change', function (e) {
-		var t = e.target;
-		if (t && t.matches && t.matches('.motored-plan-option__input,input[name="payment_method"]')) { sync(); }
+	D.addEventListener('change', (e) => {
+		const t = e.target;
+		if (!t || !t.matches) { return; }
+		// WooCommerce also clicks radios while restoring fragments.
+		if (e.isTrusted && t.matches(PM)) {
+			D.body.dispatchEvent(new Event('update_checkout', { bubbles: true }));
+		}
+		if (e.isTrusted && t.matches(PI) && t.dataset.motoredPreviewGateway) {
+			const id = t.dataset.motoredPreviewGateway;
+			const radio = $(PM + '[value="' + id + '"]');
+			if (radio) { radio.click(); }
+		}
+		t.matches(PI + ',' + PM + ',input.shipping_method') && (ld(), sync());
 	});
 
-	var root = $('form.checkout,form#order_review') || document.body;
-	if (root && typeof MutationObserver === 'function') {
-		new MutationObserver(sync).observe(root, { childList: true, subtree: true });
-	}
+	const root = $('form.checkout,form#order_review') || D.body;
+	root && typeof MutationObserver === 'function' && new MutationObserver(sync).observe(root, { childList: true, subtree: true });
 	sync();
-}());
+})();

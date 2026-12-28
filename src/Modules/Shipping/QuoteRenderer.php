@@ -77,7 +77,8 @@ final class QuoteRenderer {
 	}
 
 	/**
-	 * Every option for the product, shown inside the location dialog.
+	 * Every option for the product, shown inside the location dialog and inline product box.
+	 * Differentiates the real cart state ("In your cart") from a projected addition ("If you add N more").
 	 *
 	 * @param array $quote Quote.
 	 * @phpstan-param ShipQuote $quote
@@ -86,12 +87,59 @@ final class QuoteRenderer {
 		$where = 'CP ' . $quote['postcode'] . ( '' !== $quote['state_label'] ? ' · ' . ( 'C' === $quote['state'] ? 'CABA' : $quote['state_label'] ) : '' );
 		$head  = '<p class="motored-ship__where"><span class="motored-ship__dest"><span class="motored-ship__pin" aria-hidden="true">' . self::icon( 'pin' ) . '</span><strong>' . esc_html( $where ) . '</strong></span>'
 			. '<button type="button" class="motored-ship__change" data-motored-location-change>' . esc_html__( 'Change', 'motored-core' ) . '</button></p>';
+		$mode  = $quote['mode'] ?? 'projected';
+
+		if ( 'cart' === $mode ) {
+			$benefits  = array();
+			$cart_data = isset( $quote['cart'] ) && is_array( $quote['cart'] ) ? $quote['cart'] : null;
+			$resolved  = null !== $cart_data && ! empty( $cart_data['resolved'] );
+			$body      = '<div class="motored-ship__section motored-ship__section--cart">';
+			$body     .= '<p class="motored-ship__section-title">' . esc_html__( 'In your cart', 'motored-core' ) . '</p>';
+			if ( ! $resolved ) {
+				$cart_url = isset( $cart_data['cart_url'] ) && is_string( $cart_data['cart_url'] ) ? $cart_data['cart_url'] : '';
+				$link     = '' !== $cart_url ? ' <a class="motored-ship__cart-link" href="' . esc_url( $cart_url ) . '">' . esc_html__( 'View cart', 'motored-core' ) . '</a>' : '';
+				$body    .= '<p class="motored-ship__empty">' . esc_html__( 'Check your current shipping rate in the cart.', 'motored-core' ) . $link . '</p>';
+			} elseif ( array() === $cart_data['options'] ) {
+				$body .= '<p class="motored-ship__empty">' . esc_html__( 'We do not ship to this postcode yet. Check the postcode, or write to us and we will find a way.', 'motored-core' ) . '</p>';
+			} else {
+				$body .= self::options_list( $cart_data['options'], $benefits );
+			}
+			$body .= '</div>';
+
+			$projected = isset( $quote['projected'] ) && is_array( $quote['projected'] ) ? $quote['projected'] : null;
+			if ( null !== $projected && array() !== $projected['options'] ) {
+				$proj_qty = max( 1, (int) $projected['qty'] );
+				/* translators: %d: quantity of this product to add to the cart. */
+				$proj_title = sprintf( _n( 'If you add %d more', 'If you add %d more', $proj_qty, 'motored-core' ), $proj_qty );
+				$body      .= '<div class="motored-ship__section motored-ship__section--projected">'
+					. '<p class="motored-ship__section-title">' . esc_html( $proj_title ) . '</p>'
+					. self::options_list( $projected['options'], $benefits )
+					. '</div>';
+			}
+
+			return $head . $body . self::perks_html( $benefits )
+				. '<p class="motored-ship__note">' . esc_html__( 'Current cart shipping and projection for this product. Confirmed at checkout.', 'motored-core' ) . '</p>';
+		}
+
 		if ( array() === $quote['options'] ) {
 			return $head . '<p class="motored-ship__empty">' . esc_html__( 'We do not ship to this postcode yet. Check the postcode, or write to us and we will find a way.', 'motored-core' ) . '</p>';
 		}
-		$items    = '';
 		$benefits = array();
-		foreach ( $quote['options'] as $option ) {
+		$list     = self::options_list( $quote['options'], $benefits );
+		return $head . $list . self::perks_html( $benefits )
+			. '<p class="motored-ship__note">' . esc_html__( 'Estimate for this product. It is confirmed at checkout.', 'motored-core' ) . '</p>';
+	}
+
+	/**
+	 * Renders a list of shipping options and collects deduplicated zone benefits.
+	 *
+	 * @param array              $options  Options list.
+	 * @param array<string,bool> $benefits Collected benefits (benefit text => pickup flag).
+	 * @phpstan-param list<array{id:string,name:string,cost:float,free:bool,pickup:bool,eta:string,when:string,note:string,benefit:string,free_from:float}> $options
+	 */
+	private static function options_list( array $options, array &$benefits ): string {
+		$items = '';
+		foreach ( $options as $option ) {
 			$class = 'motored-ship__option' . ( $option['free'] ? ' is-free' : '' ) . ( $option['pickup'] ? ' is-pickup' : '' ) . ( '' !== $option['when'] ? ' is-' . $option['when'] : '' );
 			$price = $option['free'] ? esc_html__( 'Free', 'motored-core' ) : wp_kses_post( wc_price( $option['cost'] ) );
 			$notes = array();
@@ -103,7 +151,7 @@ final class QuoteRenderer {
 				$notes[] = sprintf( esc_html__( 'Free on orders from %s', 'motored-core' ), wp_kses_post( wc_price( $option['free_from'] ) ) );
 			}
 			if ( '' !== $option['benefit'] ) {
-				$benefits[ $option['benefit'] ] = $option['pickup'];
+				$benefits[ $option['benefit'] ] = ! empty( $benefits[ $option['benefit'] ] ) || $option['pickup'];
 			}
 			$items .= '<li class="' . esc_attr( $class ) . '">'
 				. '<span class="motored-ship__icon" aria-hidden="true">' . self::icon( $option['pickup'] ? 'store' : 'truck' ) . '</span>'
@@ -113,29 +161,45 @@ final class QuoteRenderer {
 				. ( array() !== $notes ? '<span class="motored-ship__hint">' . implode( ' · ', $notes ) . '</span>' : '' )
 				. '</span></li>';
 		}
-		$perks = '';
-		if ( array() !== $benefits ) {
-			arsort( $benefits ); // Pickup benefits (fitting at the shop) first.
-			$link  = Config::perk_url();
-			$label = Config::perk_label();
-			$perks = '<p class="motored-ship__perk"><span class="motored-ship__icon" aria-hidden="true">' . self::icon( 'tool' ) . '</span>'
-				. '<span class="motored-ship__body"><strong class="motored-ship__benefit">' . esc_html( implode( ' · ', array_keys( $benefits ) ) ) . '</strong>'
-				. ( '' !== $link ? '<a class="motored-ship__perk-link" href="' . esc_url( $link ) . '">' . esc_html( '' !== $label ? $label : __( 'See how to get there', 'motored-core' ) ) . '</a>' : '' )
-				. '</span></p>';
+		return '<ul class="motored-ship__list">' . $items . '</ul>';
+	}
+
+	/**
+	 * Renders deduplicated zone benefits.
+	 *
+	 * @param array<string,bool> $benefits Benefits map (text => pickup flag).
+	 */
+	private static function perks_html( array $benefits ): string {
+		if ( array() === $benefits ) {
+			return '';
 		}
-		return $head . '<ul class="motored-ship__list">' . $items . '</ul>' . $perks
-			. '<p class="motored-ship__note">' . esc_html__( 'Estimate for this product plus your cart. It is confirmed at checkout.', 'motored-core' ) . '</p>';
+		arsort( $benefits ); // Pickup benefits (fitting at the shop) first.
+		$link  = Config::perk_url();
+		$label = Config::perk_label();
+		return '<p class="motored-ship__perk"><span class="motored-ship__icon" aria-hidden="true">' . self::icon( 'tool' ) . '</span>'
+			. '<span class="motored-ship__body"><strong class="motored-ship__benefit">' . esc_html( implode( ' · ', array_keys( $benefits ) ) ) . '</strong>'
+			. ( '' !== $link ? '<a class="motored-ship__perk-link" href="' . esc_url( $link ) . '">' . esc_html( '' !== $label ? $label : __( 'See how to get there', 'motored-core' ) ) . '</a>' : '' )
+			. '</span></p>';
 	}
 
 	/**
 	 * Button text for a quote: the best delivery, then where and the pickup.
+	 * Never promises free shipping when the real cart rate could not be resolved.
 	 *
 	 * @param array $quote Quote.
 	 * @phpstan-param ShipQuote $quote
 	 * @return array{label:string,sub:string,when:string,free:bool}
 	 */
 	public static function trigger( array $quote ): array {
-		$where    = 'CP ' . $quote['postcode'] . ( '' !== $quote['state_label'] ? ' · ' . ( 'C' === $quote['state'] ? 'CABA' : $quote['state_label'] ) : '' );
+		$where = 'CP ' . $quote['postcode'] . ( '' !== $quote['state_label'] ? ' · ' . ( 'C' === $quote['state'] ? 'CABA' : $quote['state_label'] ) : '' );
+		if ( 'cart' === ( $quote['mode'] ?? 'projected' ) && empty( $quote['cart']['resolved'] ) ) {
+			return array(
+				'label' => __( 'Check shipping in your cart', 'motored-core' ),
+				'sub'   => $where,
+				'when'  => '',
+				'free'  => false,
+			);
+		}
 		$delivery = null;
 		$pickup   = null;
 		foreach ( $quote['options'] as $option ) {
@@ -182,7 +246,7 @@ final class QuoteRenderer {
 	 *
 	 * @param array $quote Quote.
 	 * @phpstan-param ShipQuote $quote
-	 * @return array{postcode:string,state:string,zone:string,free:bool,options:list<array{name:string,free:bool,pickup:bool,eta:string,benefit:string}>}
+	 * @return array{postcode:string,state:string,zone:string,free:bool,mode:string,options:list<array{name:string,free:bool,pickup:bool,eta:string,benefit:string}>}
 	 */
 	public static function summary( array $quote ): array {
 		$options = array();
@@ -202,6 +266,7 @@ final class QuoteRenderer {
 			'state'    => $quote['state'],
 			'zone'     => $quote['zone'],
 			'free'     => $free,
+			'mode'     => $quote['mode'] ?? 'projected',
 			'options'  => $options,
 		);
 	}

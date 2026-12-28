@@ -119,7 +119,8 @@ final class ThemeContractTest extends TestCase {
 		$this->assertStringContainsString( 'Stories card carousel (2.19)', $doc );
 		$this->assertStringContainsString( 'Storefront audit fixes (2.20)', $doc );
 		$this->assertStringContainsString( 'Checkout API payment plans (2.22)', $doc );
-		$this->assertSame( '2.22', Api::CONTRACT );
+		$this->assertStringContainsString( 'Shipping promise, free-shipping progress bar and checkout clarity (2.23)', $doc );
+		$this->assertSame( '2.24', Api::CONTRACT );
 	}
 
 	/**

@@ -33,7 +33,7 @@ final class Presenter {
 	}
 
 	/**
-	 * "N payments of $X" (empty for a single payment).
+	 * "N payments of $X" (empty for a single payment). Marks rounded amounts as approximate.
 	 *
 	 * @param Quote $quote Quote.
 	 */
@@ -41,9 +41,15 @@ final class Presenter {
 		if ( $quote->installments < 2 ) {
 			return '';
 		}
-		return sprintf(
+		$decimals = function_exists( 'wc_get_price_decimals' ) ? (int) wc_get_price_decimals() : 2;
+		$template = $quote->is_installment_approximate( $decimals )
+			/* translators: 1: number of installments, 2: approximate amount of each installment */
+			? _n( '%1$d approx. payment of %2$s', '%1$d approx. payments of %2$s', $quote->installments, 'motored-core' )
 			/* translators: 1: number of installments, 2: amount of each installment */
-			_n( '%1$d payment of %2$s', '%1$d payments of %2$s', $quote->installments, 'motored-core' ),
+			: _n( '%1$d payment of %2$s', '%1$d payments of %2$s', $quote->installments, 'motored-core' );
+
+		return sprintf(
+			$template,
 			$quote->installments,
 			self::money( $quote->installment )
 		);
@@ -89,8 +95,8 @@ final class Presenter {
 	}
 
 	/**
-	 * Parts of a plan for the checkout cards (contract 1.12): name, main amount, detail and the discount badge
-	 * ('' when none). Surcharges never show a percentage, like everywhere else.
+	 * Parts of a plan for the checkout cards (contract 1.12 / 2.23): name, main amount, detail and the discount badge
+	 * ('' when none). Amounts exclude shipping and are explicitly labelled as Products. Surcharges never show a percentage.
 	 *
 	 * @param Quote $quote Quote.
 	 * @return array{name:string,main:string,detail:string,badge:string}
@@ -99,10 +105,14 @@ final class Presenter {
 		$total        = self::money( $quote->total );
 		$installments = self::installments_text( $quote );
 		if ( $quote->plan->pct < 0 ) {
+			$detail = '' === $installments
+				? __( 'Products', 'motored-core' )
+				/* translators: %s: installment breakdown e.g. "3 approx. payments of $ 41.863". */
+				: sprintf( __( 'Products · %s', 'motored-core' ), $installments );
 			return array(
 				'name'   => $quote->plan->name,
 				'main'   => $total,
-				'detail' => $installments,
+				'detail' => $detail,
 				/* translators: %s: discount percentage. */
 				'badge'  => sprintf( __( '%s%% OFF', 'motored-core' ), self::percent( $quote->plan->pct ) ),
 			);
@@ -111,15 +121,15 @@ final class Presenter {
 			return array(
 				'name'   => $quote->plan->name,
 				'main'   => $total,
-				'detail' => '',
+				'detail' => __( 'Products', 'motored-core' ),
 				'badge'  => '',
 			);
 		}
 		return array(
 			'name'   => $quote->plan->name,
 			'main'   => $installments,
-			/* translators: %s: total price */
-			'detail' => sprintf( __( 'Total %s', 'motored-core' ), $total ),
+			/* translators: %s: products total price excluding shipping. */
+			'detail' => sprintf( __( 'Products: %s', 'motored-core' ), $total ),
 			'badge'  => '',
 		);
 	}
@@ -134,8 +144,13 @@ final class Presenter {
 			/* translators: 1: plan name, 2: total price */
 			return sprintf( __( '%1$s: %2$s', 'motored-core' ), $quote->plan->name, self::money( $quote->total ) );
 		}
-		/* translators: 1: plan name (e.g. "6 interest-free installments"), 2: amount of each installment */
-		return sprintf( __( '%1$s of %2$s', 'motored-core' ), $quote->plan->name, self::money( $quote->installment ) );
+		$decimals = function_exists( 'wc_get_price_decimals' ) ? (int) wc_get_price_decimals() : 2;
+		$template = $quote->is_installment_approximate( $decimals )
+			/* translators: 1: plan name (e.g. "6 interest-free installments"), 2: approximate amount of each installment */
+			? __( '%1$s approx. of %2$s', 'motored-core' )
+			/* translators: 1: plan name (e.g. "6 interest-free installments"), 2: amount of each installment */
+			: __( '%1$s of %2$s', 'motored-core' );
+		return sprintf( $template, $quote->plan->name, self::money( $quote->installment ) );
 	}
 
 	/**

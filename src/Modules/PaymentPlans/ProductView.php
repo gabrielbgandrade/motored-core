@@ -19,7 +19,7 @@ final class ProductView {
 	 *
 	 * @param Plans            $plans         Configured plans.
 	 * @param float|int|string $display_price Price in currency units.
-	 * @return array{l:string,r:list<array{0:string,1:string,2:string,3:string,4:string,5:string}>,n?:string,a?:string,c?:array{p:string,o:string}}|null Null when there is nothing to show.
+	 * @return array{l:string,r:list<array{0:string,1:string,2:string,3:string,4:string,5:string}>,n?:string,a?:string,x?:bool,c?:array{p:string,o:string}}|null Null when there is nothing to show.
 	 */
 	public static function build( Plans $plans, $display_price ): ?array {
 		$base = PlanCalculator::to_cents( $display_price );
@@ -48,6 +48,10 @@ final class ProductView {
 		if ( $list_quote->installments >= 2 ) {
 			$view['n'] = $list_quote->plan->name;
 			$view['a'] = Presenter::money( $list_quote->installment );
+			$decimals  = function_exists( 'wc_get_price_decimals' ) ? (int) wc_get_price_decimals() : 2;
+			if ( $list_quote->is_installment_approximate( $decimals ) ) {
+				$view['x'] = true;
+			}
 		}
 		if ( null !== $cash ) {
 			$view['c'] = array(

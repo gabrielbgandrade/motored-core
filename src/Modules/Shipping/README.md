@@ -69,7 +69,8 @@ Zones and methods: WooCommerce > Settings > Shipping.
 Location → header `[motored_ubicacion]` (or a theme link + `motored_location_trigger`) → dialog → `POST
 ?wc-ajax=motored_shipping_zone` → `ZoneSummary` (the matching zone's methods: `from` = amount from which each delivery
 is free, arrival, pickup, benefit; `expires` = next cut-off or midnight) → stored in localStorage → labels, card tags
-(price ≥ `from`), floating benefit and the product box update; `motored:location`. On the cart page a change reloads
+(price ≥ `from`), floating benefit (suppressed on the cart page where the benefit already lives inside the pickup rate
+label) and the product box update; `motored:location`. On the cart page a change reloads
 the page so WooCommerce recalculates, also when the browser already had that postcode but the WooCommerce session
 did not (expired session, rates calculated without it); packages carry `motored_rules` so old cached rates are dropped; a postcode changed with WooCommerce's own calculator is adopted.
 "Usar mi ubicación actual": browser geolocation (asks permission) → OpenStreetMap Nominatim reverse geocoding from the
@@ -77,12 +78,19 @@ browser (only on that click, no coordinates reach this site) → `address.postco
 
 Product page → `ProductWidget` prints the postcode form (no preselected rate) + `shipping.css` + `shipping.js` (defer) → the script shows it
 and quotes the remembered postcode → `POST ?wc-ajax=motored_shipping_quote` → `QuoteEndpoint` parses the postcode,
-`Quote::build()` asks `WC_Shipping_Zones::get_zone_matching_package()` and lets each enabled method price a
-product + current cart package (`get_rates_for_package`), amount = product × qty + cart → `RateRules` applies "free from",
-hides paid duplicates, sorts → `QuoteRenderer` HTML + `motored:shipping` summary.
-On postcode entry the same response includes the zone summary, preserving the CPA province. Reopening the dialog reuses the current page quote for up to five minutes, keyed by the cart hash, product, variation, quantity and destination and capped by the zone expiry.
+`Quote::build()` asks `WC_Shipping_Zones::get_zone_matching_package()` and evaluates the **real cart** separately from a
+**projected addition** (`product × qty + cart`, never subtracting products by ID), returning `mode: 'cart' | 'projected'`,
+`cart` (`resolved`, `options`, `cart_url`) and `projected`. When the cart has shippable items, top-level options reflect
+the real cart only (or stay empty if unresolved, never promising free shipping). `QuoteRenderer` renders "En tu carrito"
+and "Si agregás N más" with deduplicated perks. `shipping.js` invalidates cached quotes on `pageshow` (bfcache) and Woo
+cart events (`added_to_cart`, `removed_from_cart`, `updated_wc_div`, changed cart hash).
+On postcode entry the same response includes the zone summary, preserving the CPA province. Reopening the dialog reuses the current page quote for up to five minutes, keyed by the cart hash, cart epoch, product, variation, quantity and destination and capped by the zone expiry.
 Cart/checkout → `CartRates` normalizes the destination, applies the same rules to WooCommerce's rates and adds the
-details to the label.
+details (including `En tienda` / `A domicilio` kind indicator) to the label. `FreeShippingProgress` renders the single
+free-shipping progress bar on cart (`woocommerce_before_cart_totals`), mini-cart (`woocommerce_widget_shopping_cart_before_buttons`),
+and a discrete status line on classic checkout (`woocommerce_review_order_after_shipping`, live region on `woocommerce_after_checkout_form`),
+reusing WooCommerce zones/rates with zero hardcoded thresholds, ignoring free pickup, failing closed when Woo does not
+confirm free delivery, and hiding when multiple packages lack full coverage or a mandatory coupon is missing.
 
 ## Performance and security notes
 0 assets and 0 queries on pages without a trigger, a tag or the box. Elsewhere: 1 option read, 1 CSS, 1 deferred

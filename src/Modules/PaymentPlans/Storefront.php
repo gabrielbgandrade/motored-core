@@ -7,7 +7,10 @@
 
 namespace Motored\Core\Modules\PaymentPlans;
 
+use Motored\Core\Integration\MercadoPago\CheckoutPro;
 use Motored\Core\Integration\WooCommerce\CheckoutState;
+use Motored\Core\Integration\WooCommerce\ShippingHooks;
+use Motored\Core\Modules\Shipping\PickupCheckout;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -100,41 +103,137 @@ final class Storefront {
 		if ( ! Config::enabled() || ! function_exists( 'WC' ) || ! WC()->cart instanceof \WC_Cart ) {
 			return;
 		}
-		$base = CheckoutState::cart_base_cents( WC()->cart );
-		$view = $base > 0 ? ProductView::build( Config::plans(), $base / 100 ) : null;
+		$plans = Config::plans();
+		$base  = CheckoutState::cart_base_cents( WC()->cart );
+		$view  = $base > 0 ? ProductView::build( $plans, $base / 100 ) : null;
 		if ( null !== $view ) {
+			$context = $this->cart_cash_context( WC()->cart, $base, $plans );
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in markup().
-			echo $this->markup( $view, 'cart', false );
+			echo $this->markup( $view, 'cart', false, $context );
 		}
+	}
+
+	/**
+	 * Builds the shipping context line for the cart cash discount using shared PaymentPlans and WooCommerce rules.
+	 *
+	 * @param \WC_Cart $cart  Cart.
+	 * @param int      $base  Products base in cents (after coupons + taxes, excluding shipping and fees).
+	 * @param Plans    $plans Configured plans.
+	 * @return array{total_text:string}
+	 */
+	private function cart_cash_context( \WC_Cart $cart, int $base, Plans $plans ): array {
+		$cash_quote = null;
+		foreach ( $plans->active() as $plan ) {
+			if ( Plan::TYPE_CASH === $plan->type && $plan->pct < 0 ) {
+				$candidate = PlanCalculator::quote( $plan, $base );
+				if ( null === $cash_quote || $candidate->total < $cash_quote->total ) {
+					$cash_quote = $candidate;
+				}
+			}
+		}
+		if ( null === $cash_quote || ! $cart->needs_shipping() ) {
+			return array( 'total_text' => '' );
+		}
+
+		$postcode   = ShippingHooks::customer_postcode();
+		$wc         = function_exists( 'WC' ) ? WC() : null;
+		$raw_chosen = is_object( $wc ) && $wc->session instanceof \WC_Session ? $wc->session->get( 'chosen_shipping_methods' ) : array();
+		$chosen     = is_array( $raw_chosen ) ? array_values( array_map( 'strval', array_filter( $raw_chosen, 'is_scalar' ) ) ) : array();
+		if ( '' === $postcode || array() === $chosen || '' === $chosen[0] ) {
+			return array( 'total_text' => __( 'Shipping not included yet', 'motored-core' ) );
+		}
+
+		$shipping_cents = PlanCalculator::to_cents( (float) $cart->get_shipping_total() + (float) $cart->get_shipping_tax() );
+		if ( PickupCheckout::is_pickup( $chosen ) && 0 === $shipping_cents ) {
+			return array( 'total_text' => __( 'No shipping cost (store pickup)', 'motored-core' ) );
+		}
+		if ( 0 === $shipping_cents ) {
+			return array( 'total_text' => __( 'Includes free shipping', 'motored-core' ) );
+		}
+
+		if ( ! CheckoutState::is_gateway_available( CheckoutPro::GATEWAY_ID ) ) {
+			return array( 'total_text' => __( 'Shipping not included yet', 'motored-core' ) );
+		}
+
+		$cart_total_cents       = PlanCalculator::to_cents( (float) $cart->get_total( 'edit' ) );
+		$active_quote           = ( new CheckoutPlans() )->current_quote( $cart );
+		$applied_plan_fee_cents = 0;
+		if ( null !== $active_quote && 0 !== $active_quote->fee() ) {
+			$expected_label = Presenter::fee_label( $active_quote->plan );
+			$fees           = $cart->get_fees();
+			foreach ( $fees as $fee ) {
+				if ( ! is_object( $fee ) ) {
+					continue;
+				}
+				$fee_name   = isset( $fee->name ) ? (string) $fee->name : '';
+				$fee_amount = isset( $fee->amount ) ? PlanCalculator::to_cents( (float) $fee->amount ) : 0;
+				if ( $fee_name === $expected_label || abs( $fee_amount - $active_quote->fee() ) <= 1 ) {
+					$applied_plan_fee_cents = $active_quote->fee();
+					break;
+				}
+			}
+		}
+
+		$fee_total_cents        = PlanCalculator::to_cents( (float) $cart->get_fee_total() + (float) $cart->get_fee_tax() );
+		$other_fees_cents       = $fee_total_cents - $applied_plan_fee_cents;
+		$total_without_plan_fee = $cart_total_cents - $applied_plan_fee_cents;
+		$cash_with_shipping     = $total_without_plan_fee + $cash_quote->fee();
+
+		if ( $cart_total_cents > 0 && $cash_with_shipping > $cash_quote->total && abs( $total_without_plan_fee - ( $base + $shipping_cents + $other_fees_cents ) ) <= 1 ) {
+			return array(
+				'total_text' => sprintf(
+					/* translators: %s: total with transfer discount and shipping. */
+					__( 'Total with shipping: %s', 'motored-core' ),
+					Presenter::money( $cash_with_shipping )
+				),
+			);
+		}
+
+		return array( 'total_text' => __( 'Shipping not included yet', 'motored-core' ) );
 	}
 
 	/**
 	 * Block markup for a view: the stressed list line, the transfer / account money price when a cash plan discounts
 	 * (contract 1.5 on cards, 1.8 on the product page, 1.12 in the cart) and the link to the shared dialog.
 	 *
-	 * @param array<string,mixed> $view     ProductView::build() result.
-	 * @param string              $variant  'loop', 'single' or 'cart'.
-	 * @param bool                $variable Variable product on its page (payment-plans.js swaps the data).
+	 * @param array<string,mixed>       $view         ProductView::build() result.
+	 * @param string                    $variant      'loop', 'single' or 'cart'.
+	 * @param bool                      $variable     Variable product on its page (payment-plans.js swaps the data).
+	 * @param array{total_text?:string} $cart_context Cart-only shipping context for the cash discount.
 	 */
-	private function markup( array $view, string $variant, bool $variable ): string {
+	private function markup( array $view, string $variant, bool $variable, array $cart_context = array() ): string {
 		$cash = '';
 		if ( isset( $view['c'] ) && is_array( $view['c'] ) ) {
-			$cash = sprintf(
-				'<span class="motored-plans-cash"><strong class="motored-plans-cash__price">%1$s</strong> <span class="motored-plans-cash__off">%2$s</span> <span class="motored-plans-cash__label">%3$s</span></span>',
+			$cash_label = 'cart' === $variant
+				? __( 'on products with transfer or account money', 'motored-core' )
+				: __( 'with transfer or account money', 'motored-core' );
+			$cash_total = ( 'cart' === $variant && '' !== ( $cart_context['total_text'] ?? '' ) )
+				? '<span class="motored-plans-cash__total">' . esc_html( (string) $cart_context['total_text'] ) . '</span>'
+				: '';
+			$cash       = sprintf(
+				'<span class="motored-plans-cash"><strong class="motored-plans-cash__price">%1$s</strong> <span class="motored-plans-cash__off">%2$s</span> <span class="motored-plans-cash__label">%3$s</span>%4$s</span>',
 				esc_html( (string) $view['c']['p'] ),
 				/* translators: %s: discount percentage. */
 				esc_html( sprintf( __( '%s%% OFF', 'motored-core' ), (string) $view['c']['o'] ) ),
-				esc_html__( 'with transfer or account money', 'motored-core' )
+				esc_html( $cash_label ),
+				$cash_total
 			);
 		}
 		$line = esc_html( (string) $view['l'] );
 		if ( isset( $view['n'], $view['a'] ) ) {
-			$line = sprintf(
+			$line_tpl = ! empty( $view['x'] )
+				/* translators: 1: plan name (e.g. "6 interest-free installments"), 2: approximate amount of each installment */
+				? __( '%1$s approx. of %2$s', 'motored-core' )
 				/* translators: 1: plan name (e.g. "6 interest-free installments"), 2: amount of each installment */
-				esc_html__( '%1$s of %2$s', 'motored-core' ),
+				: __( '%1$s of %2$s', 'motored-core' );
+			$line = sprintf(
+				esc_html( $line_tpl ),
 				esc_html( (string) $view['n'] ),
 				'<strong class="motored-plans-line__amount">' . esc_html( (string) $view['a'] ) . '</strong>'
 			);
+		}
+		if ( 'cart' === $variant ) {
+			$line .= ' <span class="motored-plans-line__scope">' . esc_html__( 'on products', 'motored-core' ) . '</span>';
 		}
 
 		if ( 'loop' === $variant ) {

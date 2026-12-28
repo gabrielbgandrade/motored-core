@@ -39,6 +39,7 @@ final class CheckoutPlansTest extends TestCase {
 		Functions\when( 'wp_doing_ajax' )->justReturn( false );
 		Functions\when( 'wp_strip_all_tags' )->alias( static fn( $s ) => strip_tags( (string) $s ) );
 		Functions\when( 'wc_price' )->alias( static fn( $p ) => '$ ' . number_format( (float) $p, 2, ',', '.' ) );
+		Functions\when( 'wc_get_price_decimals' )->justReturn( 2 );
 		Functions\when( 'wc_format_decimal' )->alias( static fn( $n, $dp = 2 ) => number_format( (float) $n, (int) $dp, '.', '' ) );
 		Functions\when( '__' )->returnArg();
 		Functions\when( 'esc_html__' )->returnArg();
@@ -50,7 +51,7 @@ final class CheckoutPlansTest extends TestCase {
 	/** @var object */
 	private $wc;
 
-	private function cart( float $contents, float $tax = 0.0 ): \WC_Cart {
+	private function cart( float $contents, float $tax = 0.0, float $shipping = 0.0 ): \WC_Cart {
 		$fees = \Mockery::mock( 'WC_Cart_Fees' );
 		$fees->shouldReceive( 'add_fee' )->andReturnUsing(
 			function ( $args ) {
@@ -61,6 +62,7 @@ final class CheckoutPlansTest extends TestCase {
 		$cart = \Mockery::mock( 'WC_Cart' );
 		$cart->shouldReceive( 'get_cart_contents_total' )->andReturn( $contents );
 		$cart->shouldReceive( 'get_cart_contents_tax' )->andReturn( $tax );
+		$cart->shouldReceive( 'get_shipping_total' )->andReturn( $shipping );
 		$cart->shouldReceive( 'get_cart' )->andReturn( array() );
 		$cart->shouldReceive( 'fees_api' )->andReturn( $fees );
 		$this->wc->cart = $cart;
@@ -120,6 +122,7 @@ final class CheckoutPlansTest extends TestCase {
 		$cart                              = $this->cart( 1000.0, 210.0 ); // Base 1210.00 (taxes included, no shipping).
 		$this->session['motored_plan']     = $plan;
 		$this->session['chosen_payment_method'] = 'woo-mercado-pago-basic';
+		$this->session['motored_payment_choice'] = 'woo-mercado-pago-basic';
 
 		( new CheckoutPlans() )->add_fee( $cart );
 
@@ -145,19 +148,23 @@ final class CheckoutPlansTest extends TestCase {
 		$cart = $this->cart( 1000.0 );
 		$checkout = new CheckoutPlans();
 
-		$this->session = array( 'motored_plan' => 'c6', 'chosen_payment_method' => 'woo-mercado-pago-basic' );
+		$this->session = array( 'motored_plan' => 'c6', 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_payment_choice' => 'woo-mercado-pago-basic' );
 		$checkout->add_fee( $cart );
 		$this->assertSame( array(), $this->fees, '0% plan adds nothing' );
 
-		$this->session = array( 'motored_plan' => 'c3', 'chosen_payment_method' => 'bacs' );
+		$this->session = array( 'motored_plan' => 'c3', 'chosen_payment_method' => 'bacs', 'motored_payment_choice' => 'bacs' );
 		$checkout->add_fee( $cart );
 		$this->assertSame( array(), $this->fees, 'other gateway' );
 
-		$this->session = array( 'chosen_payment_method' => 'woo-mercado-pago-basic' );
+		$this->session = array( 'motored_plan' => 'cash', 'chosen_payment_method' => 'woo-mercado-pago-basic' );
+		$checkout->add_fee( $cart );
+		$this->assertSame( array(), $this->fees, 'an automatic gateway cannot apply a plan' );
+
+		$this->session = array( 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_payment_choice' => 'woo-mercado-pago-basic' );
 		$checkout->add_fee( $cart );
 		$this->assertSame( array(), $this->fees, 'no plan in session' );
 
-		$this->session = array( 'motored_plan' => 'c3', 'chosen_payment_method' => 'woo-mercado-pago-basic' );
+		$this->session = array( 'motored_plan' => 'c3', 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_payment_choice' => 'woo-mercado-pago-basic' );
 		$this->options['motored_payment_plans'] = array( 'enabled' => 'no' );
 		Options::reset();
 		Options::register_defaults( 'payment_plans', \Motored\Core\Modules\PaymentPlans\Config::defaults() );
@@ -167,14 +174,14 @@ final class CheckoutPlansTest extends TestCase {
 
 	public function test_stale_session_plan_is_revalidated_at_fee_time(): void {
 		$cart                                   = $this->cart( 1000.0 );
-		$this->session                          = array( 'motored_plan' => 'deleted', 'chosen_payment_method' => 'woo-mercado-pago-basic' );
+		$this->session                          = array( 'motored_plan' => 'deleted', 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_payment_choice' => 'woo-mercado-pago-basic' );
 		( new CheckoutPlans() )->add_fee( $cart );
 		$this->assertSame( array(), $this->fees, 'unknown id resolves to the 0% default plan' );
 	}
 
 	public function test_save_order_writes_meta_through_crud(): void {
 		$this->cart( 1000.0, 210.0 );
-		$this->session = array( 'motored_plan' => 'c9', 'chosen_payment_method' => 'woo-mercado-pago-basic' );
+		$this->session = array( 'motored_plan' => 'c9', 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_payment_choice' => 'woo-mercado-pago-basic' );
 		$meta          = array();
 		$order         = \Mockery::mock( 'WC_Order' );
 		$order->shouldReceive( 'update_meta_data' )->andReturnUsing(
@@ -202,7 +209,7 @@ final class CheckoutPlansTest extends TestCase {
 
 	public function test_save_order_clears_stale_meta_without_a_plan(): void {
 		$this->cart( 1000.0 );
-		$this->session = array( 'chosen_payment_method' => 'bacs' );
+		$this->session = array( 'chosen_payment_method' => 'bacs', 'motored_payment_choice' => 'bacs' );
 		$deleted       = array();
 		$order         = \Mockery::mock( 'WC_Order' );
 		$order->shouldNotReceive( 'update_meta_data' );
@@ -219,10 +226,10 @@ final class CheckoutPlansTest extends TestCase {
 		$this->cart( 1000.0 );
 		$checkout = new CheckoutPlans();
 
-		$this->session = array( 'chosen_payment_method' => 'bacs' );
+		$this->session = array( 'chosen_payment_method' => 'bacs', 'motored_payment_choice' => 'bacs' );
 		$this->assertSame( '<div class="motored-plan-selector update_totals_on_change"></div>', $checkout->selector_html() );
 
-		$this->session = array( 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_plan' => 'c9' );
+		$this->session = array( 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_payment_choice' => 'woo-mercado-pago-basic', 'motored_plan' => 'c9' );
 		$html          = $checkout->selector_html();
 		$this->assertSame( 5, substr_count( $html, 'type="radio"' ) );
 		$this->assertMatchesRegularExpression( '/value="c9" checked/', $html );
@@ -232,27 +239,18 @@ final class CheckoutPlansTest extends TestCase {
 		$this->assertStringNotContainsString( '20%', $html );
 	}
 
-	public function test_selector_collapses_extra_plans_on_mobile_and_expands_when_extra_selected(): void {
+	public function test_all_plans_keep_their_order_on_every_selection(): void {
 		$this->cart( 1000.0 );
 		$checkout = new CheckoutPlans();
-
-		// Default (c6) selected: collapsed with cash + c6 primary and c3/c9/c12 as extra.
-		$this->session = array( 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_plan' => 'c6' );
-		$html          = $checkout->selector_html();
-		$this->assertStringContainsString( 'motored-plan-selector update_totals_on_change has-extra"', $html );
-		$this->assertStringNotContainsString( 'is-expanded', $html );
-		$this->assertSame( 3, substr_count( $html, 'motored-plan-option--extra' ) );
-		$this->assertStringContainsString( 'aria-expanded="false"', $html );
-		$this->assertStringContainsString( 'More options (3, 9 and 12 installments)', $html );
-		$this->assertMatchesRegularExpression( '/<li class="motored-plan-option is-discount"><label[^>]*><input[^>]*value="cash"/', $html );
-		$this->assertMatchesRegularExpression( '/<li class="motored-plan-option is-selected"><label[^>]*><input[^>]*value="c6"/', $html );
-
-		// Extra plan (c9) selected: auto-expanded server-side.
-		$this->session = array( 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_plan' => 'c9' );
-		$expanded      = $checkout->selector_html();
-		$this->assertStringContainsString( 'has-extra is-expanded"', $expanded );
-		$this->assertStringContainsString( 'aria-expanded="true"', $expanded );
-		$this->assertStringContainsString( '>Fewer options</button>', $expanded );
+		$ids = array( 'cash', 'c3', 'c6', 'c9', 'c12' );
+		foreach ( $ids as $id ) {
+			$this->session = array( 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_payment_choice' => 'woo-mercado-pago-basic', 'motored_plan' => $id );
+			$html = $checkout->selector_html();
+			preg_match_all( '/value="([^"]+)"/', $html, $matches );
+			$this->assertSame( $ids, $matches[1] );
+			$this->assertStringContainsString( 'value="' . $id . '" checked', $html );
+			$this->assertStringNotContainsString( 'has-extra', $html );
+		}
 
 		// Only 2 active plans (cash + c6): no mobile toggle needed.
 		$raw = Plans::defaults();
@@ -280,28 +278,28 @@ final class CheckoutPlansTest extends TestCase {
 		$checkout->on_update_order_review( 'payment_method=woo-mercado-pago-custom&motored_plan=c12' );
 		$this->assertSame( 'c12', $this->session['motored_plan'] );
 		$this->session['chosen_payment_method'] = 'woo-mercado-pago-custom';
+		$this->session['motored_payment_choice'] = 'woo-mercado-pago-custom';
 		$checkout->add_fee( $this->wc->cart );
 		$this->assertCount( 1, $this->fees );
 		$this->assertEqualsWithDelta( 242.0, $this->fees[0]['amount'], 0.001 );
 
-		// Selector renders 4 card plans only, data attributes, mobile toggle (c3 + c6 primary, c9 + c12 extra), and cash hint.
+		// Selector includes cash and card plans when Checkout Pro is available.
 		$this->session['motored_plan'] = 'c6';
 		$html = $checkout->selector_html();
-		$this->assertSame( 4, substr_count( $html, 'type="radio"' ) );
-		$this->assertStringNotContainsString( 'value="cash"', $html );
+		$this->assertSame( 5, substr_count( $html, 'type="radio"' ) );
+		$this->assertStringContainsString( 'value="cash"', $html );
 		$this->assertStringContainsString( 'data-motored-gateway="woo-mercado-pago-custom"', $html );
 		$this->assertStringContainsString( 'data-motored-plan-max="6"', $html );
 		$this->assertStringContainsString( 'data-motored-plan-type="card"', $html );
 		$this->assertStringContainsString( 'data-plan-max="12"', $html );
-		$this->assertStringContainsString( 'motored-plan-selector__hint', $html );
-		$this->assertStringContainsString( 'data-motored-switch-gateway="woo-mercado-pago-basic"', $html );
-		$this->assertStringContainsString( 'data-motored-switch-plan="cash"', $html );
-		$this->assertStringContainsString( 'has-extra', $html );
-		$this->assertSame( 2, substr_count( $html, 'motored-plan-option--extra' ) );
+		$this->assertStringContainsString( 'data-motored-preview-gateway="woo-mercado-pago-basic"', $html );
+		preg_match_all( '/value="([^"]+)"/', $html, $matches );
+		$this->assertSame( array( 'cash', 'c3', 'c6', 'c9', 'c12' ), $matches[1] );
+		$this->assertStringNotContainsString( 'has-extra', $html );
 
 		// Hint disappears when Checkout Pro is disabled.
 		$this->options['woocommerce_woo-mercado-pago-basic_settings'] = array( 'enabled' => 'no' );
-		$this->assertStringNotContainsString( 'motored-plan-selector__hint', $checkout->selector_html() );
+		$this->assertStringNotContainsString( 'value="cash"', $checkout->selector_html() );
 	}
 
 	public function test_validate_checkout_rejects_tampered_checkout_api_and_super_token_payloads(): void {
@@ -342,5 +340,69 @@ final class CheckoutPlansTest extends TestCase {
 		$this->assertSame( array(), $codes_ok->codes );
 
 		unset( $_POST['mercadopago_custom'] );
+	}
+
+	public function test_installment_approximate_flags_rounded_amounts_and_products_labels(): void {
+		Functions\when( 'wc_get_price_decimals' )->justReturn( 0 );
+		$plans = new Plans( Plans::defaults() );
+		$base  = 13220000; // $ 132.200 in cents.
+
+		$q3  = \Motored\Core\Modules\PaymentPlans\PlanCalculator::quote( $plans->find_active( 'c3' ), $base );
+		$q6  = \Motored\Core\Modules\PaymentPlans\PlanCalculator::quote( $plans->find_active( 'c6' ), $base );
+		$q9  = \Motored\Core\Modules\PaymentPlans\PlanCalculator::quote( $plans->find_active( 'c9' ), $base );
+		$q12 = \Motored\Core\Modules\PaymentPlans\PlanCalculator::quote( $plans->find_active( 'c12' ), $base );
+		$qc  = \Motored\Core\Modules\PaymentPlans\PlanCalculator::quote( $plans->find_active( 'cash' ), $base );
+
+		$this->assertTrue( $q3->is_installment_approximate( 0 ) );
+		$this->assertTrue( $q6->is_installment_approximate( 0 ) );
+		$this->assertTrue( $q9->is_installment_approximate( 0 ) );
+		$this->assertFalse( $q12->is_installment_approximate( 0 ), '158640 / 12 = 13220 exact' );
+		$this->assertFalse( $qc->is_installment_approximate( 0 ) );
+
+		$opt_cash = \Motored\Core\Modules\PaymentPlans\Presenter::option( $qc );
+		$this->assertSame( 'Products', $opt_cash['detail'] );
+		$opt_3 = \Motored\Core\Modules\PaymentPlans\Presenter::option( $q3 );
+		$this->assertStringContainsString( 'Products ·', $opt_3['detail'] );
+		$this->assertStringContainsString( 'approx. payments', $opt_3['detail'] );
+		$opt_6 = \Motored\Core\Modules\PaymentPlans\Presenter::option( $q6 );
+		$this->assertStringContainsString( 'approx. payments', $opt_6['main'] );
+		$this->assertStringContainsString( 'Products:', $opt_6['detail'] );
+		$opt_12 = \Motored\Core\Modules\PaymentPlans\Presenter::option( $q12 );
+		$this->assertStringNotContainsString( 'approx.', $opt_12['main'] );
+		$this->assertStringContainsString( 'Products:', $opt_12['detail'] );
+	}
+
+	public function test_selector_shows_mercado_pago_cash_note_and_shipping_scope_note(): void {
+		$this->cart( 132200.0, 0.0, 7900.0 );
+		$this->session = array( 'chosen_payment_method' => 'woo-mercado-pago-basic', 'motored_payment_choice' => 'woo-mercado-pago-basic', 'motored_plan' => 'cash' );
+		$html          = ( new CheckoutPlans() )->selector_html();
+		$this->assertStringContainsString( 'motored-plan-selector__note', $html );
+		$this->assertStringContainsString( 'You will continue on Mercado Pago to pay by transfer, account money or cash (10% OFF on products).', $html );
+		$this->assertStringContainsString( 'motored-plan-selector__scope', $html );
+	}
+
+	public function test_total_html_uses_woocommerce_total_and_distinguishes_shipping_vs_pickup(): void {
+		$cart = $this->cart( 132200.0, 0.0, 7900.0 );
+		$cart->shouldReceive( 'get_total' )->andReturn( '$ 140.100' );
+		$cart->shouldReceive( 'needs_shipping' )->andReturn( true );
+
+		$customer = \Mockery::mock( 'WC_Customer' );
+		$customer->shouldReceive( 'get_shipping_postcode' )->andReturn( '1900' );
+		$this->wc->customer = $customer;
+		$this->session      = array(
+			'chosen_payment_method'   => 'woo-mercado-pago-custom', 'motored_payment_choice' => 'woo-mercado-pago-custom',
+			'motored_plan'            => 'c6',
+			'chosen_shipping_methods' => array( 'flat_rate:7' ),
+		);
+		Functions\when( 'wp_kses_post' )->returnArg();
+
+		$delivery_html = ( new CheckoutPlans() )->total_html();
+		$this->assertStringContainsString( 'Total with shipping', $delivery_html );
+		$this->assertStringContainsString( '$ 140.100', $delivery_html );
+		$this->assertStringContainsString( '6 cuotas sin interés', $delivery_html );
+
+		$this->session['chosen_shipping_methods'] = array( 'local_pickup:6' );
+		$pickup_html                              = ( new CheckoutPlans() )->total_html();
+		$this->assertStringContainsString( 'Total (store pickup)', $pickup_html );
 	}
 }

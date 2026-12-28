@@ -4,3 +4,22 @@
 form.checkout:has(input.shipping_method:is([value^="local_pickup"], [value^="pickup_location"]):is(:checked, [type="hidden"])) :is(#billing_address_1_field, #billing_address_2_field, #billing_city_field, .woocommerce-shipping-fields) {
 	display: none;
 }
+
+/* Discrete single-line free-shipping status on checkout (structural only). */
+.motored-ship-progress--checkout {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	margin: 0;
+	font-size: 0.85em;
+	line-height: 1.35;
+}
+
+.motored-ship-progress--checkout .motored-ship-progress__icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+}
+
+.motored-ship-progress--checkout.is-achieved {
+	color: var(--motored-ok-color, #1b7f4b);
+}

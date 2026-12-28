@@ -7,6 +7,7 @@ use Motored\Core\Modules\PaymentPlans\GatewayCheck;
 use Motored\Core\Modules\PaymentPlans\PaymentPlansModule;
 use Motored\Core\Modules\PaymentPlans\PlanDialog;
 use Motored\Core\Modules\PaymentPlans\Plans;
+use Motored\Core\Modules\PaymentPlans\Presenter;
 use Motored\Core\Modules\PaymentPlans\ProductView;
 use Motored\Core\Modules\PaymentPlans\Storefront;
 use Motored\Core\Support\Context;
@@ -29,6 +30,7 @@ final class StorefrontTest extends TestCase {
 		$this->options['motored_payment_plans'] = array( 'enabled' => 'yes' );
 		Functions\when( 'wp_strip_all_tags' )->alias( static fn( $s ) => strip_tags( (string) $s ) );
 		Functions\when( 'wc_price' )->alias( static fn( $p ) => '<span>$&nbsp;' . number_format( (float) $p, 2, ',', '.' ) . '</span>' );
+		Functions\when( 'wc_get_price_decimals' )->justReturn( 2 );
 		Functions\when( '__' )->returnArg();
 		Functions\when( 'esc_html__' )->returnArg();
 		Functions\when( 'esc_attr__' )->returnArg();
@@ -193,5 +195,187 @@ final class StorefrontTest extends TestCase {
 		$this->assertNotFalse( has_action( 'woocommerce_checkout_create_order' ) );
 		$this->assertNull( \Motored\Core\Admin\SectionRegistry::get( 'payment_plans' ) );
 		unset( $_SERVER['REQUEST_URI'] );
+	}
+
+	public function test_line_and_pdp_mark_rounded_installments_approximate_and_keep_exact_clean(): void {
+		$plans = new Plans( Plans::defaults() );
+		$exact = ProductView::build( $plans, 60000.0 );
+		$this->assertNotNull( $exact );
+		$this->assertArrayNotHasKey( 'x', $exact );
+		$this->assertStringNotContainsString( 'approx.', $exact['l'] );
+
+		$approx = ProductView::build( $plans, 132200.0 );
+		$this->assertNotNull( $approx );
+		$this->assertTrue( $approx['x'] ?? false );
+		$this->assertStringContainsString( 'approx.', $approx['l'] );
+		$this->assertStringContainsString( '22.033,33', $this->money( $approx['l'] ) );
+
+		$pdp = $this->money( ( new Storefront() )->html_for( $this->product( true, '132200' ), false ) );
+		$this->assertStringContainsString( 'approx.', $pdp );
+		$this->assertStringContainsString( '<strong class="motored-plans-line__amount">$ 22.033,33</strong>', $pdp );
+
+		$loop = $this->money( ( new Storefront() )->html_for( $this->product( true, '132200' ), true ) );
+		$this->assertStringContainsString( 'approx.', $loop );
+	}
+
+	/**
+	 * Builds a mocked WC environment for Storefront::render_cart() tests.
+	 *
+	 * @param array<string,mixed> $args Cart and session state.
+	 */
+	private function render_cart_with( array $args ): string {
+		$cart = \Mockery::mock( 'WC_Cart' );
+		$cart->shouldReceive( 'get_cart_contents_total' )->andReturn( (float) ( $args['base'] ?? 132200.0 ) );
+		$cart->shouldReceive( 'get_cart_contents_tax' )->andReturn( 0.0 );
+		$cart->shouldReceive( 'get_shipping_total' )->andReturn( (float) ( $args['shipping'] ?? 0.0 ) );
+		$cart->shouldReceive( 'get_shipping_tax' )->andReturn( 0.0 );
+		$cart->shouldReceive( 'get_fee_total' )->andReturn( (float) ( $args['fee_total'] ?? 0.0 ) );
+		$cart->shouldReceive( 'get_fee_tax' )->andReturn( 0.0 );
+		$cart->shouldReceive( 'get_total' )->with( 'edit' )->andReturn( (float) ( $args['total'] ?? 132200.0 ) );
+		$cart->shouldReceive( 'needs_shipping' )->andReturn( (bool) ( $args['needs_shipping'] ?? true ) );
+		$cart->shouldReceive( 'get_fees' )->andReturn( $args['fees'] ?? array() );
+
+		$session_data = array(
+			'chosen_shipping_methods' => $args['methods'] ?? array(),
+			'chosen_payment_method'   => $args['gateway'] ?? '',
+			'motored_payment_choice'  => $args['gateway'] ?? '',
+			'motored_plan'            => $args['plan'] ?? '',
+		);
+		$session = \Mockery::mock( 'WC_Session' );
+		$session->shouldReceive( 'get' )->andReturnUsing( static fn( $k ) => $session_data[ $k ] ?? null );
+
+		$customer = \Mockery::mock( 'WC_Customer' );
+		$customer->shouldReceive( 'get_shipping_postcode' )->andReturn( (string) ( $args['postcode'] ?? '' ) );
+
+		$gw_available = $args['mp_available'] ?? true;
+		$gw_list      = $gw_available ? array( 'woo-mercado-pago-basic' => (object) array( 'chosen' => true ) ) : array();
+		$gateways     = new class( $gw_list ) {
+			/** @var array<string,object> */
+			private array $list;
+			/** @param array<string,object> $list */
+			public function __construct( array $list ) {
+				$this->list = $list;
+			}
+			/** @return array<string,object> */
+			public function get_available_payment_gateways(): array {
+				return $this->list;
+			}
+		};
+
+		$wc = new class( $cart, $session, $customer, $gateways ) {
+			/** @var object */
+			public $cart;
+			/** @var object */
+			public $session;
+			/** @var object */
+			public $customer;
+			/** @var object */
+			private $gateways;
+			public function __construct( object $cart, object $session, object $customer, object $gateways ) {
+				$this->cart     = $cart;
+				$this->session  = $session;
+				$this->customer = $customer;
+				$this->gateways = $gateways;
+			}
+			public function payment_gateways(): object {
+				return $this->gateways;
+			}
+		};
+
+		Functions\when( 'WC' )->justReturn( $wc );
+		Functions\when( 'apply_filters' )->returnArg( 2 );
+
+		ob_start();
+		( new Storefront() )->render_cart();
+		return $this->money( (string) ob_get_clean() );
+	}
+
+	public function test_cart_payment_plans_clarity_across_shipping_states(): void {
+		// 1. Flex $7.900, CP 1900, SKU 4218700 ($132.200) -> total $140.100, transfer with shipping $126.880.
+		$flex = $this->render_cart_with(
+			array(
+				'base'     => 132200.0,
+				'shipping' => 7900.0,
+				'total'    => 140100.0,
+				'postcode' => '1900',
+				'methods'  => array( 'flat_rate:7' ),
+			)
+		);
+		$this->assertStringContainsString( 'approx.', $flex );
+		$this->assertStringContainsString( 'on products', $flex );
+		$this->assertStringContainsString( 'on products with transfer or account money', $flex );
+		$this->assertStringContainsString( 'Total with shipping: $ 126.880,00', $flex );
+
+		// 2. Existing cash fee already applied in session: must NOT double-subtract discount.
+		$cash_plan  = ( new Plans( Plans::defaults() ) )->cash_plan();
+		$with_fee   = $this->render_cart_with(
+			array(
+				'base'      => 132200.0,
+				'shipping'  => 7900.0,
+				'fee_total' => -13220.0,
+				'total'     => 126880.0,
+				'postcode'  => '1900',
+				'methods'   => array( 'flat_rate:7' ),
+				'gateway'   => 'woo-mercado-pago-basic',
+				'plan'      => 'cash',
+				'fees'      => array(
+					(object) array(
+						'name'   => null !== $cash_plan ? Presenter::fee_label( $cash_plan ) : '',
+						'amount' => -13220.0,
+					),
+				),
+			)
+		);
+		$this->assertStringContainsString( 'Total with shipping: $ 126.880,00', $with_fee );
+
+		// 3. Store pickup ($0): neutral pickup message.
+		$pickup = $this->render_cart_with(
+			array(
+				'base'     => 132200.0,
+				'shipping' => 0.0,
+				'total'    => 132200.0,
+				'postcode' => '1900',
+				'methods'  => array( 'local_pickup:6' ),
+			)
+		);
+		$this->assertStringContainsString( 'No shipping cost (store pickup)', $pickup );
+
+		// 4. Free delivery (2 units = $264.400, shipping $0).
+		$free = $this->render_cart_with(
+			array(
+				'base'     => 264400.0,
+				'shipping' => 0.0,
+				'total'    => 264400.0,
+				'postcode' => '1900',
+				'methods'  => array( 'flat_rate:7' ),
+			)
+		);
+		$this->assertStringContainsString( 'Includes free shipping', $free );
+
+		// 5. No postcode yet: clearly states shipping is not included yet.
+		$no_cp = $this->render_cart_with(
+			array(
+				'base'     => 132200.0,
+				'shipping' => 0.0,
+				'total'    => 132200.0,
+				'postcode' => '',
+				'methods'  => array(),
+			)
+		);
+		$this->assertStringContainsString( 'Shipping not included yet', $no_cp );
+
+		// 6. Checkout Pro unavailable (fail-closed): falls back instead of promising $126.880.
+		$no_mp = $this->render_cart_with(
+			array(
+				'base'         => 132200.0,
+				'shipping'     => 7900.0,
+				'total'        => 140100.0,
+				'postcode'     => '1900',
+				'methods'      => array( 'flat_rate:7' ),
+				'mp_available' => false,
+			)
+		);
+		$this->assertStringContainsString( 'Shipping not included yet', $no_mp );
+		$this->assertStringNotContainsString( '126.880', $no_mp );
 	}
 }

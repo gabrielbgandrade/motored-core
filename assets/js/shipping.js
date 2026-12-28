@@ -32,9 +32,15 @@
 		return fetch(url, { method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin' }).then(function (r) { return r.json(); });
 	}
 	// Reopen the same quote without a second request. Never reuse a quote across cart changes or cut-offs.
-	var lastQuote, revision = 0, requoteTimer, pendingInput, lastInputs = '';
+	var lastQuote, revision = 0, zoneRevision = 0, cartEpoch = 0, requoteTimer, pendingInput, lastInputs = '';
+	function cartHash() {
+		return (doc.cookie.match(/(?:^|; *)woocommerce_cart_hash=([^;]*)/) || [])[1] || '';
+	}
+	var lastCartHash = cartHash();
 	function cachedQuote(data) {
-		var key = [data.product_id, data.variation_id, data.qty, data.postcode, (doc.cookie.match(/(?:^|; *)woocommerce_cart_hash=([^;]*)/) || [])[1]].join('|');
+		var hash = cartHash();
+		lastCartHash = hash;
+		var key = [data.product_id, data.variation_id, data.qty, data.postcode, hash, cartEpoch].join('|');
 		if (!data.include_zone && lastQuote && lastQuote.key === key && lastQuote.until > Date.now()) {
 			return Promise.resolve(lastQuote.response);
 		}
@@ -42,7 +48,8 @@
 		return post(cfg.quote, data).then(function (r) {
 			if (current === revision && r && r.success) {
 				var zone = r.data.zone || state.zone;
-				lastQuote = { key: key, response: r, until: Math.min(Date.now() + 300000, zone && zone.expires * 1000) };
+				var until = zone && zone.expires ? Math.min(Date.now() + 300000, zone.expires * 1000) : Date.now() + 300000;
+				lastQuote = { key: key, response: r, until: until };
 			}
 			return r;
 		});
@@ -64,13 +71,18 @@
 	function set(raw, quiet, source) {
 		var pc = String(raw || '').trim();
 		if (!pc) { return Promise.reject(new Error(t.invalid)); }
+		var currentZone = ++zoneRevision;
 		return post(cfg.zone, { postcode: pc }).then(function (r) {
+			if (currentZone !== zoneRevision) { return state.zone || null; }
 			if (!r || !r.success) { throw new Error((r && r.data && r.data.message) || t.error); }
 			var z = r.data;
 			adopt(z, pc, quiet, source);
 			boxes();
 			return z;
-		}, function () { throw new Error(t.error); });
+		}, function () {
+			if (currentZone !== zoneRevision) { return state.zone || null; }
+			throw new Error(t.error);
+		});
 	}
 	function adopt(z, pc, quiet, source) {
 		var before = state.postcode, province = state.zone && state.zone.state;
@@ -89,7 +101,12 @@
 		}
 		// Cart rates are rendered by the server: reload when they were not calculated for this postcode, also when
 		// the browser already remembered it but the WooCommerce session did not (expired, another device).
-		if (cfg.cart && !quiet && (before !== z.postcode || province !== z.state || cfg.session !== z.postcode)) { location.reload(); }
+		if (cfg.cart && !quiet && (before !== z.postcode || province !== z.state || cfg.session !== z.postcode)) {
+			location.reload();
+		} else if (!cfg.cart && !quiet && (before !== z.postcode || province !== z.state) && window.jQuery && window.wc_cart_fragments_params) {
+			// Refresh mini-cart fragments once so the free-shipping progress bar reflects the new postcode.
+			window.jQuery(doc.body).trigger('wc_fragment_refresh');
+		}
 	}
 	function clear() {
 		var had = !!state.postcode;
@@ -131,7 +148,7 @@
 			return;
 		}
 		var z = state.zone, price = parseFloat(n.getAttribute('data-price')) || 0, best = null;
-		(z ? z.deliveries : []).forEach(function (d) {
+		(price > 0 && z ? z.deliveries : []).forEach(function (d) {
 			if (d.from >= 0 && price >= d.from && (!best || d.offset < best.offset)) { best = d; }
 		});
 		n.textContent = '';
@@ -149,7 +166,7 @@
 	function perk() {
 		var box = doc.querySelector('[data-motored-ship-perk]'), z = state.zone;
 		if (!box) { return; }
-		var show = !!(cfg.perk && z && z.perk && state.dismissed !== z.postcode);
+		var show = !!(cfg.perk && !cfg.cart && z && z.perk && state.dismissed !== z.postcode);
 		if (show) { box.querySelector('[data-motored-perk-text]').textContent = z.perk; }
 		box.hidden = !show;
 	}
@@ -451,7 +468,44 @@
 		});
 		// New markup arrives without our state: AJAX catalog swaps (card tags) and cart totals redraws (postcode trigger).
 		doc.addEventListener('motored:filters-updated', paint);
-		if (window.jQuery) { window.jQuery(doc.body).on('updated_cart_totals', paint); }
+		var lastProgressMsg = '';
+		function syncProgress(announce) {
+			var node = doc.querySelector('[data-motored-ship-progress]');
+			var msg = node ? (node.getAttribute('data-motored-ship-progress-msg') || '') : '';
+			if (announce && msg && msg !== lastProgressMsg) {
+				var live = doc.querySelector('[data-motored-ship-progress-live]');
+				if (live) { live.textContent = msg; }
+			}
+			lastProgressMsg = msg;
+		}
+		syncProgress(false);
+		function invalidateQuotes() {
+			lastQuote = null;
+			cartEpoch++;
+			if (state.postcode && doc.querySelector('[data-motored-ship]')) { boxes(); }
+		}
+		if (window.addEventListener) {
+			window.addEventListener('pageshow', function (e) {
+				if (e && e.persisted) {
+					paint();
+					invalidateQuotes();
+					syncProgress(false);
+				}
+			});
+		}
+		if (window.jQuery) {
+			var $b = window.jQuery(doc.body);
+			$b.on('updated_cart_totals', function () { paint(); syncProgress(true); });
+			$b.on('added_to_cart removed_from_cart updated_wc_div', function () { invalidateQuotes(); syncProgress(true); });
+			$b.on('wc_fragments_refreshed', function () {
+				var h = cartHash();
+				if (h !== lastCartHash) {
+					lastCartHash = h;
+					invalidateQuotes();
+				}
+				syncProgress(true);
+			});
+		}
 		function requote(e) {
 			var target = e.target;
 			if ((!state.postcode && !pendingInput) || !target || !target.closest || !target.closest('form.cart')) { return; }

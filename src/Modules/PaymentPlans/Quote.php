@@ -42,6 +42,21 @@ final class Quote {
 	}
 
 	/**
+	 * Whether the displayed per-installment amount is rounded / approximate (differs from the last installment
+	 * or does not multiply back exactly to the plan total at the store's currency decimals).
+	 *
+	 * @param int $decimals Currency decimal places (0..2).
+	 */
+	public function is_installment_approximate( int $decimals = 2 ): bool {
+		if ( $this->installments < 2 ) {
+			return false;
+		}
+		$step      = (int) round( 10 ** max( 0, 2 - max( 0, min( 2, $decimals ) ) ) );
+		$displayed = (int) ( round( $this->installment / $step, 0, PHP_ROUND_HALF_UP ) * $step );
+		return $this->installment !== $this->last || ( $displayed * $this->installments ) !== $this->total;
+	}
+
+	/**
 	 * All installments; their sum is exactly the total.
 	 *
 	 * @return list<int>

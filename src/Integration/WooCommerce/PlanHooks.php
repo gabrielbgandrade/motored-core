@@ -68,6 +68,15 @@ final class PlanHooks {
 	}
 
 	/**
+	 * Classic checkout: authoritative WooCommerce total summary right before the final place-order button.
+	 *
+	 * @param callable $callback Prints the total block.
+	 */
+	public static function register_before_submit( callable $callback ): void {
+		add_action( 'woocommerce_review_order_before_submit', $callback, 10 );
+	}
+
+	/**
 	 * Classic checkout: fragments refreshed by update_order_review.
 	 *
 	 * @param callable $callback fn( array $fragments ): array.

@@ -10,6 +10,7 @@ namespace Motored\Core\Modules\PaymentPlans;
 use Motored\Core\Contracts\Module;
 use Motored\Core\Integration\MercadoPago\PreferenceFilter;
 use Motored\Core\Integration\WooCommerce\OrderHooks;
+use Motored\Core\Integration\WooCommerce\CheckoutPaymentChoice;
 use Motored\Core\Integration\WooCommerce\PlanHooks;
 use Motored\Core\Support\Context;
 use Motored\Core\Support\Options;
@@ -64,6 +65,10 @@ final class PaymentPlansModule implements Module {
 			return;
 		}
 
+		$choice = new CheckoutPaymentChoice();
+		$choice->register();
+		add_action( 'woocommerce_cart_calculate_fees', array( $choice, 'check_available' ), 1 );
+
 		$store = new Storefront();
 		PlanHooks::register_single( array( $store, 'render_single' ) );
 		PlanHooks::register_loop( array( $store, 'render_loop' ) );
@@ -75,6 +80,7 @@ final class PaymentPlansModule implements Module {
 
 		$checkout = new CheckoutPlans();
 		PlanHooks::register_selector( array( $checkout, 'render_selector' ) );
+		PlanHooks::register_before_submit( array( $checkout, 'render_total' ) );
 		add_action( 'wp_enqueue_scripts', array( $checkout, 'enqueue_styles' ) );
 		PlanHooks::register_fragments( array( $checkout, 'add_fragment' ) );
 		PlanHooks::register_update_order_review( array( $checkout, 'on_update_order_review' ) );

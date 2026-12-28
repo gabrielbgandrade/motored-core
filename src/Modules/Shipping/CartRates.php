@@ -119,8 +119,11 @@ final class CartRates {
 		if ( '' === $price && $cost <= 0 ) {
 			$price = '<span class="motored-ship-rate__free">' . esc_html__( 'Free', 'motored-core' ) . '</span>';
 		}
-		$head = '' !== $price && 0 === strpos( $label, $escaped )
-			? '<span class="motored-ship-rate__head"><span class="motored-ship-rate__name">' . $escaped . '</span> <span class="motored-ship-rate__price">' . $price . '</span></span>'
+		$is_pickup = PickupCheckout::is_pickup( array( (string) $rate->get_id() ) );
+		$kind      = '<span class="motored-ship-rate__kind">' . esc_html( $is_pickup ? __( 'Store pickup', 'motored-core' ) : __( 'Home delivery', 'motored-core' ) ) . '</span>';
+		$head_cls  = 'motored-ship-rate__head ' . ( $is_pickup ? 'motored-ship-rate__head--pickup' : 'motored-ship-rate__head--delivery' );
+		$head      = '' !== $price && 0 === strpos( $label, $escaped )
+			? '<span class="' . esc_attr( $head_cls ) . '"><span class="motored-ship-rate__title"><span class="motored-ship-rate__name">' . $escaped . '</span> ' . $kind . '</span> <span class="motored-ship-rate__price">' . $price . '</span></span>'
 			: $label;
 
 		$eta     = self::eta( $settings, 'local_pickup' === $method );

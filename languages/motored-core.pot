@@ -10533,3 +10533,101 @@ msgid "Buy front + rear motorcycle tire kits: %1$s combo in stock%2$s. Shipping 
 msgid_plural "Buy front + rear motorcycle tire kits: %1$s combos in stock%2$s. Shipping nationwide."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "In your cart"
+msgstr ""
+
+msgid "View cart"
+msgstr ""
+
+msgid "Check your current shipping rate in the cart."
+msgstr ""
+
+msgid "Check shipping in your cart"
+msgstr ""
+
+msgid "If you add %d more"
+msgid_plural "If you add %d more"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Current cart shipping and projection for this product. Confirmed at checkout."
+msgstr ""
+
+msgid "Estimate for this product. It is confirmed at checkout."
+msgstr ""
+
+msgid "Calculate shipping to see if you qualify for free shipping."
+msgstr ""
+
+msgid "Add %1$s more to get free %2$s shipping"
+msgstr ""
+
+msgid "Add %s more to get free shipping"
+msgstr ""
+
+msgid "You already have free %s shipping!"
+msgstr ""
+
+msgid "You already have free shipping!"
+msgstr ""
+
+msgid "Free shipping progress"
+msgstr ""
+
+msgid "Store pickup"
+msgstr ""
+
+msgid "%1$d approx. payment of %2$s"
+msgid_plural "%1$d approx. payments of %2$s"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Products · %s"
+msgstr ""
+
+msgid "Products: %s"
+msgstr ""
+
+msgid "You will continue on Mercado Pago to pay by transfer, account money or cash (%s%% OFF on products)."
+msgstr ""
+
+msgid "Want %s%% OFF with transfer, account money or cash? Continue on Mercado Pago."
+msgstr ""
+
+msgid "Plan discounts and installments apply to products only. Shipping is added to the final total."
+msgstr ""
+
+msgid "Updating total..."
+msgstr ""
+
+msgid "Total (store pickup)"
+msgstr ""
+
+msgid "Total with shipping"
+msgstr ""
+
+msgid "%1$s approx. of %2$s"
+msgstr ""
+
+msgid "on products"
+msgstr ""
+
+msgid "on products with transfer or account money"
+msgstr ""
+
+msgid "Total with shipping: %s"
+msgstr ""
+
+msgid "Shipping not included yet"
+msgstr ""
+
+msgid "No shipping cost (store pickup)"
+msgstr ""
+
+msgid "Includes free shipping"
+msgstr ""
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "Pay in full"
+msgstr ""

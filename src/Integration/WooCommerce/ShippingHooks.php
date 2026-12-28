@@ -73,6 +73,42 @@ final class ShippingHooks {
 	}
 
 	/**
+	 * Classic cart totals: free-shipping progress bar right under the summary heading (refreshed with cart totals).
+	 *
+	 * @param callable $callback Callback.
+	 */
+	public static function register_cart_progress( callable $callback ): void {
+		add_action( 'woocommerce_before_cart_totals', $callback, 15 );
+	}
+
+	/**
+	 * Mini-cart: free-shipping progress bar above the action buttons (only when non-empty; refreshed with fragments).
+	 *
+	 * @param callable $callback Callback.
+	 */
+	public static function register_mini_cart_progress( callable $callback ): void {
+		add_action( 'woocommerce_widget_shopping_cart_before_buttons', $callback, 5 );
+	}
+
+	/**
+	 * Classic checkout order review: discrete single-line free-shipping status after the shipping row.
+	 *
+	 * @param callable $callback Callback.
+	 */
+	public static function register_checkout_progress( callable $callback ): void {
+		add_action( 'woocommerce_review_order_after_shipping', $callback, 10 );
+	}
+
+	/**
+	 * Classic checkout: persistent polite live region rendered outside the refreshed order review fragment.
+	 *
+	 * @param callable $callback Callback.
+	 */
+	public static function register_checkout_live( callable $callback ): void {
+		add_action( 'woocommerce_after_checkout_form', $callback, 20 );
+	}
+
+	/**
 	 * Shipping postcode of the current customer, as WooCommerce will calculate it ('' when none was given).
 	 * WooCommerce fills country and province from the shop base for new visitors, never the postcode.
 	 */

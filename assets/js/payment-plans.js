@@ -68,9 +68,17 @@
 		var c = w.querySelector('.motored-plans-cash'), p, o;
 		if (!w.o) { w.o = { l: l.innerHTML, a: a.getAttribute(A), c: c ? c.innerHTML : '' }; }
 		if (v) {
-			// Keep <strong class="motored-plans-line__amount"> (contract 1.8): only its amount changes.
-			p = l.querySelector('.motored-plans-line__amount');
-			if (p && v.a) { p.textContent = v.a; } else { l.textContent = v.l; }
+			// Keep <strong class="motored-plans-line__amount"> (contract 1.8) while reflecting exact vs approx. wording from v.l.
+			var idx = v.l && v.a ? v.l.indexOf(v.a) : -1;
+			if (idx !== -1) {
+				var before = v.l.slice(0, idx), after = v.l.slice(idx + v.a.length);
+				l.textContent = '';
+				if (before) { l.appendChild(document.createTextNode(before)); }
+				l.appendChild(el('strong', 'motored-plans-line__amount', v.a));
+				if (after) { l.appendChild(document.createTextNode(after)); }
+			} else {
+				l.textContent = v.l;
+			}
 			a.setAttribute(A, JSON.stringify(v));
 			// Transfer price (contract 1.8): update it, or hide it when none discounts.
 			if (c) {

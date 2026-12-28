@@ -55,6 +55,12 @@ final class ShippingModule implements Module {
 		if ( $context->is_frontend() || $context->is_ajax() ) {
 			// Pickup orders: no street address; es_AR address labels (checkout page and its wc-ajax requests).
 			( new PickupCheckout() )->register();
+
+			$progress = new FreeShippingProgress();
+			ShippingHooks::register_cart_progress( array( $progress, 'render_cart' ) );
+			ShippingHooks::register_mini_cart_progress( array( $progress, 'render_mini' ) );
+			ShippingHooks::register_checkout_progress( array( $progress, 'render_checkout_row' ) );
+			ShippingHooks::register_checkout_live( array( $progress, 'render_checkout_live' ) );
 		}
 		if ( $context->is_frontend() ) {
 			$widget = new ProductWidget();

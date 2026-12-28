@@ -82,7 +82,7 @@ function boot({ wrapper = null, orderPlan = null, selects = [], rows = [], payme
 		hidden,
 		taxInfo,
 		click: (target) => docListeners.get('click')({ target }),
-		change: (target) => docListeners.get('change')({ target }),
+		change: (target, isTrusted = false) => docListeners.get('change')({ target, isTrusted }),
 	};
 }
 
@@ -154,7 +154,7 @@ test('mobile toggle expands and collapses extra plans', () => {
 	const btn = {
 		dataset: { more: 'More', less: 'Less' },
 		textContent: 'More',
-		closest: (q) => (q === '[data-motored-plans-more],[data-motored-switch-gateway]' ? btn : wrapper),
+		closest: (q) => (q === '[data-motored-plans-more]' ? btn : wrapper),
 		hasAttribute: (k) => k === 'data-motored-plans-more',
 		setAttribute: (k, v) => { attrs[k] = v; },
 	};
@@ -171,34 +171,16 @@ test('mobile toggle expands and collapses extra plans', () => {
 	assert.equal(btn.textContent, 'More');
 });
 
-test('1-click gateway switch unchecks card radios, sets hidden motored_plan=cash, and clicks target gateway', () => {
-	const radio = { checked: true };
-	const appended = [];
-	const wrapper = {
-		querySelectorAll: () => [radio],
-		querySelector: () => null,
-		appendChild: (n) => appended.push(n),
+test('only a shopper selecting a preview switches the gateway', () => {
+	let clicks = 0;
+	const gateway = { click: () => { clicks++; } };
+	const s = boot({ paymentRadio: gateway });
+	const target = {
+		dataset: { motoredPreviewGateway: 'woo-mercado-pago-basic' },
+		matches: (q) => q === '.motored-plan-option__input',
 	};
-	let clicked = false;
-	const dispatched = [];
-	const targetGateway = {
-		checked: false,
-		click: () => { clicked = true; },
-		dispatchEvent: (ev) => dispatched.push(ev.type),
-	};
-	const sw = {
-		dataset: { motoredSwitchGateway: 'woo-mercado-pago-basic', motoredSwitchPlan: 'cash' },
-		closest: (q) => (q === '[data-motored-plans-more],[data-motored-switch-gateway]' ? sw : wrapper),
-		hasAttribute: () => false,
-	};
-
-	const s = boot({ wrapper, paymentRadio: targetGateway });
-	s.click(sw);
-	assert.equal(radio.checked, false);
-	assert.equal(appended.length, 1);
-	assert.equal(appended[0].name, 'motored_plan');
-	assert.equal(appended[0].value, 'cash');
-	assert.equal(clicked, true);
-	assert.equal(targetGateway.checked, true);
-	assert.deepEqual(dispatched, ['change']);
+	s.change(target);
+	assert.equal(clicks, 0);
+	s.change(target, true);
+	assert.equal(clicks, 1);
 });
