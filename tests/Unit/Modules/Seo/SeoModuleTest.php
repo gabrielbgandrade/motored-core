@@ -330,12 +330,20 @@ final class SeoModuleTest extends TestCase {
 		$specs = $out[0]['priceSpecification'];
 		$this->assertSame( '2026-12-05', $specs[0]['validFrom'], 'running sale price starts with the sale' );
 		$this->assertSame( '2026-12-01', $specs[1]['validFrom'], 'list price starts at the last product save' );
+		$this->assertSame( '2026-12-05', $out[0]['validFrom'], 'offer-level validFrom mirrors the active price' );
 
 		$single = \Motored\Core\Modules\Seo\ProductSchemaEnhancer::add_valid_from(
 			array( '@type' => 'Offer', 'priceSpecification' => array( array( '@type' => 'UnitPriceSpecification', 'price' => '5', 'validFrom' => '2026-01-01' ) ) ),
 			array( 'regular' => '2026-12-01', 'sale' => '' )
 		);
 		$this->assertSame( '2026-01-01', $single['priceSpecification'][0]['validFrom'], 'an existing validFrom is kept' );
+		$this->assertSame( '2026-01-01', $single['validFrom'], 'offer-level validFrom reuses existing spec validFrom' );
+
+		$existing_offer = \Motored\Core\Modules\Seo\ProductSchemaEnhancer::add_valid_from(
+			array( '@type' => 'Offer', 'validFrom' => '2025-11-11', 'priceSpecification' => array( array( '@type' => 'UnitPriceSpecification', 'price' => '5' ) ) ),
+			array( 'regular' => '2026-12-01', 'sale' => '' )
+		);
+		$this->assertSame( '2025-11-11', $existing_offer['validFrom'], 'an existing offer-level validFrom is kept' );
 	}
 
 	public function test_legacy_shop_alias_redirects_only_safe_methods(): void {
@@ -624,6 +632,84 @@ final class SeoModuleTest extends TestCase {
 		$this->assertStringContainsString( '<g:id>501</g:id>', $xml );
 	}
 
+	public function test_parse_transit_days_and_size_indices_stripper(): void {
+		// CABA / AMBA: days="0", cutoff="13:00" -> total 0..1 day.
+		$flex = ProductSchemaEnhancer::parse_delivery_times( 'Te llega mañana', '0', '13:00', 1, 5 );
+		$this->assertSame( array( 'handling_min' => 0, 'handling_max' => 1, 'transit_min' => 0, 'transit_max' => 0 ), $flex );
+		$this->assertSame( 0, $flex['handling_min'] + $flex['transit_min'] );
+		$this->assertSame( 1, $flex['handling_max'] + $flex['transit_max'] );
+
+		// Provincias: "Llega en 3 a 6 días hábiles", days="" -> total 3..6 days.
+		$prov = ProductSchemaEnhancer::parse_delivery_times( 'Llega en 3 a 6 días hábiles', '', '16:00', 1, 5 );
+		$this->assertSame( array( 'handling_min' => 0, 'handling_max' => 1, 'transit_min' => 3, 'transit_max' => 5 ), $prov );
+		$this->assertSame( 3, $prov['handling_min'] + $prov['transit_min'] );
+		$this->assertSame( 6, $prov['handling_max'] + $prov['transit_max'] );
+
+		// Dynamic ETA/days changes are reflected without hardcoding.
+		$alt = ProductSchemaEnhancer::parse_delivery_times( 'Llega en 2 a 4 días hábiles', '', '16:00', 1, 5 );
+		$this->assertSame( 2, $alt['handling_min'] + $alt['transit_min'] );
+		$this->assertSame( 4, $alt['handling_max'] + $alt['transit_max'] );
+		$one_day = ProductSchemaEnhancer::parse_delivery_times( '', '1', '13:00', 1, 5 );
+		$this->assertSame( 1, $one_day['handling_min'] + $one_day['transit_min'] );
+		$this->assertSame( 2, $one_day['handling_max'] + $one_day['transit_max'] );
+
+		// Backwards-compatible wrapper.
+		$this->assertSame( array( 'min' => 3, 'max' => 5 ), ProductSchemaEnhancer::parse_transit_days( 'Llega en 3 a 6 días hábiles', '' ) );
+		$this->assertSame( array( 'min' => 0, 'max' => 0 ), ProductSchemaEnhancer::parse_transit_days( 'Te llega mañana', '0' ) );
+		$this->assertSame( array( 'min' => 0, 'max' => 1 ), ProductSchemaEnhancer::parse_transit_days( 'Te llega mañana', '' ) );
+
+		// Complementary postcode ranges leave zero overlap with claimed intervals.
+		$this->assertSame(
+			array(
+				array( 'begin' => '1500', 'end' => '1599' ),
+				array( 'begin' => '2000', 'end' => '9999' ),
+			),
+			ProductSchemaEnhancer::complement_postcode_ranges(
+				array(
+					array( 'min' => 1000, 'max' => 1499, 'digits' => 4 ),
+					array( 'min' => 1600, 'max' => 1999, 'digits' => 4 ),
+				)
+			)
+		);
+
+		// Dynamic motored_free_from threshold changes shippingRate in schema.
+		$zones_150k = array(
+			array(
+				'destinations' => array( array( '@type' => 'DefinedRegion', 'addressCountry' => 'AR', 'postalCodeRange' => array( '@type' => 'PostalCodeRangeSpecification', 'postalCodeBegin' => '1000', 'postalCodeEnd' => '1499' ) ) ),
+				'method_id'    => 'flat_rate',
+				'cost'         => 7900.0,
+				'free_from'    => 150000.0,
+				'eta'          => 'Te llega mañana',
+				'days'         => '0',
+				'cutoff'       => '13:00',
+			),
+			array(
+				'destinations' => array( array( '@type' => 'DefinedRegion', 'addressCountry' => 'AR', 'addressRegion' => array( 'X', 'S' ) ) ),
+				'method_id'    => 'flat_rate',
+				'cost'         => 18900.0,
+				'free_from'    => 150000.0,
+				'eta'          => 'Llega en 3 a 6 días hábiles',
+				'days'         => '',
+				'cutoff'       => '16:00',
+			),
+		);
+		$at_150k = ProductSchemaEnhancer::build_shipping_details_from_zones( $zones_150k, 178100.0, 'ARS', 'AR' );
+		$this->assertIsArray( $at_150k );
+		$this->assertSame( '0.00', $at_150k[0]['shippingRate']['value'] );
+		$this->assertSame( '0.00', $at_150k[1]['shippingRate']['value'] );
+
+		$zones_200k                 = $zones_150k;
+		$zones_200k[0]['free_from'] = 200000.0;
+		$zones_200k[1]['free_from'] = 200000.0;
+		$at_200k                    = ProductSchemaEnhancer::build_shipping_details_from_zones( $zones_200k, 178100.0, 'ARS', 'AR' );
+		$this->assertIsArray( $at_200k );
+		$this->assertSame( '7900.00', $at_200k[0]['shippingRate']['value'] );
+		$this->assertSame( '18900.00', $at_200k[1]['shippingRate']['value'] );
+
+		$this->assertSame( '120/70ZR17 + 180/55ZR17', \Motored\Core\Modules\Seo\ProductLabel::strip_size_indices( '120/70ZR17 58W TL + 180/55ZR17 (73W) TL' ) );
+		$this->assertSame( '120/70R19', \Motored\Core\Modules\Seo\ProductLabel::strip_size_indices( '120/70R19 60QM TL M+S' ) );
+	}
+
 	public function test_return_policy_and_shipping_details_nodes(): void {
 		$policy = \Motored\Core\Modules\Seo\ProductSchemaEnhancer::return_policy_node();
 		$this->assertIsArray( $policy );
@@ -903,6 +989,8 @@ final class SeoModuleTest extends TestCase {
 				'get_date_modified'     => new \DateTimeImmutable( '2026-12-01 10:00:00', new \DateTimeZone( 'UTC' ) ),
 				'get_date_created'      => null,
 				'is_on_sale'            => false,
+				'needs_shipping'        => true,
+				'is_type'               => false,
 			)
 		);
 		Functions\when( 'get_the_terms' )->justReturn( false );

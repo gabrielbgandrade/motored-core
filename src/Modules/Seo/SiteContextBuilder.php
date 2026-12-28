@@ -417,13 +417,13 @@ final class SiteContextBuilder {
 		$site_name = self::site_name();
 		$label     = ProductLabel::label( $product );
 		$permalink = (string) get_permalink( $pid );
-		$title     = self::compose_title( $label, $site_name );
+		$title     = ProductLabel::seo_title( $product, $site_name, Config::title_separator(), 65 );
 
 		$raw_desc = self::plain( $product->get_short_description() );
 		if ( '' === $raw_desc ) {
 			$raw_desc = self::plain( $product->get_description() );
 		}
-		$desc = self::trim_text( '' !== $raw_desc ? $raw_desc : ProductLabel::fallback_description( $product, $site_name ), 155 );
+		$desc = '' !== $raw_desc ? self::trim_text( $raw_desc, 155 ) : ProductLabel::seo_description( $product, $site_name );
 
 		$hidden = 'hidden' === $product->get_catalog_visibility();
 		$image  = self::post_image_url( $pid );
@@ -490,7 +490,7 @@ final class SiteContextBuilder {
 
 		if ( $is_shop ) {
 			$shop_id  = function_exists( 'wc_get_page_id' ) ? (int) wc_get_page_id( 'shop' ) : 0;
-			$label    = $shop_name;
+			$label    = __( 'Motorcycle Tire Catalog', 'motored-core' );
 			$base_url = $shop_url;
 			if ( $shop_id > 0 ) {
 				$raw_excerpt = self::plain( (string) get_post_field( 'post_excerpt', $shop_id ) );
@@ -501,8 +501,7 @@ final class SiteContextBuilder {
 				$og_image_id = '' !== $og_image && function_exists( 'get_post_thumbnail_id' ) ? (int) get_post_thumbnail_id( $shop_id ) : 0;
 			}
 			if ( '' === $desc ) {
-				/* translators: %s: store name. */
-				$desc = sprintf( __( 'Browse motorcycle tires by size, brand or bike model at %s.', 'motored-core' ), $site_name );
+				$desc = __( 'Explore the motorcycle tire catalog by size, brand or model. Check prices, updated stock and compatibility with shipping nationwide.', 'motored-core' );
 			}
 			$trail[] = array(
 				'name' => $shop_name,
@@ -517,7 +516,12 @@ final class SiteContextBuilder {
 			$link     = get_term_link( $term );
 			$base_url = is_string( $link ) ? $link : home_url( '/' );
 			$raw_desc = self::plain( (string) $term->description );
-			if ( '' !== $raw_desc ) {
+			if ( 'product_cat' === $term->taxonomy && 'combos' === $term->slug ) {
+				$label = __( 'Motorcycle Tire Kits (Front + Rear)', 'motored-core' );
+				$desc  = '' !== $raw_desc
+					? self::trim_text( $raw_desc, 155 )
+					: self::combos_description( (int) $term->term_id, $site_name );
+			} elseif ( '' !== $raw_desc ) {
 				$desc = self::trim_text( $raw_desc, 155 );
 			} else {
 				/* translators: 1: category or brand name, 2: store name. */
@@ -1049,6 +1053,119 @@ final class SiteContextBuilder {
 	private static function html_lang(): string {
 		$locale = function_exists( 'get_locale' ) ? (string) get_locale() : 'es_AR';
 		return str_replace( '_', '-', $locale );
+	}
+
+	/**
+	 * Builds a data-driven meta description for the `combos` category from real in-stock kits, min price and brands.
+	 *
+	 * @param int    $term_id   Category term ID.
+	 * @param string $site_name Store brand name.
+	 */
+	private static function combos_description( int $term_id, string $site_name ): string {
+		$stats = self::combos_category_stats( $term_id );
+		$count = $stats['count'];
+		if ( $count <= 0 ) {
+			return sprintf(
+				/* translators: %s: store name. */
+				__( 'Front and rear motorcycle tire kits at %s. Check available combos, sizes and compatibility with shipping nationwide.', 'motored-core' ),
+				$site_name
+			);
+		}
+		$count_str  = function_exists( 'number_format_i18n' ) ? number_format_i18n( $count ) : (string) $count;
+		$price_part = '';
+		if ( null !== $stats['min_price'] && $stats['min_price'] > 0.0 ) {
+			$raw       = function_exists( 'wc_price' ) ? wp_strip_all_tags( (string) wc_price( $stats['min_price'] ) ) : '$' . number_format( $stats['min_price'], 0, ',', '.' );
+			$clean     = preg_replace( '/\x{00A0}+|\s+/u', ' ', html_entity_decode( $raw, ENT_QUOTES, 'UTF-8' ) );
+			$price_txt = is_string( $clean ) ? trim( $clean ) : trim( $raw );
+			/* translators: %s: lowest formatted price. */
+			$price_part = ' ' . sprintf( __( 'from %s', 'motored-core' ), $price_txt );
+		}
+		$brands = $stats['brands'];
+		if ( array() !== $brands ) {
+			$desc = sprintf(
+				/* translators: 1: combo count, 2: optional " from $X", 3: comma-separated brands. */
+				_n( 'Buy front + rear motorcycle tire kits: %1$s combo in stock%2$s. Brands like %3$s with shipping nationwide.', 'Buy front + rear motorcycle tire kits: %1$s combos in stock%2$s. Brands like %3$s with shipping nationwide.', $count, 'motored-core' ),
+				$count_str,
+				$price_part,
+				implode( ', ', $brands )
+			);
+		} else {
+			$desc = sprintf(
+				/* translators: 1: combo count, 2: optional " from $X". */
+				_n( 'Buy front + rear motorcycle tire kits: %1$s combo in stock%2$s. Shipping nationwide.', 'Buy front + rear motorcycle tire kits: %1$s combos in stock%2$s. Shipping nationwide.', $count, 'motored-core' ),
+				$count_str,
+				$price_part
+			);
+		}
+		return self::trim_text( $desc, 155 );
+	}
+
+	/**
+	 * Queries real in-stock count, minimum price and up to 3 brands for a product category term (combos archive only).
+	 *
+	 * @param int $term_id Category term ID.
+	 * @return array{count:int,min_price:float|null,brands:list<string>}
+	 */
+	private static function combos_category_stats( int $term_id ): array {
+		global $wpdb;
+		$empty = array(
+			'count'     => 0,
+			'min_price' => null,
+			'brands'    => array(),
+		);
+		if ( $term_id <= 0 || ! isset( $wpdb ) || ! $wpdb instanceof \wpdb ) {
+			return $empty;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Single combos archive query.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				// @phpstan-ignore argument.type (Table names come strictly from $wpdb properties.)
+				"SELECT COUNT(DISTINCT p.ID) AS cnt, MIN(CASE WHEN pm_p.meta_value + 0 > 0 THEN pm_p.meta_value + 0 ELSE NULL END) AS min_p
+				FROM {$wpdb->posts} p
+				INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+				INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'product_cat' AND tt.term_id = %d
+				INNER JOIN {$wpdb->postmeta} pm_s ON pm_s.post_id = p.ID AND pm_s.meta_key = '_stock_status' AND pm_s.meta_value = 'instock'
+				LEFT JOIN {$wpdb->postmeta} pm_p ON pm_p.post_id = p.ID AND pm_p.meta_key = '_price'
+				WHERE p.post_type = 'product' AND p.post_status = 'publish'",
+				$term_id
+			),
+			ARRAY_A
+		);
+		$count = is_array( $row ) ? (int) ( $row['cnt'] ?? 0 ) : 0;
+		$min_p = is_array( $row ) && isset( $row['min_p'] ) && is_numeric( $row['min_p'] ) ? (float) $row['min_p'] : null;
+		if ( $count <= 0 ) {
+			return $empty;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Single combos archive query.
+		$brand_rows = $wpdb->get_col(
+			$wpdb->prepare(
+				// @phpstan-ignore argument.type (Table names come strictly from $wpdb properties.)
+				"SELECT bt.name
+				FROM {$wpdb->posts} p
+				INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+				INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'product_cat' AND tt.term_id = %d
+				INNER JOIN {$wpdb->postmeta} pm_s ON pm_s.post_id = p.ID AND pm_s.meta_key = '_stock_status' AND pm_s.meta_value = 'instock'
+				INNER JOIN {$wpdb->term_relationships} btr ON btr.object_id = p.ID
+				INNER JOIN {$wpdb->term_taxonomy} btt ON btt.term_taxonomy_id = btr.term_taxonomy_id AND btt.taxonomy = 'product_brand'
+				INNER JOIN {$wpdb->terms} bt ON bt.term_id = btt.term_id
+				WHERE p.post_type = 'product' AND p.post_status = 'publish'
+				GROUP BY bt.term_id, bt.name
+				ORDER BY COUNT(DISTINCT p.ID) DESC, bt.name ASC
+				LIMIT 3",
+				$term_id
+			)
+		);
+		$brands = array();
+		foreach ( is_array( $brand_rows ) ? $brand_rows : array() as $bname ) {
+			if ( is_string( $bname ) && '' !== trim( $bname ) ) {
+				$brands[] = trim( $bname );
+			}
+		}
+		return array(
+			'count'     => $count,
+			'min_price' => $min_p,
+			'brands'    => $brands,
+		);
 	}
 
 	/**

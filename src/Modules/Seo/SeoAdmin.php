@@ -10,6 +10,7 @@ namespace Motored\Core\Modules\Seo;
 use Motored\Core\Admin\SectionRegistry;
 use Motored\Core\Admin\Ui;
 use Motored\Core\Modules\BikePages\BikeRenderer;
+use Motored\Core\Modules\BikePages\SizePages;
 use Motored\Core\Support\Cache;
 
 defined( 'ABSPATH' ) || exit;
@@ -1142,16 +1143,25 @@ final class SeoAdmin {
 		if ( 'product' === $post_type && $pid > 0 && function_exists( 'wc_get_product' ) ) {
 			$product = wc_get_product( $pid );
 			if ( $product instanceof \WC_Product ) {
-				$label = ProductLabel::label( $product );
-				$title = '' !== $brand ? $label . ' ' . $sep . ' ' . $brand : $label;
+				$title = ProductLabel::seo_title( $product, $brand, $sep, 65 );
 				$raw_d = trim( wp_strip_all_tags( (string) $product->get_short_description() ) );
 				if ( '' === $raw_d ) {
 					$raw_d = trim( wp_strip_all_tags( (string) $product->get_description() ) );
 				}
-				$desc = '' !== $raw_d ? self::clip_preview( $raw_d, 155 ) : ProductLabel::fallback_description( $product, $brand );
+				$desc = '' !== $raw_d ? self::clip_preview( $raw_d, 155 ) : ProductLabel::seo_description( $product, $brand );
 				return array(
 					'title' => $title,
 					'desc'  => $desc,
+				);
+			}
+		}
+
+		if ( 'motored_tire_size' === $post_type && $pid > 0 ) {
+			$canon = trim( (string) get_post_meta( $pid, SizePages::META_CANONICAL, true ) );
+			if ( '' !== $canon ) {
+				return array(
+					'title' => SizePages::seo_title( $canon, $brand, $sep ),
+					'desc'  => $default_d,
 				);
 			}
 		}

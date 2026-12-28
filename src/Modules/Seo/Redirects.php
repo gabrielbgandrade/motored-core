@@ -780,7 +780,11 @@ final class Redirects {
 		}
 		$hit = self::find( $uri );
 		if ( null !== $hit ) {
-			$target = self::carry_attribution_params( esc_url_raw( $hit['target_url'] ) );
+			$raw_target = esc_url_raw( $hit['target_url'] );
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Checking whether public query args exist to forward to the shop page.
+			$target = ! empty( $_GET ) && self::is_shop_target( $raw_target )
+				? self::shop_alias_target( $raw_target )
+				: self::carry_attribution_params( $raw_target );
 		} else {
 			$hit    = self::find_store_page_alias( $uri );
 			$target = null !== $hit ? esc_url_raw( $hit['target_url'] ) : '';
@@ -789,6 +793,9 @@ final class Redirects {
 			if ( 'get' === $method ) {
 				self::record_404( $uri );
 			}
+			return;
+		}
+		if ( self::is_same_host( $target ) && self::normalize_path( $target ) === self::normalize_path( $uri ) ) {
 			return;
 		}
 		if ( self::dispatch_redirect( $target, (int) $hit['status_code'] ) ) {
@@ -960,6 +967,7 @@ final class Redirects {
 		$root   = rtrim( self::normalize_path( home_url( '/' ) ), '/' );
 		$pages  = array(
 			$root . '/shop'       => 'shop',
+			$root . '/tienda'     => 'shop',
 			$root . '/cart'       => 'cart',
 			$root . '/checkout'   => 'checkout',
 			$root . '/my-account' => 'myaccount',
@@ -982,11 +990,33 @@ final class Redirects {
 	}
 
 	/**
-	 * Carries public catalog and campaign parameters to the configured shop URL.
+	 * Whether a redirect target points to the configured WooCommerce shop page (e.g. /catalogo/).
+	 *
+	 * @param string $target_url Sanitized target URL.
+	 */
+	private static function is_shop_target( string $target_url ): bool {
+		if ( '' === $target_url || ! self::is_same_host( $target_url ) || ! function_exists( 'wc_get_page_id' ) || ! function_exists( 'get_permalink' ) ) {
+			return false;
+		}
+		$shop_id = wc_get_page_id( 'shop' );
+		if ( $shop_id <= 0 ) {
+			return false;
+		}
+		$shop_url = get_permalink( $shop_id );
+		return is_string( $shop_url ) && '' !== $shop_url && self::normalize_path( $target_url ) === self::normalize_path( $shop_url );
+	}
+
+	/**
+	 * Carries public catalog and campaign parameters to the configured shop URL without overwriting existing query keys.
 	 *
 	 * @param string $target Configured shop URL.
 	 */
 	private static function shop_alias_target( string $target ): string {
+		$existing_query = (string) wp_parse_url( $target, PHP_URL_QUERY );
+		$existing       = array();
+		if ( '' !== $existing_query ) {
+			parse_str( $existing_query, $existing );
+		}
 		$allowed  = array_fill_keys(
 			array(
 				'moto',
@@ -1026,8 +1056,11 @@ final class Redirects {
 				$args[ $key ] = (string) (int) $incoming[ $key ];
 			}
 		}
-		if ( isset( $args['s'] ) ) {
+		if ( isset( $args['s'] ) && ! isset( $args['post_type'] ) && ! isset( $existing['post_type'] ) ) {
 			$args['post_type'] = 'product';
+		}
+		foreach ( array_keys( $existing ) as $key ) {
+			unset( $args[ $key ] );
 		}
 		// add_query_arg() expects the new values to be URL-encoded.
 		return array() === $args ? $target : add_query_arg( array_map( 'rawurlencode', $args ), $target );

@@ -115,6 +115,7 @@ final class FilterStateTest extends TestCase {
 		$this->assertArrayNotHasKey( 'kit_medida', $back->extra() );
 		$this->assertSame( '', $back->with_toggled( 'kit_medida', '130/70-17' )->kit_size() );
 		$this->assertSame( '', FilterState::from_query( array( 'kit_medida' => 'nonsense' ) )->kit_size() );
+		$this->assertTrue( FilterState::from_query( array( 'stock' => 'instock' ) )->in_stock() );
 	}
 
 	public function test_kit_view_takes_an_exact_front_and_rear_pair_in_any_order_and_separator(): void {

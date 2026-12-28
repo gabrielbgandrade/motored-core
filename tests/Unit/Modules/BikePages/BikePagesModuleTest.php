@@ -47,6 +47,7 @@ final class BikePagesModuleTest extends TestCase {
 		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
 		$this->options['motored_bike_pages'] = Config::DEFAULTS;
 		Functions\when( '__' )->returnArg();
+		Functions\when( '_n' )->alias( static fn( string $single, string $plural, int $number ): string => 1 === $number ? $single : $plural );
 		Functions\when( 'get_current_user_id' )->justReturn( 0 );
 		Functions\when( 'esc_html' )->returnArg();
 		Functions\when( 'esc_attr' )->returnArg();
@@ -123,11 +124,15 @@ final class BikePagesModuleTest extends TestCase {
 		$this->assertSame( array( 'honda-cbr900rr-2002', 'honda-cbr900rr' ), array_column( $sticky, 'post_slug' ) );
 	}
 
-	public function test_meta_description_stays_within_160_chars_and_oem_designations_per_axle(): void {
+	public function test_meta_description_stays_within_155_chars_and_oem_designations_per_axle(): void {
 		$sizes = 'Front 120/70ZR17, Rear 160/60ZR17';
-		$full  = BikeRenderer::seo_description( 'Benelli TRK 502 (2017+)', $sizes, 2 );
-		$this->assertSame( 'Tires for Benelli TRK 502 (2017+). Front 120/70ZR17, Rear 160/60ZR17. 2 compatible options available with shipping across the country.', $full );
-		$long = BikeRenderer::seo_description( 'Harley-Davidson Electra Glide Ultra Limited Shrine (2014–2016)', $sizes . ' / 130/90B16 / 180/65B16 reinforced touring', 12 );
+		$full  = BikeRenderer::seo_description( 'Benelli TRK 502 (2017+)', $sizes, 2, 315200.0, '120/70ZR17', '160/60ZR17' );
+		$this->assertLessThanOrEqual( BikeRenderer::SEO_DESC_MAX, mb_strlen( $full ) );
+		$this->assertStringContainsString( 'front 120/70ZR17 and rear 160/60ZR17', $full );
+		$this->assertStringContainsString( '2 compatible options in stock from $315.200', $full );
+		$empty = BikeRenderer::seo_description( 'Benelli TRK 502 (2017+)', $sizes, 0, null, '120/70ZR17', '160/60ZR17' );
+		$this->assertStringNotContainsString( 'in stock', $empty );
+		$long = BikeRenderer::seo_description( 'Harley-Davidson Electra Glide Ultra Limited Shrine (2014–2016)', $sizes . ' / 130/90B16 / 180/65B16 reinforced touring', 12, 500000.0 );
 		$this->assertLessThanOrEqual( BikeRenderer::SEO_DESC_MAX, mb_strlen( $long ) );
 		$this->assertStringStartsWith( 'Tires for Harley-Davidson', $long );
 
@@ -143,13 +148,14 @@ final class BikePagesModuleTest extends TestCase {
 
 	public function test_seo_title_fits_serp_width_and_gone_paths_only_match_single_bike_pages(): void {
 		$title = BikeRenderer::seo_title( 'Benelli TRK 502 (2017+)', 'Motored' );
-		$this->assertSame( 'Tires Benelli TRK 502 (2017+): sizes and prices | Motored', $title );
+		$this->assertSame( 'Tires for Benelli TRK 502 (2017+) | Sizes and Prices | Motored', $title );
 		$this->assertLessThanOrEqual( BikeRenderer::SEO_TITLE_MAX, mb_strlen( $title ) );
-		// Long site name -> dropped before the keywords are.
-		$this->assertSame( 'Tires Benelli TRK 502 (2017+): sizes and prices', BikeRenderer::seo_title( 'Benelli TRK 502 (2017+)', 'Motored Neumáticos Argentina' ) );
-		// Very long model name -> shortest form.
+		// Long site name -> keeps years when <= 65, drops years when > 65 before dropping brand suffix.
+		$this->assertSame( 'Tires for Benelli TRK 502 (2017+) | Motored Neumáticos Argentina', BikeRenderer::seo_title( 'Benelli TRK 502 (2017+)', 'Motored Neumáticos Argentina' ) );
+		$this->assertSame( 'Tires for Benelli TRK 502 | Motored Neumáticos en Argentina', BikeRenderer::seo_title( 'Benelli TRK 502 (2017+)', 'Motored Neumáticos en Argentina' ) );
+		// Very long model name -> shortest form without years or brand suffix.
 		$long = 'Harley-Davidson Electra Glide Ultra Limited Shrine (2014–2016)';
-		$this->assertSame( 'Tires ' . $long, BikeRenderer::seo_title( $long, 'Motored' ) );
+		$this->assertSame( 'Tires for Harley-Davidson Electra Glide Ultra Limited Shrine', BikeRenderer::seo_title( $long, 'Motored' ) );
 
 		$this->assertSame( 'benelli-trk-502', GoneHandler::slug_from_path( '/cubiertas-para/benelli-trk-502/', '/', 'cubiertas-para' ) );
 		$this->assertSame( 'benelli-trk-502', GoneHandler::slug_from_path( '/shop/cubiertas-para/benelli-trk-502', '/shop/', 'cubiertas-para' ) );

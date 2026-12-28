@@ -36,12 +36,12 @@ final class BikeRenderer {
 	/**
 	 * Max `<title>` length (characters) before shorter variants are used.
 	 */
-	public const SEO_TITLE_MAX = 60;
+	public const SEO_TITLE_MAX = 65;
 
 	/**
 	 * Max meta description length (characters).
 	 */
-	public const SEO_DESC_MAX = 160;
+	public const SEO_DESC_MAX = 155;
 
 	/**
 	 * Per-request memo of resolved page data keyed by post ID.
@@ -530,8 +530,16 @@ final class BikeRenderer {
 		);
 		$size_links  = Config::dimension_pages() ? self::size_page_links( array_merge( $oem_front, $oem_rear ) ) : array();
 
-		$seo_title = self::seo_title( $display, SeoConfig::brand_name(), SeoConfig::title_separator() );
-		$seo_desc  = self::seo_description( $display, self::format_oem_summary( $oem_front, $oem_rear ), (int) $product_summary['in_stock_count'] );
+		$base_name = trim( $brand_name . ' ' . $model_name );
+		$seo_title = self::seo_title( $display, SeoConfig::brand_name(), SeoConfig::title_separator(), $base_name );
+		$seo_desc  = self::seo_description(
+			$display,
+			self::format_oem_summary( $oem_front, $oem_rear ),
+			(int) $product_summary['in_stock_count'],
+			isset( $product_summary['min_price'] ) && is_numeric( $product_summary['min_price'] ) ? (float) $product_summary['min_price'] : null,
+			implode( ' / ', $oem_front ),
+			implode( ' / ', $oem_rear )
+		);
 
 		$crumbs = self::breadcrumbs( $display, $brand_name, $permalink, $brand_link );
 		$schema = self::build_schema(
@@ -1494,7 +1502,8 @@ final class BikeRenderer {
 	}
 
 	/**
-	 * Builds JSON-LD nodes: BreadcrumbList, ItemList, optional FAQPage and Motorcycle subject (never Product).
+	 * Builds JSON-LD nodes: BreadcrumbList, CollectionPage (linked to ItemList with Thing subject, never Motorcycle/Product),
+	 * ItemList, and optional FAQPage.
 	 *
 	 * @param string                              $display    Motorcycle display label.
 	 * @param string                              $brand_name Brand name.
@@ -1516,28 +1525,29 @@ final class BikeRenderer {
 			);
 		}
 
+		$page_node = array(
+			'@type'      => 'CollectionPage',
+			'@id'        => $permalink . '#webpage',
+			'name'       => $display,
+			'url'        => $permalink,
+			'isPartOf'   => array( '@id' => home_url( '/' ) . '#website' ),
+			'breadcrumb' => array( '@id' => $permalink . '#breadcrumb' ),
+			'about'      => array(
+				'@type' => 'Thing',
+				'name'  => trim( $brand_name . ' ' . $model_name ),
+			),
+		);
+		if ( ! empty( $items ) ) {
+			$page_node['mainEntity'] = array( '@id' => $permalink . '#itemlist' );
+		}
+
 		$nodes = array(
 			array(
 				'@type'           => 'BreadcrumbList',
 				'@id'             => $permalink . '#breadcrumb',
 				'itemListElement' => $elements,
 			),
-			array(
-				'@type'      => 'WebPage',
-				'@id'        => $permalink . '#webpage',
-				'name'       => $display,
-				'url'        => $permalink,
-				'isPartOf'   => array( '@id' => home_url( '/' ) . '#website' ),
-				'breadcrumb' => array( '@id' => $permalink . '#breadcrumb' ),
-				'about'      => array(
-					'@type' => 'Motorcycle',
-					'name'  => trim( $brand_name . ' ' . $model_name ),
-					'brand' => array(
-						'@type' => 'Brand',
-						'name'  => $brand_name,
-					),
-				),
-			),
+			$page_node,
 		);
 
 		if ( ! empty( $items ) ) {
@@ -1822,69 +1832,199 @@ final class BikeRenderer {
 	}
 
 	/**
-	 * `<title>` for a bike page: the longest variant that fits SERP width (~60 chars), keyword first.
+	 * `<title>` for a bike page: keyword first, keeping `| Motored` whenever possible within SEO_TITLE_MAX (65 chars).
 	 *
-	 * 1. "Cubiertas Benelli TRK 502 (2017+): medidas y precios | Motored"
-	 * 2. "Cubiertas Benelli TRK 502 (2017+): medidas y precios"
-	 * 3. "Cubiertas Benelli TRK 502 (2017+)" (always used when nothing shorter fits)
+	 * 1. "Cubiertas para Benelli TRK 502 (2017+) | Medidas y Precios | Motored"
+	 * 2. "Cubiertas para Benelli TRK 502 (2017+) | Motored"
+	 * 3. "Cubiertas para Benelli TRK 502 | Motored"
+	 * 4. "Cubiertas para Benelli TRK 502" (last-resort fallback for very long model names)
 	 *
 	 * @param string $display   Brand + model + year range.
 	 * @param string $site_name Site name.
 	 * @param string $separator Title separator (`|` by default).
+	 * @param string $base_name Brand + model without year range (auto-derived when empty).
 	 */
-	public static function seo_title( string $display, string $site_name, string $separator = '|' ): string {
-		/* translators: %s: brand + model + year range. */
-		$with_topic = sprintf( __( 'Tires %s: sizes and prices', 'motored-core' ), $display );
+	public static function seo_title( string $display, string $site_name, string $separator = '|', string $base_name = '' ): string {
+		$display   = trim( $display );
+		$site_name = trim( $site_name );
+		$sep       = '' !== trim( $separator ) ? trim( $separator ) : '|';
+		$base_name = '' !== trim( $base_name ) ? trim( $base_name ) : self::strip_years_suffix( $display );
+		/* translators: %s: brand + model (+ optional year range). */
+		$full_lead  = sprintf( __( 'Tires for %s', 'motored-core' ), $display );
+		$short_lead = '' !== $base_name && $base_name !== $display
+			/* translators: %s: brand + model. */
+			? sprintf( __( 'Tires for %s', 'motored-core' ), $base_name )
+			: '';
+		$topic = __( 'Sizes and Prices', 'motored-core' );
+
 		$candidates = array();
-		$sep        = '' !== trim( $separator ) ? trim( $separator ) : '|';
-		if ( '' !== trim( $site_name ) ) {
-			$candidates[] = $with_topic . ' ' . $sep . ' ' . trim( $site_name );
+		if ( '' !== $site_name ) {
+			$candidates[] = $full_lead . ' ' . $sep . ' ' . $topic . ' ' . $sep . ' ' . $site_name;
+			$candidates[] = $full_lead . ' ' . $sep . ' ' . $site_name;
+			if ( '' !== $short_lead ) {
+				$candidates[] = $short_lead . ' ' . $sep . ' ' . $site_name;
+			}
+		} else {
+			$candidates[] = $full_lead . ' ' . $sep . ' ' . $topic;
+			$candidates[] = $full_lead;
+			if ( '' !== $short_lead ) {
+				$candidates[] = $short_lead;
+			}
 		}
-		$candidates[] = $with_topic;
 		foreach ( $candidates as $title ) {
 			if ( self::text_length( $title ) <= self::SEO_TITLE_MAX ) {
 				return $title;
 			}
 		}
-		/* translators: %s: brand + model + year range. */
-		return sprintf( __( 'Tires %s', 'motored-core' ), $display );
+		return '' !== $short_lead ? $short_lead : $full_lead;
 	}
 
 	/**
-	 * Meta description <= 160 chars: full sentence (sizes + count + shipping), else name + sizes, else cut at a word.
+	 * Meta description <= 155 chars using real OEM sizes, in-stock count and lowest price (never claims stock when 0).
 	 *
-	 * @param string $display   Brand + model + year range.
-	 * @param string $size_desc Factory sizes summary ('' when unknown).
-	 * @param int    $count     Available compatible products.
+	 * @param string     $display   Brand + model + year range.
+	 * @param string     $size_desc Factory sizes summary fallback ('' when unknown).
+	 * @param int        $count     Available compatible products.
+	 * @param float|null $min_price Lowest real display price (null when unavailable).
+	 * @param string     $front_str Front OEM size string (e.g. "120/70ZR17").
+	 * @param string     $rear_str  Rear OEM size string (e.g. "160/60ZR17").
 	 */
-	public static function seo_description( string $display, string $size_desc, int $count ): string {
-		$sizes = '' !== $size_desc ? $size_desc . '.' : '';
-		$full  = trim(
-			sprintf(
-				/* translators: 1: motorcycle name, 2: factory tire sizes, 3: product count. */
-				__( 'Tires for %1$s. %2$s %3$d compatible options available with shipping across the country.', 'motored-core' ),
-				$display,
-				$sizes,
-				$count
-			)
-		);
-		if ( self::text_length( $full ) <= self::SEO_DESC_MAX ) {
-			return $full;
+	public static function seo_description( string $display, string $size_desc, int $count, ?float $min_price = null, string $front_str = '', string $rear_str = '' ): string {
+		$display   = trim( $display );
+		$base_name = self::strip_years_suffix( $display );
+		$sizes     = self::compact_sizes_phrase( $front_str, $rear_str, $size_desc );
+		$shipping  = __( 'Shipping nationwide.', 'motored-core' );
+
+		if ( $count <= 0 ) {
+			$candidates = array();
+			foreach ( array_unique( array( $display, $base_name ) ) as $name ) {
+				if ( '' === $name ) {
+					continue;
+				}
+				if ( '' !== $sizes ) {
+					$candidates[] = sprintf(
+						/* translators: 1: motorcycle name, 2: factory tire sizes. */
+						__( 'Tires for %1$s: %2$s. Check compatible options with shipping nationwide.', 'motored-core' ),
+						$name,
+						$sizes
+					);
+				}
+				$candidates[] = sprintf(
+					/* translators: %s: motorcycle name. */
+					__( 'Tires for %s. Check compatible options with shipping nationwide.', 'motored-core' ),
+					$name
+				);
+			}
+			foreach ( $candidates as $candidate ) {
+				if ( self::text_length( $candidate ) <= self::SEO_DESC_MAX ) {
+					return $candidate;
+				}
+			}
+			return self::trim_desc( $candidates[0] ?? '' );
 		}
-		$short = trim(
-			sprintf(
+
+		$price_part = null !== $min_price && $min_price > 0
+			/* translators: %s: lowest formatted price. */
+			? ' ' . sprintf( __( 'from %s', 'motored-core' ), self::plain_price( $min_price ) )
+			: '';
+		$stock_full = sprintf(
+			/* translators: 1: product count, 2: optional " from $X" suffix. */
+			_n( '%1$d compatible option in stock%2$s.', '%1$d compatible options in stock%2$s.', $count, 'motored-core' ),
+			$count,
+			$price_part
+		);
+		$stock_short = sprintf(
+			/* translators: 1: product count, 2: optional " from $X" suffix. */
+			_n( '%1$d option in stock%2$s.', '%1$d options in stock%2$s.', $count, 'motored-core' ),
+			$count,
+			$price_part
+		);
+
+		$candidates = array();
+		foreach ( array_unique( array( $display, $base_name ) ) as $name ) {
+			if ( '' === $name ) {
+				continue;
+			}
+			$lead = '' !== $sizes
 				/* translators: 1: motorcycle name, 2: factory tire sizes. */
-				__( 'Tires for %1$s. %2$s', 'motored-core' ),
-				$display,
-				$sizes
-			)
-		);
-		if ( self::text_length( $short ) <= self::SEO_DESC_MAX ) {
-			return $short;
+				? sprintf( __( 'Tires for %1$s: %2$s.', 'motored-core' ), $name, $sizes )
+				/* translators: %s: motorcycle name. */
+				: sprintf( __( 'Tires for %s.', 'motored-core' ), $name );
+			$candidates[] = $lead . ' ' . $stock_full . ' ' . $shipping;
+			$candidates[] = $lead . ' ' . $stock_short . ' ' . $shipping;
+			$candidates[] = $lead . ' ' . $stock_short;
 		}
-		$cut = function_exists( 'mb_substr' ) ? mb_substr( $short, 0, self::SEO_DESC_MAX - 1, 'UTF-8' ) : substr( $short, 0, self::SEO_DESC_MAX - 1 );
+		if ( '' !== $sizes ) {
+			/* translators: 1: motorcycle name, 2: factory tire sizes. */
+			$candidates[] = sprintf( __( 'Tires for %1$s: %2$s.', 'motored-core' ), '' !== $base_name ? $base_name : $display, $sizes );
+		}
+		foreach ( $candidates as $candidate ) {
+			if ( self::text_length( $candidate ) <= self::SEO_DESC_MAX ) {
+				return $candidate;
+			}
+		}
+		return self::trim_desc( $candidates[0] ?? '' );
+	}
+
+	/**
+	 * Removes a trailing " (2017+)" year range suffix from a bike display label.
+	 *
+	 * @param string $display Display label.
+	 */
+	private static function strip_years_suffix( string $display ): string {
+		$clean = preg_replace( '/\s*\([^)]*\)\s*$/u', '', trim( $display ) );
+		return is_string( $clean ) && '' !== trim( $clean ) ? trim( $clean ) : trim( $display );
+	}
+
+	/**
+	 * Compact OEM size phrase ("delantera 120/70ZR17 y trasera 160/60ZR17").
+	 *
+	 * @param string $front_str Front OEM size(s).
+	 * @param string $rear_str  Rear OEM size(s).
+	 * @param string $fallback  Fallback summary string.
+	 */
+	private static function compact_sizes_phrase( string $front_str, string $rear_str, string $fallback ): string {
+		$front_str = trim( $front_str );
+		$rear_str  = trim( $rear_str );
+		if ( '' !== $front_str && '' !== $rear_str ) {
+			/* translators: 1: front tire size, 2: rear tire size. */
+			return sprintf( __( 'front %1$s and rear %2$s', 'motored-core' ), $front_str, $rear_str );
+		}
+		if ( '' !== $front_str ) {
+			/* translators: %s: front tire size. */
+			return sprintf( __( 'front %s', 'motored-core' ), $front_str );
+		}
+		if ( '' !== $rear_str ) {
+			/* translators: %s: rear tire size. */
+			return sprintf( __( 'rear %s', 'motored-core' ), $rear_str );
+		}
+		return rtrim( trim( $fallback ), '.' );
+	}
+
+	/**
+	 * Trims a description on a word boundary to fit SEO_DESC_MAX.
+	 *
+	 * @param string $text Raw description.
+	 */
+	private static function trim_desc( string $text ): string {
+		$text = trim( $text );
+		if ( '' === $text || self::text_length( $text ) <= self::SEO_DESC_MAX ) {
+			return $text;
+		}
+		$cut = function_exists( 'mb_substr' ) ? mb_substr( $text, 0, self::SEO_DESC_MAX - 1, 'UTF-8' ) : substr( $text, 0, self::SEO_DESC_MAX - 1 );
 		$pos = strrpos( $cut, ' ' );
-		return rtrim( false !== $pos ? substr( $cut, 0, $pos ) : $cut, ' ,.·' ) . '…';
+		return rtrim( false !== $pos ? substr( $cut, 0, $pos ) : $cut, ' ,.·;:-' ) . '…';
+	}
+
+	/**
+	 * Formats a price as plain single-line text with regular spaces (never NBSP).
+	 *
+	 * @param float $amount Numeric price.
+	 */
+	private static function plain_price( float $amount ): string {
+		$raw = self::format_price( $amount );
+		$out = preg_replace( '/\x{00A0}+|\s+/u', ' ', html_entity_decode( $raw, ENT_QUOTES, 'UTF-8' ) );
+		return is_string( $out ) ? trim( $out ) : trim( $raw );
 	}
 
 	/**

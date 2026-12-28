@@ -149,7 +149,7 @@ final class FilterState {
 			&& in_array( strtolower( trim( (string) wp_unslash( (string) $query['oferta'] ) ) ), array( '1', 'true', 'yes' ), true );
 
 		$in_stock = isset( $query['stock'] ) && is_scalar( $query['stock'] )
-			&& in_array( strtolower( trim( (string) wp_unslash( (string) $query['stock'] ) ) ), array( '1', 'true', 'yes' ), true );
+			&& in_array( strtolower( trim( (string) wp_unslash( (string) $query['stock'] ) ) ), array( '1', 'true', 'yes', 'instock' ), true );
 
 		$extra = array();
 		foreach ( $query as $k => $v ) {

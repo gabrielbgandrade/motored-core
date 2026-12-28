@@ -299,18 +299,8 @@ final class SizePages {
 		$archive   = function_exists( 'get_post_type_archive_link' ) ? (string) get_post_type_archive_link( self::POST_TYPE ) : home_url( '/' . self::BASE_SLUG . '/' );
 		$brand     = SeoConfig::brand_name();
 		$sep       = SeoConfig::title_separator();
-		$base      = sprintf(
-			/* translators: %s: tire size. */
-			__( 'Motorcycle tire %s · Prices and compatible bikes', 'motored-core' ),
-			$canon
-		);
-		$title = '' !== $brand ? $base . ' ' . $sep . ' ' . $brand : $base;
-		$desc  = sprintf(
-			/* translators: 1: tire size, 2: matching products count. */
-			_n( 'Buy %1$s motorcycle tires (%2$s option in stock). Check what the size means, its equivalents and the motorcycles that use it.', 'Buy %1$s motorcycle tires (%2$s options in stock). Check what the size means, its equivalents and the motorcycles that use it.', count( $pids ), 'motored-core' ),
-			$canon,
-			number_format_i18n( count( $pids ) )
-		);
+		$title     = self::seo_title( $canon, $brand, $sep );
+		$desc      = self::seo_description( $canon, count( $pids ), $sd['min_price'] );
 
 		$og_image    = '';
 		$og_image_id = 0;
@@ -596,6 +586,71 @@ final class SizePages {
 			$canonical,
 			$p['width'],
 			$rim
+		);
+	}
+
+	/**
+	 * `<title>` for a tire size page: "Cubierta 150/70-17 para Moto | Precio y Stock | Motored" (<= 65 chars).
+	 *
+	 * @param string $canon     Canonical tire size (e.g. "150/70-17").
+	 * @param string $site_name Store brand name.
+	 * @param string $separator Title separator (`|` by default).
+	 */
+	public static function seo_title( string $canon, string $site_name, string $separator = '|' ): string {
+		$canon     = trim( $canon );
+		$site_name = trim( $site_name );
+		$sep       = '' !== trim( $separator ) ? trim( $separator ) : '|';
+		/* translators: %s: tire size. */
+		$lead  = sprintf( __( 'Tire %s for Motorcycle', 'motored-core' ), $canon );
+		$topic = __( 'Price and Stock', 'motored-core' );
+
+		$full = '' !== $site_name
+			? $lead . ' ' . $sep . ' ' . $topic . ' ' . $sep . ' ' . $site_name
+			: $lead . ' ' . $sep . ' ' . $topic;
+		$len  = function_exists( 'mb_strlen' ) ? mb_strlen( $full, 'UTF-8' ) : strlen( $full );
+		if ( $len <= 65 ) {
+			return $full;
+		}
+		return '' !== $site_name ? $lead . ' ' . $sep . ' ' . $site_name : $lead;
+	}
+
+	/**
+	 * Meta description for a tire size page using real stock count and lowest price (never claims stock when 0).
+	 *
+	 * @param string     $canon     Canonical tire size.
+	 * @param int        $count     Matching in-stock product count.
+	 * @param float|null $min_price Lowest real display price (null when unavailable).
+	 */
+	public static function seo_description( string $canon, int $count, ?float $min_price = null ): string {
+		$canon = trim( $canon );
+		if ( $count <= 0 ) {
+			return sprintf(
+				/* translators: %s: tire size. */
+				__( 'Motorcycle tires %s: check available options, equivalent sizes and motorcycles using this size.', 'motored-core' ),
+				$canon
+			);
+		}
+		$count_str = function_exists( 'number_format_i18n' ) ? number_format_i18n( $count ) : (string) $count;
+		$price_str = '';
+		if ( null !== $min_price && $min_price > 0 ) {
+			$raw       = function_exists( 'wc_price' ) ? wp_strip_all_tags( (string) wc_price( $min_price ) ) : '$' . number_format( $min_price, 0, ',', '.' );
+			$clean     = preg_replace( '/\x{00A0}+|\s+/u', ' ', html_entity_decode( $raw, ENT_QUOTES, 'UTF-8' ) );
+			$price_str = is_string( $clean ) ? trim( $clean ) : trim( $raw );
+		}
+		if ( '' !== $price_str ) {
+			return sprintf(
+				/* translators: 1: tire size, 2: product count, 3: lowest formatted price. */
+				_n( 'Buy %1$s motorcycle tires: %2$s option in stock, from %3$s. Check prices, brands and motorcycles using this size.', 'Buy %1$s motorcycle tires: %2$s options in stock, from %3$s. Check prices, brands and motorcycles using this size.', $count, 'motored-core' ),
+				$canon,
+				$count_str,
+				$price_str
+			);
+		}
+		return sprintf(
+			/* translators: 1: tire size, 2: product count. */
+			_n( 'Buy %1$s motorcycle tires: %2$s option in stock. Check prices, brands and motorcycles using this size.', 'Buy %1$s motorcycle tires: %2$s options in stock. Check prices, brands and motorcycles using this size.', $count, 'motored-core' ),
+			$canon,
+			$count_str
 		);
 	}
 

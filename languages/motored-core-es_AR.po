@@ -10364,3 +10364,135 @@ msgstr "Shortcode"
 msgctxt "Newsletter subscribers"
 msgid "All"
 msgstr "Todos"
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Sizes and Prices"
+msgstr "Medidas y Precios"
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Shipping nationwide."
+msgstr "Envíos a todo el país."
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Tires for %1$s: %2$s. Check compatible options with shipping nationwide."
+msgstr "Cubiertas para %1$s: %2$s. Consultá opciones compatibles con envíos a todo el país."
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Tires for %s. Check compatible options with shipping nationwide."
+msgstr "Cubiertas para %s. Consultá opciones compatibles con envíos a todo el país."
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "from %s"
+msgstr "desde %s"
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "%1$d compatible option in stock%2$s."
+msgid_plural "%1$d compatible options in stock%2$s."
+msgstr[0] "%1$d opción compatible en stock%2$s."
+msgstr[1] "%1$d opciones compatibles en stock%2$s."
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "%1$d option in stock%2$s."
+msgid_plural "%1$d options in stock%2$s."
+msgstr[0] "%1$d opción en stock%2$s."
+msgstr[1] "%1$d opciones en stock%2$s."
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Tires for %1$s: %2$s."
+msgstr "Cubiertas para %1$s: %2$s."
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "Tires for %s."
+msgstr "Cubiertas para %s."
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "front %1$s and rear %2$s"
+msgstr "delantera %1$s y trasera %2$s"
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "front %s"
+msgstr "delantera %s"
+
+#: src/Modules/BikePages/BikeRenderer.php
+msgid "rear %s"
+msgstr "trasera %s"
+
+#: src/Modules/BikePages/SizePages.php
+msgid "Tire %s for Motorcycle"
+msgstr "Cubierta %s para Moto"
+
+#: src/Modules/BikePages/SizePages.php
+msgid "Price and Stock"
+msgstr "Precio y Stock"
+
+#: src/Modules/BikePages/SizePages.php
+msgid "Motorcycle tires %s: check available options, equivalent sizes and motorcycles using this size."
+msgstr "Cubiertas de moto %s: consultá opciones disponibles, medidas equivalentes y las motos que usan esta medida."
+
+#: src/Modules/BikePages/SizePages.php
+msgid "Buy %1$s motorcycle tires: %2$s option in stock, from %3$s. Check prices, brands and motorcycles using this size."
+msgid_plural "Buy %1$s motorcycle tires: %2$s options in stock, from %3$s. Check prices, brands and motorcycles using this size."
+msgstr[0] "Comprá cubiertas de moto %1$s: %2$s opción en stock, desde %3$s. Mirá precios, marcas y las motos que usan esta medida."
+msgstr[1] "Comprá cubiertas de moto %1$s: %2$s opciones en stock, desde %3$s. Mirá precios, marcas y las motos que usan esta medida."
+
+#: src/Modules/BikePages/SizePages.php
+msgid "Buy %1$s motorcycle tires: %2$s option in stock. Check prices, brands and motorcycles using this size."
+msgid_plural "Buy %1$s motorcycle tires: %2$s options in stock. Check prices, brands and motorcycles using this size."
+msgstr[0] "Comprá cubiertas de moto %1$s: %2$s opción en stock. Mirá precios, marcas y las motos que usan esta medida."
+msgstr[1] "Comprá cubiertas de moto %1$s: %2$s opciones en stock. Mirá precios, marcas y las motos que usan esta medida."
+
+#: src/Modules/Seo/ProductLabel.php
+msgid "Kit %1$s %2$s %3$s"
+msgstr "Kit %1$s %2$s %3$s"
+
+#: src/Modules/Seo/ProductLabel.php
+msgid "available for order"
+msgstr "disponible a pedido"
+
+#: src/Modules/Seo/ProductLabel.php
+msgid "in stock"
+msgstr "en stock"
+
+#: src/Modules/Seo/ProductLabel.php
+msgid "out of stock"
+msgstr "sin stock"
+
+#: src/Modules/Seo/ProductLabel.php
+msgid "%1$s. Price %2$s, %3$s. Shipping nationwide and up to %4$d interest-free installments."
+msgstr "%1$s. Precio %2$s, %3$s. Envíos a todo el país y hasta %4$d cuotas sin interés."
+
+#: src/Modules/Seo/ProductLabel.php
+msgid "%1$s. Price %2$s, %3$s. Shipping nationwide."
+msgstr "%1$s. Precio %2$s, %3$s. Envíos a todo el país."
+
+#: src/Modules/Seo/ProductLabel.php
+msgid "%1$s (%2$s). Shipping nationwide and up to %3$d interest-free installments."
+msgstr "%1$s (%2$s). Envíos a todo el país y hasta %3$d cuotas sin interés."
+
+#: src/Modules/Seo/SiteContextBuilder.php
+msgid "Motorcycle Tire Catalog"
+msgstr "Catálogo de Cubiertas para Moto"
+
+#: src/Modules/Seo/SiteContextBuilder.php
+msgid "Explore the motorcycle tire catalog by size, brand or model. Check prices, updated stock and compatibility with shipping nationwide."
+msgstr "Explorá el catálogo de cubiertas para moto por medida, marca o modelo. Consultá precios, stock actualizado y compatibilidad con envíos a todo el país."
+
+#: src/Modules/Seo/SiteContextBuilder.php
+msgid "Motorcycle Tire Kits (Front + Rear)"
+msgstr "Kits de Cubiertas para Moto (Delantera + Trasera)"
+
+#: src/Modules/Seo/SiteContextBuilder.php
+msgid "Front and rear motorcycle tire kits at %s. Check available combos, sizes and compatibility with shipping nationwide."
+msgstr "Kits de cubiertas delantera y trasera para moto en %s. Consultá combos disponibles, medidas y compatibilidad con envíos a todo el país."
+
+#: src/Modules/Seo/SiteContextBuilder.php
+msgid "Buy front + rear motorcycle tire kits: %1$s combo in stock%2$s. Brands like %3$s with shipping nationwide."
+msgid_plural "Buy front + rear motorcycle tire kits: %1$s combos in stock%2$s. Brands like %3$s with shipping nationwide."
+msgstr[0] "Comprá kits de cubiertas delantera y trasera para moto: %1$s combo en stock%2$s. Marcas como %3$s con envíos a todo el país."
+msgstr[1] "Comprá kits de cubiertas delantera y trasera para moto: %1$s combos en stock%2$s. Marcas como %3$s con envíos a todo el país."
+
+#: src/Modules/Seo/SiteContextBuilder.php
+msgid "Buy front + rear motorcycle tire kits: %1$s combo in stock%2$s. Shipping nationwide."
+msgid_plural "Buy front + rear motorcycle tire kits: %1$s combos in stock%2$s. Shipping nationwide."
+msgstr[0] "Comprá kits de cubiertas delantera y trasera para moto: %1$s combo en stock%2$s. Envíos a todo el país."
+msgstr[1] "Comprá kits de cubiertas delantera y trasera para moto: %1$s combos en stock%2$s. Envíos a todo el país."

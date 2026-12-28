@@ -622,8 +622,8 @@ final class HeadRenderer {
 			if ( array() !== array_intersect( $types, $skip_types ) ) {
 				continue;
 			}
-			// Non-negotiable rule: never emit Product markup on bike/size landing pages (use ItemList).
-			if ( $is_landing && in_array( 'Product', $types, true ) ) {
+			// Non-negotiable rule: never emit Product/Vehicle/Motorcycle markup on bike/size landing pages (use CollectionPage + ItemList).
+			if ( $is_landing && array() !== array_intersect( $types, array( 'Product', 'Vehicle', 'Motorcycle' ) ) ) {
 				continue;
 			}
 			// Never emit FAQPage unless visible FAQ questions are present.
