@@ -81,8 +81,11 @@ and quotes the remembered postcode → `POST ?wc-ajax=motored_shipping_quote` �
 `Quote::build()` asks `WC_Shipping_Zones::get_zone_matching_package()` and evaluates the **real cart** separately from a
 **projected addition** (`product × qty + cart`, never subtracting products by ID), returning `mode: 'cart' | 'projected'`,
 `cart` (`resolved`, `options`, `cart_url`) and `projected`. When the cart has shippable items, top-level options reflect
-the real cart only (or stay empty if unresolved, never promising free shipping). `QuoteRenderer` renders "En tu carrito"
-and "Si agregás N más" with deduplicated perks. `shipping.js` invalidates cached quotes on `pageshow` (bfcache) and Woo
+the real cart only (or stay empty if unresolved, never promising free shipping). `QuoteRenderer` renders ONE list (no
+"En tu carrito" / "Si agregás N más" duplicate): the product quote, or with shippable cart items the projection of this
+product and quantity plus the cart; the summary button and pickup line use that same list. Without a projection
+(several packages, unresolved rates) it shows "Consultá el costo de envío actual en el carrito." with a cart link. No rate is
+preselected. `shipping.js` invalidates cached quotes on `pageshow` (bfcache) and Woo
 cart events (`added_to_cart`, `removed_from_cart`, `updated_wc_div`, changed cart hash).
 On postcode entry the same response includes the zone summary, preserving the CPA province. Reopening the dialog reuses the current page quote for up to five minutes, keyed by the cart hash, cart epoch, product, variation, quantity and destination and capped by the zone expiry.
 Cart/checkout → `CartRates` normalizes the destination, applies the same rules to WooCommerce's rates and adds the
@@ -115,6 +118,7 @@ external HTTP. No plugin CSS on cart/checkout: the label uses a plain `<small>`.
 - Uninstall removes `motored_shipping`; the three fields stay inside WooCommerce's method settings (ignored).
 
 ## Changelog
+- 2026-12-29 — Product box shows one single list of options (product plus cart projection) instead of repeating "En tu carrito" and "Si agregás N más"; `.motored-ship__section*` no longer printed (contract 2.25).
 - 2026-12-17 — `PickupCheckout`: with a local pickup chosen (and no A invoice) the classic checkout hides street, apartment and city (`assets/css/checkout-pickup.css`, `:has()`, no script) and does not require them on the server (`woocommerce_checkout_process`); postcode and province stay (they pick the zone). es_AR address labels: "Apellido", "Calle y número", "Piso / Depto.", "Localidad", "Provincia" (also in the AR country locale).
 - 0.1.0 — 2026-12-02 — first version (contract 1.19).
 - 0.2.0 — 2026-12-03 — customer location (header, side menu, dialog, geolocation), province from the postcode, arrival

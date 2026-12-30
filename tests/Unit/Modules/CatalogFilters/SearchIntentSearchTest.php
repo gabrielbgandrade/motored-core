@@ -154,6 +154,9 @@ final class SearchIntentSearchTest extends TestCase {
 		$this->assertStringContainsString( 'href="https://shop.test/cubiertas-para/royal-enfield-interceptor-650-2019-actual/"', $html );
 		$this->assertStringContainsString( 'Interceptor 650 &quot;Doble propósito&quot;', $html );
 		$this->assertSame( 2, substr_count( $html, 'motored-search-bikes__item' ) );
+		$with_sizes = SearchBikeSuggest::html( SearchBikeSuggest::models_for( 'royal enfield interceptor', $this->finder_index() ), false, array( array( 'label' => '130/70-18', 'url' => 'https://shop.test/tienda/', 'count' => 6 ) ) );
+		$this->assertStringNotContainsString( 'motored-search-bikes__size-link', $with_sizes );
+		$this->assertSame( 2, substr_count( $with_sizes, 'motored-search-bikes__item' ) );
 	}
 
 	public function test_empty_search_suggests_oem_or_similar_sizes_and_whatsapp(): void {
@@ -192,7 +195,9 @@ final class SearchIntentSearchTest extends TestCase {
 
 		$html = SearchBikeSuggest::html( array(), false, $similar, 'https://wa.me/5491100000000' );
 		$this->assertStringContainsString( 'We could not find tires for that search', $html );
-		$this->assertStringContainsString( 'Similar sizes in stock', $html );
+		$this->assertStringContainsString( 'Other sizes in stock', $html );
+		$this->assertStringContainsString( 'These sizes are not equivalent.', $html );
+		$this->assertStringNotContainsString( 'Compatible sizes', $html );
 		$this->assertStringContainsString( '150/70-17', $html );
 		$this->assertStringContainsString( 'href="https://wa.me/5491100000000"', $html );
 		$this->assertStringContainsString( 'Ask us on WhatsApp', $html );

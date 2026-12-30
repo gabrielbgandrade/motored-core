@@ -45,6 +45,8 @@ final class SitemapFilters {
 		'Disallow: /*?*rating_filter=',
 		'Disallow: /*?*oferta=',
 		'Disallow: /*?*kit_medida=',
+		'Disallow: /*?*kit_trasera=',
+		'Disallow: /*?*kit_delantera=',
 		'Disallow: /*?stock=',
 		'Disallow: /*&stock=',
 		'Disallow: /*?pos=',

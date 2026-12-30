@@ -25,8 +25,11 @@
 			phone: val(r, 'input[type="tel"], input[autocomplete~="tel"]'),
 			name: val(r, 'input[autocomplete~="given-name"]')
 		};
-		var ok = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(d.email) || d.phone.replace(/\D/g, '').length >= 8;
-		return ok ? d : null;
+		var emailOk = d.email.length >= 6 && d.email.length <= 100 && /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(d.email);
+		var digits = d.phone.replace(/\D/g, '');
+		var intl = /^(\+|00)/.test(d.phone);
+		var phoneOk = !/[^\d\s().+\-\/]/.test(d.phone) && digits.length <= 15 && digits.length >= (intl ? 8 : 10);
+		return (emailOk || phoneOk) ? d : null;
 	}
 
 	// exit: the page is going away (tab hidden, navigation): send now with a beacon.

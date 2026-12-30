@@ -27,6 +27,16 @@ final class FacetEngineTest extends TestCase {
 		$this->assertSame( 'Tire kits for Yamaha XTZ 250 ABS 2026+', FilterRenderer::catalog_heading( $state, 'Yamaha XTZ 250 ABS 2026+', '' ) );
 		$this->assertSame( '', FilterRenderer::catalog_heading( $state, '', '' ) );
 		$this->assertSame( 'Tires 150/70-17', FilterRenderer::catalog_heading( FilterState::from_query( array() ), '', '150/70-17' ) );
+		$rear = FilterState::from_query( array( 'kit_trasera' => '160/60-17' ) );
+		$this->assertTrue( $rear->is_kit_context() );
+		$this->assertSame( 'Tire kits with rear 160/60-17', FilterRenderer::catalog_heading( $rear, '', '' ) );
+		$pair = FilterState::from_query( array( 'kit_trasera' => '160/60-17', 'kit_delantera' => '120/70-17' ) );
+		$this->assertSame( 'Tire kits 120/70-17 + 160/60-17', FilterRenderer::catalog_heading( $pair, '', '' ) );
+		$this->assertSame( 'Tire kits for Yamaha XTZ 250 ABS 2026+', FilterRenderer::catalog_heading( $rear, 'Yamaha XTZ 250 ABS 2026+', '' ) );
+		$this->assertFalse( FilterState::from_query( array() )->is_kit_context() );
+		$this->assertFalse( FilterState::from_query( array( 'pos' => 'kit' ) )->is_kit_context() );
+		$this->assertSame( 'Tire kits with 110/70-17', FilterRenderer::catalog_heading( FilterState::from_query( array( 'kit_medida' => '110/70-17' ) ), '', '' ) );
+		$this->assertSame( 'Tire kits 110/70-17 + 150/60-17', FilterRenderer::catalog_heading( FilterState::from_query( array( 'kit_medida' => '110/70-17+150/60-17' ) ), '', '' ) );
 	}
 
 	public function test_disjunctive_counts_kits_exclusion_imperial_no_profile_and_etrto_order(): void {
@@ -240,6 +250,91 @@ final class FacetEngineTest extends TestCase {
 		$this->assertSame( 3, $all[0]['c'] );
 	}
 
+	public function test_directional_kit_size_options_respect_real_position_pairs_and_combined_filters(): void {
+		Functions\when( 'add_query_arg' )->alias(
+			static fn( $args, $url ) => $url . ( str_contains( $url, '?' ) ? '&' : '?' ) . http_build_query( $args )
+		);
+		Functions\when( 'remove_query_arg' )->alias(
+			static function ( $keys, $url ) {
+				[ $base, $query ] = array_pad( explode( '?', $url, 2 ), 2, '' );
+				parse_str( $query, $args );
+				$args = array_diff_key( $args, array_fill_keys( $keys, true ) );
+				return $base . ( $args ? '?' . http_build_query( $args ) : '' );
+			}
+		);
+
+		$rows = array(
+			// Kit 1: Pirelli, front 120/70-17, rear 160/60-17, combos, in stock.
+			array( 'id' => 1, 'stock_status' => 'instock', 'taxonomy' => 'pa_posicion', 'slug' => 'kit', 'name' => 'Kit' ),
+			array( 'id' => 1, 'stock_status' => 'instock', 'taxonomy' => 'product_cat', 'slug' => 'combos', 'name' => 'Combos' ),
+			array( 'id' => 1, 'stock_status' => 'instock', 'taxonomy' => 'product_brand', 'slug' => 'pirelli', 'name' => 'Pirelli' ),
+			// Kit 2: Metzeler, front 110/70-17, rear 160/60-17, combos, in stock.
+			array( 'id' => 2, 'stock_status' => 'instock', 'taxonomy' => 'pa_posicion', 'slug' => 'kit', 'name' => 'Kit' ),
+			array( 'id' => 2, 'stock_status' => 'instock', 'taxonomy' => 'product_cat', 'slug' => 'combos', 'name' => 'Combos' ),
+			array( 'id' => 2, 'stock_status' => 'instock', 'taxonomy' => 'product_brand', 'slug' => 'metzeler', 'name' => 'Metzeler' ),
+			// Kit 3: Pirelli, INVERTED position: front 160/60-17, rear 120/70-17, combos, in stock.
+			array( 'id' => 3, 'stock_status' => 'instock', 'taxonomy' => 'pa_posicion', 'slug' => 'kit', 'name' => 'Kit' ),
+			array( 'id' => 3, 'stock_status' => 'instock', 'taxonomy' => 'product_cat', 'slug' => 'combos', 'name' => 'Combos' ),
+			array( 'id' => 3, 'stock_status' => 'instock', 'taxonomy' => 'product_brand', 'slug' => 'pirelli', 'name' => 'Pirelli' ),
+			// Kit 4: Michelin, front 90/90-21, rear 120/80-18, combos, in stock.
+			array( 'id' => 4, 'stock_status' => 'instock', 'taxonomy' => 'pa_posicion', 'slug' => 'kit', 'name' => 'Kit' ),
+			array( 'id' => 4, 'stock_status' => 'instock', 'taxonomy' => 'product_cat', 'slug' => 'combos', 'name' => 'Combos' ),
+			array( 'id' => 4, 'stock_status' => 'instock', 'taxonomy' => 'product_brand', 'slug' => 'michelin', 'name' => 'Michelin' ),
+			// Kit 5: Pirelli, front 120/70-17, rear 160/60-17, combos, OUT of stock.
+			array( 'id' => 5, 'stock_status' => 'outofstock', 'taxonomy' => 'pa_posicion', 'slug' => 'kit', 'name' => 'Kit' ),
+			array( 'id' => 5, 'stock_status' => 'outofstock', 'taxonomy' => 'product_cat', 'slug' => 'combos', 'name' => 'Combos' ),
+			array( 'id' => 5, 'stock_status' => 'outofstock', 'taxonomy' => 'product_brand', 'slug' => 'pirelli', 'name' => 'Pirelli' ),
+		);
+		$snapshot = FacetEngine::assemble_snapshot_rows( $rows );
+		$pairs    = array(
+			1 => array( '120/70-17', '160/60-17' ),
+			2 => array( '110/70-17', '160/60-17' ),
+			3 => array( '160/60-17', '120/70-17' ),
+			4 => array( '90/90-21', '120/80-18' ),
+			5 => array( '120/70-17', '160/60-17' ),
+		);
+
+		// 1. No rear selected: front options stay empty; inverted kit 3 counts ONLY under rear 120/70-17, never 160/60-17.
+		$initial = FacetEngine::kit_size_options( $snapshot, new FilterState(), $pairs, array( 'only_in_stock' => true, 'cat_slugs' => array( 'combos' ) ) );
+		$this->assertTrue( $initial['has_kits'] );
+		$this->assertSame( array(), $initial['front'] );
+		$this->assertSame(
+			array( '120/70-17' => 1, '120/80-18' => 1, '160/60-17' => 2 ),
+			array_column( $initial['rear'], 'count', 'size' )
+		);
+
+		// 2. Selecting rear 160/60-17 offers ONLY real front sizes paired with rear 160/60-17 (110/70-17 and 120/70-17).
+		$rear_state = FilterState::from_query( array( 'kit_trasera' => '160/60-17' ) );
+		$with_rear  = FacetEngine::kit_size_options( $snapshot, $rear_state, $pairs, array( 'only_in_stock' => true, 'cat_slugs' => array( 'combos' ) ) );
+		$this->assertSame(
+			array( '110/70-17' => 1, '120/70-17' => 1 ),
+			array_column( $with_rear['front'], 'count', 'size' )
+		);
+
+		// 3. Combined with brand=pirelli: only Pirelli's real front (120/70-17) remains for rear 160/60-17.
+		$brand_state = FilterState::from_query( array( 'kit_trasera' => '160/60-17', 'product_brand' => 'pirelli' ) );
+		$with_brand  = FacetEngine::kit_size_options( $snapshot, $brand_state, $pairs, array( 'only_in_stock' => true, 'cat_slugs' => array( 'combos' ) ) );
+		$this->assertSame(
+			array( '120/70-17' => 1 ),
+			array_column( $with_brand['front'], 'count', 'size' )
+		);
+		$this->assertSame(
+			array( '120/70-17' => 1, '160/60-17' => 1 ),
+			array_column( $with_brand['rear'], 'count', 'size' )
+		);
+
+		// 4. Active chips: removing rear clears front too; removing front keeps rear.
+		$pair_state = FilterState::from_query( array( 'kit_trasera' => '160/60-17', 'kit_delantera' => '120/70-17', 'product_brand' => 'pirelli' ) );
+		$chips      = FilterRenderer::build_active_chips( $pair_state, 'https://example.test/categoria-producto/combos/', $snapshot['labels'] );
+		$by_facet   = array_column( $chips, null, 'facet' );
+		$this->assertArrayHasKey( 'kit_trasera', $by_facet );
+		$this->assertArrayHasKey( 'kit_delantera', $by_facet );
+		$this->assertStringNotContainsString( 'kit_trasera=', $by_facet['kit_trasera']['url'] );
+		$this->assertStringNotContainsString( 'kit_delantera=', $by_facet['kit_trasera']['url'] );
+		$this->assertStringContainsString( 'kit_trasera=160%2F60-17', $by_facet['kit_delantera']['url'] );
+		$this->assertStringNotContainsString( 'kit_delantera=', $by_facet['kit_delantera']['url'] );
+	}
+
 	public function test_search_snapshot_is_cached_and_multi_valued_sizes_sort_deterministically(): void {
 		$snap = array(
 			'products' => array(
@@ -321,5 +416,37 @@ final class FacetEngineTest extends TestCase {
 		$this->assertSame( 3, $res['total'] );
 		$this->assertSame( 2, $res['in_stock'] );
 		$this->assertSame( 1, $res['out_of_stock'] );
+	}
+
+	public function test_compressed_snapshot_roundtrip_and_brand_slugs_context(): void {
+		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+
+		$snap = array(
+			'products' => array(
+				array( 'id' => 1, 'in_stock' => true, 'is_kit' => false, 'cats' => array( 'neumaticos' ), 'brands' => array( 'metzeler' ), 'attrs' => array( 'rodado' => array( '17' ) ) ),
+				array( 'id' => 2, 'in_stock' => true, 'is_kit' => false, 'cats' => array( 'neumaticos' ), 'brands' => array( 'pirelli' ), 'attrs' => array( 'rodado' => array( '18' ) ) ),
+			),
+			'labels'   => array(
+				'product_brand' => array( 'metzeler' => 'Metzeler', 'pirelli' => 'Pirelli' ),
+				'rodado'        => array( '17' => '17', '18' => '18' ),
+			),
+		);
+
+		$encoded = FacetEngine::encode_snapshot( $snap );
+		$this->assertSame( 'facet_snapshot_v2', FacetEngine::SNAPSHOT_KEY );
+		$this->assertSame( 'facet_snapshot_search_v2', FacetEngine::SNAPSHOT_SEARCH_KEY );
+		if ( function_exists( 'gzcompress' ) ) {
+			$this->assertArrayHasKey( 'z', $encoded );
+			$this->assertIsString( $encoded['z'] );
+		}
+		$this->assertSame( $snap, FacetEngine::decode_snapshot( $encoded ) );
+		// Legacy uncompressed snapshot stays readable during rolling deploys.
+		$this->assertSame( $snap, FacetEngine::decode_snapshot( $snap ) );
+		$this->assertNull( FacetEngine::decode_snapshot( array( 'z' => 'corrupt' ) ) );
+
+		// brand_slugs filters in memory with zero SQL.
+		$res = FacetEngine::compute_facets( $snap, new FilterState(), array( 'only_in_stock' => true, 'brand_slugs' => array( 'metzeler' ) ) );
+		$this->assertSame( 1, $res['total'] );
+		$this->assertSame( array( '17' ), array_column( $res['facets'][ TireSpecs::ATTR_RIM ], 'slug' ) );
 	}
 }

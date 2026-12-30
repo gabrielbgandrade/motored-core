@@ -389,7 +389,7 @@ final class FinderAndModuleTest extends TestCase {
 		$this->assertSame( '', ( new FilterRenderer() )->shortcode( array() ) );
 
 		if ( ! class_exists( 'WP_Query' ) ) {
-			eval( 'class WP_Query { public array $vars = array(); public function get($k, $d = "") { return $this->vars[$k] ?? $d; } public function set($k, $v) { $this->vars[$k] = $v; } public function is_search() { return false; } }' );
+			eval( 'class WP_Query { public array $vars = array(); public function get($k, $d = "") { return $this->vars[$k] ?? $d; } public function set($k, $v) { $this->vars[$k] = $v; } public function is_search() { return false; } public function is_main_query() { return true; } public function is_feed() { return false; } public function is_preview() { return false; } public function is_post_type_archive($pt = "") { return false; } public function is_tax($tax = "", $term = "") { return false; } }' );
 		}
 		$_GET['oferta']        = '1';
 		$_GET['filter_rodado'] = '17';

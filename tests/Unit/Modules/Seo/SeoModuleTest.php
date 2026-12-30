@@ -967,6 +967,47 @@ final class SeoModuleTest extends TestCase {
 		$this->assertCount( 1, $top );
 		$this->assertSame( '/producto/vieja-cubierta', $top[0]['path'] );
 		$this->assertSame( 1, $top[0]['hits'] );
+
+		// Legitimate phones (including CUBOT / Safari Technology Preview) ARE recorded; bots and filter_* probes are NOT.
+		$prev_ua = $_SERVER['HTTP_USER_AGENT'] ?? null;
+		try {
+			$allowed_uas = array(
+				'Mozilla/5.0 (Linux; Android 13; CUBOT P80) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36' => '/legit/cubot',
+				'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/18.0 Safari Technology Preview/605.1.15' => '/legit/safari-preview',
+				'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1' => '/legit/iphone',
+				'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36' => '/legit/chrome',
+			);
+			foreach ( $allowed_uas as $ua => $path ) {
+				$_SERVER['HTTP_USER_AGENT'] = $ua;
+				$record->invoke( null, $path );
+			}
+			$blocked_uas = array(
+				'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' => '/bot/google',
+				'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)' => '/bot/ahrefs',
+				'curl/8.5.0' => '/bot/curl',
+				'python-requests/2.31.0' => '/bot/python',
+				'Mozilla/5.0 HeadlessChrome/120.0.0.0 Safari/537.36' => '/bot/headless',
+			);
+			foreach ( $blocked_uas as $ua => $path ) {
+				$_SERVER['HTTP_USER_AGENT'] = $ua;
+				$record->invoke( null, $path );
+			}
+			$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 Chrome/122.0.0.0 Safari/537.36';
+			$record->invoke( null, '/categoria-producto/neumaticos/?filter_ancho=120' );
+			$record->invoke( null, '/categoria-producto/neumaticos/?query_type_ancho=or' );
+		} finally {
+			if ( null === $prev_ua ) {
+				unset( $_SERVER['HTTP_USER_AGENT'] );
+			} else {
+				$_SERVER['HTTP_USER_AGENT'] = $prev_ua;
+			}
+		}
+		$recorded_paths = array_column( Redirects::top_404s(), 'path' );
+		sort( $recorded_paths );
+		$this->assertSame(
+			array( '/legit/chrome', '/legit/cubot', '/legit/iphone', '/legit/safari-preview', '/producto/vieja-cubierta' ),
+			$recorded_paths
+		);
 		Redirects::clear_404s();
 	}
 
@@ -1071,7 +1112,7 @@ final class SeoModuleTest extends TestCase {
 		$this->assertStringNotContainsString( 'Disallow: /*?*&', $out );
 		$this->assertLessThan( strpos( $out, 'User-agent: GPTBot' ), strpos( $out, 'Disallow: /*?*filter_' ) );
 		// Brand/motorcycle filters are blocked only when combined; short keys are anchored so `purpose=`/`instock=` stay crawlable.
-		foreach ( array( 'Disallow: /*&product_brand=', 'Disallow: /*&moto=', 'Disallow: /*?pos=', 'Disallow: /*&stock=' ) as $rule ) {
+		foreach ( array( 'Disallow: /*&product_brand=', 'Disallow: /*&moto=', 'Disallow: /*?pos=', 'Disallow: /*&stock=', 'Disallow: /*?*kit_trasera=', 'Disallow: /*?*kit_delantera=' ) as $rule ) {
 			$this->assertContains( $rule, SitemapFilters::ROBOTS_RULES );
 		}
 		$this->assertNotContains( 'Disallow: /*?moto=', SitemapFilters::ROBOTS_RULES );

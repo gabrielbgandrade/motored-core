@@ -10,12 +10,10 @@ namespace Motored\Core\Modules\CatalogFilters;
 use Motored\Core\Modules\Compatibility\CatalogRepository;
 use Motored\Core\Modules\Compatibility\Config as CompatConfig;
 use Motored\Core\Modules\Compatibility\MatchEngine;
-use Motored\Core\Modules\Compatibility\ProductIndexRepository;
 use Motored\Core\Modules\Compatibility\Storefront as CompatStorefront;
 use Motored\Core\Modules\Compatibility\TireCard;
 use Motored\Core\Modules\Seo\ProductLabel;
 use Motored\Core\Modules\Seo\ProductSchemaEnhancer;
-use Motored\Core\Support\Cache;
 use Motored\Core\Support\RateLimiter;
 use Motored\Core\Support\RestCache;
 use Motored\Core\Support\SearchIntent;
@@ -216,10 +214,8 @@ final class RestController {
 				'in_stock' => $is_available,
 			);
 			$meta_parts   = array();
-			if ( '' !== $bike_slug ) {
-				if ( isset( $kit_ids[ $id ] ) ) {
-					$meta_parts[] = __( 'Complete kit', 'motored-core' );
-				} elseif ( isset( $front_ids[ $id ] ) && isset( $rear_ids[ $id ] ) ) {
+			if ( '' !== $bike_slug && ! isset( $kit_ids[ $id ] ) ) {
+				if ( isset( $front_ids[ $id ] ) && isset( $rear_ids[ $id ] ) ) {
 					$meta_parts[] = __( 'Front / Rear', 'motored-core' );
 				} elseif ( isset( $front_ids[ $id ] ) ) {
 					$meta_parts[] = __( 'Front', 'motored-core' );
@@ -319,20 +315,15 @@ final class RestController {
 		$only_in_stock = Config::only_in_stock();
 		$combos        = FacetEngine::size_combinations( $snapshot, $only_in_stock );
 		$version       = SnapshotInvalidator::version();
-		// Kit sizes live in the Compatibility index (one query, cached per catalog version and capped at an hour when persistent).
-		$pairs = array();
-		if ( \Motored\Core\Modules\Compatibility\Config::enabled() ) {
-			$pairs = Cache::is_persistent()
-				? Cache::remember( 'kit_pairs_' . $version, array( ProductIndexRepository::class, 'kit_size_pairs' ), HOUR_IN_SECONDS, SnapshotInvalidator::BUCKET )
-				: ProductIndexRepository::kit_size_pairs();
-		}
+		// Kit sizes live in the Compatibility index (one consolidated Redis key refreshed per catalog generation).
+		$pairs = \Motored\Core\Modules\Compatibility\Config::enabled() ? FacetEngine::kit_pairs_map() : array();
 		return RestCache::response(
 			$request,
 			array(
 				'version'     => $version,
 				'inStockOnly' => $only_in_stock,
 				'sizes'       => $combos,
-				'kits'        => FacetEngine::kit_pairs( $snapshot, $only_in_stock, is_array( $pairs ) ? $pairs : array() ),
+				'kits'        => FacetEngine::kit_pairs( $snapshot, $only_in_stock, $pairs ),
 				'brands'      => FacetEngine::brand_counts( $snapshot, $only_in_stock ),
 			),
 			300,

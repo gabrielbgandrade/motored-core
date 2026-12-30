@@ -63,7 +63,7 @@ final class FrontendFixesTest extends TestCase {
 	}
 
 	protected function tearDown(): void {
-		unset( $_GET['moto'], $_GET['pos'], $_GET['orderby'] );
+		unset( $_GET['moto'], $_GET['pos'], $_GET['orderby'], $_GET['kit_medida'] );
 		Storefront::reset();
 		StorefrontAssets::reset();
 		parent::tearDown();
@@ -209,9 +209,54 @@ final class FrontendFixesTest extends TestCase {
 		$this->assertSame( '', Storefront::active_bike_bar_html() );
 	}
 
+	public function test_compact_garage_mount_preserves_kit_intent(): void {
+		Functions\when( 'is_shop' )->justReturn( true );
+		Functions\when( 'current_theme_supports' )->alias( static fn( $feature ) => 'motored-catalog-compact-actions' === $feature );
+		$_GET['kit_medida'] = '110/70-17';
+		$html = Storefront::active_bike_bar_html();
+		$this->assertStringContainsString( 'data-compact="1"', $html );
+		$this->assertStringContainsString( 'data-catalog-position="kit"', $html );
+		$this->assertStringContainsString( 'hidden', $html );
+	}
+
 	public function test_cta_is_omitted_when_disabled(): void {
 		$this->options['motored_compatibility']['garage_cta'] = 'no';
 		$this->assertSame( '', Storefront::active_bike_bar_html() );
+	}
+
+	public function test_factory_sizes_and_tab_counts_are_separate_elements(): void {
+		$html = Storefront::factory_sizes_html(
+			array(
+				'front' => array(
+					'120/70ZR17' => array(
+						'type'  => 'oem',
+						'desig' => '120/70ZR17',
+					),
+				),
+				'rear'  => array(
+					'160/60ZR17' => array(
+						'type'  => 'oem',
+						'desig' => '160/60ZR17',
+					),
+					'150/60ZR17' => array(
+						'type'  => 'alt',
+						'desig' => '150/60ZR17',
+					),
+				),
+			)
+		);
+		$this->assertStringContainsString( 'Factory tire sizes:', $html );
+		$this->assertStringContainsString( 'data-axis="front"', $html );
+		$this->assertStringContainsString( 'data-axis="rear"', $html );
+		$this->assertStringContainsString( '>120/70ZR17<', $html );
+		$this->assertStringContainsString( '>160/60ZR17<', $html );
+		$this->assertStringNotContainsString( '150/60ZR17', $html );
+		$this->assertSame( '', Storefront::factory_sizes_html( array() ) );
+
+		$tab = Storefront::position_tab_html( 'Kits', 9 );
+		$this->assertStringContainsString( 'motored-compat-bar__tab-count', $tab );
+		$this->assertStringContainsString( 'Kits <span class="motored-compat-bar__tab-count">(9)</span>', $tab );
+		$this->assertStringContainsString( '(9)', $tab );
 	}
 
 	public function test_independent_product_collection_keeps_its_original_query(): void {

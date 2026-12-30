@@ -37,6 +37,8 @@ final class CaptureValidatorTest extends TestCase {
 		$this->assertNull( CaptureValidator::validate( array(), '54' ) );
 		$this->assertNull( CaptureValidator::validate( array( 'email' => 'nope', 'phone' => '123' ), '54' ) );
 		$this->assertNull( CaptureValidator::validate( array( 'email' => array( 'a@b.com' ), 'phone' => str_repeat( '1', 300 ) ), '54' ) );
+		// Synthetic junk pair (matches placeholder sequence + example domain): legitimately rejected (422).
+		$this->assertNull( CaptureValidator::validate( array( 'email' => 'test@example.com', 'phone' => '11 2345-6789' ), '54' ) );
 	}
 
 	/**

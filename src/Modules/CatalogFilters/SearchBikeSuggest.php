@@ -10,7 +10,6 @@ namespace Motored\Core\Modules\CatalogFilters;
 use Motored\Core\Api;
 use Motored\Core\Modules\Compatibility\CatalogRepository;
 use Motored\Core\Modules\Compatibility\Config as CompatConfig;
-use Motored\Core\Modules\Compatibility\MatchEngine;
 use Motored\Core\Modules\Compatibility\TireSpecs;
 use Motored\Core\Support\SearchIntent;
 use Motored\Core\Support\StorefrontAssets as SharedAssets;
@@ -188,21 +187,11 @@ final class SearchBikeSuggest {
 			if ( '' === $current['query'] && empty( $current['models'] ) ) {
 				return;
 			}
-			$profiles = array();
-			if ( ! empty( $current['models'] ) && CompatConfig::enabled() ) {
-				$slugs = array();
-				foreach ( $current['models'] as $model ) {
-					$slug = (string) ( $model['versions'][0]['slug'] ?? '' );
-					if ( '' !== $slug ) {
-						$slugs[] = $slug;
-					}
-				}
-				if ( $slugs ) {
-					$profiles = MatchEngine::bike_profile_many( $slugs );
-				}
+			$sizes = array();
+			if ( empty( $current['models'] ) ) {
+				$combos = FacetEngine::size_combinations( FacetEngine::snapshot(), true );
+				$sizes  = self::suggested_sizes( $current['query'], array(), $combos );
 			}
-			$combos   = FacetEngine::size_combinations( FacetEngine::snapshot(), true );
-			$sizes    = self::suggested_sizes( $current['query'], $current['models'], $combos, $profiles );
 			$whatsapp = Api::whatsapp_url();
 			if ( empty( $current['models'] ) && empty( $sizes ) && '' === $whatsapp ) {
 				return;
@@ -393,17 +382,17 @@ final class SearchBikeSuggest {
 			$title = $has_results
 				? __( 'Looking for tires for your motorcycle?', 'motored-core' )
 				: __( 'We found these motorcycles', 'motored-core' );
-			$lead  = $has_results
-				? __( 'Choose it and we show you only the tires that fit it.', 'motored-core' )
-				: __( 'No tire has that text. Choose your motorcycle to see the tires that fit it.', 'motored-core' );
+			$lead  = __( 'Choose your version to see the tires that fit.', 'motored-core' );
 			if ( ! in_array( false, array_column( $models, 'missing_year' ), true ) && ! empty( $models[0]['missing_year'] ) ) {
 				$lead = __( 'We don’t have that year for this model. Which year is your motorcycle?', 'motored-core' );
 			}
 		} else {
 			$title = __( 'We could not find tires for that search', 'motored-core' );
 			$lead  = ! empty( $sizes )
-				? __( 'Check these similar sizes in stock or write to us with your motorcycle model.', 'motored-core' )
-				: __( 'Write to us with your motorcycle model or tire size and we will recommend the right option.', 'motored-core' );
+				? __( 'These sizes are not equivalent. Confirm the size your motorcycle uses.', 'motored-core' )
+				: ( '' !== $whatsapp_url
+					? __( 'Tell us your motorcycle model or tire size.', 'motored-core' )
+					: __( 'Try another search by motorcycle or tire size.', 'motored-core' ) );
 		}
 		$html  = '<section class="motored-search-bikes motored-search-bikes--' . ( $has_results ? 'results' : 'empty' ) . '" aria-labelledby="motored-search-bikes-title">';
 		$html .= '<p class="motored-search-bikes__title" id="motored-search-bikes-title">' . esc_html( $title ) . '</p>';
@@ -426,10 +415,8 @@ final class SearchBikeSuggest {
 			}
 			$html .= '</ul>';
 		}
-		if ( ! $has_results && ! empty( $sizes ) ) {
-			$sizes_title = ! empty( $models )
-				? __( 'Compatible sizes', 'motored-core' )
-				: __( 'Similar sizes in stock', 'motored-core' );
+		if ( ! $has_results && empty( $models ) && ! empty( $sizes ) ) {
+			$sizes_title = __( 'Other sizes in stock', 'motored-core' );
 			$html       .= '<div class="motored-search-bikes__sizes">';
 			$html       .= '<p class="motored-search-bikes__sizes-title">' . esc_html( $sizes_title ) . '</p>';
 			$html       .= '<ul class="motored-search-bikes__size-list">';

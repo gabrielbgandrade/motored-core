@@ -36,6 +36,8 @@
       "@lint",
       "@stan",
       "@test"
-    ]
+    ],
+    "check:module": "@php scripts/check-scoped.php module",
+    "check:changed": "@php scripts/check-scoped.php changed"
   }
 }

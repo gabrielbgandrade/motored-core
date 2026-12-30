@@ -57,8 +57,7 @@ final class StorefrontTest extends TestCase {
 	public function test_view_uses_the_list_plan_for_the_line_and_all_active_plans_for_the_rows(): void {
 		$view = ProductView::build( new Plans( Plans::defaults() ), 60000.0 );
 		$this->assertNotNull( $view );
-		$this->assertStringContainsString( '6 cuotas sin interés', $view['l'] );
-		$this->assertStringContainsString( '10.000,00', $this->money( $view['l'] ), 'list price / 6' );
+		$this->assertSame( 'in 6 cuotas sin interés of $ 10.000,00', $this->money( $view['l'] ), 'list price / 6' );
 		$this->assertCount( 5, $view['r'] );
 	}
 
@@ -202,20 +201,25 @@ final class StorefrontTest extends TestCase {
 		$exact = ProductView::build( $plans, 60000.0 );
 		$this->assertNotNull( $exact );
 		$this->assertArrayNotHasKey( 'x', $exact );
+		$this->assertSame( 'in 6 cuotas sin interés of $ 10.000,00', $this->money( $exact['l'] ) );
 		$this->assertStringNotContainsString( 'approx.', $exact['l'] );
 
 		$approx = ProductView::build( $plans, 132200.0 );
 		$this->assertNotNull( $approx );
 		$this->assertTrue( $approx['x'] ?? false );
-		$this->assertStringContainsString( 'approx.', $approx['l'] );
-		$this->assertStringContainsString( '22.033,33', $this->money( $approx['l'] ) );
+		$this->assertSame( 'in 6 cuotas sin interés of $ 22.033,33', $this->money( $approx['l'] ) );
+		$this->assertStringNotContainsString( 'approx.', $approx['l'] );
 
 		$pdp = $this->money( ( new Storefront() )->html_for( $this->product( true, '132200' ), false ) );
-		$this->assertStringContainsString( 'approx.', $pdp );
-		$this->assertStringContainsString( '<strong class="motored-plans-line__amount">$ 22.033,33</strong>', $pdp );
+		$this->assertStringContainsString( 'in 6 cuotas sin interés of <strong class="motored-plans-line__amount">$ 22.033,33</strong>', $pdp );
+		$this->assertDoesNotMatchRegularExpression( '/<span class="motored-plans-line">[^<]*approx\./', $pdp );
+
+		$pdp_exact = $this->money( ( new Storefront() )->html_for( $this->product( true, '60000' ), false ) );
+		$this->assertStringContainsString( 'in 6 cuotas sin interés of <strong class="motored-plans-line__amount">$ 10.000,00</strong>', $pdp_exact );
 
 		$loop = $this->money( ( new Storefront() )->html_for( $this->product( true, '132200' ), true ) );
-		$this->assertStringContainsString( 'approx.', $loop );
+		$this->assertStringContainsString( 'in 6 cuotas sin interés of <strong class="motored-plans-line__amount">$ 22.033,33</strong>', $loop );
+		$this->assertStringNotContainsString( 'approx.', $loop );
 	}
 
 	/**
@@ -301,7 +305,7 @@ final class StorefrontTest extends TestCase {
 				'methods'  => array( 'flat_rate:7' ),
 			)
 		);
-		$this->assertStringContainsString( 'approx.', $flex );
+		$this->assertDoesNotMatchRegularExpression( '/<span class="motored-plans-line">[^<]*approx\./', $flex );
 		$this->assertStringContainsString( 'on products', $flex );
 		$this->assertStringContainsString( 'on products with transfer or account money', $flex );
 		$this->assertStringContainsString( 'Total with shipping: $ 126.880,00', $flex );

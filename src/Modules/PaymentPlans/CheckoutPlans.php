@@ -72,7 +72,7 @@ final class CheckoutPlans {
 			return $data;
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the checkout nonce before building the posted data; the value is only matched against our plan ids.
-		$posted = isset( $_POST[ self::FIELD ] ) && is_string( $_POST[ self::FIELD ] ) ? sanitize_key( wp_unslash( $_POST[ self::FIELD ] ) ) : CheckoutState::plan_id();
+		$posted = isset( $_POST[ self::FIELD ] ) && is_string( $_POST[ self::FIELD ] ) ? sanitize_key( wp_unslash( $_POST[ self::FIELD ] ) ) : '';
 		$this->store( $posted, $method );
 		return $data;
 	}
@@ -91,6 +91,15 @@ final class CheckoutPlans {
 		if ( ! CheckoutPro::supports_gateway( $method ) ) {
 			return;
 		}
+		$plans = Config::plans()->active_for_type( self::plan_type_for_gateway( $method ) );
+		$plan  = $plans[ CheckoutState::plan_id() ] ?? null;
+		if ( null === $plan ) {
+			if ( array() !== $plans ) {
+				$errors->add( 'motored_plan_required', __( 'Choose your payment plan', 'motored-core' ) );
+			}
+			return;
+		}
+
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the checkout nonce before running after_checkout_validation.
 		$mp = isset( $_POST['mercadopago_custom'] ) && is_array( $_POST['mercadopago_custom'] ) ? wp_unslash( $_POST['mercadopago_custom'] ) : array();
 		if ( array() === $mp ) {
@@ -100,11 +109,6 @@ final class CheckoutPlans {
 		$checkout_type = isset( $mp['checkout_type'] ) && is_scalar( $mp['checkout_type'] ) ? strtolower( trim( (string) $mp['checkout_type'] ) ) : '';
 		$is_direct     = ( CheckoutPro::is_custom_gateway( $method ) && 'wallet_button' !== $checkout_type ) || 'super_token' === $checkout_type;
 		if ( ! $is_direct ) {
-			return;
-		}
-
-		$plan = Config::plans()->resolve_for_type( CheckoutState::plan_id(), self::plan_type_for_gateway( $method ) );
-		if ( null === $plan ) {
 			return;
 		}
 
@@ -179,8 +183,16 @@ final class CheckoutPlans {
 
 	/**
 	 * Structural CSS of the plan cards and the vanilla deferred checkout plans script (on checkout and order-pay).
+	 * On the classic cart page, only the lightweight structural CSS is enqueued for the payment hints.
 	 */
 	public function enqueue_styles(): void {
+		if ( function_exists( 'is_cart' ) && is_cart() ) {
+			if ( Config::enabled() ) {
+				wp_enqueue_style( 'motored-checkout-plans', MOTORED_CORE_URL . 'assets/css/checkout-plans.css', array(), Assets::version( 'assets/css/checkout-plans.css' ) );
+				\Motored\Core\Support\StorefrontAssets::inline_when_small( 'motored-checkout-plans', 'assets/css/checkout-plans.css' );
+			}
+			return;
+		}
 		if ( ! function_exists( 'is_checkout' ) || ! is_checkout() ) {
 			return;
 		}
@@ -244,6 +256,128 @@ final class CheckoutPlans {
 	}
 
 	/**
+	 * Hook woocommerce_proceed_to_checkout (priority 5): prints discreet cart payment hints when no plan is chosen yet.
+	 */
+	public function render_cart_summary(): void {
+		if ( function_exists( 'is_checkout' ) && is_checkout() ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in cart_summary_html().
+		echo $this->cart_summary_html();
+	}
+
+	/**
+	 * Discreet payment hints for the cart summary: real active interest-free card plan and/or discounted cash/transfer
+	 * plan over product lines (after coupons, excluding shipping). Suppressed when a payment choice or plan is already
+	 * active so the applied fee is never duplicated.
+	 *
+	 * @param \WC_Cart|null $cart Optional cart (defaults to current WooCommerce cart).
+	 */
+	public function cart_summary_html( ?\WC_Cart $cart = null ): string {
+		if ( ! Config::enabled() ) {
+			return '';
+		}
+		$cart = $cart ?? CheckoutState::cart();
+		if ( null === $cart || $cart->is_empty() || ! $cart->needs_payment() ) {
+			return '';
+		}
+		if ( '' !== CheckoutPaymentChoice::choice() || null !== $this->current_quote( $cart ) ) {
+			return '';
+		}
+
+		$base = CheckoutState::cart_base_cents( $cart );
+		if ( $base <= 0 ) {
+			return '';
+		}
+
+		$has_pro = CheckoutState::is_gateway_available( CheckoutPro::GATEWAY_ID );
+		$has_api = CheckoutState::is_gateway_available( CheckoutPro::CUSTOM_GATEWAY_ID );
+		if ( ! $has_pro && ! $has_api ) {
+			return '';
+		}
+
+		$plans     = Config::plans();
+		$best_card = null;
+		foreach ( $plans->active_for_type( Plan::TYPE_CARD ) as $plan ) {
+			if ( $plan->max_installments >= 2 && $plan->pct <= 0.0 ) {
+				if ( null === $best_card || $plan->max_installments > $best_card->max_installments ) {
+					$best_card = $plan;
+				}
+			}
+		}
+
+		$lines = array();
+		if ( null !== $best_card ) {
+			$text = Presenter::cart_installments_hint( PlanCalculator::quote( $best_card, $base ) );
+			if ( '' !== $text ) {
+				$lines[] = '<p class="motored-cart-plans__line">' . esc_html( $text ) . '</p>';
+			}
+		}
+
+		$cash = $has_pro ? $plans->cash_plan() : null;
+		if ( null !== $cash && $cash->pct < 0.0 ) {
+			$text = Presenter::cart_cash_hint( PlanCalculator::quote( $cash, $base ) );
+			if ( '' !== $text ) {
+				$lines[] = '<p class="motored-cart-plans__line motored-cart-plans__line--cash">' . esc_html( $text ) . '</p>';
+			}
+		}
+
+		if ( array() === $lines ) {
+			return '';
+		}
+
+		$note = '';
+		if ( (float) $cart->get_shipping_total() > 0.0 ) {
+			$note = '<p class="motored-cart-plans__note">' . esc_html__( 'On products (shipping is added to the total).', 'motored-core' ) . '</p>';
+		} elseif ( $cart->needs_shipping() ) {
+			$note = '<p class="motored-cart-plans__note">' . esc_html__( 'On products.', 'motored-core' ) . '</p>';
+		}
+
+		return '<div class="motored-cart-plans" data-motored-cart-plans>' . implode( '', $lines ) . $note . '</div>';
+	}
+
+	/**
+	 * Whether payment conditions are already defined (cannot change the order total anymore).
+	 *
+	 * @param \WC_Cart $cart Cart.
+	 */
+	public static function is_payment_defined( \WC_Cart $cart ): bool {
+		if ( ! $cart->needs_payment() || ! Config::enabled() ) {
+			return true;
+		}
+		$choice = CheckoutPaymentChoice::choice();
+		if ( '' !== $choice ) {
+			if ( ! CheckoutPro::supports_gateway( $choice ) ) {
+				return true;
+			}
+			$active = Config::plans()->active_for_type( self::plan_type_for_gateway( $choice ) );
+			if ( array() === $active ) {
+				return true;
+			}
+			return isset( $active[ CheckoutState::plan_id() ] );
+		}
+
+		$has_pro = CheckoutState::is_gateway_available( CheckoutPro::GATEWAY_ID );
+		$has_api = CheckoutState::is_gateway_available( CheckoutPro::CUSTOM_GATEWAY_ID );
+		if ( ! $has_pro && ! $has_api ) {
+			return true;
+		}
+		$plans = Config::plans();
+		foreach ( $plans->active() as $plan ) {
+			if ( 0.0 === $plan->pct ) {
+				continue;
+			}
+			if ( Plan::TYPE_CASH === $plan->type && $has_pro ) {
+				return false;
+			}
+			if ( Plan::TYPE_CARD === $plan->type && ( $has_pro || $has_api ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Hook before_payment: prints the selector.
 	 */
 	public function render_selector(): void {
@@ -261,6 +395,42 @@ final class CheckoutPlans {
 	}
 
 	/**
+	 * Whether delivery is already defined (no shipping needed, or postcode + valid chosen shipping rate for every package).
+	 *
+	 * @param \WC_Cart $cart Cart.
+	 */
+	public static function is_delivery_defined( \WC_Cart $cart ): bool {
+		if ( ! $cart->needs_shipping() ) {
+			return true;
+		}
+		if ( '' === ShippingHooks::customer_postcode() ) {
+			return false;
+		}
+		$wc     = function_exists( 'WC' ) ? WC() : null;
+		$raw    = is_object( $wc ) && $wc->session instanceof \WC_Session ? $wc->session->get( 'chosen_shipping_methods' ) : array();
+		$chosen = is_array( $raw ) ? array_values( array_filter( array_map( 'strval', array_filter( $raw, 'is_scalar' ) ), static fn( string $v ): bool => '' !== trim( $v ) ) ) : array();
+		if ( array() === $chosen ) {
+			return false;
+		}
+		if ( is_object( $wc ) && method_exists( $wc, 'shipping' ) ) {
+			$shipping = $wc->shipping();
+			if ( is_object( $shipping ) && method_exists( $shipping, 'get_packages' ) ) {
+				$packages = $shipping->get_packages();
+				if ( is_array( $packages ) && array() !== $packages ) {
+					foreach ( $packages as $index => $package ) {
+						$selected = is_array( $raw ) && isset( $raw[ $index ] ) && is_scalar( $raw[ $index ] ) ? (string) $raw[ $index ] : '';
+						if ( '' === $selected || ! isset( $package['rates'][ $selected ] ) ) {
+							return false;
+						}
+					}
+					return true;
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Markup for the updated final total block near the place-order button. Uses WooCommerce's cart total only.
 	 */
 	public function total_html(): string {
@@ -268,9 +438,17 @@ final class CheckoutPlans {
 		if ( null === $cart ) {
 			return '';
 		}
+		$needs_payment = $cart->needs_payment();
+		if ( $needs_payment && ( '' === CheckoutPaymentChoice::choice() || ! self::is_payment_defined( $cart ) ) ) {
+			return sprintf(
+				'<div class="motored-checkout-total motored-checkout-total--pending" data-motored-checkout-total><p class="motored-checkout-total__pending">%1$s</p><span class="motored-checkout-total__updating" aria-hidden="true">%2$s</span></div>',
+				esc_html__( 'Choose how you want to pay to confirm the total.', 'motored-core' ),
+				esc_html__( 'Updating total...', 'motored-core' )
+			);
+		}
 		$gateway = CheckoutState::chosen_gateway();
 		$summary = $this->active_payment_label( $gateway );
-		$label   = $this->final_total_label( $cart );
+		$label   = self::is_delivery_defined( $cart ) ? $this->final_total_label( $cart ) : __( 'Estimated total', 'motored-core' );
 		$total   = (string) $cart->get_total();
 
 		$plan_line = '' !== $summary
@@ -306,7 +484,7 @@ final class CheckoutPlans {
 		if ( ! Config::enabled() || ! CheckoutPro::supports_gateway( $gateway ) ) {
 			return $gw_title;
 		}
-		$plan = Config::plans()->resolve_for_type( CheckoutState::plan_id(), self::plan_type_for_gateway( $gateway ) );
+		$plan = Config::plans()->active_for_type( self::plan_type_for_gateway( $gateway ) )[ CheckoutState::plan_id() ] ?? null;
 		if ( null === $plan ) {
 			return $gw_title;
 		}
@@ -372,18 +550,24 @@ final class CheckoutPlans {
 		if ( null !== $cash ) {
 			$active[ $cash->id ] = $cash;
 		}
-		uasort(
-			$active,
-			static fn( Plan $a, Plan $b ): int => ( Plan::TYPE_CASH === $a->type ? 0 : $a->max_installments )
-				<=> ( Plan::TYPE_CASH === $b->type ? 0 : $b->max_installments )
-		);
-		if ( null === $cart || ! CheckoutPro::supports_gateway( $gateway ) || array() === $active ) {
+		// Prioritize by actual installment count, independent of configurable plan ids and labels.
+		$rank = static fn( Plan $plan ): int => match ( true ) {
+			Plan::TYPE_CASH === $plan->type => 2,
+			6 === $plan->max_installments   => 0,
+			3 === $plan->max_installments   => 1,
+			default                         => 3 + $plan->max_installments,
+		};
+		uasort( $active, static fn( Plan $a, Plan $b ): int => $rank( $a ) <=> $rank( $b ) );
+		if ( null === $cart || ! $cart->needs_payment() || ! CheckoutPro::supports_gateway( $gateway ) || array() === $active ) {
 			return $empty;
 		}
 
 		$base     = CheckoutState::cart_base_cents( $cart );
-		$selected = $preview ? null : $plans->resolve_for_type( CheckoutState::plan_id(), $type );
+		$selected = $preview ? null : ( $plans->active_for_type( $type )[ CheckoutState::plan_id() ] ?? null );
+		$use_api  = CheckoutPro::GATEWAY_ID === $gateway && ( null === $selected || Plan::TYPE_CASH === $selected->type )
+			&& CheckoutState::is_gateway_available( CheckoutPro::CUSTOM_GATEWAY_ID );
 		$items    = '';
+		$extra    = false;
 		foreach ( $active as $plan ) {
 			$part = Presenter::option( PlanCalculator::quote( $plan, $base ) );
 			if ( Plan::TYPE_CASH === $plan->type ) {
@@ -395,12 +579,13 @@ final class CheckoutPlans {
 			if ( $preview ) {
 				$switch_gateway = $gateway;
 			}
-			if ( Plan::TYPE_CARD === $plan->type && CheckoutPro::GATEWAY_ID === $gateway && CheckoutState::is_gateway_available( CheckoutPro::CUSTOM_GATEWAY_ID ) ) {
+			if ( Plan::TYPE_CARD === $plan->type && $use_api ) {
 				$switch_gateway = CheckoutPro::CUSTOM_GATEWAY_ID;
 			}
-			// Contract 1.12 / 2.20 / 2.22: one card per plan (radio + name/detail + main amount/badge).
-			$items .= sprintf(
-				'<li class="motored-plan-option%1$s%2$s"><label class="motored-plan-option__label"><input type="radio" class="motored-plan-option__input" name="%3$s" data-plan-max="%10$d" value="%4$s"%5$s%11$s> <span class="motored-plan-option__text"><span class="motored-plan-option__name">%6$s</span>%7$s</span> <span class="motored-plan-option__price"><span class="motored-plan-option__main">%8$s</span>%9$s</span></label></li>',
+			$is_extra = $rank( $plan ) > 2;
+			$extra    = $extra || $is_extra;
+			$items   .= sprintf(
+				'<li class="motored-plan-option%1$s%2$s%12$s"><label class="motored-plan-option__label"><input type="radio" class="motored-plan-option__input" name="%3$s" data-plan-max="%10$d" value="%4$s"%5$s%11$s> <span class="motored-plan-option__text"><span class="motored-plan-option__name">%6$s</span>%7$s</span> <span class="motored-plan-option__price"><span class="motored-plan-option__main">%8$s</span>%9$s</span></label></li>',
 				'' !== $part['badge'] ? ' is-discount' : '',
 				$is_sel ? ' is-selected' : '',
 				esc_attr( self::FIELD ),
@@ -411,12 +596,24 @@ final class CheckoutPlans {
 				esc_html( $part['main'] ),
 				'' !== $part['badge'] ? '<span class="motored-plan-option__badge">' . esc_html( $part['badge'] ) . '</span>' : '',
 				$plan->max_installments,
-				'' !== $switch_gateway ? ' data-motored-preview-gateway="' . esc_attr( $switch_gateway ) . '"' : ''
+				'' !== $switch_gateway ? ' data-motored-preview-gateway="' . esc_attr( $switch_gateway ) . '"' : '',
+				$is_extra ? ' motored-plan-option--extra' : ''
 			);
 		}
 
 		$classes = 'motored-plan-selector update_totals_on_change';
-		$note    = '';
+		$toggle  = '';
+		if ( $extra ) {
+			$classes .= ' has-extra';
+			$more     = __( 'See more payment plans', 'motored-core' );
+			$toggle   = sprintf(
+				'<button type="button" class="motored-plan-selector__toggle" data-motored-plans-more aria-controls="motored-plan-selector-list" aria-expanded="false" data-more="%1$s" data-less="%2$s">%3$s</button>',
+				esc_attr( $more ),
+				esc_attr( __( 'Show less', 'motored-core' ) ),
+				esc_html( $more )
+			);
+		}
+		$note = '';
 		if ( null !== $selected && Plan::TYPE_CASH === $selected->type && $selected->pct < 0 ) {
 			$note = sprintf(
 				'<p class="motored-plan-selector__note">%s</p>',
@@ -428,6 +625,8 @@ final class CheckoutPlans {
 					)
 				)
 			);
+		} elseif ( null !== $selected && CheckoutPro::GATEWAY_ID === $gateway ) {
+			$note = '<p class="motored-plan-selector__note">' . esc_html__( 'You will continue on Mercado Pago to complete your payment.', 'motored-core' ) . '</p>';
 		}
 
 		$scope = (float) $cart->get_shipping_total() > 0.0
@@ -450,13 +649,13 @@ final class CheckoutPlans {
 			esc_html__( 'Choose your payment plan', 'motored-core' ),
 			$scope,
 			$items,
-			$note
+			$toggle . $note
 		);
 	}
 
 	/**
 	 * Quote for the current cart: null when the module is off, the gateway is another one or no plan is in the session.
-	 * The plan is always re-validated for the chosen gateway (exists, active, matching type, otherwise the default plan).
+	 * The plan is always re-validated for the chosen gateway (exists, active, matching type, otherwise no fee).
 	 *
 	 * @param \WC_Cart $cart Cart.
 	 */
@@ -467,7 +666,7 @@ final class CheckoutPlans {
 		if ( '' === $id || CheckoutPaymentChoice::choice() !== $gateway || ! CheckoutPro::supports_gateway( $gateway ) || ! Config::enabled() ) {
 			return null;
 		}
-		$plan = Config::plans()->resolve_for_type( $id, self::plan_type_for_gateway( $gateway ) );
+		$plan = Config::plans()->active_for_type( self::plan_type_for_gateway( $gateway ) )[ $id ] ?? null;
 		return null === $plan ? null : PlanCalculator::quote( $plan, CheckoutState::cart_base_cents( $cart ) );
 	}
 
@@ -481,13 +680,13 @@ final class CheckoutPlans {
 	}
 
 	/**
-	 * Validates and stores a requested plan id for the given gateway (unknown, inactive or mismatched type falls back to default).
+	 * Validates and stores a requested plan id for the given gateway (unknown, inactive or mismatched plans are cleared).
 	 *
 	 * @param string $requested Untrusted id.
 	 * @param string $gateway   Supported gateway id.
 	 */
 	private function store( string $requested, string $gateway ): void {
-		$plan = Config::plans()->resolve_for_type( sanitize_key( $requested ), self::plan_type_for_gateway( $gateway ) );
+		$plan = Config::plans()->active_for_type( self::plan_type_for_gateway( $gateway ) )[ $requested ] ?? null;
 		CheckoutState::set_plan_id( null === $plan ? '' : $plan->id );
 	}
 }

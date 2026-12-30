@@ -35,6 +35,13 @@ final class SnapshotInvalidator {
 	private static bool $marked_this_request = false;
 
 	/**
+	 * Per-request memo of should_rebuild_now() results keyed by variant.
+	 *
+	 * @var array<string,bool>
+	 */
+	private static array $should_rebuild_memo = array();
+
+	/**
 	 * Registers only lightweight change-detection hooks (never price or stock-quantity hooks).
 	 */
 	public function register(): void {
@@ -192,6 +199,7 @@ final class SnapshotInvalidator {
 			return;
 		}
 		self::$marked_this_request = true;
+		self::$should_rebuild_memo = array();
 		if ( Cache::is_persistent() ) {
 			Cache::set( self::DIRTY_KEY, bin2hex( random_bytes( 8 ) ), 86400, self::BUCKET );
 		}
@@ -203,7 +211,8 @@ final class SnapshotInvalidator {
 	public static function invalidate_now(): void {
 		FacetEngine::reset();
 		ProductSearch::reset();
-		$version = bin2hex( random_bytes( 8 ) );
+		self::$should_rebuild_memo = array();
+		$version                   = bin2hex( random_bytes( 8 ) );
 		if ( Cache::is_persistent() ) {
 			Cache::bump( self::BUCKET );
 			Cache::set( 'sizes_ver', $version, 86400, self::BUCKET );
@@ -214,6 +223,7 @@ final class SnapshotInvalidator {
 
 	/**
 	 * Whether the cached snapshot is dirty and eligible for rebuild (cooldown elapsed).
+	 * Uses a single MGET round trip and memoizes per variant within the request.
 	 *
 	 * @param string $variant Snapshot variant ('catalog'|'search').
 	 */
@@ -221,14 +231,23 @@ final class SnapshotInvalidator {
 		if ( ! Cache::is_persistent() ) {
 			return true;
 		}
-		$suffix  = 'search' === $variant ? '_search' : '';
-		$dirty   = self::generation();
-		$rebuilt = Cache::get( 'rebuilt_generation' . $suffix, self::BUCKET );
+		if ( array_key_exists( $variant, self::$should_rebuild_memo ) ) {
+			return self::$should_rebuild_memo[ $variant ];
+		}
+		$suffix      = 'search' === $variant ? '_search' : '';
+		$rebuilt_key = 'rebuilt_generation' . $suffix;
+		$last_key    = self::LAST_BUILD_KEY . $suffix;
+		$values      = Cache::get_many( array( self::DIRTY_KEY, $rebuilt_key, $last_key ), self::BUCKET );
+		$dirty       = (string) ( $values[ self::DIRTY_KEY ] ?? '' );
+		$rebuilt     = (string) ( $values[ $rebuilt_key ] ?? '' );
 		if ( '' === $dirty || $dirty === $rebuilt ) {
+			self::$should_rebuild_memo[ $variant ] = false;
 			return false;
 		}
-		$last_build = (int) Cache::get( self::LAST_BUILD_KEY . $suffix, self::BUCKET );
-		return ( time() - $last_build ) >= self::REBUILD_COOLDOWN;
+		$last_build                            = (int) ( $values[ $last_key ] ?? 0 );
+		$eligible                              = ( time() - $last_build ) >= self::REBUILD_COOLDOWN;
+		self::$should_rebuild_memo[ $variant ] = $eligible;
+		return $eligible;
 	}
 
 	/**
@@ -252,6 +271,7 @@ final class SnapshotInvalidator {
 	 * @param string      $variant    Snapshot variant ('catalog'|'search').
 	 */
 	public static function finish_rebuild( bool $rebuilt = true, ?string $generation = null, string $variant = 'catalog' ): void {
+		self::$should_rebuild_memo = array();
 		if ( ! Cache::is_persistent() ) {
 			return;
 		}
@@ -304,5 +324,6 @@ final class SnapshotInvalidator {
 	 */
 	public static function reset(): void {
 		self::$marked_this_request = false;
+		self::$should_rebuild_memo = array();
 	}
 }

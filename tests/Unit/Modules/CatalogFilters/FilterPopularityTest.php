@@ -83,4 +83,51 @@ final class FilterPopularityTest extends TestCase {
 		$this->assertFalse( FilterPopularity::countable_request() );
 		$_SERVER = $backup;
 	}
+
+	/**
+	 * record() only increments tracked shallow combinations when sampled, and scores() uses batch MGET.
+	 */
+	public function test_record_skips_untracked_or_deep_combos_and_scores_batch_reads(): void {
+		require_once dirname( __DIR__, 3 ) . '/stubs/object-cache.php';
+		Functions\when( 'wp_using_ext_object_cache' )->justReturn( true );
+		Functions\when( 'wp_unslash' )->returnArg();
+		Functions\when( 'sanitize_title' )->alias( static fn( $s ) => strtolower( trim( (string) preg_replace( '/[^a-z0-9\-]+/i', '-', trim( (string) $s ) ), '-' ) ) );
+		Functions\when( 'sanitize_key' )->alias( static fn( $k ) => strtolower( (string) preg_replace( '/[^a-z0-9_\-]/i', '', (string) $k ) ) );
+		Functions\when( 'sanitize_text_field' )->alias( static fn( $s ) => trim( strip_tags( (string) $s ) ) );
+
+		$backup                     = $_SERVER;
+		$_SERVER['REQUEST_METHOD']  = 'GET';
+		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 Chrome/131.0 Safari/537.36';
+		$labels                     = array(
+			'indice-carga'  => array( '62' => '62', '64' => '64', '72' => '72' ),
+			'uso'           => array( 'custom' => 'Custom' ),
+			'rodado'        => array( '17' => '17', '18' => '18' ),
+			'product_brand' => array( 'metzeler' => 'Metzeler' ),
+		);
+
+		try {
+			// Untracked facet (indice-carga) writes nothing.
+			FilterPopularity::reset();
+			$deep = FilterState::from_query( array( 'filter_indice-carga' => '62,64,72', 'filter_rodado' => '18', 'filter_uso' => 'custom' ) );
+			FilterPopularity::record( $deep, $labels, static fn(): bool => true );
+			$this->assertSame( array(), $GLOBALS['motored_fake_cache']['motored'] ?? array() );
+
+			// Shallow tracked state skipped when sampler returns false.
+			FilterPopularity::reset();
+			$shallow = FilterState::from_query( array( 'filter_rodado' => '17', 'product_brand' => 'metzeler' ) );
+			FilterPopularity::record( $shallow, $labels, static fn(): bool => false );
+			$this->assertSame( array(), $GLOBALS['motored_fake_cache']['motored'] ?? array() );
+
+			// Shallow tracked state increments when sampler returns true and batch scores() reads it back.
+			FilterPopularity::reset();
+			FilterPopularity::record( $shallow, $labels, static fn(): bool => true );
+			$scores = FilterPopularity::scores( array( 'rodado:17', 'product_brand:metzeler', 'rodado:18' ) );
+			$this->assertSame( 1, $scores['rodado:17'] );
+			$this->assertSame( 1, $scores['product_brand:metzeler'] );
+			$this->assertSame( 0, $scores['rodado:18'] );
+		} finally {
+			$_SERVER = $backup;
+			FilterPopularity::reset();
+		}
+	}
 }

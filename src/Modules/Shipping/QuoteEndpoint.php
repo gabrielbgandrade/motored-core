@@ -161,6 +161,9 @@ final class QuoteEndpoint {
 		$customer->set_shipping_state( $state );
 		if ( $previous !== $postcode ) {
 			$customer->set_shipping_city( '' );
+			if ( $wc->session instanceof \WC_Session ) {
+				$wc->session->set( 'chosen_shipping_methods', array() );
+			}
 		}
 		// Classic checkout ships to the BILLING address unless "Ship to a different address" is ticked, and its
 		// refresh copies billing over shipping. A billing location the customer never typed (empty, or the one we
@@ -204,6 +207,9 @@ final class QuoteEndpoint {
 			$customer->set_billing_city( '' );
 		}
 		$customer->set_calculated_shipping( false );
+		if ( $wc->session instanceof \WC_Session ) {
+			$wc->session->set( 'chosen_shipping_methods', array() );
+		}
 		$customer->save();
 	}
 }

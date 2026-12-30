@@ -22,7 +22,7 @@ final class Api {
 	 * Contract version. Bump the minor for additions, the major for breaking changes
 	 * (and update docs/THEME-CONTRACT.md plus the theme in the same change).
 	 */
-	public const CONTRACT = '2.24';
+	public const CONTRACT = '2.26';
 
 	/**
 	 * The current page's configured WhatsApp button target, empty when hidden.
@@ -82,7 +82,7 @@ final class Api {
 	/**
 	 * Contextual link to front + rear kits matching the currently filtered single tire size, or null when not applicable.
 	 *
-	 * @return array{label:string,url:string}|null
+	 * @return array{label:string,url:string,count:int}|null
 	 */
 	public static function catalog_kits_hint(): ?array {
 		return \Motored\Core\Modules\CatalogFilters\FilterRenderer::current_kits_hint();

@@ -30,10 +30,12 @@ None. Everyone with a cart sees the link.
 
 ## Main flows
 1. Anyone: cart page → "Compartir este carrito" (below "Finalizar compra") → dialog → Copiar (Clipboard API, legacy copy as fallback) / Enviar por WhatsApp (`wa.me/?text=…`).
-2. Customer: opens the link → `Restore::handle()` checks the signature → empties their cart, adds each line
-   (variations with their attributes; unavailable or out-of-stock products get a notice and are skipped), applies the
-   coupons → success notice → redirect to the cart without the parameters (a reload never fills it twice). Invalid
-   link: error notice, cart untouched.
+2. Customer: opens the link → `Restore::handle()` checks the signature and checks availability before touching the
+   current cart → reduces quantities to WooCommerce's purchasable maximum → replaces the cart if at least one linked
+   line can be added. Variations keep their attributes; unavailable lines are skipped with a notice. If every linked
+   line is unavailable, the customer's existing cart stays untouched. Coupons are applied after linked products are
+   added. A success notice is shown when at least one line is added, then the visitor is redirected without link
+   parameters (a reload never fills it twice). Invalid link: error notice, cart untouched.
 
 ## Performance and security notes
 Storefront only. Regular pages: one `isset( $_GET['carrito'] )`, nothing else. The link page sends `nocache_headers()`
@@ -46,10 +48,14 @@ are WooCommerce's at the moment the customer opens it. No PII.
 `docs/STAGING-CHECKLIST.md` "Share this cart".
 
 ## Known limitations
-- Opening a link replaces the visitor's current cart (by design: the link is the cart the shop prepared).
+- Opening a link replaces the visitor's current cart when at least one linked line can be added (by design: the link is
+  the cart the shop prepared); a link whose products are all unavailable leaves the current cart untouched.
+- Quantities are reduced to WooCommerce's current purchasable maximum. Product availability and prices are checked when
+  the link is opened.
 - Links do not expire; changing the site salts invalidates every link.
 - Products with "any" attributes need the variation chosen in the shop's cart (the variation id carries them).
 
 ## Changelog
 - 0.1.0 — 2026-12-03 — first version: public "Compartir este carrito" link + dialog below the checkout button.
 - 0.1.1 — 2026-12-09 — an invalid or unsigned link redirects to `?carrito_invalido=1` (error notice there) before any session or cookie is created; robots.txt disallows `?carrito=`.
+- 0.1.2 — 2026-12-30 — preflight availability, cap linked quantities to the current purchasable maximum, and preserve the visitor's cart when no linked line can be added.

@@ -1,6 +1,6 @@
 <?php
 /**
- * Product pages and loops: "6 cuotas sin interés de $X" + link to the shared dialog.
+ * Product pages and loops: "en 6 cuotas sin interés de $X" + link to the shared dialog.
  *
  * @package Motored\Core
  */
@@ -221,13 +221,10 @@ final class Storefront {
 		}
 		$line = esc_html( (string) $view['l'] );
 		if ( isset( $view['n'], $view['a'] ) ) {
-			$line_tpl = ! empty( $view['x'] )
-				/* translators: 1: plan name (e.g. "6 interest-free installments"), 2: approximate amount of each installment */
-				? __( '%1$s approx. of %2$s', 'motored-core' )
-				/* translators: 1: plan name (e.g. "6 interest-free installments"), 2: amount of each installment */
-				: __( '%1$s of %2$s', 'motored-core' );
+			// Cards, the product page and the cart share one sentence: "en 6 cuotas sin interés de $X".
 			$line = sprintf(
-				esc_html( $line_tpl ),
+				/* translators: 1: installment plan label, 2: amount per installment. */
+				esc_html( __( 'in %1$s of %2$s', 'motored-core' ) ),
 				esc_html( (string) $view['n'] ),
 				'<strong class="motored-plans-line__amount">' . esc_html( (string) $view['a'] ) . '</strong>'
 			);

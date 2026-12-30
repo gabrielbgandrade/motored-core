@@ -66,7 +66,7 @@ final class RelatedProducts {
 	}
 
 	/**
-	 * `woocommerce_output_related_products_args`: no random reorder of an indexed tire's list.
+	 * `woocommerce_output_related_products_args`: preserve the ordered IDs for indexed products.
 	 *
 	 * @param mixed $args Template args.
 	 * @return mixed
@@ -78,6 +78,8 @@ final class RelatedProducts {
 		$pid = function_exists( 'get_queried_object_id' ) ? (int) get_queried_object_id() : 0;
 		if ( $pid > 0 && null !== ProductIndexRepository::find( $pid ) ) {
 			$args['orderby'] = 'none';
+			// WooCommerce reverses the preordered list when `order` defaults to `desc`, even with `orderby=none`.
+			$args['order'] = 'asc';
 		}
 		return $args;
 	}

@@ -18,6 +18,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class FilterState {
 
+	public const MAX_SLUG_LENGTH        = 64;
+	public const MAX_EXTRA_PARAMS       = 16;
+	public const MAX_EXTRA_VALUE_LENGTH = 200;
+
 	/**
 	 * Active attribute slugs keyed by unprefixed attribute slug (e.g. 'ancho' => ['120', '4-10']).
 	 *
@@ -72,6 +76,8 @@ final class FilterState {
 	 * @param array<string,string>       $operators  Native WooCommerce attribute operators.
 	 * @param string                     $kit_size   Canonical size of the "kits with this size" view (?kit_medida=).
 	 * @param bool                       $in_stock   Whether ?stock=1 (only products in stock) is set.
+	 * @param string                     $kit_rear   Canonical rear tire size for directional kit filtering (?kit_trasera=).
+	 * @param string                     $kit_front  Canonical front tire size for directional kit filtering (?kit_delantera=).
 	 */
 	public function __construct(
 		array $attributes = array(),
@@ -82,14 +88,33 @@ final class FilterState {
 		array $extra = array(),
 		private array $operators = array(),
 		private string $kit_size = '',
-		private bool $in_stock = false
+		private bool $in_stock = false,
+		private string $kit_rear = '',
+		private string $kit_front = ''
 	) {
-		$this->attributes = $attributes;
-		$this->brands     = array_values( $brands );
+		$norm_attrs = array();
+		$norm_ops   = array();
+		foreach ( Config::ATTRIBUTE_SLUGS as $attr_slug ) {
+			if ( empty( $attributes[ $attr_slug ] ) || ! is_array( $attributes[ $attr_slug ] ) ) {
+				continue;
+			}
+			$list = self::normalize_list( $attributes[ $attr_slug ] );
+			if ( ! empty( $list ) ) {
+				$norm_attrs[ $attr_slug ] = $list;
+				$norm_ops[ $attr_slug ]   = 'or' === ( $operators[ $attr_slug ] ?? '' ) ? 'or' : 'and';
+			}
+		}
+		$this->attributes = $norm_attrs;
+		$this->operators  = $norm_ops;
+		$this->brands     = self::normalize_list( $brands );
 		$this->moto       = $moto;
 		$this->pos        = $pos;
 		$this->on_sale    = $on_sale;
-		$this->extra      = $extra;
+		ksort( $extra, SORT_STRING );
+		$this->extra = $extra;
+		if ( '' === $this->kit_rear ) {
+			$this->kit_front = '';
+		}
 	}
 
 	/**
@@ -103,7 +128,7 @@ final class FilterState {
 			$query = $_GET;
 		}
 
-		$known_keys = array( 'product_brand', 'oferta', 'stock', 'moto', 'pos', 'paged', 'product-page', 'kit_medida' );
+		$known_keys = array( 'product_brand', 'oferta', 'stock', 'moto', 'pos', 'paged', 'product-page', 'kit_medida', 'kit_trasera', 'kit_delantera' );
 		$attrs      = array();
 		$operators  = array();
 
@@ -117,7 +142,8 @@ final class FilterState {
 				$terms = self::parse_slug_list( (string) wp_unslash( (string) $query[ $fk ] ) );
 				if ( ! empty( $terms ) ) {
 					$attrs[ $attr_slug ]     = $terms;
-					$operators[ $attr_slug ] = 'or' === ( $query[ $qk ] ?? '' ) ? 'or' : 'and';
+					$raw_op                  = isset( $query[ $qk ] ) && is_scalar( $query[ $qk ] ) ? strtolower( trim( (string) wp_unslash( (string) $query[ $qk ] ) ) ) : '';
+					$operators[ $attr_slug ] = 'or' === $raw_op ? 'or' : 'and';
 				}
 			}
 		}
@@ -145,6 +171,18 @@ final class FilterState {
 			$kit_size = self::canonical_kit( sanitize_text_field( (string) wp_unslash( (string) $query['kit_medida'] ) ) );
 		}
 
+		$kit_rear = '';
+		if ( isset( $query['kit_trasera'] ) && is_scalar( $query['kit_trasera'] ) ) {
+			$parsed_rear = SizeParser::canonical( sanitize_text_field( (string) wp_unslash( (string) $query['kit_trasera'] ) ) );
+			$kit_rear    = null !== $parsed_rear ? $parsed_rear : '';
+		}
+
+		$kit_front = '';
+		if ( '' !== $kit_rear && isset( $query['kit_delantera'] ) && is_scalar( $query['kit_delantera'] ) ) {
+			$parsed_front = SizeParser::canonical( sanitize_text_field( (string) wp_unslash( (string) $query['kit_delantera'] ) ) );
+			$kit_front    = null !== $parsed_front ? $parsed_front : '';
+		}
+
 		$on_sale = isset( $query['oferta'] ) && is_scalar( $query['oferta'] )
 			&& in_array( strtolower( trim( (string) wp_unslash( (string) $query['oferta'] ) ) ), array( '1', 'true', 'yes' ), true );
 
@@ -154,20 +192,29 @@ final class FilterState {
 		$extra = array();
 		foreach ( $query as $k => $v ) {
 			$key = sanitize_key( (string) $k );
-			if ( '' === $key || in_array( $key, $known_keys, true ) || ! is_scalar( $v ) ) {
+			if ( '' === $key || strlen( $key ) > self::MAX_SLUG_LENGTH || in_array( $key, $known_keys, true ) || ! is_scalar( $v ) ) {
+				continue;
+			}
+			// Never preserve unknown filter_* or query_type_* params in generated facet links.
+			if ( str_starts_with( $key, 'filter_' ) || str_starts_with( $key, 'query_type_' ) ) {
 				continue;
 			}
 			$val = sanitize_text_field( (string) wp_unslash( (string) $v ) );
-			if ( '' !== $val ) {
+			if ( '' !== $val && strlen( $val ) <= self::MAX_EXTRA_VALUE_LENGTH ) {
 				$extra[ $key ] = $val;
+				if ( count( $extra ) >= self::MAX_EXTRA_PARAMS ) {
+					break;
+				}
 			}
 		}
+		ksort( $extra, SORT_STRING );
 
-		return new self( $attrs, $brands, $moto, $pos, $on_sale, $extra, $operators, $kit_size, $in_stock );
+		return new self( $attrs, $brands, $moto, $pos, $on_sale, $extra, $operators, $kit_size, $in_stock, $kit_rear, $kit_front );
 	}
 
 	/**
-	 * Parses a comma-separated list of term slugs, preserving numeric strings as strings.
+	 * Parses a comma-separated list of term slugs, preserving numeric strings as strings,
+	 * deduplicating and sorting canonically with SORT_STRING.
 	 *
 	 * @param string $raw Raw query value.
 	 * @return list<string>
@@ -178,11 +225,12 @@ final class FilterState {
 		$seen  = array();
 		foreach ( $parts as $part ) {
 			$slug = self::sanitize_term_slug( $part );
-			if ( '' !== $slug && ! isset( $seen[ $slug ] ) ) {
+			if ( '' !== $slug && strlen( $slug ) <= self::MAX_SLUG_LENGTH && ! isset( $seen[ $slug ] ) ) {
 				$seen[ $slug ] = true;
 				$out[]         = $slug;
 			}
 		}
+		sort( $out, SORT_STRING );
 		return $out;
 	}
 
@@ -247,6 +295,30 @@ final class FilterState {
 	 */
 	public function kit_size(): string {
 		return $this->kit_size;
+	}
+
+	/**
+	 * Canonical rear tire size for directional kit filtering (?kit_trasera=160/60-17), or ''.
+	 */
+	public function kit_rear(): string {
+		return $this->kit_rear;
+	}
+
+	/**
+	 * Canonical front tire size for directional kit filtering (?kit_delantera=120/70-17), or ''.
+	 * Always '' when kit_rear() is empty.
+	 */
+	public function kit_front(): string {
+		return $this->kit_front;
+	}
+
+	/**
+	 * Whether the shopper explicitly restricted the catalog to kits.
+	 */
+	public function is_kit_context(): bool {
+		$positions = $this->attribute_terms( TireSpecs::ATTR_POSITION );
+		return '' !== $this->kit_size || '' !== $this->kit_rear || ( '' !== $this->moto && TireSpecs::POS_KIT === $this->pos )
+			|| ( 1 === count( $positions ) && TireSpecs::POS_KIT === TireSpecs::normalize_position( $positions[0] ) );
 	}
 
 	/**
@@ -327,6 +399,8 @@ final class FilterState {
 			|| $this->on_sale
 			|| $this->in_stock
 			|| '' !== $this->kit_size
+			|| '' !== $this->kit_rear
+			|| '' !== $this->kit_front
 			|| '' !== $this->moto;
 	}
 
@@ -338,7 +412,112 @@ final class FilterState {
 			|| ! empty( $this->brands )
 			|| $this->on_sale
 			|| $this->in_stock
-			|| '' !== $this->kit_size;
+			|| '' !== $this->kit_size
+			|| '' !== $this->kit_rear
+			|| '' !== $this->kit_front;
+	}
+
+	/**
+	 * Number of active filter facets/groups across attributes, brand, sale, stock, kit sizes and motorcycle.
+	 */
+	public function filter_group_count(): int {
+		$count = count( $this->attributes );
+		if ( ! empty( $this->brands ) ) {
+			++$count;
+		}
+		if ( $this->on_sale ) {
+			++$count;
+		}
+		if ( $this->in_stock ) {
+			++$count;
+		}
+		if ( '' !== $this->kit_size ) {
+			++$count;
+		}
+		if ( '' !== $this->kit_rear ) {
+			++$count;
+		}
+		if ( '' !== $this->moto ) {
+			++$count;
+		}
+		return $count;
+	}
+
+	/**
+	 * Total number of selected values across all active facets.
+	 */
+	public function total_value_count(): int {
+		$total = count( $this->brands );
+		foreach ( $this->attributes as $terms ) {
+			$total += count( $terms );
+		}
+		if ( $this->on_sale ) {
+			++$total;
+		}
+		if ( $this->in_stock ) {
+			++$total;
+		}
+		if ( '' !== $this->kit_size ) {
+			++$total;
+		}
+		if ( '' !== $this->kit_rear ) {
+			++$total;
+			if ( '' !== $this->kit_front ) {
+				++$total;
+			}
+		}
+		if ( '' !== $this->moto ) {
+			++$total;
+			if ( '' !== $this->pos ) {
+				++$total;
+			}
+		}
+		return $total;
+	}
+
+	/**
+	 * Largest number of selected values inside any single attribute or product_brand facet.
+	 */
+	public function max_values_in_any_facet(): int {
+		$max = count( $this->brands );
+		foreach ( $this->attributes as $terms ) {
+			$n = count( $terms );
+			if ( $n > $max ) {
+				$max = $n;
+			}
+		}
+		return $max;
+	}
+
+	/**
+	 * Deterministic cache key representing this normalized filter state combined with archive context.
+	 * Semantically equivalent queries (e.g. filter_ancho=140,120 vs 120,140) yield identical keys.
+	 *
+	 * @param array<string,mixed> $context Optional archive context (cat_slugs, brand_slugs, paged, orderby, only_in_stock).
+	 */
+	public function canonical_key( array $context = array() ): string {
+		$cat_slugs   = array_values( array_unique( array_map( 'strval', (array) ( $context['cat_slugs'] ?? array() ) ) ) );
+		$brand_slugs = array_values( array_unique( array_map( 'strval', (array) ( $context['brand_slugs'] ?? array() ) ) ) );
+		sort( $cat_slugs, SORT_STRING );
+		sort( $brand_slugs, SORT_STRING );
+
+		$args = $this->to_query_args();
+		// Exclude unrelated marketing parameters from equivalence keys.
+		foreach ( array_keys( $this->extra ) as $extra_key ) {
+			if ( ! in_array( $extra_key, array( 'orderby', 's', 'post_type' ), true ) ) {
+				unset( $args[ $extra_key ] );
+			}
+		}
+
+		$payload = array(
+			'cats'   => $cat_slugs,
+			'brands' => $brand_slugs,
+			'paged'  => max( 1, (int) ( $context['paged'] ?? 1 ) ),
+			'order'  => isset( $context['orderby'] ) ? (string) $context['orderby'] : ( $this->extra['orderby'] ?? '' ),
+			'stock'  => ! empty( $context['only_in_stock'] ) ? 1 : 0,
+			'args'   => $args,
+		);
+		return md5( (string) wp_json_encode( $payload ) );
 	}
 
 	/**
@@ -363,6 +542,12 @@ final class FilterState {
 		if ( 'kit_medida' === $facet ) {
 			return '' !== $this->kit_size && $slug === $this->kit_size;
 		}
+		if ( 'kit_trasera' === $facet ) {
+			return '' !== $this->kit_rear && ( '' === $slug || $slug === $this->kit_rear );
+		}
+		if ( 'kit_delantera' === $facet ) {
+			return '' !== $this->kit_front && ( '' === $slug || $slug === $this->kit_front );
+		}
 		if ( 'product_brand' === $facet ) {
 			return in_array( $slug, $this->brands, true );
 		}
@@ -376,13 +561,15 @@ final class FilterState {
 	 * @param string $slug  Term slug.
 	 */
 	public function with_toggled( string $facet, string $slug = '' ): self {
-		$attrs   = $this->attributes;
-		$brands  = $this->brands;
-		$moto    = $this->moto;
-		$pos     = $this->pos;
-		$on_sale = $this->on_sale;
-		$stock   = $this->in_stock;
-		$kit     = $this->kit_size;
+		$attrs     = $this->attributes;
+		$brands    = $this->brands;
+		$moto      = $this->moto;
+		$pos       = $this->pos;
+		$on_sale   = $this->on_sale;
+		$stock     = $this->in_stock;
+		$kit       = $this->kit_size;
+		$kit_rear  = $this->kit_rear;
+		$kit_front = $this->kit_front;
 
 		if ( 'oferta' === $facet ) {
 			$on_sale = ! $on_sale;
@@ -391,6 +578,24 @@ final class FilterState {
 		} elseif ( 'kit_medida' === $facet ) {
 			$clean = self::canonical_kit( $slug );
 			$kit   = $clean === $kit ? '' : $clean;
+		} elseif ( 'kit_trasera' === $facet ) {
+			$parsed = '' !== trim( $slug ) ? SizeParser::canonical( $slug ) : null;
+			$clean  = null !== $parsed ? $parsed : '';
+			if ( '' === $clean || $clean === $kit_rear ) {
+				$kit_rear  = '';
+				$kit_front = '';
+			} else {
+				$kit_rear  = $clean;
+				$kit_front = '';
+			}
+		} elseif ( 'kit_delantera' === $facet ) {
+			if ( '' !== $kit_rear ) {
+				$parsed    = '' !== trim( $slug ) ? SizeParser::canonical( $slug ) : null;
+				$clean     = null !== $parsed ? $parsed : '';
+				$kit_front = ( '' === $clean || $clean === $kit_front ) ? '' : $clean;
+			} else {
+				$kit_front = '';
+			}
 		} elseif ( 'moto' === $facet ) {
 			$moto = '';
 			$pos  = '';
@@ -410,7 +615,36 @@ final class FilterState {
 			}
 		}
 
-		return new self( $attrs, $brands, $moto, $pos, $on_sale, $this->extra, $this->operators, $kit, $stock );
+		return new self( $attrs, $brands, $moto, $pos, $on_sale, $this->extra, $this->operators, $kit, $stock, $kit_rear, $kit_front );
+	}
+
+	/**
+	 * Returns a new FilterState with directional kit sizes set (clearing rear also clears front).
+	 *
+	 * @param string $rear  Canonical or raw rear tire size ('' to clear both).
+	 * @param string $front Canonical or raw front tire size ('' to clear front only).
+	 */
+	public function with_kit_sizes( string $rear, string $front = '' ): self {
+		$parsed_rear = '' !== trim( $rear ) ? SizeParser::canonical( $rear ) : null;
+		$clean_rear  = null !== $parsed_rear ? $parsed_rear : '';
+		$clean_front = '';
+		if ( '' !== $clean_rear && '' !== trim( $front ) ) {
+			$parsed_front = SizeParser::canonical( $front );
+			$clean_front  = null !== $parsed_front ? $parsed_front : '';
+		}
+		return new self(
+			$this->attributes,
+			$this->brands,
+			$this->moto,
+			$this->pos,
+			$this->on_sale,
+			$this->extra,
+			$this->operators,
+			$this->kit_size,
+			$this->in_stock,
+			$clean_rear,
+			$clean_front
+		);
 	}
 
 	/**
@@ -447,7 +681,7 @@ final class FilterState {
 	 * @param bool $preserve_size Whether a complete width/profile/rim size counts as primary context.
 	 */
 	public function has_secondary_filters( bool $preserve_size = false ): bool {
-		if ( ! empty( $this->brands ) || $this->on_sale || $this->in_stock || ( '' !== $this->moto && '' !== $this->pos ) ) {
+		if ( ! empty( $this->brands ) || $this->on_sale || $this->in_stock || '' !== $this->kit_rear || ( '' !== $this->moto && '' !== $this->pos ) ) {
 			return true;
 		}
 		$size_keys = $preserve_size ? array( TireSpecs::ATTR_WIDTH, TireSpecs::ATTR_PROFILE, TireSpecs::ATTR_RIM ) : array();
@@ -491,12 +725,13 @@ final class FilterState {
 	}
 
 	/**
-	 * Builds the query parameter map for this state (native Woo format, no `paged`).
+	 * Builds the query parameter map for this state in canonical order (native Woo format, no `paged`).
 	 *
 	 * @return array<string,string>
 	 */
 	public function to_query_args(): array {
 		$args = $this->extra;
+		ksort( $args, SORT_STRING );
 
 		if ( '' !== $this->moto ) {
 			$args['moto'] = $this->moto;
@@ -526,6 +761,13 @@ final class FilterState {
 
 		if ( '' !== $this->kit_size ) {
 			$args['kit_medida'] = $this->kit_size;
+		}
+
+		if ( '' !== $this->kit_rear ) {
+			$args['kit_trasera'] = $this->kit_rear;
+			if ( '' !== $this->kit_front ) {
+				$args['kit_delantera'] = $this->kit_front;
+			}
 		}
 
 		return $args;
@@ -571,7 +813,7 @@ final class FilterState {
 	 * @param string $url Raw URL.
 	 */
 	public static function strip_query_and_pagination( string $url ): string {
-		$keys = array( 'paged', 'product-page', 'moto', 'pos', 'oferta', 'stock', 'kit_medida' );
+		$keys = array( 'paged', 'product-page', 'moto', 'pos', 'oferta', 'stock', 'kit_medida', 'kit_trasera', 'kit_delantera' );
 		foreach ( Config::ATTRIBUTE_SLUGS as $slug ) {
 			$keys[] = 'filter_' . $slug;
 			$keys[] = 'query_type_' . $slug;
@@ -599,7 +841,27 @@ final class FilterState {
 	}
 
 	/**
-	 * Toggles a string value inside a deduplicated list.
+	 * Deduplicates, bounds length, casts to string and sorts a list canonically with SORT_STRING.
+	 *
+	 * @param array<int,string> $items Raw list.
+	 * @return list<string>
+	 */
+	private static function normalize_list( array $items ): array {
+		$out  = array();
+		$seen = array();
+		foreach ( $items as $item ) {
+			$val = (string) $item;
+			if ( '' !== $val && strlen( $val ) <= self::MAX_SLUG_LENGTH && ! isset( $seen[ $val ] ) ) {
+				$seen[ $val ] = true;
+				$out[]        = $val;
+			}
+		}
+		sort( $out, SORT_STRING );
+		return $out;
+	}
+
+	/**
+	 * Toggles a string value inside a deduplicated, canonically sorted list.
 	 *
 	 * @param array<int,string> $items Current list.
 	 * @param string            $value Value to toggle.
@@ -607,13 +869,13 @@ final class FilterState {
 	 */
 	private static function toggle_in_list( array $items, string $value ): array {
 		if ( '' === $value ) {
-			return array_values( $items );
+			return self::normalize_list( $items );
 		}
 		if ( in_array( $value, $items, true ) ) {
-			return array_values( array_filter( $items, static fn( string $v ): bool => $v !== $value ) );
+			return self::normalize_list( array_values( array_filter( $items, static fn( string $v ): bool => $v !== $value ) ) );
 		}
 		$out   = array_values( $items );
 		$out[] = $value;
-		return $out;
+		return self::normalize_list( $out );
 	}
 }

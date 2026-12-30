@@ -241,6 +241,39 @@ final class Cache {
 	}
 
 	/**
+	 * Reads several counters of one bucket in one round trip (wp_cache_get_multiple / MGET).
+	 *
+	 * @param array<int,string> $keys   Counter keys.
+	 * @param string            $bucket Invalidation namespace.
+	 * @return array<string,int> Values keyed by the given key (0 when missing or non-numeric).
+	 */
+	public static function counters( array $keys, string $bucket = 'default' ): array {
+		$out = array();
+		if ( ! $keys ) {
+			return $out;
+		}
+		$keys = array_values( array_unique( array_map( 'strval', $keys ) ) );
+		if ( self::is_persistent() && function_exists( 'wp_cache_get_multiple' ) ) {
+			$full = array();
+			foreach ( $keys as $key ) {
+				$full[ self::key( $key, $bucket ) ] = $key;
+				$out[ $key ]                        = 0;
+			}
+			$raw = wp_cache_get_multiple( array_keys( $full ), self::GROUP );
+			foreach ( is_array( $raw ) ? $raw : array() as $full_key => $value ) {
+				if ( isset( $full[ $full_key ] ) && is_numeric( $value ) ) {
+					$out[ $full[ $full_key ] ] = (int) $value;
+				}
+			}
+			return $out;
+		}
+		foreach ( $keys as $key ) {
+			$out[ $key ] = self::counter( $key, $bucket );
+		}
+		return $out;
+	}
+
+	/**
 	 * Invalidates every key in a namespace by replacing its version.
 	 *
 	 * @param string $bucket Invalidation namespace.

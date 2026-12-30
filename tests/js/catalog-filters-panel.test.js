@@ -115,6 +115,7 @@ async function run() {
 		matchMedia: () => ({ matches: false }), // Mobile viewport.
 		motoredFacetCfg: {
 			i18n: {
+				apply: 'Aplicar filtros',
 				viewProducts: 'Ver productos',
 				viewCountOne: 'Ver %d producto',
 				viewCountMany: 'Ver %d productos',
@@ -193,9 +194,9 @@ async function run() {
 	assert.equal(fetchCalls.length, 0);
 	assert.ok(events.some((e) => e.type === 'motored:filters-close'));
 
-	// 3. Selecting a checkbox on mobile switches label to "Ver productos" (never shows stale count).
+	// 3. Selecting a checkbox on mobile switches label to "Aplicar filtros" (never shows stale count).
 	optPirelli.dispatch('click', { preventDefault() {} });
-	assert.equal(applyBtn.textContent, 'Ver productos');
+	assert.equal(applyBtn.textContent, 'Aplicar filtros');
 	assert.equal(fetchCalls.length, 0);
 
 	// 4. Tapping apply sends batch AJAX and emits activeCount + total on motored:filters-updated.
@@ -273,6 +274,182 @@ async function run() {
 	assert.equal(liCamara.hidden, false);
 	assert.equal(liPirelli.hidden, true);
 	assert.equal(fetchCalls.length, fetchCountBeforeSearch);
+
+	// 7. Desktop (>=850px) hides .motored-filters__foot and [data-role="apply"] from layout and tab order,
+	//    and directional kit-size controls filter immediately with Rear -> Front dependency.
+	fetchShouldFail = false;
+	const footEl = makeNode('div', { class: 'motored-filters__foot' });
+	const desktopApply = makeNode('button', { 'data-role': 'apply' });
+	desktopApply.removeAttribute = function (k) { delete this.attrs[k]; };
+	const rearInput = makeNode('input', { 'data-role': 'kit-rear-input' });
+	rearInput.value = '';
+	rearInput.removeAttribute = function (k) { delete this.attrs[k]; };
+	const rearClear = makeNode('button', { 'data-role': 'kit-rear-clear' });
+	rearClear.hidden = true;
+	const rearOpt160 = makeNode('li', { id: 'opt-160' });
+	rearOpt160.dataset.size = '160/60-17';
+	const rearOpt150 = makeNode('li', { id: 'opt-150' });
+	rearOpt150.dataset.size = '150/70-17';
+	const rearList = makeNode('ul', { 'data-role': 'kit-rear-list' });
+	rearList.hidden = true;
+	rearList.querySelectorAll = (sel) => (sel === 'li[data-size]' ? [rearOpt150, rearOpt160] : []);
+	const rearEmpty = makeNode('p', { 'data-role': 'kit-rear-empty' });
+	rearEmpty.hidden = true;
+	const frontSelect = makeNode('select', { 'data-role': 'kit-front-select' });
+	frontSelect.disabled = true;
+	frontSelect.value = '';
+	frontSelect.options = [];
+	Object.defineProperty(frontSelect, 'innerHTML', {
+		get() { return ''; },
+		set(v) { if (v === '') frontSelect.options = []; },
+	});
+	frontSelect.appendChild = (o) => { frontSelect.options.push(o); };
+	const kitBox = makeNode('div', { 'data-role': 'kit-sizes' });
+	kitBox.dataset.kitPairs = JSON.stringify({
+		'150/70-17': [{ size: '110/80-19', count: 3 }],
+		'160/60-17': [{ size: '120/70-17', count: 5 }],
+	});
+	kitBox.querySelector = (sel) => {
+		if (sel === '[data-role="kit-rear-input"]') return rearInput;
+		if (sel === '[data-role="kit-rear-clear"]') return rearClear;
+		if (sel === '[data-role="kit-rear-list"]') return rearList;
+		if (sel === '[data-role="kit-rear-empty"]') return rearEmpty;
+		if (sel === '[data-role="kit-front-select"]') return frontSelect;
+		return null;
+	};
+	const desktopPanel = makeNode('aside', { 'data-motored-filters': '' });
+	desktopPanel.dataset.baseUrl = 'http://localhost/categoria-producto/combos/';
+	desktopPanel.dataset.total = '10';
+	desktopPanel.dataset.activeCount = '0';
+	desktopPanel.dataset.kitRear = '';
+	desktopPanel.dataset.kitFront = '';
+	desktopPanel.querySelector = (sel) => {
+		if (sel === '.motored-filters__foot') return footEl;
+		if (sel === '[data-role="apply"]') return desktopApply;
+		if (sel === '[data-role="kit-sizes"]') return kitBox;
+		return null;
+	};
+	desktopPanel.querySelectorAll = () => [];
+	documentObj.createElement = (tag) => makeNode(tag);
+	windowObj.matchMedia = () => ({ matches: true }); // Desktop viewport >= 850px.
+	currentPanel = desktopPanel;
+	const beforeDesktopFetch = fetchCalls.length;
+	vm.runInNewContext(source, context);
+
+	assert.equal(footEl.hidden, true);
+	assert.equal(desktopApply.hidden, true);
+	assert.equal(desktopApply.getAttribute('aria-hidden'), 'true');
+	assert.equal(desktopApply.tabIndex, -1);
+
+	// Picking rear 160/60-17 enables front with ONLY 120/70-17 and fetches kit_trasera immediately.
+	rearList.dispatch('click', {
+		target: { closest: () => rearOpt160 },
+		preventDefault() {},
+	});
+	assert.equal(frontSelect.disabled, false);
+	assert.deepEqual(frontSelect.options.map((o) => o.value), ['', '120/70-17']);
+	assert.equal(fetchCalls.length, beforeDesktopFetch + 1);
+	assert.match(fetchCalls[beforeDesktopFetch], /kit_trasera=160%2F60-17/);
+	assert.doesNotMatch(fetchCalls[beforeDesktopFetch], /kit_delantera=/);
+
+	// Picking front 120/70-17 fetches exact pair.
+	frontSelect.value = '120/70-17';
+	frontSelect.dispatch('change');
+	assert.equal(fetchCalls.length, beforeDesktopFetch + 2);
+	assert.match(fetchCalls[beforeDesktopFetch + 1], /kit_trasera=160%2F60-17/);
+	assert.match(fetchCalls[beforeDesktopFetch + 1], /kit_delantera=120%2F70-17/);
+
+	// Changing rear to 150/70-17 resets front and populates ONLY 110/80-19.
+	rearList.dispatch('click', {
+		target: { closest: () => rearOpt150 },
+		preventDefault() {},
+	});
+	assert.equal(frontSelect.value, '');
+	assert.deepEqual(frontSelect.options.map((o) => o.value), ['', '110/80-19']);
+	assert.equal(fetchCalls.length, beforeDesktopFetch + 3);
+	assert.match(fetchCalls[beforeDesktopFetch + 2], /kit_trasera=150%2F70-17/);
+	assert.doesNotMatch(fetchCalls[beforeDesktopFetch + 2], /kit_delantera=/);
+
+	// Clearing rear disables front and clears both params.
+	rearClear.dispatch('click', { preventDefault() {} });
+	assert.equal(frontSelect.disabled, true);
+	assert.equal(fetchCalls.length, beforeDesktopFetch + 4);
+	assert.doesNotMatch(fetchCalls[beforeDesktopFetch + 3], /kit_trasera=/);
+	assert.doesNotMatch(fetchCalls[beforeDesktopFetch + 3], /kit_delantera=/);
+
+	// Canonical sorting: button.motored-opt multi-values sort lexicographically and emit canonical parameter order.
+	const optLoad72 = makeNode('button', { type: 'button', class: 'motored-opt' });
+	optLoad72.dataset.facet = 'indice-carga';
+	optLoad72.dataset.slug = '72';
+	const optLoad62 = makeNode('button', { type: 'button', class: 'motored-opt is-active' });
+	optLoad62.dataset.facet = 'indice-carga';
+	optLoad62.dataset.slug = '62';
+	const optRim18 = makeNode('button', { type: 'button', class: 'motored-opt is-active' });
+	optRim18.dataset.facet = 'rodado';
+	optRim18.dataset.slug = '18';
+
+	const sortPanel = makeNode('aside', { 'data-motored-filters': '' });
+	sortPanel.dataset.baseUrl = 'http://localhost/marca/metzeler/';
+	sortPanel.dataset.total = '5';
+	sortPanel.dataset.activeCount = '2';
+	sortPanel.dataset.extra = JSON.stringify({ utm_source: 'ig', orderby: 'price' });
+	sortPanel.querySelector = () => null;
+	sortPanel.querySelectorAll = (sel) => {
+		if (sel === '.motored-opt[data-facet]') return [optLoad72, optLoad62, optRim18];
+		if (sel === '.motored-opt.is-active') return [optLoad72, optLoad62, optRim18].filter((el) => el.classList.contains('is-active'));
+		return [];
+	};
+	currentPanel = sortPanel;
+	const beforeSortFetch = fetchCalls.length;
+	vm.runInNewContext(source, context);
+	optLoad72.dispatch('click', { preventDefault() {} });
+	assert.equal(fetchCalls.length, beforeSortFetch + 1);
+	assert.equal(
+		fetchCalls[beforeSortFetch],
+		'http://localhost/marca/metzeler/?orderby=price&utm_source=ig&filter_rodado=18&query_type_rodado=or&filter_indice-carga=62%2C72&query_type_indice-carga=or'
+	);
+
+	// Exact FilterState::to_query_args() parity: extra -> moto+pos -> attrs -> brand -> oferta -> stock -> kit_medida -> kit_trasera/kit_delantera.
+	const optPosRear = makeNode('button', { type: 'button', class: 'motored-opt is-active' });
+	optPosRear.dataset.facet = 'pos';
+	optPosRear.dataset.slug = 'rear';
+	const optOffer = makeNode('a', { class: 'motored-opt is-active' });
+	optOffer.dataset.facet = 'oferta';
+	optOffer.dataset.slug = '1';
+	const optStock = makeNode('a', { class: 'motored-opt is-active' });
+	optStock.dataset.facet = 'stock';
+	optStock.dataset.slug = '1';
+	const optBrand = makeNode('a', { class: 'motored-opt is-active' });
+	optBrand.dataset.facet = 'product_brand';
+	optBrand.dataset.slug = 'pirelli';
+	const optUsage = makeNode('button', { type: 'button', class: 'motored-opt' });
+	optUsage.dataset.facet = 'uso';
+	optUsage.dataset.slug = 'trail';
+	const parityPanel = makeNode('aside', { 'data-motored-filters': '' });
+	parityPanel.dataset.baseUrl = 'http://localhost/catalogo/';
+	parityPanel.dataset.total = '3';
+	parityPanel.dataset.activeCount = '5';
+	parityPanel.dataset.extra = JSON.stringify({ orderby: 'price' });
+	parityPanel.dataset.moto = 'honda-xr-250';
+	parityPanel.dataset.pos = 'rear';
+	parityPanel.dataset.kitRear = '160/60-17';
+	parityPanel.dataset.kitFront = '120/70-17';
+	parityPanel.querySelector = (sel) => (sel === '[data-facet="stock"]' ? optStock : (sel === '[data-facet="pos"]' ? optPosRear : null));
+	parityPanel.querySelectorAll = (sel) => {
+		const all = [optPosRear, optOffer, optStock, optBrand, optUsage];
+		if (sel === '.motored-opt[data-facet]') return all;
+		if (sel === '.motored-opt.is-active') return all.filter((el) => el.classList.contains('is-active'));
+		return [];
+	};
+	currentPanel = parityPanel;
+	const beforeParityFetch = fetchCalls.length;
+	vm.runInNewContext(source, context);
+	optUsage.dispatch('click', { preventDefault() {} });
+	assert.equal(fetchCalls.length, beforeParityFetch + 1);
+	assert.equal(
+		fetchCalls[beforeParityFetch],
+		'http://localhost/catalogo/?orderby=price&moto=honda-xr-250&pos=rear&filter_uso=trail&query_type_uso=or&product_brand=pirelli&oferta=1&stock=1&kit_trasera=160%2F60-17&kit_delantera=120%2F70-17'
+	);
 }
 
 run().catch((err) => {

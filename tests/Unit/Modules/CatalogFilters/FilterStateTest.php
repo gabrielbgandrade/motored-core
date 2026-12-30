@@ -48,7 +48,7 @@ final class FilterStateTest extends TestCase {
 		foreach ( $state->attribute_terms( TireSpecs::ATTR_WIDTH ) as $slug ) {
 			$this->assertIsString( $slug );
 		}
-		$this->assertSame( array( 'pirelli', 'metzeler' ), $state->brands() );
+		$this->assertSame( array( 'metzeler', 'pirelli' ), $state->brands() );
 		$this->assertTrue( $state->on_sale() );
 		$this->assertSame( 'honda-xr-250-tornado-2001-2024', $state->moto() );
 		$this->assertSame( 'rear', $state->pos() );
@@ -231,5 +231,87 @@ final class FilterStateTest extends TestCase {
 		$this->assertArrayNotHasKey( 'post_type', $args );
 		$this->assertSame( 'pirelli', $args['product_brand'] );
 		$this->assertSame( 'price', $args['orderby'] );
+	}
+
+	public function test_directional_kit_sizes_parse_depend_on_rear_reset_on_change_and_clear_cleanly(): void {
+		// Front without rear is ignored (delantera requires trasera).
+		$front_only = FilterState::from_query( array( 'kit_delantera' => '120/70-17' ) );
+		$this->assertSame( '', $front_only->kit_rear() );
+		$this->assertSame( '', $front_only->kit_front() );
+		$this->assertFalse( $front_only->has_catalog_filter() );
+
+		// Rear only.
+		$rear_only = FilterState::from_query( array( 'kit_trasera' => '160/60 - 17', 'product_brand' => 'pirelli', 'orderby' => 'price' ) );
+		$this->assertSame( '160/60-17', $rear_only->kit_rear() );
+		$this->assertSame( '', $rear_only->kit_front() );
+		$this->assertTrue( $rear_only->is_active( 'kit_trasera', '160/60-17' ) );
+		$this->assertTrue( $rear_only->has_catalog_filter() );
+		$this->assertTrue( $rear_only->has_secondary_filters() );
+		$this->assertSame(
+			array( 'orderby' => 'price', 'product_brand' => 'pirelli', 'kit_trasera' => '160/60-17' ),
+			$rear_only->to_query_args()
+		);
+
+		// Rear + front pair.
+		$pair = $rear_only->with_toggled( 'kit_delantera', '120/70-17' );
+		$this->assertSame( '160/60-17', $pair->kit_rear() );
+		$this->assertSame( '120/70-17', $pair->kit_front() );
+		$this->assertTrue( $pair->is_active( 'kit_delantera', '120/70-17' ) );
+
+		// Clearing ONLY front keeps rear and brand.
+		$cleared_front = $pair->with_toggled( 'kit_delantera', '120/70-17' );
+		$this->assertSame( '160/60-17', $cleared_front->kit_rear() );
+		$this->assertSame( '', $cleared_front->kit_front() );
+		$this->assertSame( array( 'pirelli' ), $cleared_front->brands() );
+
+		// Changing rear resets front.
+		$changed_rear = $pair->with_toggled( 'kit_trasera', '150/70-17' );
+		$this->assertSame( '150/70-17', $changed_rear->kit_rear() );
+		$this->assertSame( '', $changed_rear->kit_front() );
+
+		// Clearing rear clears front too.
+		$cleared_rear = $pair->with_toggled( 'kit_trasera', '160/60-17' );
+		$this->assertSame( '', $cleared_rear->kit_rear() );
+		$this->assertSame( '', $cleared_rear->kit_front() );
+
+		// Clear secondary filters clears both kit_trasera and kit_delantera while keeping orderby.
+		$cleared_all = $pair->cleared_secondary();
+		$this->assertSame( '', $cleared_all->kit_rear() );
+		$this->assertSame( '', $cleared_all->kit_front() );
+		$this->assertSame( array(), $cleared_all->brands() );
+		$this->assertSame( array( 'orderby' => 'price' ), $cleared_all->extra() );
+	}
+
+	public function test_equivalent_filter_orders_produce_identical_canonical_keys_and_strip_unknown_filters(): void {
+		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+
+		$a = FilterState::from_query(
+			array(
+				'filter_ancho'      => '140,120',
+				'query_type_ancho'  => 'or',
+				'product_brand'     => 'pirelli,metzeler',
+				'filter_bogus'      => 'ignore-me',
+				'query_type_bogus'  => 'or',
+				'utm_source'        => 'ig',
+			)
+		);
+		$b = FilterState::from_query(
+			array(
+				'product_brand'    => 'metzeler,pirelli',
+				'filter_ancho'     => '120,140,120',
+				'query_type_ancho' => 'OR',
+				'utm_source'       => 'fb',
+			)
+		);
+
+		$this->assertSame( array( '120', '140' ), $a->attribute_terms( TireSpecs::ATTR_WIDTH ) );
+		$this->assertSame( array( 'metzeler', 'pirelli' ), $a->brands() );
+		$this->assertSame( 'or', $b->operator( TireSpecs::ATTR_WIDTH ) );
+		$this->assertArrayNotHasKey( 'filter_bogus', $a->extra() );
+		$this->assertArrayNotHasKey( 'query_type_bogus', $a->extra() );
+		$this->assertSame( $a->canonical_key( array( 'cat_slugs' => array( 'neumaticos', 'calle' ) ) ), $b->canonical_key( array( 'cat_slugs' => array( 'calle', 'neumaticos' ) ) ) );
+		$this->assertSame( 2, $a->filter_group_count() );
+		$this->assertSame( 4, $a->total_value_count() );
+		$this->assertSame( 2, $a->max_values_in_any_facet() );
 	}
 }

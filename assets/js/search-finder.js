@@ -50,6 +50,10 @@
 	var tabs = Array.prototype.slice.call(dlg.querySelectorAll('[data-finder-tab]'));
 	var STORE = 'motoredFinderLast';
 	var tab = C.bikes ? 'moto' : 'size';
+	var searchMode = '';
+	var defaultPlaceholder = inline ? (input.getAttribute('placeholder') || input.placeholder || '') : '';
+	var fieldLabel = inline && input.id && form ? form.querySelector('label[for="' + input.id + '"]') : null;
+	var defaultFieldLabel = fieldLabel ? fieldLabel.textContent : '';
 	var state = {};
 	var rows = [];
 	var active = -1;
@@ -108,6 +112,103 @@
 	var inlineOpen = false;
 	function isOpen() {
 		return inline ? inlineOpen : dlg.open;
+	}
+
+	function isMobileViewport() {
+		return !!(window.matchMedia && window.matchMedia('(max-width: 849px)').matches);
+	}
+
+	function normalizeSearchMode(which) {
+		if (which === 'moto' && C.bikes) {
+			return 'moto';
+		}
+		return which === 'size' ? 'size' : '';
+	}
+
+	var measureCtx = null;
+	function textWidthPx(text) {
+		var s = String(text || '');
+		if (!s) {
+			return 0;
+		}
+		if (!measureCtx && document.createElement) {
+			var canvas = document.createElement('canvas');
+			if (canvas && typeof canvas.getContext === 'function') {
+				measureCtx = canvas.getContext('2d');
+			}
+		}
+		if (measureCtx) {
+			if (typeof window.getComputedStyle === 'function') {
+				var cs = window.getComputedStyle(input);
+				if (cs) {
+					var font = cs.font || ((cs.fontWeight || '500') + ' ' + (cs.fontSize || '14px') + ' ' + (cs.fontFamily || 'sans-serif'));
+					if (font.trim()) {
+						measureCtx.font = font;
+					}
+				}
+			}
+			return measureCtx.measureText(s).width;
+		}
+		return s.length * 7.8;
+	}
+
+	function fitsInputPlaceholder(text) {
+		var rawWidth = input.clientWidth || (input.getBoundingClientRect ? input.getBoundingClientRect().width : 0) || 0;
+		if (!rawWidth) {
+			return true;
+		}
+		var pad = 18;
+		if (typeof window.getComputedStyle === 'function') {
+			var cs = window.getComputedStyle(input);
+			if (cs) {
+				pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+			}
+		}
+		var usable = Math.max(0, rawWidth - pad);
+		return textWidthPx(text) + 8 <= usable;
+	}
+
+	function contextPlaceholder(mode) {
+		var longText = '';
+		var shortText = '';
+		if (mode === 'moto') {
+			longText = T.globalPlaceholderMoto || 'Escribí el modelo de tu moto. Ej.: Kawasaki Z400';
+			shortText = T.globalPlaceholderMotoMobile || 'Escribí el modelo. Ej.: Z400';
+		} else if (mode === 'size') {
+			longText = T.globalPlaceholderSize || 'Escribí la medida de tu cubierta. Ej.: 110/70-17';
+			shortText = T.globalPlaceholderSizeMobile || 'Escribí la medida. Ej.: 110/70-17';
+		} else {
+			return defaultPlaceholder;
+		}
+		if (isMobileViewport() || !fitsInputPlaceholder(longText)) {
+			return shortText;
+		}
+		return longText;
+	}
+
+	function applySearchPlaceholder() {
+		if (!inline) {
+			return;
+		}
+		var ph = contextPlaceholder(searchMode);
+		input.placeholder = ph;
+		if (fieldLabel) {
+			fieldLabel.textContent = searchMode ? ph : defaultFieldLabel;
+		}
+	}
+
+	function setSearchMode(which) {
+		if (!inline) {
+			return;
+		}
+		searchMode = normalizeSearchMode(which);
+		if (searchMode) {
+			dlg.setAttribute('data-search-mode', searchMode);
+		} else {
+			dlg.removeAttribute('data-search-mode');
+		}
+		applySearchPlaceholder();
+		document.dispatchEvent(new CustomEvent('motored:global-search-context', { detail: { root: dlg, mode: searchMode } }));
 	}
 
 	function navigate(url) {
@@ -273,9 +374,30 @@
 		return '';
 	}
 
+	function bikePositionMeta(key, total, inStockCounts) {
+		var hasStock = !!(
+			inStockCounts &&
+			typeof inStockCounts === 'object' &&
+			typeof inStockCounts[key] === 'number' &&
+			isFinite(inStockCounts[key]) &&
+			inStockCounts[key] >= 0
+		);
+		if (hasStock) {
+			var stockN = Math.min(total, Math.floor(inStockCounts[key]));
+			if (stockN > 0) {
+				return key === 'kit' ? kitsCount(stockN, true) : tires(stockN, true);
+			}
+			var base = key === 'kit' ? kitsCount(total, false) : tires(total, false);
+			return T.outOfStock ? base + ' · ' + T.outOfStock : base;
+		}
+		// Unknown stock breakdown: never label total compatible items as "in stock".
+		return key === 'kit' ? kitsCount(total, false) : tires(total, false);
+	}
+
 	function bikePositionOptions(p, opts) {
 		opts = opts || {};
 		var c = (p && p.counts) || {};
+		var sc = (p && p.inStockCounts) || null;
 		var uc = (p && p.usageCounts) || {};
 		var fSize = bikeOemSize(p, 'front');
 		var rSize = bikeOemSize(p, 'rear');
@@ -302,7 +424,7 @@
 			var href = link(C.shop, params);
 			var row = {
 				main: label,
-				meta: key === 'kit' ? kitsCount(n, sizesInStockOnly) : tires(n, sizesInStockOnly),
+				meta: bikePositionMeta(key, n, sc),
 				pos: key,
 				act: function () {
 					if (opts.initial) {
@@ -573,9 +695,10 @@
 
 	/* ---------- list, label, chips ---------- */
 
-	function setLabel(text) {
+	function setLabel(text, isGuide) {
 		label.textContent = text || '';
 		label.hidden = !text;
+		label.classList.toggle('is-guide', !!(text && isGuide));
 		// The list is named by its visible label, or by a fixed name when there is none.
 		if (text) {
 			list.removeAttribute('aria-label');
@@ -1027,6 +1150,65 @@
 		var options = [];
 		var bikes = C.bikes ? garageBikes() : [];
 		var active = bikes.filter(function (b) { return b.active; })[0] || null;
+		var last = saved();
+		var info = recentInfo(last);
+		var lastSlug = last ? (last.slug || (last.version && last.version.slug) || (last.garage && last.garage.slug) || '') : '';
+
+		if (searchMode === 'moto') {
+			if (bikes.length) {
+				addGroup(options, T.myGarage, bikes.map(function (bike) {
+					return {
+						main: bike.label,
+						garageBike: bike,
+						cls: bike.active ? 'is-garage-active' : 'is-garage',
+						act: function () {
+							picked('garage', bike.label);
+							setTab('moto');
+							state = { garage: bike };
+							pickVersion({ slug: bike.slug, years: '', variant: '' });
+						},
+					};
+				}), 5);
+			}
+			if (info && info.kind === 'moto') {
+				var dupMoto = bikes.some(function (b) { return b.slug === lastSlug; });
+				if (!dupMoto) {
+					addGroup(options, T.globalRecent, [{
+						main: info.value,
+						act: function () {
+							picked('recent', info.value);
+							restore(last);
+						},
+					}], 1);
+				}
+			}
+			var motoGuide = options.length ? '' : (T.globalMotoEmpty || 'Escribí la marca o el modelo de tu moto y elegilo de la lista.');
+			setLabel(motoGuide, !options.length);
+			panel.hidden = false;
+			setOptions(options);
+			return;
+		}
+
+		if (searchMode === 'size') {
+			if (info && (info.kind === 'size' || info.kind === 'kit' || info.kind === 'rim')) {
+				addGroup(options, T.globalRecent, [{
+					main: info.value,
+					act: function () {
+						picked('recent', info.value);
+						restore(last);
+					},
+				}], 1);
+			}
+			if (active && activeBikeCache[active.slug] && activeBikeCache[active.slug].slug === active.slug) {
+				var sizeBikeRows = bikePositionOptions(activeBikeCache[active.slug], { initial: true });
+				addGroup(options, T.globalBikeSizes || T.myGarage, sizeBikeRows, 4);
+			}
+			setLabel(T.globalSizeGuide || '110/70-17: ancho 110 mm · perfil 70 % · rodado 17″', true);
+			panel.hidden = false;
+			setOptions(options);
+			return;
+		}
+
 		if (bikes.length) {
 			addGroup(options, T.myGarage, bikes.map(function (bike) {
 				return {
@@ -1047,8 +1229,6 @@
 			bikeSizeRows = bikePositionOptions(activeBikeCache[active.slug], { initial: true });
 			addGroup(options, T.globalBikeSizes || T.myGarage, bikeSizeRows, 4);
 		}
-		var last = saved();
-		var info = recentInfo(last);
 		if (info) {
 			var dupGarage = info.kind === 'moto' && bikes.some(function (b) { return b.slug === last.slug; }) && !last.pos;
 			var dupBikeSize = info.kind === 'moto' && active && last.slug === active.slug && last.pos && bikeSizeRows.some(function (r) { return r.pos === last.pos; });
@@ -1101,7 +1281,7 @@
 	}
 
 	function ensureActiveBike(mine) {
-		if (!C.bikes || !C.bike) {
+		if (!C.bikes || !C.bike || searchMode === 'moto') {
 			return;
 		}
 		var active = activeGarage();
@@ -1141,6 +1321,10 @@
 			if (!raw) {
 				initialOptions();
 				ensureActiveBike(mine);
+			} else if (searchMode === 'moto') {
+				setLabel(T.globalMotoEmpty || T.globalEmpty, true);
+			} else if (searchMode === 'size') {
+				setLabel(T.globalSizeGuide || T.globalEmpty, true);
 			} else {
 				setLabel(T.globalEmpty);
 			}
@@ -1154,7 +1338,7 @@
 		var safe = canQuery(raw);
 		timer = setTimeout(function () {
 			// All datasets finish before declaring a miss. Ignore every old response, including failures.
-			var bikes = safe && C.bikes && !isSize && (intent.bike || !intent.usage) ? bikesJson(query) : null;
+			var bikes = safe && C.bikes && (!isSize || (searchMode === 'moto' && !isSizeText(query))) && (intent.bike || !intent.usage) ? bikesJson(query) : null;
 			var catalog = safe && C.products ? productsJson(raw) : null;
 			Promise.allSettled([loadSizes(), bikes, catalog]).then(function (results) {
 				if (mine !== seq) {
@@ -1173,9 +1357,22 @@
 					suggestions.unshift(usageOption(intent.usage));
 				}
 				var brandsFound = !isSize && safe ? brandOptions(brandsFor(query), query) : [];
+				var productsTitle = data.bike && data.bike.label && T.globalCompatibleProducts ? String(T.globalCompatibleProducts).replace('%s', data.bike.label) : T.globalProducts;
 				if (pair) {
 					addGroup(options, T.globalSizes, sizeRows, 5);
 					addGroup(options, T.globalProducts, catalogOptions(data.products, 'product'), 5);
+				} else if (searchMode === 'moto' && models.length) {
+					addGroup(options, T.globalMotos, bikeOptions(models, query, intent), 5);
+					addGroup(options, T.globalSuggestions, suggestions, 4);
+					addGroup(options, T.globalSizes, sizeRows, 5);
+					addGroup(options, T.globalCategories, brandsFound.concat(catalogOptions(data.categories, 'category')), 3);
+					addGroup(options, productsTitle, catalogOptions(data.products, 'product', data.bike), 4);
+				} else if (searchMode === 'size' && sizeRows.length) {
+					addGroup(options, T.globalSizes, sizeRows, 5);
+					addGroup(options, productsTitle, catalogOptions(data.products, 'product', data.bike), 4);
+					addGroup(options, T.globalSuggestions, suggestions, 3);
+					addGroup(options, T.globalMotos, bikeOptions(models, query, intent), 4);
+					addGroup(options, T.globalCategories, brandsFound.concat(catalogOptions(data.categories, 'category')), 3);
 				} else if (isSize && !models.length) {
 					addGroup(options, T.globalSizes, sizeRows, 5);
 					addGroup(options, T.globalProducts, catalogOptions(data.products, 'product'), 4);
@@ -1186,7 +1383,6 @@
 					addGroup(options, T.globalMotos, bikeOptions(models, query, intent), 4);
 					addGroup(options, T.globalSizes, sizeRows, 5);
 					addGroup(options, T.globalCategories, brandsFound.concat(catalogOptions(data.categories, 'category')), 3);
-					var productsTitle = data.bike && data.bike.label && T.globalCompatibleProducts ? String(T.globalCompatibleProducts).replace('%s', data.bike.label) : T.globalProducts;
 					addGroup(options, productsTitle, catalogOptions(data.products, 'product', data.bike), 4);
 				}
 				var hasDirect = options.length > 0;
@@ -2394,26 +2590,26 @@
 	 * bike (optional): { slug, brand, model, years, variant } already chosen elsewhere (the home search cascade); the
 	 * finder opens on its "Which tires are you looking for?" step.
 	 */
-	function open(which, text, bike) {
+	function open(which, text, bike, mode) {
 		if (isOpen() || opening) {
 			return;
 		}
 		if (inline || cssReady) {
-			show(which, text, bike);
+			show(which, text, bike, mode);
 			return;
 		}
 		opening = true;
 		var go = function () {
 			if (opening) {
 				opening = false;
-				show(which, text, bike);
+				show(which, text, bike, mode);
 			}
 		};
 		ensureCss().then(go);
 		setTimeout(go, 1500);
 	}
 
-	function show(which, text, bike) {
+	function show(which, text, bike, mode) {
 		if (isOpen()) {
 			return;
 		}
@@ -2436,6 +2632,7 @@
 		renderChips();
 		if (inline) {
 			inlineOpen = true;
+			setSearchMode(bike ? '' : mode);
 			panel.hidden = false;
 			input.setAttribute('aria-expanded', 'true');
 			syncClear();
@@ -2491,12 +2688,42 @@
 		});
 	}
 
+	function scrollHeaderIntoView() {
+		if (!inline || typeof dlg.getBoundingClientRect !== 'function') {
+			return;
+		}
+		var rect = dlg.getBoundingClientRect();
+		var vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
+		if (vh && rect.top >= 0 && rect.bottom <= vh) {
+			return;
+		}
+		if (typeof window.scrollTo !== 'function') {
+			return;
+		}
+		var pageY = window.scrollY || window.pageYOffset || 0;
+		var rawTop = Math.max(0, Math.round(pageY + rect.top - 16));
+		var inHeader = dlg.closest && dlg.closest('#header');
+		var targetTop = inHeader || rawTop <= 140 ? 0 : rawTop;
+		var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		try {
+			window.scrollTo({ top: targetTop, behavior: reduced ? 'auto' : 'smooth' });
+		} catch (err) {
+			window.scrollTo(0, targetTop);
+		}
+	}
+
 	function closeInline() {
 		if (!isOpen()) { return; }
 		inlineOpen = false;
 		panel.hidden = true;
 		input.setAttribute('aria-expanded', 'false');
 		lastSpace = -1;
+		setSearchMode('');
+		state = {};
+		wantUsage = '';
+		pendingChoose = false;
+		renderChips();
+		setLabel('');
 		setOptions([]);
 		onClose();
 	}
@@ -2534,8 +2761,50 @@
 		inlineHosts.push({
 			visible: function () { return input.getClientRects().length > 0; },
 			activate: function (which, bike) {
-				if (bike && isOpen()) { closeInline(); }
-				open(which, undefined, bike);
+				if (bike) {
+					if (isOpen()) { closeInline(); }
+					open(which, undefined, bike);
+					scrollHeaderIntoView();
+					fitPanel();
+					return;
+				}
+				var nextMode = normalizeSearchMode(which);
+				if (nextMode) {
+					if (bikeCtl && bikeBusy) {
+						bikeCtl.abort();
+						delete memo[bikeUrl];
+					}
+					if (productCtl && productBusy) {
+						productCtl.abort();
+						delete memo[productUrl];
+					}
+					seq++;
+					clearTimeout(timer);
+					busy(false);
+					cancelMiss();
+					input.value = '';
+					syncField();
+					syncClear();
+					state = {};
+					wantUsage = '';
+					pendingChoose = false;
+					active = -1;
+				}
+				if (isOpen()) {
+					if ((which === 'moto' && C.bikes) || which === 'size') {
+						setTab(which);
+					}
+					setSearchMode(nextMode);
+					renderChips();
+					input.focus({ preventScroll: true });
+					refresh();
+					scrollHeaderIntoView();
+					fitPanel();
+					return;
+				}
+				open(which, undefined, undefined, nextMode);
+				scrollHeaderIntoView();
+				fitPanel();
 			},
 		});
 		syncClear();
@@ -2575,7 +2844,10 @@
 			window.visualViewport.addEventListener('resize', scheduleFitPanel);
 			window.visualViewport.addEventListener('scroll', scheduleFitPanel);
 		}
-		window.addEventListener('resize', scheduleFitPanel);
+		window.addEventListener('resize', function () {
+			if (searchMode) { applySearchPlaceholder(); }
+			scheduleFitPanel();
+		});
 		window.addEventListener('scroll', scheduleFitPanel, { passive: true });
 	} else {
 		dlg.addEventListener('close', onClose);

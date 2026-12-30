@@ -267,6 +267,54 @@ final class ProductIndexRepository {
 	}
 
 	/**
+	 * Batch-checks which product IDs are currently available in the catalog (same criteria as CatalogFilters:
+	 * published top-level product, not excluded from catalog, and _stock_status != 'outofstock').
+	 *
+	 * @param array<int,int> $product_ids Product IDs.
+	 * @return array<int,bool> Map of in-stock product_id => true.
+	 */
+	public static function catalog_in_stock_ids( array $product_ids ): array {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $product_ids ), static fn( int $id ): bool => $id > 0 ) ) );
+		if ( empty( $ids ) || ! isset( $GLOBALS['wpdb'] ) || ! is_object( $GLOBALS['wpdb'] ) ) {
+			return array();
+		}
+		global $wpdb;
+		$in       = implode( ',', $ids );
+		$posts    = $wpdb->posts;
+		$postmeta = $wpdb->postmeta;
+		$tr       = $wpdb->term_relationships;
+		$tt       = $wpdb->term_taxonomy;
+		$t        = $wpdb->terms;
+
+		$found = $wpdb->get_col(
+			"SELECT p.ID
+			FROM {$posts} p
+			LEFT JOIN {$postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_stock_status'
+			WHERE p.ID IN ({$in})
+				AND p.post_type = 'product'
+				AND p.post_status = 'publish'
+				AND p.post_parent = 0
+				AND LOWER(TRIM(COALESCE(pm.meta_value, 'instock'))) != 'outofstock'
+				AND NOT EXISTS (
+					SELECT 1
+					FROM {$tr} trv
+					INNER JOIN {$tt} ttv ON ttv.term_taxonomy_id = trv.term_taxonomy_id AND ttv.taxonomy = 'product_visibility'
+					INNER JOIN {$t} tv ON tv.term_id = ttv.term_id AND tv.slug = 'exclude-from-catalog'
+					WHERE trv.object_id = p.ID
+				)"
+		);
+
+		$map = array();
+		foreach ( is_array( $found ) ? $found : array() as $pid ) {
+			$id = (int) $pid;
+			if ( $id > 0 ) {
+				$map[ $id ] = true;
+			}
+		}
+		return $map;
+	}
+
+	/**
 	 * Queries candidate product rows matching front/rear accepted size IDs (indexed lookup, no term joins).
 	 *
 	 * @param array<int,int> $front_size_ids Accepted front size IDs.
@@ -514,6 +562,47 @@ final class ProductIndexRepository {
 				"SELECT product_id, in_stock FROM {$idx} WHERE position = 'kit' AND ( front_size_id = %d OR rear_size_id = %d )",
 				$size['id'],
 				$size['id']
+			);
+		}
+		$rows = $wpdb->get_results( $sql, ARRAY_A );
+		$out  = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$out[ (int) $row['product_id'] ] = 0 !== (int) $row['in_stock'];
+		}
+		return $out;
+	}
+
+	/**
+	 * Kits matching a specific rear size, and optionally a specific front size (strictly by real axle position).
+	 *
+	 * @param string $rear_canonical  Canonical rear tire size (required).
+	 * @param string $front_canonical Optional canonical front tire size.
+	 * @return array<int,bool> Product ID => in stock.
+	 */
+	public static function kit_ids_by_position( string $rear_canonical, string $front_canonical = '' ): array {
+		if ( '' === $rear_canonical ) {
+			return array();
+		}
+		global $wpdb;
+		$idx  = self::table();
+		$rear = CatalogRepository::find_size_by_canonical( $rear_canonical );
+		if ( null === $rear ) {
+			return array();
+		}
+		if ( '' !== $front_canonical ) {
+			$front = CatalogRepository::find_size_by_canonical( $front_canonical );
+			if ( null === $front ) {
+				return array();
+			}
+			$sql = $wpdb->prepare(
+				"SELECT product_id, in_stock FROM {$idx} WHERE position = 'kit' AND rear_size_id = %d AND front_size_id = %d",
+				$rear['id'],
+				$front['id']
+			);
+		} else {
+			$sql = $wpdb->prepare(
+				"SELECT product_id, in_stock FROM {$idx} WHERE position = 'kit' AND rear_size_id = %d",
+				$rear['id']
 			);
 		}
 		$rows = $wpdb->get_results( $sql, ARRAY_A );

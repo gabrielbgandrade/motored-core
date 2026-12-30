@@ -598,7 +598,10 @@
 			if (!r.ok) {
 				return;
 			}
-			var text = fmt(t.compatLoop || t.compatWith, pf.label) + ' · ' + positionText(r);
+			var text = fmt(t.compatLoop || t.compatWith, pf.label);
+			if (r.ps[0] !== 'kit') {
+				text += ' · ' + positionText(r);
+			}
 			var icon = el('span', BADGE + ' ' + BADGE + '--ok ' + BADGE + '--loop ' + BADGE + '--icon');
 			icon.tabIndex = 0;
 			icon.setAttribute('role', 'img');
@@ -614,7 +617,11 @@
 		}
 		var badge;
 		if (r.ok) {
-			badge = el('p', BADGE + ' ' + BADGE + '--ok ' + BADGE + '--loop', '✓ ' + fmt(t.compatLoop || t.compatWith, pf.label) + ' · ' + positionText(r));
+			var loopLabel = fmt(t.compatLoop || t.compatWith, pf.label);
+			if (r.ps[0] !== 'kit') {
+				loopLabel += ' · ' + positionText(r);
+			}
+			badge = el('p', BADGE + ' ' + BADGE + '--ok ' + BADGE + '--loop', '✓ ' + loopLabel);
 			badge.title = detailText(r, fit);
 		}
 		if (badge) {
@@ -679,6 +686,7 @@
 
 		if (!primaryPf) {
 			var ask = el('div', BADGE + ' ' + BADGE + '--empty');
+			ask.setAttribute('data-bike-style', 'sport');
 			var lead = el('div', BADGE + '__lead');
 			lead.append(bikeIcon(), el('p', BADGE + '__title', t.askFit || ''));
 			ask.appendChild(lead);
@@ -698,9 +706,10 @@
 			D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'compatibility_check', data: { product_id: checkPid, moto: primaryPf.slug, fits: !!r.ok } } }));
 		}
 		var actions = el('div', BADGE + '__actions');
-		// From a product page, always send the shopper straight to the filtered catalog (?moto=...) for fast comparison.
+		// Incompatible products still link to the catalog filtered by this motorcycle.
 		var catalogUrl = urlWithMoto(primaryPf.slug, '', shopUrl());
 		var box = el('div', BADGE + ' ' + (r.ok ? BADGE + '--ok' : BADGE + '--no'));
+		box.setAttribute('data-bike-style', cleanStyle(primaryPf.style));
 		var body = el('div', BADGE + '__body');
 		var totalCnt = primaryPf.counts && typeof primaryPf.counts.all === 'number' ? primaryPf.counts.all : null;
 		var allLabel = totalCnt !== null && t.seeCompatCount ? fmt(t.seeCompatCount, totalCnt) : (t.seeCompat || '');
@@ -710,25 +719,13 @@
 		}
 
 		if (r.ok) {
-			// A kit is not "una cubierta": say what the shopper is looking at.
+			// One sentence. A kit is not "una cubierta". No size copy and no catalog link.
 			var okTpl = showConsulted ? (t.compatConsulted || t.compatWith) : (r.ps[0] === 'kit' && t.compatWithKit ? t.compatWithKit : t.compatWith);
-			body.appendChild(el('p', BADGE + '__title', '✓ ' + fmt(okTpl, primaryPf.label)));
-			body.appendChild(el('p', BADGE + '__meta', detailText(r, fit)));
-			var okSizes = sizeLinks(primaryPf);
-			if (okSizes) {
-				body.appendChild(okSizes);
-			}
-			var all = el('a', BADGE + '__link', allLabel);
-			all.href = catalogUrl;
-			actions.appendChild(all);
+			body.appendChild(el('p', BADGE + '__title', fmt(okTpl, primaryPf.label)));
 		} else {
-			// With an active or consulted bike the product page always tells the truth.
+			// Incompatible states stay, without the factory-size description.
 			var noTpl = showConsulted ? (t.incompatConsulted || t.incompatWith) : (fit && fit.p === 'kit' && t.incompatWithKit ? t.incompatWithKit : t.incompatWith);
 			body.appendChild(el('p', BADGE + '__title', fmt(noTpl || '', primaryPf.label)));
-			var noSizes = sizeLinks(primaryPf);
-			if (noSizes) {
-				body.appendChild(noSizes);
-			}
 			if (totalCnt === 0) {
 				if (t.noTiresForBike) {
 					body.appendChild(el('p', BADGE + '__meta', fmt(t.noTiresForBike, primaryPf.label)));
@@ -774,15 +771,20 @@
 			}
 		}
 
-		if (picker) {
-			actions.appendChild(pickerButton(picker, t.checkAnotherBike || t.changeBike || '', BADGE + '__link'));
-		} else {
-			var gTrigger = garageTriggerLink(t.viewGarage || '', BADGE + '__link', picker);
-			if (gTrigger) {
-				actions.appendChild(gTrigger);
+		// A positive fit is the sentence plus the bike icon. Incompatible states keep the catalog link and the change-bike control.
+		if (!r.ok) {
+			if (picker) {
+				actions.appendChild(pickerButton(picker, t.checkAnotherBike || t.changeBike || '', BADGE + '__link'));
+			} else {
+				var gTrigger = garageTriggerLink(t.viewGarage || '', BADGE + '__link', picker);
+				if (gTrigger) {
+					actions.appendChild(gTrigger);
+				}
 			}
 		}
-		body.appendChild(actions);
+		if (actions.childNodes.length) {
+			body.appendChild(actions);
+		}
 		box.append(bikeIcon(), body);
 		status.appendChild(box);
 	}
@@ -793,11 +795,25 @@
 			box.textContent = '';
 			if (!c.garageCta || !pf) {
 				box.hidden = true;
+				box.removeAttribute('data-bike-style');
 				return;
 			}
-			box.appendChild(el('span', 'motored-garage-cta__lead', fmt(t.ctaLead, pf.label) + ' '));
-			var link = el('a', 'motored-garage-cta__link', t.ctaLink || '');
-			link.href = urlWithMoto(pf.slug, '', shopUrl());
+			box.setAttribute('data-bike-style', cleanStyle(pf.style));
+			var icon = el('span', 'motored-garage-cta__icon');
+			icon.setAttribute('aria-hidden', 'true');
+			var pos = box.dataset.catalogPosition === 'kit' ? 'kit' : '';
+			var lead = el('span', 'motored-garage-cta__lead');
+			lead.appendChild(icon);
+			var link = el('a', 'motored-garage-cta__link');
+			if (box.dataset.compact === '1') {
+				lead.appendChild(D.createTextNode(fmt((pos === 'kit' ? t.ctaKitsForBike : t.ctaTiresForBike) || t.ctaLead, pf.label)));
+				link.appendChild(lead);
+			} else {
+				lead.appendChild(D.createTextNode(fmt(t.ctaLead, pf.label)));
+				box.appendChild(lead);
+				link.textContent = (pos === 'kit' ? (t.ctaLinkKit || t.ctaLink) : t.ctaLink) || '';
+			}
+			link.href = urlWithMoto(pf.slug, pos, shopUrl());
 			link.addEventListener('click', function () {
 				D.dispatchEvent(new CustomEvent('motored-analytics', { detail: { name: 'garage_cta', data: { moto: pf.slug } } }));
 				window.motoredUi && window.motoredUi.track('garage_cta', { moto: pf.slug });

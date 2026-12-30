@@ -27,7 +27,8 @@
 		filter_posicion: 'position', filter_ancho: 'width', filter_perfil: 'profile', filter_rodado: 'rim',
 		'filter_indice-carga': 'load', 'filter_indice-velocidad': 'speed', filter_construccion: 'construction',
 		filter_camara: 'tube', filter_uso: 'usage', product_brand: 'brand', product_tag: 'tag', pos: 'axle',
-		moto: 'motorcycle', oferta: 'sale', stock: 'stock', kit_medida: 'kit_size'
+		moto: 'motorcycle', oferta: 'sale', stock: 'stock', kit_medida: 'kit_size',
+		kit_trasera: 'kit_rear', kit_delantera: 'kit_front'
 	};
 
 	function signal(name, data) {
@@ -96,6 +97,32 @@
 	function normalizeText(value) {
 		var s = String(value || '').toLowerCase();
 		return typeof s.normalize === 'function' ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s;
+	}
+
+	function normalizeSize(value) {
+		return normalizeText(value).replace(/[\s/.-]+/g, '');
+	}
+
+	function syncApplyVisibility(box) {
+		var desktop = isDesktop();
+		var foot = box.querySelector('.motored-filters__foot');
+		var apply = box.querySelector('[data-role="apply"]');
+		if (foot) {
+			foot.hidden = desktop;
+		}
+		if (apply) {
+			apply.hidden = desktop;
+			if (desktop) {
+				apply.setAttribute('aria-hidden', 'true');
+				apply.tabIndex = -1;
+			} else {
+				if (typeof apply.removeAttribute === 'function') {
+					apply.removeAttribute('aria-hidden');
+					apply.removeAttribute('tabindex');
+				}
+				apply.tabIndex = 0;
+			}
+		}
 	}
 
 	function syncScrollShadow(list) {
@@ -334,12 +361,18 @@
 		var moto = box.dataset.moto || '';
 		var pos = box.querySelector('[data-facet="pos"]') ? '' : box.dataset.pos || '';
 		var kit = box.dataset.kit || '';
+		var kitRear = box.dataset.kitRear || '';
+		var kitFront = kitRear ? (box.dataset.kitFront || '') : '';
+		var initialKitRear = kitRear;
+		var initialKitFront = kitFront;
 		var apply = box.querySelector('[data-role="apply"]');
 		var extra = {};
 		var initial = {};
 		try {
 			extra = JSON.parse(box.dataset.extra || '{}') || {};
 		} catch (e) {}
+
+		syncApplyVisibility(box);
 
 		// Facet options only: the quick filters inside the panel (2.15) are plain links handled by AJAX_LINK_SEL.
 		var opts = box.querySelectorAll('.motored-opt[data-facet]');
@@ -354,6 +387,12 @@
 					n++;
 				}
 			});
+			if (kitRear !== initialKitRear) {
+				n++;
+			}
+			if (kitFront !== initialKitFront) {
+				n++;
+			}
 			return n;
 		}
 
@@ -362,24 +401,7 @@
 			var operators = JSON.parse(box.dataset.operators || '{}');
 			var params = [];
 			var byFacet = {};
-			for (var k in extra) {
-				if (extra[k]) {
-					params.push(encodeURIComponent(k) + '=' + encodeURIComponent(extra[k]));
-				}
-			}
-			if (moto) {
-				params.push('moto=' + encodeURIComponent(moto));
-				if (pos) {
-					params.push('pos=' + encodeURIComponent(pos));
-				}
-			}
-			if (kit) {
-				params.push('kit_medida=' + encodeURIComponent(kit));
-			}
-			var hasStockOpt = !!box.querySelector('[data-facet="stock"]');
-			if (!hasStockOpt && box.dataset.stock) {
-				params.push('stock=1');
-			}
+			var attrOrder = ['posicion', 'ancho', 'perfil', 'rodado', 'indice-carga', 'indice-velocidad', 'construccion', 'camara', 'uso'];
 			box.querySelectorAll('.motored-opt.is-active').forEach(function (a) {
 				var f = a.dataset.facet;
 				var s = a.dataset.slug;
@@ -391,17 +413,42 @@
 					byFacet[f].push(s);
 				}
 			});
-			for (var fk in byFacet) {
-				if (fk === 'oferta') {
-					params.push('oferta=1');
-				} else if (fk === 'stock') {
-					params.push('stock=1');
-				} else if (fk === 'product_brand') {
-					params.push('product_brand=' + byFacet[fk].map(encodeURIComponent).join(','));
-				} else if (fk === 'pos') {
-					params.push('pos=' + encodeURIComponent(byFacet[fk][0]));
-				} else {
+			Object.keys(extra).sort().forEach(function (k) {
+				if (extra[k]) {
+					params.push(encodeURIComponent(k) + '=' + encodeURIComponent(extra[k]));
+				}
+			});
+			if (moto) {
+				params.push('moto=' + encodeURIComponent(moto));
+				var activePos = (byFacet.pos && byFacet.pos.length) ? byFacet.pos[0] : pos;
+				if (activePos) {
+					params.push('pos=' + encodeURIComponent(activePos));
+				}
+			}
+			attrOrder.forEach(function (fk) {
+				if (byFacet[fk] && byFacet[fk].length) {
+					byFacet[fk].sort();
 					params.push('filter_' + encodeURIComponent(fk) + '=' + byFacet[fk].map(encodeURIComponent).join(','), 'query_type_' + encodeURIComponent(fk) + '=' + (operators[fk] || 'or'));
+				}
+			});
+			if (byFacet.product_brand && byFacet.product_brand.length) {
+				byFacet.product_brand.sort();
+				params.push('product_brand=' + byFacet.product_brand.map(encodeURIComponent).join(','));
+			}
+			if (byFacet.oferta && byFacet.oferta.length) {
+				params.push('oferta=1');
+			}
+			var hasStockOpt = !!box.querySelector('[data-facet="stock"]');
+			if ((byFacet.stock && byFacet.stock.length) || (!hasStockOpt && box.dataset.stock)) {
+				params.push('stock=1');
+			}
+			if (kit) {
+				params.push('kit_medida=' + encodeURIComponent(kit));
+			}
+			if (kitRear) {
+				params.push('kit_trasera=' + encodeURIComponent(kitRear));
+				if (kitFront) {
+					params.push('kit_delantera=' + encodeURIComponent(kitFront));
 				}
 			}
 			new URLSearchParams(params.join('&')).forEach(function (value, key) {
@@ -416,12 +463,14 @@
 			}
 			var n = pendingCount();
 			if (n > 0) {
-				apply.textContent = T.viewProducts || T.apply || apply.textContent;
+				apply.textContent = T.apply || T.viewProducts || apply.textContent;
 				return;
 			}
 			var rawTotal = box.dataset.total !== undefined ? box.dataset.total : apply.dataset.total;
 			var total = rawTotal !== undefined && rawTotal !== '' ? Number(rawTotal) : NaN;
-			if (Number.isFinite(total)) {
+			if (total === 0 && T.closeFilters) {
+				apply.textContent = T.closeFilters;
+			} else if (Number.isFinite(total)) {
 				var tpl = total === 1 ? T.viewCountOne : T.viewCountMany;
 				apply.textContent = tpl ? tpl.replace('%d', total) : (T.viewProducts || apply.textContent);
 			} else {
@@ -480,6 +529,282 @@
 			});
 		});
 
+		// Directional kit sizes (Combos): searchable Rear -> dependent Front.
+		var kitBox = box.querySelector('[data-role="kit-sizes"]');
+		if (kitBox) {
+			var kitPairs = {};
+			try {
+				kitPairs = JSON.parse(kitBox.dataset.kitPairs || '{}') || {};
+			} catch (e) {}
+			var rearInput = kitBox.querySelector('[data-role="kit-rear-input"]');
+			var rearClear = kitBox.querySelector('[data-role="kit-rear-clear"]');
+			var rearList = kitBox.querySelector('[data-role="kit-rear-list"]');
+			var rearEmpty = kitBox.querySelector('[data-role="kit-rear-empty"]');
+			var frontSelect = kitBox.querySelector('[data-role="kit-front-select"]');
+			var rearItems = rearList ? Array.prototype.slice.call(rearList.querySelectorAll('li[data-size]')) : [];
+			var focusedIdx = -1;
+			var blurTimer = null;
+
+			function visibleRearItems() {
+				return rearItems.filter(function (li) { return !li.hidden; });
+			}
+
+			function setFocused(idx) {
+				var visible = visibleRearItems();
+				rearItems.forEach(function (li) { li.classList.remove('is-focused'); });
+				if (!visible.length || idx < 0 || idx >= visible.length) {
+					focusedIdx = -1;
+					if (rearInput && typeof rearInput.removeAttribute === 'function') {
+						rearInput.removeAttribute('aria-activedescendant');
+					}
+					return;
+				}
+				focusedIdx = idx;
+				var item = visible[idx];
+				item.classList.add('is-focused');
+				if (rearInput && item.id) {
+					rearInput.setAttribute('aria-activedescendant', item.id);
+				}
+				if (typeof item.scrollIntoView === 'function') {
+					item.scrollIntoView({ block: 'nearest' });
+				}
+			}
+
+			function filterRearList(query) {
+				var qRaw = normalizeText(query).trim();
+				var qNorm = normalizeSize(query);
+				var shown = 0;
+				rearItems.forEach(function (li) {
+					var size = li.dataset.size || '';
+					var match = !qRaw || normalizeText(size).indexOf(qRaw) >= 0 || (qNorm && normalizeSize(size).indexOf(qNorm) >= 0);
+					li.hidden = !match;
+					if (match) {
+						shown++;
+					}
+				});
+				if (rearEmpty) {
+					rearEmpty.hidden = shown > 0;
+				}
+				setFocused(-1);
+			}
+
+			function openRearList(query) {
+				if (!rearList) {
+					return;
+				}
+				filterRearList(query);
+				rearList.hidden = false;
+				if (rearInput) {
+					rearInput.setAttribute('aria-expanded', 'true');
+				}
+			}
+
+			function closeRearList() {
+				if (rearList) {
+					rearList.hidden = true;
+				}
+				if (rearEmpty) {
+					rearEmpty.hidden = true;
+				}
+				if (rearInput) {
+					rearInput.setAttribute('aria-expanded', 'false');
+				}
+				setFocused(-1);
+			}
+
+			function syncRearState() {
+				rearItems.forEach(function (li) {
+					var active = !!kitRear && li.dataset.size === kitRear;
+					li.classList.toggle('is-active', active);
+					li.setAttribute('aria-selected', active ? 'true' : 'false');
+				});
+				if (rearClear) {
+					rearClear.hidden = !kitRear;
+				}
+			}
+
+			function syncFrontSelect() {
+				if (!frontSelect) {
+					return;
+				}
+				frontSelect.innerHTML = '';
+				if (!kitRear) {
+					frontSelect.disabled = true;
+					var placeholder = document.createElement('option');
+					placeholder.value = '';
+					placeholder.textContent = T.kitFrontChooseRear || 'Choose rear first';
+					frontSelect.appendChild(placeholder);
+					frontSelect.value = '';
+					return;
+				}
+				frontSelect.disabled = false;
+				var allOpt = document.createElement('option');
+				allOpt.value = '';
+				allOpt.textContent = T.kitFrontAll || 'All front sizes';
+				frontSelect.appendChild(allOpt);
+				var list = Array.isArray(kitPairs[kitRear]) ? kitPairs[kitRear] : [];
+				var foundSelected = false;
+				list.forEach(function (entry) {
+					var opt = document.createElement('option');
+					opt.value = entry.size;
+					opt.textContent = entry.size + ' (' + entry.count + ')';
+					if (entry.size === kitFront) {
+						opt.selected = true;
+						foundSelected = true;
+					}
+					frontSelect.appendChild(opt);
+				});
+				if (kitFront && !foundSelected) {
+					var missingOpt = document.createElement('option');
+					missingOpt.value = kitFront;
+					missingOpt.textContent = kitFront + ' (0)';
+					missingOpt.selected = true;
+					frontSelect.appendChild(missingOpt);
+				}
+				frontSelect.value = kitFront;
+			}
+
+			function commitRear(nextRear) {
+				var clean = String(nextRear || '').trim();
+				if (clean === kitRear) {
+					if (rearInput) {
+						rearInput.value = kitRear;
+					}
+					closeRearList();
+					return;
+				}
+				kitRear = clean;
+				kitFront = '';
+				box.dataset.kitRear = kitRear;
+				box.dataset.kitFront = '';
+				if (rearInput) {
+					rearInput.value = kitRear;
+				}
+				closeRearList();
+				syncRearState();
+				syncFrontSelect();
+				if (isDesktop()) {
+					track('filter_apply', { changes: 1, mode: 'instant' });
+					applyAjax(buildUrl(), true, { changes: 1, mode: 'instant' });
+				} else {
+					refreshApply();
+				}
+			}
+
+			if (rearInput) {
+				rearInput.addEventListener('focus', function () {
+					if (blurTimer) {
+						clearTimeout(blurTimer);
+						blurTimer = null;
+					}
+					openRearList('');
+				});
+				rearInput.addEventListener('click', function () {
+					if (rearList && rearList.hidden) {
+						openRearList('');
+					}
+				});
+				rearInput.addEventListener('input', function () {
+					openRearList(rearInput.value);
+				});
+				rearInput.addEventListener('search', function () {
+					if (rearInput.value === '' && kitRear !== '') {
+						commitRear('');
+					}
+				});
+				rearInput.addEventListener('keydown', function (e) {
+					if (e.key === 'ArrowDown') {
+						e.preventDefault();
+						if (rearList && rearList.hidden) {
+							openRearList('');
+						}
+						var visDown = visibleRearItems();
+						if (visDown.length) {
+							setFocused((focusedIdx + 1) % visDown.length);
+						}
+					} else if (e.key === 'ArrowUp') {
+						e.preventDefault();
+						if (rearList && rearList.hidden) {
+							openRearList('');
+						}
+						var visUp = visibleRearItems();
+						if (visUp.length) {
+							setFocused(focusedIdx <= 0 ? visUp.length - 1 : focusedIdx - 1);
+						}
+					} else if (e.key === 'Enter') {
+						e.preventDefault();
+						var visEnter = visibleRearItems();
+						if (focusedIdx >= 0 && visEnter[focusedIdx]) {
+							commitRear(visEnter[focusedIdx].dataset.size || '');
+						} else if (rearInput.value.trim() === '') {
+							commitRear('');
+						} else {
+							var typedNorm = normalizeSize(rearInput.value);
+							var exact = rearItems.find(function (li) {
+								return normalizeSize(li.dataset.size || '') === typedNorm;
+							});
+							if (exact) {
+								commitRear(exact.dataset.size || '');
+							} else if (visEnter.length === 1) {
+								commitRear(visEnter[0].dataset.size || '');
+							}
+						}
+					} else if (e.key === 'Escape') {
+						e.preventDefault();
+						rearInput.value = kitRear;
+						closeRearList();
+					}
+				});
+				rearInput.addEventListener('blur', function () {
+					blurTimer = setTimeout(function () {
+						rearInput.value = kitRear;
+						closeRearList();
+					}, 150);
+				});
+			}
+
+			if (rearList) {
+				rearList.addEventListener('mousedown', function (e) {
+					e.preventDefault();
+				});
+				rearList.addEventListener('click', function (e) {
+					var opt = e.target && e.target.closest ? e.target.closest('li[data-size]') : null;
+					if (!opt || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+						return;
+					}
+					e.preventDefault();
+					commitRear(opt.dataset.size || '');
+				});
+			}
+
+			if (rearClear) {
+				rearClear.addEventListener('click', function (e) {
+					e.preventDefault();
+					commitRear('');
+					if (rearInput && typeof rearInput.focus === 'function') {
+						rearInput.focus();
+					}
+				});
+			}
+
+			if (frontSelect) {
+				frontSelect.addEventListener('change', function () {
+					var nextFront = kitRear ? (frontSelect.value || '') : '';
+					if (nextFront === kitFront) {
+						return;
+					}
+					kitFront = nextFront;
+					box.dataset.kitFront = kitFront;
+					if (isDesktop()) {
+						track('filter_apply', { changes: 1, mode: 'instant' });
+						applyAjax(buildUrl(), true, { changes: 1, mode: 'instant' });
+					} else {
+						refreshApply();
+					}
+				});
+			}
+		}
+
 		// Inline facet search (live client-side filter, no AJAX request).
 		box.querySelectorAll('[data-role="facet-search"]').forEach(function (input) {
 			var panel = input.closest('.motored-acc__panel');
@@ -521,6 +846,16 @@
 	}
 
 	initAll();
+
+	if (window.matchMedia) {
+		var desktopMq = window.matchMedia(DESKTOP_MQ);
+		var onViewportChange = function () {
+			document.querySelectorAll('[data-motored-filters]').forEach(syncApplyVisibility);
+		};
+		if (desktopMq && typeof desktopMq.addEventListener === 'function') {
+			desktopMq.addEventListener('change', onViewportChange);
+		}
+	}
 
 	// Quick bar, catalog motorcycle bar (All / Front / Rear / Kits, Remove, Switch, Mi Garage CTA / modal)
 	// and theme catalog links marked [data-motored-ajax] (contract 1.18): apply via AJAX with loading UI.

@@ -159,8 +159,13 @@ final class GarageAssets {
 				/* translators: %s: motorcycle removed to make room in My Garage. */
 				'garageFull'           => __( 'My Garage was full, so %s was removed.', 'motored-core' ),
 				/* translators: %s: active motorcycle label. */
-				'ctaLead'              => __( 'Your motorcycle: %s.', 'motored-core' ),
-				'ctaLink'              => __( 'View only tires that fit it', 'motored-core' ),
+				'ctaLead'              => __( 'Your motorcycle · %s', 'motored-core' ),
+				'ctaLink'              => __( 'View compatible tires', 'motored-core' ),
+				'ctaLinkKit'           => __( 'View compatible kits', 'motored-core' ),
+				/* translators: %s: active motorcycle label. */
+				'ctaTiresForBike'      => __( 'View tires for %s', 'motored-core' ),
+				/* translators: %s: active motorcycle label. */
+				'ctaKitsForBike'       => __( 'View kits for %s', 'motored-core' ),
 				'otherBikes'           => __( 'Your other motorcycles:', 'motored-core' ),
 				'pairFront'            => __( 'Complete the set: front tires', 'motored-core' ),
 				/* translators: %d: matching front tire count. */

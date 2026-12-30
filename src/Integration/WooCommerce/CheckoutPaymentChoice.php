@@ -25,6 +25,8 @@ final class CheckoutPaymentChoice {
 	public function register(): void {
 		add_filter( 'woocommerce_default_payment_method', array( $this, 'default_method' ), 100, 2 );
 		add_action( 'wp', array( $this, 'restore' ), 1 );
+		add_action( 'woocommerce_cart_emptied', array( $this, 'clear_if_empty' ), 10, 0 );
+		add_action( 'woocommerce_cart_item_removed', array( $this, 'clear_if_empty' ), 10, 0 );
 		add_action( 'woocommerce_checkout_update_order_review', array( $this, 'update' ), 1 );
 		add_filter( 'woocommerce_checkout_posted_data', array( $this, 'posted' ), 1 );
 	}
@@ -76,6 +78,14 @@ final class CheckoutPaymentChoice {
 	public static function choice(): string {
 		$value = WC()->session ? WC()->session->get( self::SESSION_KEY ) : '';
 		return is_string( $value ) ? $value : '';
+	}
+
+	/** A new cart must not inherit a discount or gateway from a previous purchase. */
+	public function clear_if_empty(): void {
+		$cart = CheckoutState::cart();
+		if ( null !== $cart && $cart->is_empty() && '' !== self::choice() ) {
+			self::clear();
+		}
 	}
 
 	/** Clear both the explicit choice and any plan attached to it. */

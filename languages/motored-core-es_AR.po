@@ -1728,12 +1728,12 @@ msgstr "%1$s: %2$s"
 #. translators: 1: plan name (e.g. "6 interest-free installments"), 2: amount of each installment
 #: src/Modules/PaymentPlans/Presenter.php:98
 #, php-format
-msgid "%1$s of %2$s"
-msgstr "%1$s de %2$s"
+msgid "in %1$s of %2$s"
+msgstr "en %1$s de %2$s"
 
 #: src/Modules/PaymentPlans/Presenter.php:108
-msgid "Discount for paying by transfer, account money or cash"
-msgstr "Descuento por pago con transferencia, dinero en cuenta o efectivo"
+msgid "Cash / transfer discount"
+msgstr "Descuento contado / transferencia"
 
 #. translators: %d: number of installments
 #: src/Modules/PaymentPlans/Presenter.php:113
@@ -4064,12 +4064,12 @@ msgstr "Tu sesión expiró. Recargá la página para guardar los cambios."
 #. translators: %s: active motorcycle label.
 #: src/Modules/MiGarage/GarageAssets.php:116
 #, php-format
-msgid "Your motorcycle: %s."
-msgstr "Tu moto: %s."
+msgid "Your motorcycle · %s"
+msgstr "Tu moto · %s"
 
 #: src/Modules/MiGarage/GarageAssets.php:117
-msgid "View only tires that fit it"
-msgstr "Ver solo las cubiertas que le quedan"
+msgid "View compatible tires"
+msgstr "Ver cubiertas compatibles"
 
 #: src/Modules/MiGarage/GarageAssets.php:118
 msgid "Your other motorcycles:"
@@ -9342,7 +9342,7 @@ msgstr "¿Buscás cubiertas para tu moto?"
 
 #: src/Modules/CatalogFilters/SearchBikeSuggest.php
 msgid "We found these motorcycles"
-msgstr "Encontramos estas motos"
+msgstr "¿Cuál es tu moto?"
 
 #: src/Modules/CatalogFilters/SearchBikeSuggest.php
 msgid "Choose it and we show you only the tires that fit it."
@@ -10026,7 +10026,7 @@ msgid "Choose a product option to calculate shipping."
 msgstr "Elegí una opción del producto para calcular el envío."
 
 msgid "We don’t have that year for this model. Which year is your motorcycle?"
-msgstr "No tenemos ese año para este modelo. ¿De qué año es tu moto?"
+msgstr "No tenemos registrado ese año. Revisá las versiones."
 
 msgid "One option available."
 msgstr "Una opción disponible."
@@ -10220,7 +10220,7 @@ msgstr "Elegís el plan de pago y confirmás el total final en el próximo paso.
 
 #: src/Modules/CatalogFilters/SearchBikeSuggest.php
 msgid "We could not find tires for that search"
-msgstr "No encontramos cubiertas para esa búsqueda"
+msgstr "No encontramos cubiertas"
 
 #: src/Modules/CatalogFilters/SearchBikeSuggest.php
 msgid "Check these similar sizes in stock or write to us with your motorcycle model."
@@ -10570,8 +10570,8 @@ msgstr "Total (retiro en local)"
 msgid "Total with shipping"
 msgstr "Total con envío"
 
-msgid "%1$s approx. of %2$s"
-msgstr "%1$s aprox. de %2$s"
+msgid "in %1$s approx. of %2$s"
+msgstr "en %1$s aprox. de %2$s"
 
 msgid "on products"
 msgstr "en productos"
@@ -10594,3 +10594,175 @@ msgstr "Con envío gratis"
 #: src/Modules/PaymentPlans/CheckoutPlans.php
 msgid "Pay in full"
 msgstr "Contado"
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "See more payment plans"
+msgstr "Ver más planes de pago"
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "You will continue on Mercado Pago to complete your payment."
+msgstr "Vas a continuar en Mercado Pago para completar el pago."
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type your motorcycle model. E.g.: Kawasaki Z400"
+msgstr "Escribí el modelo de tu moto. Ej.: Kawasaki Z400"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type your tire size. E.g.: 110/70-17"
+msgstr "Escribí la medida de tu cubierta. Ej.: 110/70-17"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type the model. E.g.: Z400"
+msgstr "Escribí el modelo. Ej.: Z400"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type the size. E.g.: 110/70-17"
+msgstr "Escribí la medida. Ej.: 110/70-17"
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type your motorcycle brand or model and pick it from the list."
+msgstr "Escribí la marca o el modelo de tu moto y elegilo de la lista."
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "110/70-17: width 110 mm · aspect ratio 70 % · rim 17″"
+msgstr "110/70-17: ancho 110 mm · perfil 70 % · rodado 17″"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Kit sizes"
+msgstr "Medidas del kit"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgctxt "kit tire size"
+msgid "Rear"
+msgstr "Trasera"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgctxt "kit tire size"
+msgid "Front"
+msgstr "Delantera"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "e.g. 150/70-17"
+msgstr "Ej. 150/70-17"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Clear rear size"
+msgstr "Quitar medida trasera"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Available rear sizes"
+msgstr "Medidas traseras disponibles"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "No matching sizes"
+msgstr "Sin medidas coincidentes"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Choose rear first"
+msgstr "Elegí primero la trasera"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "All front sizes"
+msgstr "Todas las delanteras"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Rear: %s"
+msgstr "Trasera: %s"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Front: %s"
+msgstr "Delantera: %s"
+
+#. translators: 1: number of installments, 2: approximate amount of each installment
+#: src/Modules/PaymentPlans/Presenter.php
+msgid "Up to %1$d interest-free payments of approx. %2$s"
+msgstr "Hasta %1$d cuotas sin interés de aprox. %2$s"
+
+#. translators: 1: number of installments, 2: amount of each installment
+#: src/Modules/PaymentPlans/Presenter.php
+msgid "Up to %1$d interest-free payments of %2$s"
+msgstr "Hasta %1$d cuotas sin interés de %2$s"
+
+#. translators: 1: discounted total price, 2: discount percentage without sign
+#: src/Modules/PaymentPlans/Presenter.php
+msgid "%1$s by bank transfer · %2$s%% OFF"
+msgstr "%1$s con transferencia · %2$s%% OFF"
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "On products (shipping is added to the total)."
+msgstr "Sobre productos (el envío se suma al total)."
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "On products."
+msgstr "Sobre productos."
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "Choose how you want to pay to confirm the total."
+msgstr "Elegí cómo querés pagar para confirmar el total."
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "Estimated total"
+msgstr "Total estimado"
+
+#: src/Integration/WooCommerce/CartLinkHooks.php
+msgid "None of the products in this link can be bought right now, so your cart was not changed."
+msgstr "Ninguno de los productos de este enlace se puede comprar ahora, así que no cambiamos tu carrito."
+
+#. translators: 1: quantity added, 2: product name
+#: src/Integration/WooCommerce/CartLinkHooks.php
+#, php-format
+msgid "Only %1$d of \"%2$s\" are available, so we added that quantity."
+msgstr "Solo hay %1$d unidad(es) disponible(s) de \"%2$s\", así que agregamos esa cantidad."
+
+#: src/Integration/WooCommerce/CartLinkHooks.php
+msgid "This link replaced the products you had in your cart."
+msgstr "Este enlace reemplazó los productos que tenías en tu carrito."
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+#, php-format
+msgid "Tire kits with rear %s"
+msgstr "Kits con trasera %s"
+
+#: src/Modules/MiGarage/GarageAssets.php
+msgid "View compatible kits"
+msgstr "Ver kits compatibles"
+
+#: src/Modules/MiGarage/GarageAssets.php
+#, php-format
+msgid "View tires for %s"
+msgstr "Ver cubiertas para %s"
+
+#: src/Modules/MiGarage/GarageAssets.php
+#, php-format
+msgid "View kits for %s"
+msgstr "Ver kits para %s"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+#, php-format
+msgid "Tire kits with %s"
+msgstr "Kits con %s"
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "These sizes are not equivalent. Confirm the size your motorcycle uses."
+msgstr "Estas medidas no son equivalentes. Confirmá cuál usa tu moto."
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Tell us your motorcycle model or tire size."
+msgstr "Decinos qué moto tenés o qué medida buscás."
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Try another search by motorcycle or tire size."
+msgstr "Probá buscar por moto o por medida."
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Choose your version to see the tires that fit."
+msgstr "Elegí la versión de tu moto."
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Other sizes in stock"
+msgstr "Otras medidas en stock"
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+#: src/Modules/CatalogFilters/StorefrontAssets.php
+msgid "Close filters"
+msgstr "Cerrar filtros"

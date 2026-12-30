@@ -16,6 +16,15 @@ if ( ! function_exists( 'wp_cache_get' ) ) {
 		return $found ? $store[ $key ] : false;
 	}
 
+	function wp_cache_get_multiple( $keys, $group = '', $force = false ) {
+		$store = $GLOBALS['motored_fake_cache'][ $group ] ?? array();
+		$out   = array();
+		foreach ( $keys as $key ) {
+			$out[ $key ] = array_key_exists( $key, $store ) ? $store[ $key ] : false;
+		}
+		return $out;
+	}
+
 	function wp_cache_set( $key, $data, $group = '', $expire = 0 ) {
 		$GLOBALS['motored_fake_cache'][ $group ][ $key ] = $data;
 		return true;

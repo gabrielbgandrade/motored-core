@@ -7,6 +7,7 @@
 
 namespace Motored\Core\Modules\Compatibility;
 
+use Motored\Core\Support\Cache;
 use Motored\Core\Support\RestCache;
 
 defined( 'ABSPATH' ) || exit;
@@ -138,6 +139,17 @@ final class RestController {
 		if ( $brand_id <= 0 ) {
 			return self::public_response( $request, array( 'models' => array() ) );
 		}
+		// Validate against already-cached published brand IDs so arbitrary bogus IDs never create Redis keys or hit SQL.
+		$brands    = CompatCache::remember(
+			'rest_brands',
+			static fn(): array => CatalogRepository::brands( true ),
+			CompatCache::BUCKET_CATALOG,
+			CompatCache::TTL_CATALOG
+		);
+		$brand_ids = array_map( 'intval', array_column( $brands, 'id' ) );
+		if ( ! in_array( $brand_id, $brand_ids, true ) ) {
+			return self::public_response( $request, array( 'models' => array() ) );
+		}
 		$items = CompatCache::remember(
 			'rest_models_v2_' . $brand_id,
 			static fn(): array => self::disambiguate_models(
@@ -199,24 +211,28 @@ final class RestController {
 		if ( $model_id <= 0 ) {
 			return self::public_response( $request, array( 'versions' => array() ) );
 		}
-		$items = CompatCache::remember(
-			'rest_years_' . $model_id,
-			static function () use ( $model_id ): array {
-				$out = array();
-				foreach ( CatalogRepository::published_versions_for_model( $model_id ) as $v ) {
-					$out[] = array(
-						'slug'      => $v['slug'],
-						'year_from' => $v['year_from'],
-						'year_to'   => $v['year_to'],
-						'years'     => MatchEngine::format_years( $v['year_from'], $v['year_to'] ),
-						'variant'   => $v['variant'],
-					);
-				}
-				return $out;
-			},
-			CompatCache::BUCKET_CATALOG,
-			CompatCache::TTL_CATALOG
-		);
+		$key = 'rest_years_' . $model_id;
+		if ( Cache::is_persistent() ) {
+			$found  = false;
+			$cached = Cache::get( $key, CompatCache::BUCKET_CATALOG, $found );
+			if ( $found && is_array( $cached ) ) {
+				return self::public_response( $request, array( 'versions' => $cached ) );
+			}
+		}
+		$items = array();
+		foreach ( CatalogRepository::published_versions_for_model( $model_id ) as $v ) {
+			$items[] = array(
+				'slug'      => $v['slug'],
+				'year_from' => $v['year_from'],
+				'year_to'   => $v['year_to'],
+				'years'     => MatchEngine::format_years( $v['year_from'], $v['year_to'] ),
+				'variant'   => $v['variant'],
+			);
+		}
+		// Never persist empty results for nonexistent model IDs (prevents Redis key growth from enumeration).
+		if ( ! empty( $items ) && Cache::is_persistent() ) {
+			Cache::set( $key, $items, CompatCache::TTL_CATALOG, CompatCache::BUCKET_CATALOG );
+		}
 		return self::public_response( $request, array( 'versions' => $items ) );
 	}
 
@@ -316,21 +332,39 @@ final class RestController {
 	}
 
 	/**
+	 * Cached per-position matching in-stock product counts for a motorcycle slug.
+	 *
+	 * @param string $slug Version slug.
+	 * @return array{all:int,front:int,rear:int,kit:int}|null
+	 */
+	public static function bike_in_stock_counts( string $slug ): ?array {
+		$clean = sanitize_title( $slug );
+		if ( '' === $clean || ! isset( $GLOBALS['wpdb'] ) || ! is_object( $GLOBALS['wpdb'] ) ) {
+			return null;
+		}
+		return MatchEngine::matching_in_stock_counts( $clean );
+	}
+
+	/**
 	 * Compact client-side profile consumed by compat-garage.js (`ev()` mirrors MatchEngine::evaluate_product()).
 	 *
 	 * @param array<string,mixed> $profile Output of MatchEngine::bike_profile().
 	 * @return array<string,mixed>
 	 */
 	public static function client_profile( array $profile ): array {
-		$slug     = (string) ( $profile['slug'] ?? '' );
-		$counts   = self::bike_counts( $slug );
-		$page_url = '' !== $slug && function_exists( 'apply_filters' )
+		$slug            = (string) ( $profile['slug'] ?? '' );
+		$counts          = self::bike_counts( $slug );
+		$in_stock_counts = null !== $counts ? self::bike_in_stock_counts( $slug ) : null;
+		$page_url        = '' !== $slug && function_exists( 'apply_filters' )
 			? (string) apply_filters( 'motored_compat_bike_page_url', '', $slug )
 			: '';
 
 		$out = self::fit_profile( $profile );
 		if ( null !== $counts ) {
 			$out['counts'] = $counts;
+			if ( null !== $in_stock_counts ) {
+				$out['inStockCounts'] = $in_stock_counts;
+			}
 			// Compatible tires per riding style ("dual" = mixed, "knobby"), only the styles the bike has: the finder's
 			// "Tire type" choice after the position.
 			$usage = $counts['all'] > 0 ? MatchEngine::matching_usage_counts( $slug ) : array();

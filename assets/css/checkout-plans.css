@@ -135,12 +135,48 @@
 	font-size: 0.9em;
 }
 
-.motored-checkout-total.is-loading .motored-checkout-total__value {
+.motored-checkout-total__pending {
+	margin: 0;
+	color: var(--motored-muted-color, color-mix(in srgb, currentColor 72%, transparent));
+	font-size: 0.9em;
+	line-height: 1.35;
+}
+
+.motored-checkout-total.is-loading .motored-checkout-total__value,
+.motored-checkout-total.is-loading .motored-checkout-total__pending {
 	display: none;
 }
 
 .motored-checkout-total.is-loading .motored-checkout-total__updating {
 	display: inline;
+}
+
+.motored-cart-plans {
+	margin: 0.75rem 0 1rem;
+	padding: 0.65rem 0.85rem;
+	border: 1px solid var(--motored-line-color, color-mix(in srgb, currentColor 16%, transparent));
+	border-radius: var(--motored-radius-size, 8px);
+	background: var(--motored-soft-color, color-mix(in srgb, currentColor 3%, transparent));
+	font-size: 0.85em;
+	line-height: 1.4;
+}
+
+.motored-cart-plans__line {
+	margin: 0;
+}
+
+.motored-cart-plans__line + .motored-cart-plans__line {
+	margin-top: 0.2rem;
+}
+
+.motored-cart-plans__line--cash {
+	font-weight: 600;
+}
+
+.motored-cart-plans__note {
+	margin: 0.3rem 0 0;
+	color: var(--motored-muted-color, color-mix(in srgb, currentColor 72%, transparent));
+	font-size: 0.9em;
 }
 
 .motored-ship-progress__live {
@@ -199,7 +235,7 @@
 	cursor: pointer;
 }
 
-@media (max-width: 849px) {
+@media (scripting: enabled) {
 	.motored-plan-selector.has-extra:not(.is-expanded) .motored-plan-option--extra:not(.is-selected):not(:has(:checked)) {
 		display: none;
 	}

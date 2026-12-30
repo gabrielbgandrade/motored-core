@@ -26,6 +26,20 @@ final class CartRates {
 	public const RULES = '2';
 
 	/**
+	 * Keeps shipping unselected when multiple options exist until the shopper explicitly picks one.
+	 *
+	 * @param mixed $fallback Fallback rate id.
+	 * @param mixed $rates    Available rates.
+	 * @return mixed
+	 */
+	public function chosen_method( $fallback, $rates ) {
+		if ( ! Config::enabled() || ! is_array( $rates ) || count( $rates ) <= 1 ) {
+			return $fallback;
+		}
+		return '';
+	}
+
+	/**
 	 * Normalizes Argentine destinations.
 	 *
 	 * @param mixed $packages Packages.

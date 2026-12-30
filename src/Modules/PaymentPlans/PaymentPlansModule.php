@@ -74,11 +74,11 @@ final class PaymentPlansModule implements Module {
 		PlanHooks::register_loop( array( $store, 'render_loop' ) );
 		PlanHooks::register_variation( array( $store, 'filter_variation' ) );
 		add_shortcode( Storefront::SHORTCODE, array( $store, 'shortcode' ) );
-		PlanHooks::register_cart( array( $store, 'render_cart' ) );
 
 		PreferenceFilter::register();
 
 		$checkout = new CheckoutPlans();
+		PlanHooks::register_cart( array( $checkout, 'render_cart_summary' ) );
 		PlanHooks::register_selector( array( $checkout, 'render_selector' ) );
 		PlanHooks::register_before_submit( array( $checkout, 'render_total' ) );
 		add_action( 'wp_enqueue_scripts', array( $checkout, 'enqueue_styles' ) );

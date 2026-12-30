@@ -11,19 +11,24 @@ Motored is ONE product in two packages: this plugin is the **engine**, `themes/f
 they meet only at `docs/THEME-CONTRACT.md`. A change to that surface updates both packages and the doc together.
 Infra: own VPS, Redis object cache, WAHA, Mercado Pago Checkout Pro. `Requires PHP 8.1`; stay 8.3-compatible.
 
-## Paired package: the store theme (always check it)
-The skin checkout lives in `../../themes/flatsome` (`../../themes/motored-theme` when installed under that slug;
-`bin/build-zip.sh` tries them in that order). Read the theme's `AGENTS.md` and `docs/MOTORED-CONTRACT.md`. Before finishing any task here, ask:
-does it change markup, a BEM class, a storefront style, a token, a shortcode, `Api`, `window.Motored` or a
-`motored:*` event? If yes, update the theme in the same task (its tokens/CSS/JS/templates and its contract file),
-bump `Api::CONTRACT` when the surface changes, and verify the storefront with both active. A visual request
-("make X look like Y") is usually a theme change, not a plugin one.
+## Read by scope
+Use this file first. Search headings and read applicable sections before editing.
+Follow cross-references when needed. Do not paste entire logs, contracts or generated maps into briefs.
+For multi-step implementation follow the team workflow in docs/AGENT-REFERENCE.md and docs/AGENT-ROLES.md.
+For graph tools see docs/AGENT-REFERENCE.md. No hook installers, remote extraction without owner approval,
+or generated graphs in Git or release ZIPs.
 
-Contract 2.16 shares the catalog heading, bar fit profile, postcode form and WhatsApp contact link.
-
-## Decisions (see docs/PROJECT.md)
-No consent checkbox this phase (opt-out link lives in modules); WhatsApp text only; backend and
-frontend always `es_AR`; abandoned-cart AND pending/failed-order recovery are ONE module "Recovery".
+See docs/AGENT-REFERENCE.md for decisions, commands, module rules and documentation index.
+Use motored-add-module for new or changed modules. Preserve module README and both skill entries.
+Before finishing, check the public boundary. For shared changes (markup, BEM, assets, tokens,
+shortcodes, API, JS or events) first consult ../../themes/flatsome/AGENTS.md and applicable sections of
+docs/THEME-CONTRACT.md and ../../themes/flatsome/docs/MOTORED-CONTRACT.md.
+Update both sides together, bump Api::CONTRACT on surface changes and verify both active.
+Use src/Api.php for the live contract version. Visual work usually belongs in the theme.
+For a change scoped to one module, run `composer check:module -- <Module>` or `composer check:changed`.
+Run `npm test` only when JS changed. Reserve full `composer check` for before commit or deploy, and when
+shared core code changes (`src/Core`, `src/Api.php`). Then run motored-review and record findings in docs/PROJECT.md.
+Never expand the PHPStan baseline. Shrink it when touching listed files.
 
 ## Non-negotiable rules
 1. **Perf budget:** public pages without Motored features add 0 queries / 0 HTTP / 0 assets. Checkout: max ONE vanilla `defer`
@@ -56,46 +61,3 @@ frontend always `es_AR`; abandoned-cart AND pending/failed-order recovery are ON
 Namespace `Motored\Core\`, PSR-4, one class per file; `motored`/`MOTORED` prefix for globals;
 `defined( 'ABSPATH' ) || exit;` in every PHP file; WordPress-Extra + Docs style. i18n text domain
 `motored-core`; no translation calls before `init`; update `.pot`, es_AR `.po` and `.mo` together.
-
-## Commands
-- `composer install`, then `composer check` (phpcs + phpstan level 8 with `phpstan-baseline.neon` + phpunit); `npm test` for
-  the JS suite. `npm install` once adds the pinned esbuild that `bin/build-zip.sh` uses to minify JS. `git config
-  core.hooksPath bin/hooks` turns on the pre-commit gate (phpcs on staged files + phpstan). CI: `.github/workflows/check.yml`.
-  Never add to the baseline: fix new level-8 errors; shrink the baseline when touching a file it lists.
-- `bin/build-zip.sh` — runtime-only `build/motored-core.zip` AND the paired theme's `build/flatsome.zip` (dev files
-  stripped; `MOTORED_THEME_DIR` to point elsewhere, `MOTORED_SKIP_THEME=1` for the plugin only); `bin/i18n.sh` — regenerate `.pot`/`.po`/`.mo`
-
-## Where to read
-- `docs/ARCHITECTURE.md` layers, lifecycle, contexts, cache, queues
-- `docs/PROJECT.md` decisions, roadmap, review log
-- `docs/THEME-CONTRACT.md` the only plugin ↔ theme surface (tokens, markup, `Api`, JS, events)
-- `docs/VERIFY.md` unverified assumptions · `docs/TESTING.md` · `docs/STAGING-CHECKLIST.md`
-- `.claude/skills/`: `motored-core-overview`, `motored-add-module`, `motored-review`
-
-## Agent workflow
-Start the client in this repository. Codex invokes `$team` and reads roles from `.codex/agents/`.
-OpenCode invokes `/team` and reads roles from `.opencode/agents/`. Both discover the shared skills in
-`.agents/skills/` and use the active session model unless the client is configured to choose another.
-Clients without skill discovery can read [the team skill](.agents/skills/team/SKILL.md) and
-the [role guide](docs/AGENT-ROLES.md) directly.
-Claude Code uses `/team` and the profiles and skills in `.claude/`.
-
-## Modules
-New/changed module: follow `motored-add-module`. Each module needs a `README.md`, a skill in `.claude/skills/`,
-and a matching discovery entry under `.agents/skills/`. Admin menu, dashboard and toolbar changes belong to
-`AdminExperience` (presentation only, never authorization); a module that wants a configurable menu entry uses its
-`motored_admin_experience_menu_items` filter instead of removing menus itself. After any change run
-`composer check`, then `motored-review` and log findings in `docs/PROJECT.md`.
-
-## Graphify (structural map, optional, coexists with CodeGraph)
-Pinned tool: PyPI `graphifyy==0.9.115` (repo `Graphify-Labs/graphify`, Apache-2.0), installed in the user venv
-`~/.graphify-venv`, never inside this repo. Generated output lives in `graphify-out/` (git-ignored, `export-ignore`d,
-excluded from release ZIPs); `.graphifyignore` (tracked) scopes what is mapped. CodeGraph (`.codegraph/`) stays the
-first choice for symbol lookups; use Graphify for architecture questions and cross-module paths.
-- Read `graphify-out/GRAPH_REPORT.md` for god nodes and communities before broad refactors.
-- Query: `graphify explain "<Symbol>"`, `graphify path "<A>" "<B>"`, `graphify query "<question>"`
-  (add `--graph graphify-out/graph.json` if run elsewhere). Treat results as hints; confirm in source.
-- Refresh after code changes: `PYTHONUTF8=1 ~/.graphify-venv/Scripts/graphify update .` (local AST only, no LLM, no network).
-- Do NOT run `graphify claude install` or `graphify hook install` (they edit CLAUDE.md/settings and git hooks), and do
-  not run `/graphify` semantic extraction without owner approval (it sends file content to an LLM provider).
-- Never commit `graphify-out/`; do not add it to the plugin/theme ZIP.

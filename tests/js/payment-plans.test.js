@@ -9,7 +9,7 @@ test('payment-plans.js updates variation exact/approx wording while preserving a
 	const handlers = {};
 	const lineChildren = [];
 	const lineEl = {
-		innerHTML: '6 cuotas sin interés de <strong class="motored-plans-line__amount">$ 10.000</strong>',
+		innerHTML: 'en 6 cuotas sin interés de <strong class="motored-plans-line__amount">$ 10.000</strong>',
 		set textContent(v) {
 			lineChildren.length = 0;
 			if (v) { lineChildren.push({ type: 'text', text: v }); }
@@ -19,7 +19,7 @@ test('payment-plans.js updates variation exact/approx wording while preserving a
 		},
 		appendChild(node) { lineChildren.push(node); },
 	};
-	const attrs = { 'data-motored-plans': '{"l":"6 cuotas sin interés de $ 10.000","a":"$ 10.000","r":[]}' };
+	const attrs = { 'data-motored-plans': '{"l":"en 6 cuotas sin interés de $ 10.000","a":"$ 10.000","r":[]}' };
 	const linkEl = {
 		getAttribute: k => attrs[k],
 		setAttribute: (k, v) => { attrs[k] = v; },
@@ -58,14 +58,14 @@ test('payment-plans.js updates variation exact/approx wording while preserving a
 	// Switch to approximate variation (e.g. $132.200 / 6).
 	handlers.found_variation({}, {
 		motored_plans: {
-			l: '6 cuotas sin interés aprox. de $ 22.033',
+			l: 'en 6 cuotas sin interés aprox. de $ 22.033',
 			n: '6 cuotas sin interés',
 			a: '$ 22.033',
 			x: true,
 			r: [],
 		},
 	});
-	assert.equal(lineEl.textContent, '6 cuotas sin interés aprox. de $ 22.033');
+	assert.equal(lineEl.textContent, 'en 6 cuotas sin interés aprox. de $ 22.033');
 	assert.equal(lineChildren.length, 2);
 	assert.equal(lineChildren[1].type, 'strong');
 	assert.equal(lineChildren[1].className, 'motored-plans-line__amount');
@@ -74,18 +74,18 @@ test('payment-plans.js updates variation exact/approx wording while preserving a
 	// Switch to exact variation.
 	handlers.found_variation({}, {
 		motored_plans: {
-			l: '6 cuotas sin interés de $ 10.000',
+			l: 'en 6 cuotas sin interés de $ 10.000',
 			n: '6 cuotas sin interés',
 			a: '$ 10.000',
 			r: [],
 		},
 	});
-	assert.equal(lineEl.textContent, '6 cuotas sin interés de $ 10.000');
+	assert.equal(lineEl.textContent, 'en 6 cuotas sin interés de $ 10.000');
 	assert.equal(lineChildren[1].type, 'strong');
 	assert.equal(lineChildren[1].text, '$ 10.000');
 
 	// Reset restores original markup and attribute.
 	handlers.reset_data({});
-	assert.equal(lineEl.innerHTML, '6 cuotas sin interés de <strong class="motored-plans-line__amount">$ 10.000</strong>');
+	assert.equal(lineEl.innerHTML, 'en 6 cuotas sin interés de <strong class="motored-plans-line__amount">$ 10.000</strong>');
 	assert.equal(wrap.hidden, false);
 });

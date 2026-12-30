@@ -12,6 +12,7 @@ use Motored\Core\Integration\WooCommerce\CompatibilityHooks;
 use Motored\Core\Support\StorefrontAssets;
 use Motored\Core\Modules\MiGarage\GarageAssets;
 use Motored\Core\Modules\MiGarage\GarageEndpoint;
+use Motored\Core\Modules\CatalogFilters\FilterState;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -461,12 +462,15 @@ final class Storefront {
 			StorefrontAssets::enqueue_compat_css();
 			GarageAssets::enqueue();
 			// Identical for every visitor: compat-garage.js fills it only when a Mi Garage bike is active.
-			return '<div class="motored-garage-cta" data-role="garage-cta" aria-live="polite" hidden></div>';
+			$state       = FilterState::from_query();
+			$kit_context = $state->is_kit_context() || ( function_exists( 'is_product_category' ) && is_product_category( 'combos' ) );
+			$compact     = function_exists( 'current_theme_supports' ) && current_theme_supports( 'motored-catalog-compact-actions' ) ? ' data-compact="1"' : '';
+			return '<div class="motored-garage-cta" data-role="garage-cta" aria-live="polite"' . $compact . ( $kit_context ? ' data-catalog-position="kit"' : '' ) . ' hidden></div>';
 		}
 		self::$bar_rendered = true;
 		StorefrontAssets::enqueue_compat_css();
 		GarageAssets::enqueue();
-		$clear   = remove_query_arg( array( 'moto', 'pos', 'paged' ) );
+		$clear   = (string) preg_replace( '#/page/\d+/?#', '/', (string) remove_query_arg( array( 'moto', 'pos', 'paged', 'product-page' ) ) );
 		$profile = MatchEngine::bike_profile( $moto );
 		if ( null === $profile ) {
 			return '<div class="motored-compat-bar"><p>' . esc_html__( 'The selected motorcycle was not found.', 'motored-core' )
@@ -520,24 +524,7 @@ final class Storefront {
 		) . '</span></p>';
 
 		// Factory sizes as printed in the manual, so a shopper can double-check them at a glance.
-		$size_parts = array();
-		foreach ( array(
-			TireSpecs::POS_FRONT => TireSpecs::position_label( TireSpecs::POS_FRONT ),
-			TireSpecs::POS_REAR  => TireSpecs::position_label( TireSpecs::POS_REAR ),
-		) as $axis => $axis_label ) {
-			$oem = array();
-			foreach ( is_array( $profile[ $axis ] ?? null ) ? $profile[ $axis ] : array() as $canon => $entry ) {
-				if ( is_array( $entry ) && TireSpecs::FIT_OEM === ( $entry['type'] ?? '' ) ) {
-					$oem[] = (string) ( $entry['desig'] ?? $canon );
-				}
-			}
-			if ( ! empty( $oem ) ) {
-				$size_parts[] = $axis_label . ' ' . implode( ' / ', $oem );
-			}
-		}
-		if ( ! empty( $size_parts ) ) {
-			$out .= '<p class="motored-compat-bar__sizes">' . esc_html__( 'Factory tire sizes:', 'motored-core' ) . ' <strong>' . esc_html( implode( ' · ', $size_parts ) ) . '</strong></p>';
-		}
+		$out       .= self::factory_sizes_html( $profile );
 		$active_cnt = '' === $active_pos ? $total_cnt : (int) ( $counts[ $active_pos ] ?? 0 );
 		if ( 0 === $active_cnt ) {
 			$out .= '<p class="motored-compat-bar__empty">' . esc_html__( 'We do not have tires for this motorcycle yet. Leave your contact and we will notify you when they arrive.', 'motored-core' ) . '</p>';
@@ -545,11 +532,11 @@ final class Storefront {
 		}
 		$links = '';
 		foreach ( $tabs as $pos_key => $label ) {
-			$cnt       = '' === $pos_key ? $total_cnt : (int) ( $counts[ $pos_key ] ?? 0 );
-			$tab_label = sprintf( '%s (%d)', $label, $cnt );
-			$is_cur    = $active_pos === $pos_key;
+			$cnt      = '' === $pos_key ? $total_cnt : (int) ( $counts[ $pos_key ] ?? 0 );
+			$tab_html = self::position_tab_html( $label, $cnt );
+			$is_cur   = $active_pos === $pos_key;
 			if ( '' !== $pos_key && ! $is_cur && 0 === $cnt ) {
-				$links .= '<span class="motored-compat-bar__tab is-disabled" aria-disabled="true">' . esc_html( $tab_label ) . '</span> ';
+				$links .= '<span class="motored-compat-bar__tab is-disabled" aria-disabled="true">' . $tab_html . '</span> ';
 				continue;
 			}
 			if ( TireSpecs::POS_KIT === $pos_key && function_exists( 'is_product_category' ) && is_product_category() ) {
@@ -563,13 +550,58 @@ final class Storefront {
 			} else {
 				$url = '' === $pos_key ? $base_url : add_query_arg( 'pos', $pos_key, $base_url );
 			}
-			$links .= '<a class="motored-compat-bar__tab' . ( $is_cur ? ' is-active' : '' ) . '"' . ( $is_cur ? ' aria-current="true"' : '' ) . ' href="' . esc_url( $url ) . '">' . esc_html( $tab_label ) . '</a> ';
+			$links .= '<a class="motored-compat-bar__tab' . ( $is_cur ? ' is-active' : '' ) . '"' . ( $is_cur ? ' aria-current="true"' : '' ) . ' href="' . esc_url( $url ) . '">' . $tab_html . '</a> ';
 		}
 		$out .= '<div class="motored-compat-bar__positions">' . $links . '</div>';
 		// Other Mi Garage bikes (client-side, cache-safe): compat-garage.js fills it.
+		// The popover stays inside this bar so that script can still read data-moto from the closest bar.
 		$out .= '<div class="motored-compat-bar__switch" data-role="bar-switch" hidden></div>';
+		$out .= '<div class="motored-compat-bar__popover" id="mt-catalog-bike-menu" role="menu" aria-label="' . esc_attr__( 'Choose another motorcycle', 'motored-core' ) . '" hidden></div>';
 		$out .= '</div>';
 		return $out;
+	}
+
+	/**
+	 * Position tab label plus a separate count the catalog theme can hide.
+	 *
+	 * @param string $label Tab name ("All", "Front tires").
+	 * @param int    $count Products in that tab.
+	 */
+	public static function position_tab_html( string $label, int $count ): string {
+		return esc_html( $label ) . ' <span class="motored-compat-bar__tab-count">(' . esc_html( (string) $count ) . ')</span>';
+	}
+
+	/**
+	 * Factory tire sizes for the active motorcycle bar. Empty when the profile has no OEM sizes.
+	 * Each axis keeps its own element so the theme can abbreviate it without losing the size.
+	 *
+	 * @param array<string,mixed> $profile MatchEngine bike profile.
+	 */
+	public static function factory_sizes_html( array $profile ): string {
+		$pieces = array();
+		foreach ( array(
+			TireSpecs::POS_FRONT => TireSpecs::position_label( TireSpecs::POS_FRONT ),
+			TireSpecs::POS_REAR  => TireSpecs::position_label( TireSpecs::POS_REAR ),
+		) as $axis => $axis_label ) {
+			$oem = array();
+			foreach ( is_array( $profile[ $axis ] ?? null ) ? $profile[ $axis ] : array() as $canon => $entry ) {
+				if ( is_array( $entry ) && TireSpecs::FIT_OEM === ( $entry['type'] ?? '' ) ) {
+					$oem[] = (string) ( $entry['desig'] ?? $canon );
+				}
+			}
+			if ( empty( $oem ) ) {
+				continue;
+			}
+			$pieces[] = '<span class="motored-compat-bar__size" data-axis="' . esc_attr( $axis ) . '">'
+				. '<span class="motored-compat-bar__size-axis">' . esc_html( $axis_label ) . '</span> '
+				. '<strong>' . esc_html( implode( ' / ', $oem ) ) . '</strong></span>';
+		}
+		if ( empty( $pieces ) ) {
+			return '';
+		}
+		return '<p class="motored-compat-bar__sizes"><span class="motored-compat-bar__sizes-label">'
+			. esc_html__( 'Factory tire sizes:', 'motored-core' )
+			. '</span> ' . implode( '<span class="motored-compat-bar__size-sep" aria-hidden="true"> · </span>', $pieces ) . '</p>';
 	}
 
 	/**
@@ -811,11 +843,11 @@ final class Storefront {
 			if ( null !== $kit_spec ) {
 				$out['motored_front_tire'] = array(
 					'label' => __( 'Front tire', 'motored-core' ),
-					'value' => '<p>' . esc_html( self::axle_summary( $kit_spec[ TireSpecs::POS_FRONT ], $brand_label, true ) ) . '</p>',
+					'value' => self::axle_html( $kit_spec[ TireSpecs::POS_FRONT ], $brand_label ),
 				);
 				$out['motored_rear_tire']  = array(
 					'label' => __( 'Rear tire', 'motored-core' ),
-					'value' => '<p>' . esc_html( self::axle_summary( $kit_spec[ TireSpecs::POS_REAR ], $brand_label, true ) ) . '</p>',
+					'value' => self::axle_html( $kit_spec[ TireSpecs::POS_REAR ], $brand_label ),
 				);
 			} else {
 				$line_key  = 'attribute_pa_' . TireSpecs::ATTR_LINE;
@@ -846,7 +878,7 @@ final class Storefront {
 					);
 					$out[ $meta[0] ] = array(
 						'label' => $meta[1],
-						'value' => '<p>' . esc_html( self::axle_summary( $axle_data, $brand_label, true ) ) . '</p>',
+						'value' => self::axle_html( $axle_data, $brand_label ),
 					);
 				}
 			}
@@ -950,6 +982,29 @@ final class Storefront {
 	 * @param bool                $explicit_missing Explicitly state when load/speed index is missing.
 	 */
 	public static function axle_summary( array $axle, string $brand = '', bool $explicit_missing = false ): string {
+		return implode( ' · ', self::axle_lines( $axle, $brand, $explicit_missing ) );
+	}
+
+	/**
+	 * Keep the model, rating and construction aligned across both kit tires.
+	 *
+	 * @param array<string,mixed> $axle Kit sheet axle.
+	 * @param string              $brand Brand name.
+	 */
+	private static function axle_html( array $axle, string $brand ): string {
+		$lines = self::axle_lines( $axle, $brand, true );
+		return '<p>' . implode( '<br>', array_map( 'esc_html', $lines ) ) . '</p>';
+	}
+
+	/**
+	 * Group each axle specification by meaning before formatting it.
+	 *
+	 * @param array<string,mixed> $axle Kit sheet axle.
+	 * @param string              $brand Brand name.
+	 * @param bool                $explicit_missing Include a missing rating notice.
+	 * @return list<string>
+	 */
+	private static function axle_lines( array $axle, string $brand, bool $explicit_missing ): array {
 		$fx    = AttributeInstaller::fixed_term_sets();
 		$parts = array();
 		$line  = trim( (string) ( $axle['line'] ?? '' ) );
@@ -963,11 +1018,13 @@ final class Storefront {
 			}
 		}
 		$parts[] = (string) $axle['designation'];
+		$lines   = array( implode( ' · ', $parts ) );
+		$parts   = array();
 		$index   = TireSpecs::format_load_speed( null !== $axle['load'] ? (int) $axle['load'] : null, (string) $axle['speed'] );
 		if ( '' !== $index ) {
-			$parts[] = $index;
+			$lines[] = $index;
 		} elseif ( $explicit_missing ) {
-			$parts[] = __( 'Load/speed index: not specified', 'motored-core' );
+			$lines[] = __( 'Load/speed index: not specified', 'motored-core' );
 		}
 		foreach ( array(
 			TireSpecs::ATTR_CONSTRUCTION => (string) $axle['construction'],
@@ -977,7 +1034,10 @@ final class Storefront {
 				$parts[] = (string) $fx[ $attr ][ $slug ];
 			}
 		}
-		return implode( ' · ', $parts );
+		if ( $parts ) {
+			$lines[] = implode( ' · ', $parts );
+		}
+		return $lines;
 	}
 
 	/**

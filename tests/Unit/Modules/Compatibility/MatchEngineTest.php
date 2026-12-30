@@ -185,6 +185,29 @@ final class MatchEngineTest extends TestCase {
 		);
 	}
 
+	public function test_count_in_stock_by_position_counts_only_available_ids_and_preserves_zero_buckets(): void {
+		$lists = array(
+			'all'   => array( 10, 11, 12, 20, 21, 30, 31 ),
+			'front' => array( 10, 11, 12 ),
+			'rear'  => array( 20, 21 ),
+			'kit'   => array( 30, 31 ),
+		);
+		$in_stock_map = array(
+			10 => true,
+			12 => true,
+			30 => true,
+		);
+		$this->assertSame(
+			array(
+				'all'   => 3,
+				'front' => 2,
+				'rear'  => 0,
+				'kit'   => 1,
+			),
+			MatchEngine::count_in_stock_by_position( $lists, $in_stock_map )
+		);
+	}
+
 	public function test_bike_profile_applies_one_hop_equivalences_from_oem_only_and_never_transitive(): void {
 		$this->fake_storage();
 		Functions\when( 'sanitize_title' )->alias( static fn( $s ) => strtolower( trim( (string) $s ) ) );
@@ -412,5 +435,69 @@ final class MatchEngineTest extends TestCase {
 		$rad                 = $diag;
 		$rad['construction'] = TireSpecs::CONST_RADIAL;
 		$this->assertTrue( MatchEngine::evaluate_product( $rad, $axes, false )['compatible'] );
+	}
+
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_bike_profile_many_uses_negative_ttl_and_rest_skips_bogus_ids(): void {
+		$this->fake_storage();
+		Functions\when( 'wp_using_ext_object_cache' )->justReturn( true );
+		Functions\when( 'sanitize_title' )->alias( static fn( $s ) => strtolower( trim( (string) preg_replace( '/[^a-z0-9\-]+/i', '-', trim( (string) $s ) ), '-' ) ) );
+		Functions\when( 'absint' )->alias( static fn( $v ) => abs( (int) $v ) );
+		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+
+		$recorded_ttls = array();
+		Functions\when( 'wp_cache_get' )->justReturn( false );
+		Functions\when( 'wp_cache_set' )->alias(
+			static function ( $key, $data, $group = '', $expire = 0 ) use ( &$recorded_ttls ): bool {
+				$recorded_ttls[ $key ] = $expire;
+				return true;
+			}
+		);
+		Functions\when( 'wp_cache_add' )->justReturn( true );
+		Functions\when( 'wp_cache_delete' )->justReturn( true );
+
+		if ( ! class_exists( 'WP_REST_Response' ) ) {
+			eval( 'class WP_REST_Response { public function __construct( public $data = null, public int $status = 200 ) {} public function get_data() { return $this->data; } public function get_status(): int { return $this->status; } public function header( string $k, string $v ): void {} }' );
+		}
+
+		$wpdb         = \Mockery::mock( 'wpdb_fake' );
+		$wpdb->prefix = 'wp_';
+		$wpdb->shouldReceive( 'prepare' )->andReturnUsing( static fn( $sql ) => $sql );
+		$wpdb->shouldReceive( 'get_results' )->andReturnUsing(
+			static function ( string $sql ): array {
+				if ( str_contains( $sql, 'motored_compat_brands' ) ) {
+					return array( array( 'id' => 1, 'name' => 'Honda', 'slug' => 'honda' ) );
+				}
+				return array();
+			}
+		);
+		$GLOBALS['wpdb'] = $wpdb;
+
+		MatchEngine::reset();
+		MatchEngine::bike_profile_many( array( 'nonexistent-bot-bike' ) );
+		$unknown_key = \Motored\Core\Support\Cache::key( 'bike2_' . md5( 'nonexistent-bot-bike' ), \Motored\Core\Modules\Compatibility\CompatCache::BUCKET_CATALOG );
+		$this->assertSame( MatchEngine::NEGATIVE_TTL, $recorded_ttls[ $unknown_key ] ?? null );
+
+		// RestController::get_models() ignores nonexistent brand IDs without writing rest_models_v2_<id>.
+		$recorded_ttls = array();
+		$req_models    = \Mockery::mock( \WP_REST_Request::class );
+		$req_models->shouldReceive( 'get_param' )->with( 'brand_id' )->andReturn( 99999 );
+		$req_models->shouldReceive( 'get_header' )->with( 'if_none_match' )->andReturn( '' );
+		$controller = new \Motored\Core\Modules\Compatibility\RestController();
+		$res_models = $controller->get_models( $req_models );
+		$this->assertSame( array( 'models' => array() ), $res_models->get_data() );
+		$this->assertEmpty( array_filter( array_keys( $recorded_ttls ), static fn( string $k ): bool => str_contains( $k, 'rest_models_v2_99999' ) ) );
+
+		// RestController::get_years() never persists empty results for nonexistent model IDs.
+		$recorded_ttls = array();
+		$req_years     = \Mockery::mock( \WP_REST_Request::class );
+		$req_years->shouldReceive( 'get_param' )->with( 'model_id' )->andReturn( 88888 );
+		$req_years->shouldReceive( 'get_header' )->with( 'if_none_match' )->andReturn( '' );
+		$res_years = $controller->get_years( $req_years );
+		$this->assertSame( array( 'versions' => array() ), $res_years->get_data() );
+		$this->assertEmpty( array_filter( array_keys( $recorded_ttls ), static fn( string $k ): bool => str_contains( $k, 'rest_years_88888' ) ) );
+
+		unset( $GLOBALS['wpdb'] );
 	}
 }

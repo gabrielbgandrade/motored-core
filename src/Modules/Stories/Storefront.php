@@ -251,7 +251,7 @@ final class Storefront {
 		echo '<div class="motored-stories-viewer__progress" data-motored-stories-progress></div>';
 		echo '<div class="motored-stories-viewer__header">';
 		echo '<div class="motored-stories-viewer__author">';
-		echo '<img class="motored-stories-viewer__avatar" src="" alt="" width="34" height="34" data-motored-stories-avatar hidden />';
+		echo '<img class="motored-stories-viewer__avatar" alt="" width="34" height="34" data-motored-stories-avatar hidden />';
 		echo '<span class="motored-stories-viewer__author-meta">';
 		echo '<span class="motored-stories-viewer__author-row">';
 		echo '<strong class="motored-stories-viewer__name" data-motored-stories-name></strong>';

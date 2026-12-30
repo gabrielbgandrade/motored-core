@@ -10,7 +10,7 @@ The main session plans the task, routes hand-offs, resolves escalations and repo
 ## Triage and brief
 
 - Handle read-only questions and one-line fixes in the main session. Use the team for multi-step implementation, or when explicitly requested.
-- Read the local decision log before planning. If the task touches the plugin/theme contract, read both contract documents and brief the agents on the approved scope.
+- Read the local decision log before planning. If the task touches the plugin/theme contract, read the applicable sections of both contract documents and brief the agents on the approved scope.
 - Assign each engineer a disjoint set of files. Parallelize independent tasks and group related edits into one brief.
 - Send `GOAL`, `FILES`, factual `CONTEXT`, verifiable `DONE WHEN`, and any settled `DECISIONS`. Ask for `STATUS / CHANGED / CHECKS / NOTES`.
 

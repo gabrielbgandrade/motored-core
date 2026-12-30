@@ -52,6 +52,15 @@ final class ShippingHooks {
 	}
 
 	/**
+	 * Filters the fallback shipping method when the shopper has not explicitly chosen one yet.
+	 *
+	 * @param callable $callback Handler.
+	 */
+	public static function register_chosen_method( callable $callback ): void {
+		add_filter( 'woocommerce_shipping_chosen_method', $callback, 10, 2 );
+	}
+
+	/**
 	 * Filters the cart/checkout label of a rate (classic templates).
 	 *
 	 * @param callable $callback fn( string $label, \WC_Shipping_Rate $rate ): string.

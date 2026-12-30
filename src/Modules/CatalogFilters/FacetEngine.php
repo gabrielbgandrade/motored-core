@@ -19,8 +19,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class FacetEngine {
 
-	public const SNAPSHOT_KEY        = 'facet_snapshot_v1';
-	public const SNAPSHOT_SEARCH_KEY = 'facet_snapshot_search_v1';
+	public const SNAPSHOT_KEY        = 'facet_snapshot_v2';
+	public const SNAPSHOT_SEARCH_KEY = 'facet_snapshot_search_v2';
+	public const KIT_PAIRS_KEY       = 'kit_pairs_v1';
 	public const SNAPSHOT_TTL        = 21600; // 6 hours.
 	public const REBUILD_HOOK        = 'motored_catalog_snapshot_rebuild';
 	private const COLD_WAIT_TRIES    = 4;
@@ -39,6 +40,20 @@ final class FacetEngine {
 	 * @var array{products:list<array<string,mixed>>,labels:array<string,array<string,string>>}|null
 	 */
 	private static ?array $memo_search_snapshot = null;
+
+	/**
+	 * Per-request memoized on-sale product ID map.
+	 *
+	 * @var array<int,true>|null
+	 */
+	private static ?array $memo_sale_ids = null;
+
+	/**
+	 * Per-request memoized kit size pairs map.
+	 *
+	 * @var array<int,array{0:string,1:string}>|null
+	 */
+	private static ?array $memo_kit_pairs = null;
 
 	/**
 	 * Returns the compact product facet snapshot (per-request memo -> Redis when persistent -> 1 SQL query).
@@ -69,8 +84,9 @@ final class FacetEngine {
 		$cache_key = $search ? self::SNAPSHOT_SEARCH_KEY : self::SNAPSHOT_KEY;
 		$variant   = $search ? 'search' : 'catalog';
 		$found     = false;
-		$cached    = Cache::get( $cache_key, SnapshotInvalidator::BUCKET, $found );
-		$valid     = $found && is_array( $cached ) && isset( $cached['products'], $cached['labels'] );
+		$raw       = Cache::get( $cache_key, SnapshotInvalidator::BUCKET, $found );
+		$cached    = $found ? self::decode_snapshot( $raw ) : null;
+		$valid     = null !== $cached;
 
 		if ( $valid && ! SnapshotInvalidator::should_rebuild_now( $variant ) ) {
 			return $set_memo( $cached );
@@ -84,7 +100,7 @@ final class FacetEngine {
 			$generation = SnapshotInvalidator::generation();
 			try {
 				$fresh  = self::build_snapshot_from_db( $search );
-				$stored = Cache::set( $cache_key, $fresh, self::SNAPSHOT_TTL, SnapshotInvalidator::BUCKET );
+				$stored = Cache::set( $cache_key, self::encode_snapshot( $fresh ), self::SNAPSHOT_TTL, SnapshotInvalidator::BUCKET );
 				SnapshotInvalidator::finish_rebuild( $stored, $generation, $variant );
 				return $set_memo( $fresh );
 			} catch ( \Throwable $e ) {
@@ -104,12 +120,138 @@ final class FacetEngine {
 		for ( $i = 0; $i < self::COLD_WAIT_TRIES; $i++ ) {
 			usleep( self::COLD_WAIT_US );
 			$found  = false;
-			$cached = Cache::get( $cache_key, SnapshotInvalidator::BUCKET, $found );
-			if ( $found && is_array( $cached ) && isset( $cached['products'], $cached['labels'] ) ) {
+			$raw    = Cache::get( $cache_key, SnapshotInvalidator::BUCKET, $found );
+			$cached = $found ? self::decode_snapshot( $raw ) : null;
+			if ( null !== $cached ) {
 				return $set_memo( $cached );
 			}
 		}
 		return $set_memo( self::build_snapshot_from_db( $search ) );
+	}
+
+	/**
+	 * Reads snapshot labels from memory or an already-warm Redis cache WITHOUT triggering a DB rebuild.
+	 * Also populates the per-request snapshot memo on a cache hit so later callers reuse it with zero extra GET.
+	 *
+	 * @param bool $search Search snapshot flag.
+	 * @return array<string,array<string,string>>
+	 */
+	public static function peek_cached_labels( bool $search = false ): array {
+		$memo = $search ? self::$memo_search_snapshot : self::$memo_snapshot;
+		if ( null !== $memo ) {
+			return $memo['labels'];
+		}
+		if ( ! Cache::is_persistent() ) {
+			return array();
+		}
+		$cache_key = $search ? self::SNAPSHOT_SEARCH_KEY : self::SNAPSHOT_KEY;
+		$found     = false;
+		$raw       = Cache::get( $cache_key, SnapshotInvalidator::BUCKET, $found );
+		$decoded   = $found ? self::decode_snapshot( $raw ) : null;
+		if ( null === $decoded ) {
+			return array();
+		}
+		if ( $search ) {
+			self::$memo_search_snapshot = $decoded;
+		} else {
+			self::$memo_snapshot = $decoded;
+		}
+		return $decoded['labels'];
+	}
+
+	/**
+	 * Compresses a snapshot for Redis storage (cuts network egress ~85-92%).
+	 * Falls back to the raw array when zlib is unavailable.
+	 *
+	 * @param array{products:list<array<string,mixed>>,labels:array<string,array<string,string>>} $snapshot Snapshot.
+	 * @return array<string,mixed>
+	 */
+	public static function encode_snapshot( array $snapshot ): array {
+		if ( function_exists( 'gzcompress' ) ) {
+			$json = wp_json_encode( $snapshot );
+			if ( is_string( $json ) ) {
+				$compressed = gzcompress( $json, 1 );
+				if ( is_string( $compressed ) ) {
+					return array( 'z' => $compressed );
+				}
+			}
+		}
+		return $snapshot;
+	}
+
+	/**
+	 * Decodes either a compressed `['z' => ...]` snapshot or a legacy raw snapshot array.
+	 *
+	 * @param mixed $raw Cached payload.
+	 * @return array{products:list<array<string,mixed>>,labels:array<string,array<string,string>>}|null
+	 */
+	public static function decode_snapshot( $raw ): ?array {
+		if ( ! is_array( $raw ) ) {
+			return null;
+		}
+		if ( isset( $raw['z'] ) && is_string( $raw['z'] ) ) {
+			if ( ! function_exists( 'gzuncompress' ) ) {
+				return null;
+			}
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Corrupt/truncated cache payload behaves as miss.
+			$json = @gzuncompress( $raw['z'] );
+			if ( ! is_string( $json ) ) {
+				return null;
+			}
+			$decoded = json_decode( $json, true );
+			if ( is_array( $decoded ) && isset( $decoded['products'], $decoded['labels'] ) && is_array( $decoded['products'] ) && array_is_list( $decoded['products'] ) && is_array( $decoded['labels'] ) ) {
+				/**
+				 * Validated decoded snapshot payload.
+				 *
+				 * @var array{products:list<array<string,mixed>>,labels:array<string,array<string,string>>} $decoded
+				 */
+				return $decoded;
+			}
+			return null;
+		}
+		if ( isset( $raw['products'], $raw['labels'] ) && is_array( $raw['products'] ) && array_is_list( $raw['products'] ) && is_array( $raw['labels'] ) ) {
+			/**
+			 * Validated raw snapshot payload.
+			 *
+			 * @var array{products:list<array<string,mixed>>,labels:array<string,array<string,string>>} $raw
+			 */
+			return $raw;
+		}
+		return null;
+	}
+
+	/**
+	 * Loads kit size pairs ([front, rear] keyed by product ID) from ONE versioned Redis key (no orphaned keys).
+	 *
+	 * @return array<int,array{0:string,1:string}>
+	 */
+	public static function kit_pairs_map(): array {
+		if ( null !== self::$memo_kit_pairs ) {
+			return self::$memo_kit_pairs;
+		}
+		if ( ! Cache::is_persistent() ) {
+			self::$memo_kit_pairs = \Motored\Core\Modules\Compatibility\ProductIndexRepository::kit_size_pairs();
+			return self::$memo_kit_pairs;
+		}
+		$ver    = SnapshotInvalidator::generation();
+		$found  = false;
+		$cached = Cache::get( self::KIT_PAIRS_KEY, SnapshotInvalidator::BUCKET, $found );
+		if ( $found && is_array( $cached ) && ( $cached['ver'] ?? null ) === $ver && isset( $cached['pairs'] ) && is_array( $cached['pairs'] ) ) {
+			self::$memo_kit_pairs = $cached['pairs'];
+			return self::$memo_kit_pairs;
+		}
+		$pairs = \Motored\Core\Modules\Compatibility\ProductIndexRepository::kit_size_pairs();
+		Cache::set(
+			self::KIT_PAIRS_KEY,
+			array(
+				'ver'   => $ver,
+				'pairs' => $pairs,
+			),
+			HOUR_IN_SECONDS,
+			SnapshotInvalidator::BUCKET
+		);
+		self::$memo_kit_pairs = $pairs;
+		return self::$memo_kit_pairs;
 	}
 
 	/**
@@ -144,7 +286,7 @@ final class FacetEngine {
 		$generation = SnapshotInvalidator::generation();
 		try {
 			$fresh  = self::build_snapshot_from_db( 'search' === $variant );
-			$stored = Cache::set( 'search' === $variant ? self::SNAPSHOT_SEARCH_KEY : self::SNAPSHOT_KEY, $fresh, self::SNAPSHOT_TTL, SnapshotInvalidator::BUCKET );
+			$stored = Cache::set( 'search' === $variant ? self::SNAPSHOT_SEARCH_KEY : self::SNAPSHOT_KEY, self::encode_snapshot( $fresh ), self::SNAPSHOT_TTL, SnapshotInvalidator::BUCKET );
 			SnapshotInvalidator::finish_rebuild( $stored, $generation, $variant );
 		} catch ( \Throwable $e ) {
 			SnapshotInvalidator::finish_rebuild( false, null, $variant );
@@ -318,13 +460,21 @@ final class FacetEngine {
 				$cat_set[ (string) $cs ] = true;
 			}
 		}
+		$brand_set = array();
+		foreach ( (array) ( $context['brand_slugs'] ?? array() ) as $bs ) {
+			if ( '' !== (string) $bs ) {
+				$brand_set[ (string) $bs ] = true;
+			}
+		}
 		$sale_ids = isset( $context['sale_ids'] ) && is_array( $context['sale_ids'] ) ? $context['sale_ids'] : array();
 
 		// Precompute active filter groups as lookup sets for O(1) checks inside the loop.
 		$active_groups = array();
+		$active_ops    = array();
 		foreach ( $state->attributes() as $attr_slug => $slugs ) {
 			if ( ! empty( $slugs ) ) {
 				$active_groups[ $attr_slug ] = array_fill_keys( $slugs, true );
+				$active_ops[ $attr_slug ]    = $state->operator( $attr_slug );
 			}
 		}
 		$active_brands = $state->brands();
@@ -357,8 +507,29 @@ final class FacetEngine {
 			if ( null !== $universe && ! isset( $universe[ $pid ] ) ) {
 				continue;
 			}
-			if ( ! empty( $cat_set ) && empty( array_intersect_key( $cat_set, array_flip( $p['cats'] ) ) ) ) {
-				continue;
+			if ( ! empty( $cat_set ) ) {
+				$in_cat = false;
+				foreach ( $p['cats'] as $c ) {
+					if ( isset( $cat_set[ $c ] ) ) {
+						$in_cat = true;
+						break;
+					}
+				}
+				if ( ! $in_cat ) {
+					continue;
+				}
+			}
+			if ( ! empty( $brand_set ) ) {
+				$in_brand = false;
+				foreach ( $p['brands'] as $b ) {
+					if ( isset( $brand_set[ $b ] ) ) {
+						$in_brand = true;
+						break;
+					}
+				}
+				if ( ! $in_brand ) {
+					continue;
+				}
 			}
 
 			$is_on_sale   = isset( $sale_ids[ $pid ] );
@@ -377,9 +548,29 @@ final class FacetEngine {
 						}
 					}
 				} else {
-					$available = array_fill_keys( $p['attrs'][ $group ] ?? array(), true );
-					$matched   = array_intersect_key( $wanted_map, $available );
-					$matches   = 'and' === $state->operator( $group ) ? count( $matched ) === count( $wanted_map ) : ! empty( $matched );
+					$p_terms = $p['attrs'][ $group ] ?? array();
+					if ( ! empty( $p_terms ) ) {
+						if ( 'and' === ( $active_ops[ $group ] ?? 'and' ) ) {
+							$hit_count = 0;
+							$need      = count( $wanted_map );
+							foreach ( $p_terms as $t_slug ) {
+								if ( isset( $wanted_map[ $t_slug ] ) ) {
+									++$hit_count;
+									if ( $hit_count === $need ) {
+										$matches = true;
+										break;
+									}
+								}
+							}
+						} else {
+							foreach ( $p_terms as $t_slug ) {
+								if ( isset( $wanted_map[ $t_slug ] ) ) {
+									$matches = true;
+									break;
+								}
+							}
+						}
+					}
 				}
 				if ( ! $matches ) {
 					++$fail_count;
@@ -698,17 +889,233 @@ final class FacetEngine {
 	}
 
 	/**
-	 * Resolves on-sale product IDs live on the request (never stored in the facet snapshot).
+	 * Computes directional kit size options (rear -> front) strictly from real [front, rear] index pairs,
+	 * respecting the archive scope and all other active filters (brand, stock, sale, attributes, motorcycle).
+	 *
+	 * @param array{products:list<array<string,mixed>>,labels:array<string,array<string,string>>} $snapshot Compact snapshot.
+	 * @param FilterState                                                                         $state    Active URL filter state.
+	 * @param array<int,array{0:string,1:string}>                                                 $pairs    ProductIndexRepository::kit_size_pairs().
+	 * @param array<string,mixed>                                                                 $context  Request context (only_in_stock, moto_ids, moto_positions, kit_ids, cat_slug, cat_slugs, universe_ids, sale_ids).
+	 * @return array{has_kits:bool,rear:list<array{size:string,count:int,active:bool}>,front:list<array{size:string,count:int,active:bool}>,pairs_by_rear:array<string,list<array{size:string,count:int}>>}
+	 */
+	public static function kit_size_options( array $snapshot, FilterState $state, array $pairs, array $context = array() ): array {
+		$only_in_stock  = ! array_key_exists( 'only_in_stock', $context ) || ! empty( $context['only_in_stock'] );
+		$moto_ids       = isset( $context['moto_ids'] ) && is_array( $context['moto_ids'] ) ? $context['moto_ids'] : null;
+		$moto_positions = $context['moto_positions'] ?? array();
+		$kit_ids        = isset( $context['kit_ids'] ) && is_array( $context['kit_ids'] ) ? $context['kit_ids'] : null;
+		$universe       = isset( $context['universe_ids'] ) && is_array( $context['universe_ids'] ) ? $context['universe_ids'] : null;
+		$cat_set        = array();
+		foreach ( array_merge( array( (string) ( $context['cat_slug'] ?? '' ) ), (array) ( $context['cat_slugs'] ?? array() ) ) as $cs ) {
+			if ( '' !== (string) $cs ) {
+				$cat_set[ (string) $cs ] = true;
+			}
+		}
+		$brand_set = array();
+		foreach ( (array) ( $context['brand_slugs'] ?? array() ) as $bs ) {
+			if ( '' !== (string) $bs ) {
+				$brand_set[ (string) $bs ] = true;
+			}
+		}
+		$sale_ids = isset( $context['sale_ids'] ) && is_array( $context['sale_ids'] ) ? $context['sale_ids'] : array();
+
+		$active_groups = array();
+		$active_ops    = array();
+		foreach ( $state->attributes() as $attr_slug => $slugs ) {
+			if ( ! empty( $slugs ) ) {
+				$active_groups[ $attr_slug ] = array_fill_keys( $slugs, true );
+				$active_ops[ $attr_slug ]    = $state->operator( $attr_slug );
+			}
+		}
+		$active_brands = $state->brands();
+		if ( ! empty( $active_brands ) ) {
+			$active_groups['product_brand'] = array_fill_keys( $active_brands, true );
+		}
+		if ( $state->on_sale() ) {
+			$active_groups['oferta'] = array( '1' => true );
+		}
+
+		$selected_rear  = $state->kit_rear();
+		$selected_front = $state->kit_front();
+		$rear_counts    = array();
+		$front_counts   = array();
+		$pairs_by_rear  = array();
+
+		foreach ( $snapshot['products'] as $p ) {
+			if ( empty( $p['is_kit'] ) ) {
+				continue;
+			}
+			if ( $only_in_stock && empty( $p['in_stock'] ) ) {
+				continue;
+			}
+			$pid = (int) ( $p['id'] ?? 0 );
+			if ( ! isset( $pairs[ $pid ] ) ) {
+				continue;
+			}
+			list( $front, $rear ) = $pairs[ $pid ];
+			if ( '' === $front || '' === $rear ) {
+				continue;
+			}
+			if ( null !== $moto_ids && ! isset( $moto_ids[ $pid ] ) ) {
+				continue;
+			}
+			if ( null !== $kit_ids && ! isset( $kit_ids[ $pid ] ) ) {
+				continue;
+			}
+			if ( null !== $universe && ! isset( $universe[ $pid ] ) ) {
+				continue;
+			}
+			if ( ! empty( $cat_set ) ) {
+				$in_cat = false;
+				foreach ( $p['cats'] as $c ) {
+					if ( isset( $cat_set[ $c ] ) ) {
+						$in_cat = true;
+						break;
+					}
+				}
+				if ( ! $in_cat ) {
+					continue;
+				}
+			}
+			if ( ! empty( $brand_set ) ) {
+				$in_brand = false;
+				foreach ( $p['brands'] as $b ) {
+					if ( isset( $brand_set[ $b ] ) ) {
+						$in_brand = true;
+						break;
+					}
+				}
+				if ( ! $in_brand ) {
+					continue;
+				}
+			}
+			if ( isset( $moto_positions[ $state->pos() ] ) && ! isset( $moto_positions[ $state->pos() ][ $pid ] ) ) {
+				continue;
+			}
+
+			$matches_all = true;
+			foreach ( $active_groups as $group => $wanted_map ) {
+				$matches = false;
+				if ( 'oferta' === $group ) {
+					$matches = isset( $sale_ids[ $pid ] );
+				} elseif ( 'product_brand' === $group ) {
+					foreach ( $p['brands'] as $b ) {
+						if ( isset( $wanted_map[ $b ] ) ) {
+							$matches = true;
+							break;
+						}
+					}
+				} else {
+					$p_terms = $p['attrs'][ $group ] ?? array();
+					if ( ! empty( $p_terms ) ) {
+						if ( 'and' === ( $active_ops[ $group ] ?? 'and' ) ) {
+							$hit_count = 0;
+							$need      = count( $wanted_map );
+							foreach ( $p_terms as $t_slug ) {
+								if ( isset( $wanted_map[ $t_slug ] ) ) {
+									++$hit_count;
+									if ( $hit_count === $need ) {
+										$matches = true;
+										break;
+									}
+								}
+							}
+						} else {
+							foreach ( $p_terms as $t_slug ) {
+								if ( isset( $wanted_map[ $t_slug ] ) ) {
+									$matches = true;
+									break;
+								}
+							}
+						}
+					}
+				}
+				if ( ! $matches ) {
+					$matches_all = false;
+					break;
+				}
+			}
+			if ( ! $matches_all ) {
+				continue;
+			}
+
+			$rear_counts[ $rear ]             = ( $rear_counts[ $rear ] ?? 0 ) + 1;
+			$pairs_by_rear[ $rear ][ $front ] = ( $pairs_by_rear[ $rear ][ $front ] ?? 0 ) + 1;
+			if ( '' !== $selected_rear && $rear === $selected_rear ) {
+				$front_counts[ $front ] = ( $front_counts[ $front ] ?? 0 ) + 1;
+			}
+		}
+
+		if ( '' !== $selected_rear && ! isset( $rear_counts[ $selected_rear ] ) ) {
+			$rear_counts[ $selected_rear ] = 0;
+		}
+		if ( '' !== $selected_rear && '' !== $selected_front && ! isset( $front_counts[ $selected_front ] ) ) {
+			$front_counts[ $selected_front ] = 0;
+		}
+
+		uksort( $rear_counts, 'strnatcmp' );
+		uksort( $front_counts, 'strnatcmp' );
+		uksort( $pairs_by_rear, 'strnatcmp' );
+
+		$rear_list = array();
+		foreach ( $rear_counts as $size => $count ) {
+			$size_str    = (string) $size;
+			$rear_list[] = array(
+				'size'   => $size_str,
+				'count'  => (int) $count,
+				'active' => $size_str === $selected_rear,
+			);
+		}
+
+		$front_list = array();
+		if ( '' !== $selected_rear ) {
+			foreach ( $front_counts as $size => $count ) {
+				$size_str     = (string) $size;
+				$front_list[] = array(
+					'size'   => $size_str,
+					'count'  => (int) $count,
+					'active' => $size_str === $selected_front,
+				);
+			}
+		}
+
+		$pairs_out = array();
+		foreach ( $pairs_by_rear as $rear_size => $fronts ) {
+			uksort( $fronts, 'strnatcmp' );
+			$items = array();
+			foreach ( $fronts as $front_size => $count ) {
+				$items[] = array(
+					'size'  => (string) $front_size,
+					'count' => (int) $count,
+				);
+			}
+			$pairs_out[ (string) $rear_size ] = $items;
+		}
+
+		return array(
+			'has_kits'      => ! empty( $rear_list ),
+			'rear'          => $rear_list,
+			'front'         => $front_list,
+			'pairs_by_rear' => $pairs_out,
+		);
+	}
+
+	/**
+	 * Resolves on-sale product IDs live once per request (never stored in the facet snapshot).
 	 *
 	 * @return array<int,true>
 	 */
 	public static function on_sale_id_map(): array {
+		if ( null !== self::$memo_sale_ids ) {
+			return self::$memo_sale_ids;
+		}
 		if ( ! function_exists( 'wc_get_product_ids_on_sale' ) ) {
-			return array();
+			self::$memo_sale_ids = array();
+			return self::$memo_sale_ids;
 		}
 		$ids = wc_get_product_ids_on_sale();
 		if ( ! is_array( $ids ) || empty( $ids ) ) {
-			return array();
+			self::$memo_sale_ids = array();
+			return self::$memo_sale_ids;
 		}
 		$map = array();
 		foreach ( $ids as $id ) {
@@ -717,7 +1124,8 @@ final class FacetEngine {
 				$map[ $pid ] = true;
 			}
 		}
-		return $map;
+		self::$memo_sale_ids = $map;
+		return self::$memo_sale_ids;
 	}
 
 	/**
@@ -816,10 +1224,12 @@ final class FacetEngine {
 	}
 
 	/**
-	 * Resets per-request memoized snapshot (for unit tests).
+	 * Resets per-request memoized snapshot and helper maps (for unit tests).
 	 */
 	public static function reset(): void {
 		self::$memo_snapshot        = null;
 		self::$memo_search_snapshot = null;
+		self::$memo_sale_ids        = null;
+		self::$memo_kit_pairs       = null;
 	}
 }

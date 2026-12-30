@@ -4,6 +4,7 @@ namespace Motored\Core\Tests\Unit\Modules\CartLink;
 
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
+use Motored\Core\Integration\WooCommerce\CartLinkHooks;
 use Motored\Core\Modules\CartLink\CartLinkModule;
 use Motored\Core\Modules\CartLink\Link;
 use Motored\Core\Support\Context;
@@ -53,6 +54,40 @@ final class CartLinkTest extends TestCase {
 	public function test_quantities_are_capped(): void {
 		$args = Link::args( array( 21 => 5000 ), array() );
 		$this->assertSame( '21-999', $args[ Link::PARAM ] );
+	}
+
+	public function test_failed_link_add_restores_previous_quantity_and_custom_cart_item_data(): void {
+		$linked_product = \Mockery::mock( 'WC_Product' );
+		$linked_product->shouldReceive( 'is_purchasable' )->once()->andReturn( true );
+		$linked_product->shouldReceive( 'is_in_stock' )->once()->andReturn( true );
+		$linked_product->shouldReceive( 'get_max_purchase_quantity' )->once()->andReturn( 5 );
+		$linked_product->shouldReceive( 'get_id' )->once()->andReturn( 20 );
+		$previous_line = array(
+			'key'                => 'old-line-key',
+			'product_id'         => 99,
+			'variation_id'       => 0,
+			'variation'          => array(),
+			'quantity'           => 2,
+			'data'               => \Mockery::mock( 'WC_Product' ),
+			'data_hash'          => 'calculated-hash',
+			'line_tax_data'      => array(),
+			'line_subtotal'      => 200.0,
+			'line_subtotal_tax'  => 0.0,
+			'line_total'         => 200.0,
+			'line_tax'            => 0.0,
+			'engraving'           => 'MOTO',
+		);
+		$cart = \Mockery::mock( 'WC_Cart' );
+		$cart->shouldReceive( 'get_cart' )->twice()->andReturn( array( $previous_line ) );
+		$cart->shouldReceive( 'get_applied_coupons' )->once()->andReturn( array( 'oldcoupon' ) );
+		$cart->shouldReceive( 'empty_cart' )->once();
+		$cart->shouldReceive( 'add_to_cart' )->once()->with( 20, 1 )->andReturn( false );
+		$cart->shouldReceive( 'add_to_cart' )->once()->with( 99, 2, 0, array(), array( 'engraving' => 'MOTO' ) )->andReturn( 'restored-line-key' );
+		$cart->shouldReceive( 'apply_coupon' )->once()->with( 'oldcoupon' )->andReturn( true );
+		Functions\expect( 'WC' )->twice()->andReturn( (object) array( 'cart' => $cart ) );
+		Functions\expect( 'wc_get_product' )->once()->with( 20 )->andReturn( $linked_product );
+
+		$this->assertSame( 0, CartLinkHooks::fill( array( 20 => 1 ), array() ) );
 	}
 
 	public function test_module_loads_on_the_storefront_only_and_registers_its_hooks(): void {

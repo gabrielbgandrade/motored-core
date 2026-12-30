@@ -75,6 +75,7 @@ final class CacheTest extends TestCase {
 		$this->assertSame( 1, Cache::incr( 'c' ) );
 		$this->assertSame( 3, Cache::incr( 'c', 2 ) );
 		$this->assertSame( 3, Cache::counter( 'c' ) );
+		$this->assertSame( array( 'c' => 3, 'missing' => 0 ), Cache::counters( array( 'c', 'missing' ) ) );
 	}
 
 	public function test_transient_fallback_without_persistent_cache(): void {

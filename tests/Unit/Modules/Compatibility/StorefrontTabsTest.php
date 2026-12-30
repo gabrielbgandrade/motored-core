@@ -170,8 +170,8 @@ final class StorefrontTabsTest extends TestCase {
 		$this->assertSame( '<p>Pirelli</p>', $rows['motored_brand']['value'] );
 		$this->assertSame( '<p>120/70-17 + 180/55-17</p>', $rows['motored_full_size']['value'] );
 		$this->assertStringContainsString( 'Inner tubes not included unless stated', $rows['motored_kit_contents']['value'] );
-		$this->assertStringContainsString( 'Pirelli Angel ST · 120/70-17 · Load/speed index: not specified', $rows['motored_front_tire']['value'] );
-		$this->assertStringContainsString( 'Pirelli Angel ST · 180/55-17 · Load/speed index: not specified', $rows['motored_rear_tire']['value'] );
+		$this->assertStringContainsString( 'Pirelli Angel ST · 120/70-17<br>Load/speed index: not specified', $rows['motored_front_tire']['value'] );
+		$this->assertStringContainsString( 'Pirelli Angel ST · 180/55-17<br>Load/speed index: not specified', $rows['motored_rear_tire']['value'] );
 		$this->assertArrayNotHasKey( 'motored_load_speed', $rows );
 	}
 
@@ -230,7 +230,7 @@ final class StorefrontTabsTest extends TestCase {
 		);
 		$this->assertSame( '<p>120/70ZR17 + 180/55ZR17</p>', $rows['motored_full_size']['value'] );
 		$this->assertStringContainsString( '2 tires (1 front + 1 rear)', $rows['motored_kit_contents']['value'] );
-		$this->assertSame( '<p>Pirelli Angel GT · 120/70ZR17 · 58W (up to 236 kg · 270 km/h) · Radial · Tubeless (TL)</p>', $rows['motored_front_tire']['value'] );
+		$this->assertSame( '<p>Pirelli Angel GT · 120/70ZR17<br>58W (up to 236 kg · 270 km/h)<br>Radial · Tubeless (TL)</p>', $rows['motored_front_tire']['value'] );
 		$this->assertStringContainsString( '73W', $rows['motored_rear_tire']['value'] );
 	}
 

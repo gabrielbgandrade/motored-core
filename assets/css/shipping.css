@@ -225,25 +225,6 @@
 	cursor: pointer;
 }
 
-.motored-ship__section {
-	margin: 0;
-}
-
-.motored-ship__section + .motored-ship__section {
-	margin-top: 0.75rem;
-	padding-top: 0.75rem;
-	border-top: 1px solid var(--motored-ship-line);
-}
-
-.motored-ship__section-title {
-	margin: 0 0 0.35rem;
-	color: var(--motored-ship-muted);
-	font-size: 0.8em;
-	font-weight: 700;
-	letter-spacing: 0.02em;
-	text-transform: uppercase;
-}
-
 .motored-ship__cart-link {
 	color: var(--motored-link-color, currentColor);
 	font-weight: 600;

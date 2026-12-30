@@ -27,7 +27,7 @@ final class QueryFilterTest extends TestCase {
 
 	public function test_oferta_intersects_existing_moto_post_in_and_sets_zero_on_empty(): void {
 		if ( ! class_exists( 'WP_Query' ) ) {
-			eval( 'class WP_Query { public array $vars = array(); public function get($k, $d = "") { return $this->vars[$k] ?? $d; } public function set($k, $v) { $this->vars[$k] = $v; } public function is_search() { return false; } }' );
+			eval( 'class WP_Query { public array $vars = array(); public function get($k, $d = "") { return $this->vars[$k] ?? $d; } public function set($k, $v) { $this->vars[$k] = $v; } public function is_search() { return false; } public function is_main_query() { return true; } public function is_feed() { return false; } public function is_preview() { return false; } public function is_post_type_archive($pt = "") { return false; } public function is_tax($tax = "", $term = "") { return false; } }' );
 		}
 
 		$_GET['oferta'] = '1';
@@ -61,5 +61,55 @@ final class QueryFilterTest extends TestCase {
 		}
 		$this->assertTrue( $robots['noindex'] );
 		$this->assertTrue( $robots['nofollow'] );
+	}
+
+	public function test_category_archive_with_brand_query_filter_keeps_category_as_queried_taxonomy(): void {
+		Functions\when( 'is_admin' )->justReturn( false );
+
+		$make_query = static function ( array $queried_terms, bool $is_main = true ): \WP_Query {
+			$q = \Mockery::mock( \WP_Query::class );
+			$q->shouldReceive( 'is_main_query' )->andReturn( $is_main );
+			$q->tax_query                    = new \stdClass();
+			$q->tax_query->queried_terms     = $queried_terms;
+			$q->queried_object               = 'stale';
+			$q->queried_object_id            = 99;
+			return $q;
+		};
+
+		$qf = new QueryFilter();
+
+		// Category archive + ?product_brand=pirelli: strips product_brand from queried_terms, keeps product_cat.
+		$_GET['product_brand'] = 'pirelli';
+		$cat_and_brand         = $make_query(
+			array(
+				'product_brand' => array( 'terms' => array( 'pirelli' ), 'field' => 'slug' ),
+				'product_cat'   => array( 'terms' => array( 'combos' ), 'field' => 'slug' ),
+			)
+		);
+		$qf->preserve_category_archive_over_brand_filter( $cat_and_brand );
+		$this->assertSame( array( 'product_cat' ), array_keys( $cat_and_brand->tax_query->queried_terms ) );
+		$this->assertNull( $cat_and_brand->queried_object );
+		$this->assertSame( 0, $cat_and_brand->queried_object_id );
+
+		// Real brand archive (/marca/pirelli/ without product_cat): untouched even if product_brand is in $_GET.
+		$brand_only = $make_query(
+			array(
+				'product_brand' => array( 'terms' => array( 'pirelli' ), 'field' => 'slug' ),
+			)
+		);
+		$qf->preserve_category_archive_over_brand_filter( $brand_only );
+		$this->assertSame( array( 'product_brand' ), array_keys( $brand_only->tax_query->queried_terms ) );
+		$this->assertSame( 'stale', $brand_only->queried_object );
+
+		// Without ?product_brand= in GET (e.g. rewrite-only query): untouched.
+		unset( $_GET['product_brand'] );
+		$no_get = $make_query(
+			array(
+				'product_brand' => array( 'terms' => array( 'pirelli' ), 'field' => 'slug' ),
+				'product_cat'   => array( 'terms' => array( 'combos' ), 'field' => 'slug' ),
+			)
+		);
+		$qf->preserve_category_archive_over_brand_filter( $no_get );
+		$this->assertSame( array( 'product_brand', 'product_cat' ), array_keys( $no_get->tax_query->queried_terms ) );
 	}
 }

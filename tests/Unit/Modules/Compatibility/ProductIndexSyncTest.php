@@ -44,6 +44,9 @@ final class ProductIndexSyncTest extends TestCase {
 		Functions\when( 'get_post_meta' )->justReturn( '' );
 		Functions\when( 'taxonomy_exists' )->justReturn( true );
 		Functions\when( 'wc_attribute_taxonomy_name' )->alias( static fn( $s ) => 'pa_' . $s );
+		$product = \Mockery::mock( 'WC_Product' );
+		$product->shouldReceive( 'is_type' )->once()->with( 'simple' )->andReturn( true );
+		Functions\when( 'wc_get_product' )->justReturn( $product );
 		Functions\when( 'wp_get_object_terms' )->alias(
 			static function ( $pid, $tax ) {
 				unset( $pid );

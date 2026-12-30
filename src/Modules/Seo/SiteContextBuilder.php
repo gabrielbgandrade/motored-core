@@ -568,16 +568,15 @@ final class SiteContextBuilder {
 		// Reuse the same request-cached facet context as the archive header.
 		$heading = $modified && FilterState::from_query()->has_any_filter() ? FilterRenderer::catalog_subject()['heading'] : '';
 		if ( '' !== $heading ) {
-			$label = $heading;
-			if ( $is_shop ) {
-				$lower_head = function_exists( 'mb_strtolower' ) ? mb_strtolower( $heading, 'UTF-8' ) : strtolower( $heading );
-				$lower_shop = function_exists( 'mb_strtolower' ) ? mb_strtolower( $shop_name, 'UTF-8' ) : strtolower( $shop_name );
-				if ( $lower_head !== $lower_shop ) {
-					$trail[] = array(
-						'name' => $heading,
-						'url'  => '',
-					);
-				}
+			$label      = $heading;
+			$last       = $trail[ count( $trail ) - 1 ]['name'] ?? '';
+			$lower_head = function_exists( 'mb_strtolower' ) ? mb_strtolower( $heading, 'UTF-8' ) : strtolower( $heading );
+			$lower_last = function_exists( 'mb_strtolower' ) ? mb_strtolower( $last, 'UTF-8' ) : strtolower( $last );
+			if ( $lower_head !== $lower_last ) {
+				$trail[] = array(
+					'name' => $heading,
+					'url'  => '',
+				);
 			}
 		}
 		$title_base = $paged > 1

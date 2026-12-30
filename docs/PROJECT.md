@@ -126,6 +126,64 @@ Each module stage delivers: module README, module skill (`motored-module-<name>`
 
 ## Review log
 
+### 2026-12-30 — Faceted navigation, Redis write/egress storm and crawl-trap hardening
+
+- **Root causes & fixes:** see [PERF-AUDIT-2026-12.md](PERF-AUDIT-2026-12.md). Compressed `FacetEngine` snapshots
+  (`gzcompress` + JSON, `921.5 KB → 43.5 KB`, `-95.3%`), added `FilterGuard` + canonical `FilterState` / JS URL
+  ordering (cacheable `400` rejections, idempotent `301` redirects, `X-Robots-Tag: noindex, follow`, WC post-clause
+  bypass on nonexistent terms), bounded/sampled `FilterPopularity` with batched `Cache::counters()`, batched
+  `SnapshotInvalidator::should_rebuild_now()` reads, eliminated `get_objects_in_term()` on `product_brand` archives,
+  consolidated `kit_pairs_v1`, rendered deep/advanced inactive sidebar options as `<button type="button">`, fixed
+  `MatchEngine::bike_profile_many()` negative TTL (`6 h → 60 s`), validated `Compatibility\RestController` IDs, and
+  tightened `SitemapFilters` / `Redirects::record_404()`.
+- **External / out-of-scope causes documented:** `redis-cache` metrics (`ZADD`), `incrBy()`+`get()` behavior, Redis
+  `maxmemory:0` / `noeviction` / RDB saves, and Nginx `fastcgi_cache_key` fragmentation. No production settings modified.
+- **Measured (isolated CLI, PHP 8.4.28, 2,000 synthetic products, simulated phpredis/redis-cache):** 1,000-request bot
+  crawl reduced wall/CPU time `-70.0%` (`11,237 → 3,371 ms`), SQL `-91.7%` (`2,501 → 208`), Redis commands `-98.0%`
+  (`21,568 → 426`), `INCRBY` `-100%` (`5,500 → 0`), Redis egress `-99.0%` (`899.1 → 8.75 MB`), crawlable links
+  `-88.2%` (`19,302 → 2,277`), and final Redis keys `-91.9%` (`62 → 5`). Single warm in-memory hits pay ~3–4 ms extra
+  CPU for `json_decode` without network latency; production over TCP benefits from 878 KB less payload per read.
+- **Checks (sequential, WSL-safe):** `npm test` 80/80 pass; PHPUnit 1,376/1,377 on full run (fixed new
+  `MatchEngineTest` case, re-ran 9/9 pass — 1,377/1,377 total); PHPCS 13/13 clean on touched PHP files; scoped
+  PHPStan level 8 (`--memory-limit=512M`) 0 new errors (1 pre-existing uncommitted error in `QueryFilter.php:228`).
+- **Pre-deploy final review (same day):** fixed 6 defects before sign-off — versioned cache keys (`facet_snapshot_v2` /
+  `facet_snapshot_search_v2`) for collision-free rollback without `FLUSHDB`; aligned `FilterGuard` + JS `buildUrl()`
+  exact order to `FilterState::to_query_args()` (preserving `%2B` outside `kit_medida`, zero 301s on internal URLs);
+  recalibrated `FilterGuard` limits for all 13 UI groups plus pretty `/page/N/` pagination checks and
+  `MAX_EXTRA_PARAMS = 16`; replaced `X-Robots-Tag` header flag with `true`; completed `button.motored-opt` CSS reset;
+  and bounded `Redirects::record_404()` bot UA regex. Re-ran gates sequentially: `npm test` 80/80, PHPCS 13/13, scoped
+  PHPStan 0 new errors (`QueryFilter.php:228` pre-existing), full single-run PHPUnit **1,377 tests / 8,972 assertions /
+  0 failures / 0 errors / 1 pre-existing deprecation**, 2-hop HTTP + N=30 codec CPU benchmark (`gz_json` +1.69 ms
+  median decode at 2,000 products for -96.5% payload), and desktop/mobile/no-JS browser tests (all pass, 0 console
+  errors). Verdict: **GO for staging / NO-GO for direct production** pending live WP + MariaDB + Redis smoke checks.
+
+### 2026-12-30 — Cart links, checkout shipping labels, recommendations and catalog performance
+
+- **CartLink / Stories:** reviewed the new `FillPlan`, cart fill adapter and Stories avatar markup. Two isolated local
+  browser profiles confirmed that a quantity-2 link for a stock-1 product adds one, and that a valid link containing
+  only an out-of-stock product leaves an existing 3-item cart untouched. A simulated post-preflight add failure now
+  restores prior quantities, coupons and custom cart item data. The Stories avatar now has no empty `src`.
+- **Checkout:** a local CP 1900 flow selected pickup while a free Flex rate existed; the progress copy incorrectly said
+  Flex was already selected. `FreeShippingProgress` now marks free delivery as achieved only when that exact free
+  non-pickup rate is chosen. Added a regression case. Isolated local sessions persisted CP 1900 + c6/pickup at
+  $620,000 and CP 5000 + cash/Correo Argentino at $558,000 after reload; no order or payment was submitted.
+- **Compatibility / product data:** local `RelatedProducts::ids_for(1067)` returned seven in-stock matches before two
+  out-of-stock matches. Local product 1067 has a raw name with sizes reversed relative to its structured front/rear
+  attributes; the rendered H1 and SEO title follow the structured order. No production product data was changed; the
+  actual fitment source for that record remains for the catalog owner to verify.
+- **Production read-only measurements:** five new-process `/catalogo/` requests returned 200 with 1.85–3.62 s TTFB;
+  three requests on one reused connection measured 0.28, 0.11 and 0.10 s. HTML was 256,615 B with
+  `Cache-Control: private, no-store`, `x-cache: MISS` and `cf-cache-status: DYNAMIC`. Five stylesheet responses were
+  Cloudflare-cached, gzip-encoded, 127–160 ms TTFB; the two theme CSS files are 292,567 B and 223,114 B uncompressed.
+  No `Server-Timing` or origin profiling was available, so the cause of the variable catalog TTFB is not established;
+  no production cache or CSS change was made.
+- **Checks:** `composer check:module -- CartLink Stories Compatibility Shipping` passed PHPCS, PHPStan and 191 PHPUnit
+  tests (1,897 assertions) on PHP 8.4.28.
+
+### 2026-12-29 — Agent context review
+
+- CLAUDE.md:2 imported both full contracts. AGENTS.md:22 cited an obsolete version. Load by scope and consult Api::CONTRACT. Documentation only.
+
 ### 2026-12-21 — Global search interaction review
 
 - The dropdown follows the visible viewport and keeps metric tire designations together. Product suggestions use text links. Menu mode, submenus, filters and panel scroll persist through search focus and dismissal.

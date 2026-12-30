@@ -384,36 +384,23 @@ final class FreeShippingProgress {
 	}
 
 	/**
-	 * Returns the label of a WooCommerce-confirmed free non-pickup delivery rate in a package, or null.
-	 * Local pickup NEVER counts as free shipping.
+	 * Returns the label of the chosen WooCommerce-confirmed free non-pickup delivery rate, or null.
+	 * Local pickup and an unchosen free delivery NEVER count as free shipping already selected.
 	 *
 	 * @param array<string,mixed> $pkg       Package with `rates`.
-	 * @param string              $chosen_id Chosen rate id (preferred when it is a free delivery rate).
+	 * @param string              $chosen_id Chosen rate id.
 	 */
 	private static function confirmed_free_delivery( array $pkg, string $chosen_id ): ?string {
 		$rates = isset( $pkg['rates'] ) && is_array( $pkg['rates'] ) ? $pkg['rates'] : array();
-		$first = null;
-		foreach ( $rates as $rate ) {
-			if ( ! $rate instanceof \WC_Shipping_Rate ) {
-				continue;
-			}
-			$id = (string) $rate->get_id();
-			if ( PickupCheckout::is_pickup( array( $id ) ) ) {
-				continue;
-			}
-			$total_cost = (float) $rate->get_cost() + (float) array_sum( (array) $rate->get_taxes() );
-			if ( $total_cost > 0.0 ) {
-				continue;
-			}
-			$label = (string) $rate->get_label();
-			if ( '' !== $chosen_id && $id === $chosen_id ) {
-				return $label;
-			}
-			if ( null === $first ) {
-				$first = $label;
-			}
+		if ( '' === $chosen_id || PickupCheckout::is_pickup( array( $chosen_id ) ) ) {
+			return null;
 		}
-		return $first;
+		$rate = $rates[ $chosen_id ] ?? null;
+		if ( ! $rate instanceof \WC_Shipping_Rate ) {
+			return null;
+		}
+		$total_cost = (float) $rate->get_cost() + (float) array_sum( (array) $rate->get_taxes() );
+		return $total_cost <= 0.0 ? (string) $rate->get_label() : null;
 	}
 
 	/**

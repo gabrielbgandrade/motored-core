@@ -31,6 +31,13 @@ final class MatchEngine {
 	private static array $ids_memo = array();
 
 	/**
+	 * Per-request memo of per-position in-stock counts (never persisted; the cache bucket stays the source).
+	 *
+	 * @var array<string,array{all:int,front:int,rear:int,kit:int}>
+	 */
+	private static array $in_stock_counts_memo = array();
+
+	/**
 	 * Per-request memo of loaded bike profiles (avoids re-querying within the same request when Redis is off).
 	 *
 	 * @var array<string,array<string,mixed>|null>
@@ -123,7 +130,7 @@ final class MatchEngine {
 		foreach ( $missing as $clean ) {
 			if ( ! isset( $versions[ $clean ] ) ) {
 				if ( $persistent ) {
-					Cache::set( 'bike2_' . md5( $clean ), array( 'p' => null ), CompatCache::TTL_CATALOG, CompatCache::BUCKET_CATALOG );
+					Cache::set( 'bike2_' . md5( $clean ), array( 'p' => null ), self::NEGATIVE_TTL, CompatCache::BUCKET_CATALOG );
 				}
 				continue;
 			}
@@ -145,8 +152,9 @@ final class MatchEngine {
 	 * Resets per-request static memos (for unit tests).
 	 */
 	public static function reset(): void {
-		self::$ids_memo     = array();
-		self::$profile_memo = array();
+		self::$ids_memo             = array();
+		self::$in_stock_counts_memo = array();
+		self::$profile_memo         = array();
 	}
 
 	/**
@@ -262,6 +270,76 @@ final class MatchEngine {
 			'rear'  => count( $lists['rear'] ),
 			'kit'   => count( $lists['kit'] ),
 		);
+	}
+
+	/**
+	 * Per-position compatible in-stock product counts using the same catalog availability rules as CatalogFilters.
+	 *
+	 * @param string $version_slug Published version slug.
+	 * @return array{all:int,front:int,rear:int,kit:int}
+	 */
+	public static function matching_in_stock_counts( string $version_slug ): array {
+		$empty      = array(
+			'all'   => 0,
+			'front' => 0,
+			'rear'  => 0,
+			'kit'   => 0,
+		);
+		$clean_slug = sanitize_title( $version_slug );
+		if ( '' === $clean_slug ) {
+			return $empty;
+		}
+		$strict = Config::strict_specs();
+		$key    = 'mstock1_' . md5( $clean_slug . '|' . ( $strict ? '1' : '0' ) );
+		if ( isset( self::$in_stock_counts_memo[ $key ] ) ) {
+			return self::$in_stock_counts_memo[ $key ];
+		}
+		$lists = self::matching_ids_by_position( $clean_slug );
+		if ( empty( $lists['all'] ) ) {
+			self::$in_stock_counts_memo[ $key ] = $empty;
+			return $empty;
+		}
+		$cached                             = CompatCache::remember(
+			$key,
+			static function () use ( $lists ): array {
+				$in_stock_map = ProductIndexRepository::catalog_in_stock_ids( $lists['all'] );
+				return self::count_in_stock_by_position( $lists, $in_stock_map );
+			},
+			CompatCache::BUCKET_MATCHES,
+			CompatCache::TTL_MATCHES
+		);
+		$counts                             = array(
+			'all'   => (int) ( $cached['all'] ?? 0 ),
+			'front' => (int) ( $cached['front'] ?? 0 ),
+			'rear'  => (int) ( $cached['rear'] ?? 0 ),
+			'kit'   => (int) ( $cached['kit'] ?? 0 ),
+		);
+		self::$in_stock_counts_memo[ $key ] = $counts;
+		return $counts;
+	}
+
+	/**
+	 * Pure per-position in-stock tally from matching_ids_by_position() and an in-stock ID map.
+	 *
+	 * @param array{all:list<int>,front:list<int>,rear:list<int>,kit:list<int>} $lists        Output of matching_ids_by_position().
+	 * @param array<int,bool>                                                   $in_stock_map Map of product_id => in stock.
+	 * @return array{all:int,front:int,rear:int,kit:int}
+	 */
+	public static function count_in_stock_by_position( array $lists, array $in_stock_map ): array {
+		$out = array(
+			'all'   => 0,
+			'front' => 0,
+			'rear'  => 0,
+			'kit'   => 0,
+		);
+		foreach ( array_keys( $out ) as $bucket ) {
+			foreach ( $lists[ $bucket ] as $id ) {
+				if ( ! empty( $in_stock_map[ (int) $id ] ) ) {
+					++$out[ $bucket ];
+				}
+			}
+		}
+		return $out;
 	}
 
 	/**

@@ -44,7 +44,7 @@ final class ProductView {
 			'l' => Presenter::line( $list_quote ),
 			'r' => $rows,
 		);
-		// Parts of the list line for markup that stresses the amount ("6 cuotas sin interés de <strong>$X</strong>").
+		// Parts of the list line for markup that stresses the amount ("en 6 cuotas sin interés de <strong>$X</strong>").
 		if ( $list_quote->installments >= 2 ) {
 			$view['n'] = $list_quote->plan->name;
 			$view['a'] = Presenter::money( $list_quote->installment );

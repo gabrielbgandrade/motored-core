@@ -268,7 +268,7 @@ final class ShippingRulesTest extends TestCase {
 		$this->assertSame( 150000.0, ZoneSummary::free_from( 'flat_rate', array( 'cost' => '', 'no_class_cost' => '5000', Config::FIELD_FREE_FROM => '150000' ) ), 'no_class_cost respects free_from' );
 	}
 
-	public function test_quote_result_separates_real_cart_from_projected_addition_and_falls_back_when_unresolved(): void {
+	public function test_quote_result_shows_one_list_for_the_product_plus_cart_and_falls_back_when_unresolved(): void {
 		$this->fake_storage();
 		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
 		Functions\stubTranslationFunctions();
@@ -310,33 +310,54 @@ final class ShippingRulesTest extends TestCase {
 		);
 
 		$html = QuoteRenderer::result( $quote );
-		$this->assertStringContainsString( 'motored-ship__section--cart', $html );
-		$this->assertStringContainsString( 'In your cart', $html );
-		$this->assertStringContainsString( 'motored-ship__section--projected', $html );
-		$this->assertStringContainsString( 'If you add 1 more', $html );
-		$this->assertStringContainsString( '$ 7.900', $html );
-		$this->assertSame( 1, substr_count( $html, 'Colocación sin cargo' ), 'zone benefit is deduplicated' );
+		$this->assertSame( 1, substr_count( $html, 'motored-ship__list' ), 'one single list of options' );
+		$this->assertSame( 1, substr_count( $html, 'Envío Flex' ) );
+		$this->assertSame( 1, substr_count( $html, 'Retiro en local' ) );
+		$this->assertStringNotContainsString( 'motored-ship__section', $html );
+		$this->assertStringNotContainsString( 'In your cart', $html );
+		$this->assertStringNotContainsString( 'If you add', $html );
+		$this->assertStringNotContainsString( '$ 7.900', $html, 'the cart-only rate is not repeated' );
+		$this->assertStringContainsString( 'Estimate for this product plus your cart.', $html );
+		$this->assertStringNotContainsString( 'checked', $html, 'no method is preselected' );
+		$this->assertStringNotContainsString( 'motored-ship__perk', $html, 'zone benefit row is omitted from the product quote' );
+		$this->assertStringNotContainsString( 'Colocación sin cargo', $html );
 
 		$trigger = QuoteRenderer::trigger( $quote );
-		$this->assertFalse( $trigger['free'], 'real cart is still paid' );
-		$this->assertStringContainsString( '$ 7.900', $trigger['label'] );
+		$this->assertTrue( $trigger['free'], 'the button matches the shown list (product plus cart)' );
+		$this->assertSame( 'Retiro en local', QuoteRenderer::pickup( $quote )['name'] ?? '' );
+		$this->assertSame( 'Colocación sin cargo', QuoteRenderer::pickup( $quote )['benefit'] ?? '' );
 
 		$summary = QuoteRenderer::summary( $quote );
 		$this->assertSame( 'cart', $summary['mode'] );
-		$this->assertFalse( $summary['free'] );
+		$this->assertFalse( $summary['free'], 'the event still reports the real cart' );
 
-		$quote['projected']['qty'] = 2;
-		$this->assertStringContainsString( 'If you add 2 more', QuoteRenderer::result( $quote ) );
+		$no_projection              = $quote;
+		$no_projection['projected'] = null;
+		$no_projection_html         = QuoteRenderer::result( $no_projection );
+		$this->assertStringContainsString( 'Check your current shipping rate in the cart.', $no_projection_html );
+		$this->assertStringNotContainsString( 'motored-ship__list', $no_projection_html );
+		$this->assertSame( 'Check shipping in your cart', QuoteRenderer::trigger( $no_projection )['label'] );
+		$this->assertNull( QuoteRenderer::pickup( $no_projection ) );
 
 		$unresolved = $quote;
 		$unresolved['options']          = array();
 		$unresolved['cart']['resolved'] = false;
 		$unresolved['cart']['options']  = array();
+		$unresolved['projected']        = null;
 		$unresolved_html                = QuoteRenderer::result( $unresolved );
 		$this->assertStringContainsString( 'Check your current shipping rate in the cart.', $unresolved_html );
 		$this->assertStringContainsString( 'https://example.test/carrito/', $unresolved_html );
 		$this->assertSame( 'Check shipping in your cart', QuoteRenderer::trigger( $unresolved )['label'] );
 		$this->assertFalse( QuoteRenderer::trigger( $unresolved )['free'] );
+
+		$no_cart              = $quote;
+		$no_cart['mode']      = 'projected';
+		$no_cart['cart']      = null;
+		$no_cart['options']   = array( $pickup, $paid_flex );
+		$no_cart_html         = QuoteRenderer::result( $no_cart );
+		$this->assertSame( 1, substr_count( $no_cart_html, 'motored-ship__list' ) );
+		$this->assertStringContainsString( '$ 7.900', $no_cart_html );
+		$this->assertStringContainsString( 'Estimate for this product. It is confirmed at checkout.', $no_cart_html );
 	}
 
 	public function test_quote_build_never_adds_current_product_to_existing_cart_for_real_rate(): void {
@@ -511,15 +532,16 @@ final class ShippingRulesTest extends TestCase {
 
 		$pickup_rate = new \WC_Shipping_Rate( 'local_pickup:6', 'Retiro en local', 0 );
 		$flex_rate   = new \WC_Shipping_Rate( 'flat_rate:7', 'Envío Flex', 7900 );
-		$shipping    = \Mockery::mock();
-		$shipping->shouldReceive( 'get_packages' )->andReturn(
+		$packages    = array(
 			array(
-				array(
-					'rates'       => array( 'local_pickup:6' => $pickup_rate, 'flat_rate:7' => $flex_rate ),
-					'destination' => array( 'country' => 'AR', 'state' => 'B', 'postcode' => '1900' ),
-				),
-			)
+				'rates'       => array( 'local_pickup:6' => $pickup_rate, 'flat_rate:7' => $flex_rate ),
+				'destination' => array( 'country' => 'AR', 'state' => 'B', 'postcode' => '1900' ),
+			),
 		);
+		$shipping    = \Mockery::mock();
+		$shipping->shouldReceive( 'get_packages' )->andReturnUsing( static function () use ( &$packages ): array {
+			return $packages;
+		} );
 
 		$session = \Mockery::mock( 'WC_Session' );
 		$session->shouldReceive( 'get' )->with( 'chosen_shipping_methods' )->andReturn( array( 'local_pickup:6' ) );
@@ -530,7 +552,10 @@ final class ShippingRulesTest extends TestCase {
 		$cart = \Mockery::mock( 'WC_Cart' );
 		$cart->shouldReceive( 'is_empty' )->andReturn( false );
 		$cart->shouldReceive( 'needs_shipping' )->andReturn( true );
-		$cart->shouldReceive( 'get_displayed_subtotal' )->andReturn( 132200.0 );
+		$subtotal = 132200.0;
+		$cart->shouldReceive( 'get_displayed_subtotal' )->andReturnUsing( static function () use ( &$subtotal ): float {
+			return $subtotal;
+		} );
 		$cart->shouldReceive( 'get_discount_total' )->andReturn( 0.0 );
 		$cart->shouldReceive( 'get_discount_tax' )->andReturn( 0.0 );
 		$cart->shouldReceive( 'display_prices_including_tax' )->andReturn( true );
@@ -569,6 +594,12 @@ final class ShippingRulesTest extends TestCase {
 		$this->assertSame( 'Flex', $state['qualifier'] );
 		$this->assertSame( 17800.0, $state['remaining'] );
 		$this->assertSame( '88,13%', $state['percent_label'] );
+
+		// A free Flex rate is available above its threshold, but the customer chose pickup. Do not say the selected
+		// delivery is already free when the order total is calculated for local pickup.
+		$subtotal                                       = 200000.0;
+		$packages[0]['rates']['flat_rate:7']             = new \WC_Shipping_Rate( 'flat_rate:7', 'Envío Flex', 0 );
+		$this->assertSame( 'hidden', FreeShippingProgress::from_cart()['status'] );
 	}
 
 	public function test_cart_amount_subtracts_discounts_and_never_goes_negative(): void {

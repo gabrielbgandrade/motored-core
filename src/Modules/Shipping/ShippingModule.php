@@ -49,6 +49,7 @@ final class ShippingModule implements Module {
 		$rates = new CartRates();
 		ShippingHooks::register_packages( array( $rates, 'packages' ) );
 		ShippingHooks::register_package_rates( array( $rates, 'rates' ) );
+		ShippingHooks::register_chosen_method( array( $rates, 'chosen_method' ) );
 		ShippingHooks::register_rate_label( array( $rates, 'label' ) );
 		ShippingHooks::register_no_rates_notice( array( $rates, 'notice' ) );
 

@@ -3661,11 +3661,11 @@ msgstr ""
 #. translators: %s: active motorcycle label.
 #: src/Modules/MiGarage/GarageAssets.php:143
 #, php-format
-msgid "Your motorcycle: %s."
+msgid "Your motorcycle · %s"
 msgstr ""
 
 #: src/Modules/MiGarage/GarageAssets.php:144
-msgid "View only tires that fit it"
+msgid "View compatible tires"
 msgstr ""
 
 #: src/Modules/MiGarage/GarageAssets.php:145
@@ -4514,11 +4514,11 @@ msgstr ""
 #: src/Modules/PaymentPlans/Presenter.php:138
 #: src/Modules/PaymentPlans/Storefront.php:136
 #, php-format
-msgid "%1$s of %2$s"
+msgid "in %1$s of %2$s"
 msgstr ""
 
 #: src/Modules/PaymentPlans/Presenter.php:148
-msgid "Discount for paying by transfer, account money or cash"
+msgid "Cash / transfer discount"
 msgstr ""
 
 #. translators: %d: number of installments
@@ -10607,7 +10607,7 @@ msgstr ""
 msgid "Total with shipping"
 msgstr ""
 
-msgid "%1$s approx. of %2$s"
+msgid "in %1$s approx. of %2$s"
 msgstr ""
 
 msgid "on products"
@@ -10630,4 +10630,176 @@ msgstr ""
 
 #: src/Modules/PaymentPlans/CheckoutPlans.php
 msgid "Pay in full"
+msgstr ""
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "See more payment plans"
+msgstr ""
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "You will continue on Mercado Pago to complete your payment."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type your motorcycle model. E.g.: Kawasaki Z400"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type your tire size. E.g.: 110/70-17"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type the model. E.g.: Z400"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type the size. E.g.: 110/70-17"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "Type your motorcycle brand or model and pick it from the list."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchFinder.php
+msgid "110/70-17: width 110 mm · aspect ratio 70 % · rim 17″"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Kit sizes"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgctxt "kit tire size"
+msgid "Rear"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgctxt "kit tire size"
+msgid "Front"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "e.g. 150/70-17"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Clear rear size"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Available rear sizes"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "No matching sizes"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Choose rear first"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "All front sizes"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Rear: %s"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+msgid "Front: %s"
+msgstr ""
+
+#. translators: 1: number of installments, 2: approximate amount of each installment
+#: src/Modules/PaymentPlans/Presenter.php
+msgid "Up to %1$d interest-free payments of approx. %2$s"
+msgstr ""
+
+#. translators: 1: number of installments, 2: amount of each installment
+#: src/Modules/PaymentPlans/Presenter.php
+msgid "Up to %1$d interest-free payments of %2$s"
+msgstr ""
+
+#. translators: 1: discounted total price, 2: discount percentage without sign
+#: src/Modules/PaymentPlans/Presenter.php
+msgid "%1$s by bank transfer · %2$s%% OFF"
+msgstr ""
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "On products (shipping is added to the total)."
+msgstr ""
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "On products."
+msgstr ""
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "Choose how you want to pay to confirm the total."
+msgstr ""
+
+#: src/Modules/PaymentPlans/CheckoutPlans.php
+msgid "Estimated total"
+msgstr ""
+
+#: src/Integration/WooCommerce/CartLinkHooks.php
+msgid "None of the products in this link can be bought right now, so your cart was not changed."
+msgstr ""
+
+#. translators: 1: quantity added, 2: product name
+#: src/Integration/WooCommerce/CartLinkHooks.php
+#, php-format
+msgid "Only %1$d of \"%2$s\" are available, so we added that quantity."
+msgstr ""
+
+#: src/Integration/WooCommerce/CartLinkHooks.php
+msgid "This link replaced the products you had in your cart."
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+#, php-format
+msgid "Tire kits with rear %s"
+msgstr ""
+
+#: src/Modules/MiGarage/GarageAssets.php
+msgid "View compatible kits"
+msgstr ""
+
+#: src/Modules/MiGarage/GarageAssets.php
+#, php-format
+msgid "View tires for %s"
+msgstr ""
+
+#: src/Modules/MiGarage/GarageAssets.php
+#, php-format
+msgid "View kits for %s"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+#, php-format
+msgid "Tire kits with %s"
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "These sizes are not equivalent. Confirm the size your motorcycle uses."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Tell us your motorcycle model or tire size."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Try another search by motorcycle or tire size."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Choose your version to see the tires that fit."
+msgstr ""
+
+#: src/Modules/CatalogFilters/SearchBikeSuggest.php
+msgid "Other sizes in stock"
+msgstr ""
+
+#: src/Modules/CatalogFilters/FilterRenderer.php
+#: src/Modules/CatalogFilters/StorefrontAssets.php
+msgid "Close filters"
 msgstr ""

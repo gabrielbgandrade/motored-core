@@ -104,38 +104,20 @@ final class Presenter {
 	public static function option( Quote $quote ): array {
 		$total        = self::money( $quote->total );
 		$installments = self::installments_text( $quote );
-		if ( $quote->plan->pct < 0 ) {
-			$detail = '' === $installments
-				? __( 'Products', 'motored-core' )
-				/* translators: %s: installment breakdown e.g. "3 approx. payments of $ 41.863". */
-				: sprintf( __( 'Products · %s', 'motored-core' ), $installments );
-			return array(
-				'name'   => $quote->plan->name,
-				'main'   => $total,
-				'detail' => $detail,
-				/* translators: %s: discount percentage. */
-				'badge'  => sprintf( __( '%s%% OFF', 'motored-core' ), self::percent( $quote->plan->pct ) ),
-			);
-		}
-		if ( '' === $installments ) {
-			return array(
-				'name'   => $quote->plan->name,
-				'main'   => $total,
-				'detail' => __( 'Products', 'motored-core' ),
-				'badge'  => '',
-			);
-		}
 		return array(
 			'name'   => $quote->plan->name,
-			'main'   => $installments,
-			/* translators: %s: products total price excluding shipping. */
-			'detail' => sprintf( __( 'Products: %s', 'motored-core' ), $total ),
-			'badge'  => '',
+			'main'   => $total,
+			'detail' => '' === $installments
+				? __( 'Products', 'motored-core' )
+				/* translators: %s: installment breakdown e.g. "3 approx. payments of $ 41.863". */
+				: sprintf( __( 'Products · %s', 'motored-core' ), $installments ),
+			/* translators: %s: discount percentage. */
+			'badge'  => $quote->plan->pct < 0 ? sprintf( __( '%s%% OFF', 'motored-core' ), self::percent( $quote->plan->pct ) ) : '',
 		);
 	}
 
 	/**
-	 * The one-line summary shown under the price, e.g. "6 cuotas sin interés de $ 1.000,00".
+	 * The one-line summary shown under the price, e.g. "en 6 cuotas sin interés de $ 1.000,00".
 	 *
 	 * @param Quote $quote Quote of the list plan.
 	 */
@@ -144,13 +126,54 @@ final class Presenter {
 			/* translators: 1: plan name, 2: total price */
 			return sprintf( __( '%1$s: %2$s', 'motored-core' ), $quote->plan->name, self::money( $quote->total ) );
 		}
+		// Never "approx.": Spanish reads "en 6 cuotas sin interés de $X" on cards, the product page and the cart.
+		return sprintf(
+			/* translators: 1: plan name (e.g. "6 interest-free installments"), 2: amount of each installment */
+			__( 'in %1$s of %2$s', 'motored-core' ),
+			$quote->plan->name,
+			self::money( $quote->installment )
+		);
+	}
+
+	/**
+	 * Discreet cart summary hint for interest-free installments, e.g. "Hasta 6 cuotas sin interés de $ 44.067".
+	 * Marks rounded installment amounts as approximate.
+	 *
+	 * @param Quote $quote Quote of the best interest-free card plan.
+	 */
+	public static function cart_installments_hint( Quote $quote ): string {
+		if ( $quote->installments < 2 ) {
+			return '';
+		}
 		$decimals = function_exists( 'wc_get_price_decimals' ) ? (int) wc_get_price_decimals() : 2;
 		$template = $quote->is_installment_approximate( $decimals )
-			/* translators: 1: plan name (e.g. "6 interest-free installments"), 2: approximate amount of each installment */
-			? __( '%1$s approx. of %2$s', 'motored-core' )
-			/* translators: 1: plan name (e.g. "6 interest-free installments"), 2: amount of each installment */
-			: __( '%1$s of %2$s', 'motored-core' );
-		return sprintf( $template, $quote->plan->name, self::money( $quote->installment ) );
+			/* translators: 1: number of installments, 2: approximate amount of each installment */
+			? __( 'Up to %1$d interest-free payments of approx. %2$s', 'motored-core' )
+			/* translators: 1: number of installments, 2: amount of each installment */
+			: __( 'Up to %1$d interest-free payments of %2$s', 'motored-core' );
+
+		return sprintf(
+			$template,
+			$quote->installments,
+			self::money( $quote->installment )
+		);
+	}
+
+	/**
+	 * Discreet cart summary hint for a discounted cash/transfer plan, e.g. "$ 237.960 con transferencia · 10% OFF".
+	 *
+	 * @param Quote $quote Quote of the discounted cash plan.
+	 */
+	public static function cart_cash_hint( Quote $quote ): string {
+		if ( $quote->plan->pct >= 0.0 ) {
+			return '';
+		}
+		return sprintf(
+			/* translators: 1: discounted total price, 2: discount percentage without sign */
+			__( '%1$s by bank transfer · %2$s%% OFF', 'motored-core' ),
+			self::money( $quote->total ),
+			self::percent( $quote->plan->pct )
+		);
 	}
 
 	/**
@@ -160,7 +183,7 @@ final class Presenter {
 	 */
 	public static function fee_label( Plan $plan ): string {
 		if ( Plan::TYPE_CASH === $plan->type ) {
-			return __( 'Discount for paying by transfer, account money or cash', 'motored-core' );
+			return __( 'Cash / transfer discount', 'motored-core' );
 		}
 		if ( $plan->pct < 0 ) {
 			return sprintf(

@@ -881,6 +881,16 @@ final class Redirects {
 		if ( ! function_exists( 'wp_using_ext_object_cache' ) || ! Cache::is_persistent() ) {
 			return;
 		}
+		// Skip faceted filter probes and known automated crawlers to avoid churning Redis.
+		$raw_query = (string) wp_parse_url( $uri, PHP_URL_QUERY );
+		if ( '' !== $raw_query && ( str_contains( $raw_query, 'filter_' ) || str_contains( $raw_query, 'query_type_' ) ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Pattern check only, never stored or printed.
+		$agent = isset( $_SERVER['HTTP_USER_AGENT'] ) ? strtolower( (string) $_SERVER['HTTP_USER_AGENT'] ) : '';
+		if ( '' !== $agent && 1 === preg_match( '/(?:^|[^a-z])(?:googlebot|bingbot|yandexbot|baiduspider|duckduckbot|slurp|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|applebot|amazonbot|meta-externalagent|facebookexternalhit|twitterbot|linkedinbot|telegrambot|discordbot|crawler|spider|headlesschrome|phantomjs|lighthouse|curl\/|wget\/|python-requests|python-urllib|go-http-client|java\/|libwww-perl|scrapy|httpclient)(?:[^a-z]|$)/', $agent ) ) {
+			return;
+		}
 		$path = self::normalize_path( $uri );
 		if ( '' === $path || '/' === $path || self::is_static_probe_path( $path ) ) {
 			return;
