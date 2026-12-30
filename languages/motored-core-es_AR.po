@@ -6961,7 +6961,19 @@ msgstr "Todavía no hay copias."
 
 #: src/Modules/Backup/BackupAdmin.php
 msgid "Size"
-msgstr "Tamaño"
+msgstr "Medida"
+
+#: src/Modules/Compatibility/Storefront.php
+msgid "Load & speed"
+msgstr "Carga y velocidad"
+
+#: src/Modules/Compatibility/Storefront.php
+msgid "Not specified"
+msgstr "No especificado"
+
+#: src/Modules/Compatibility/Storefront.php
+msgid "Tube"
+msgstr "Cámara"
 
 #: src/Modules/Backup/BackupAdmin.php
 msgid "Download"
@@ -10766,3 +10778,27 @@ msgstr "Otras medidas en stock"
 #: src/Modules/CatalogFilters/StorefrontAssets.php
 msgid "Close filters"
 msgstr "Cerrar filtros"
+
+#: src/Modules/Compatibility/Storefront.php
+msgctxt "kit comparison"
+msgid "Feature"
+msgstr "Característica"
+
+#: src/Modules/Compatibility/Storefront.php
+msgctxt "kit comparison"
+msgid "Front"
+msgstr "Delantera"
+
+#: src/Modules/Compatibility/Storefront.php
+msgctxt "kit comparison"
+msgid "Rear"
+msgstr "Trasera"
+
+#: src/Modules/Compatibility/Storefront.php
+msgctxt "kit comparison"
+msgid "Size"
+msgstr "Medida"
+
+#: src/Modules/Compatibility/Storefront.php
+msgid "2 tires (1 front + 1 rear)"
+msgstr "2 cubiertas (1 delantera + 1 trasera)"

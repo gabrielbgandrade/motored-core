@@ -19,7 +19,8 @@ final class StorefrontTabsTest extends TestCase {
 		Options::register_defaults( Config::OPTION_KEY, Config::DEFAULTS );
 		$this->options['motored_compatibility'] = array_merge( Config::DEFAULTS, array( 'enabled' => 'yes' ) );
 		Functions\when( '__' )->returnArg();
-		Functions\when( 'esc_html' )->returnArg();
+		Functions\when( 'esc_html' )->alias( static fn( $value ) => htmlspecialchars( (string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) );
+		Functions\when( 'esc_attr' )->alias( static fn( $value ) => htmlspecialchars( (string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) );
 		Functions\when( 'sanitize_title' )->alias( static fn( $s ) => strtolower( trim( (string) $s ) ) );
 		Functions\when( 'sanitize_key' )->alias( static fn( $s ) => strtolower( trim( (string) $s ) ) );
 		Functions\when( 'wp_unslash' )->returnArg();
@@ -103,10 +104,11 @@ final class StorefrontTabsTest extends TestCase {
 				'attribute_pa_camara',
 				'attribute_pa_construccion',
 				'attribute_pa_uso',
-				'weight',
 			),
 			array_keys( $rows )
 		);
+		$this->assertArrayNotHasKey( 'weight', $rows );
+		$this->assertArrayNotHasKey( 'dimensions', $rows );
 		$this->assertSame( 'Model', $rows['attribute_pa_linea']['label'] );
 		$this->assertSame( '<p>120/70ZR17</p>', $rows['motored_full_size']['value'] );
 		$this->assertSame( 'Index', $rows['motored_load_speed']['label'] );
@@ -160,18 +162,26 @@ final class StorefrontTabsTest extends TestCase {
 				'motored_brand',
 				'attribute_pa_linea',
 				'motored_full_size',
-				'motored_kit_contents',
-				'motored_front_tire',
-				'motored_rear_tire',
 				'attribute_pa_posicion',
+				'motored_kit_contents',
+				'motored_kit_comparison',
 			),
 			array_keys( $rows )
 		);
 		$this->assertSame( '<p>Pirelli</p>', $rows['motored_brand']['value'] );
 		$this->assertSame( '<p>120/70-17 + 180/55-17</p>', $rows['motored_full_size']['value'] );
-		$this->assertStringContainsString( 'Inner tubes not included unless stated', $rows['motored_kit_contents']['value'] );
-		$this->assertStringContainsString( 'Pirelli Angel ST · 120/70-17<br>Load/speed index: not specified', $rows['motored_front_tire']['value'] );
-		$this->assertStringContainsString( 'Pirelli Angel ST · 180/55-17<br>Load/speed index: not specified', $rows['motored_rear_tire']['value'] );
+		$this->assertSame( '<p>2 tires (1 front + 1 rear)</p>', $rows['motored_kit_contents']['value'] );
+		$table = $rows['motored_kit_comparison']['value'];
+		$this->assertSame( '', $rows['motored_kit_comparison']['label'] );
+		$this->assertStringContainsString( '<table class="motored-kit-comparison"><thead><tr><th scope="col">Feature</th><th scope="col">Front</th><th scope="col">Rear</th></tr></thead>', $table );
+		$this->assertStringContainsString( '<tr class="motored-kit-comparison__row--size"><th scope="row">Size</th><td>120/70-17</td><td>180/55-17</td>', $table );
+		$this->assertStringContainsString( '<tr class="motored-kit-comparison__row--model"><th scope="row">Model</th><td>Pirelli Angel ST</td><td>Pirelli Angel ST</td>', $table );
+		$this->assertStringContainsString( '<tr class="motored-kit-comparison__row--rating"><th scope="row">Load &amp; speed</th><td class="is-muted">Not specified</td><td class="is-muted">Not specified</td>', $table );
+		$this->assertStringContainsString( '<tr class="motored-kit-comparison__row--tube"><th scope="row">Tube</th><td class="is-muted">Not specified</td><td class="is-muted">Not specified</td>', $table );
+		$this->assertStringNotContainsString( '120/70-17 + 180/55-17', $table );
+		$this->assertSame( 1, substr_count( $table, '<th scope="row">Tube</th>' ) );
+		$this->assertArrayNotHasKey( 'motored_front_tire', $rows );
+		$this->assertArrayNotHasKey( 'motored_rear_tire', $rows );
 		$this->assertArrayNotHasKey( 'motored_load_speed', $rows );
 	}
 
@@ -225,13 +235,31 @@ final class StorefrontTabsTest extends TestCase {
 		);
 
 		$this->assertSame(
-			array( 'motored_brand', 'motored_full_size', 'motored_kit_contents', 'motored_front_tire', 'motored_rear_tire', 'attribute_pa_posicion' ),
+			array( 'motored_brand', 'motored_full_size', 'attribute_pa_posicion', 'motored_kit_contents', 'motored_kit_comparison' ),
 			array_keys( $rows )
 		);
 		$this->assertSame( '<p>120/70ZR17 + 180/55ZR17</p>', $rows['motored_full_size']['value'] );
 		$this->assertStringContainsString( '2 tires (1 front + 1 rear)', $rows['motored_kit_contents']['value'] );
-		$this->assertSame( '<p>Pirelli Angel GT · 120/70ZR17<br>58W (up to 236 kg · 270 km/h)<br>Radial · Tubeless (TL)</p>', $rows['motored_front_tire']['value'] );
-		$this->assertStringContainsString( '73W', $rows['motored_rear_tire']['value'] );
+		$table = $rows['motored_kit_comparison']['value'];
+		$this->assertStringContainsString( '<tr class="motored-kit-comparison__row--size"><th scope="row">Size</th><td>120/70ZR17</td><td>180/55ZR17</td>', $table );
+		$this->assertStringContainsString( '<tr class="motored-kit-comparison__row--model"><th scope="row">Model</th><td>Pirelli Angel GT</td><td>Pirelli Angel GT</td>', $table );
+		$this->assertStringContainsString( '<tr class="motored-kit-comparison__row--rating"><th scope="row">Load &amp; speed</th><td>58W (up to 236 kg · 270 km/h)</td>', $table );
+		$this->assertStringContainsString( '73W', $table );
+		$this->assertStringContainsString( '<tr class="motored-kit-comparison__row--construction"><th scope="row">Construction</th><td>Radial</td><td>Radial</td>', $table );
+		$this->assertStringContainsString( '<tr class="motored-kit-comparison__row--tube"><th scope="row">Tube</th><td>Tubeless (TL)</td><td>Tubeless (TL)</td>', $table );
+		$this->assertSame( 2, substr_count( $table, 'Tubeless (TL)' ) );
+		$this->assertStringNotContainsString( '120/70ZR17 + 180/55ZR17', $table );
+		$this->assertSame( 1, substr_count( $rows['motored_kit_contents']['value'], 'Inner tubes' ) + substr_count( $rows['motored_kit_contents']['value'], '2 tires' ) );
+	}
+
+	public function test_axle_summary_remains_plain_text_on_one_line(): void {
+		$this->assertSame(
+			'Pirelli Angel GT · 120/70ZR17 · 58W (up to 236 kg · 270 km/h) · Radial · Tubeless (TL)',
+			Storefront::axle_summary(
+				array( 'designation' => '120/70ZR17', 'line' => 'Angel GT', 'load' => 58, 'speed' => 'W', 'construction' => 'radial', 'tube' => 'tl' ),
+				'Pirelli'
+			)
+		);
 	}
 
 	public function test_kit_full_size_label_preserves_saved_axle_designations_instead_of_rewriting_r_to_zr(): void {

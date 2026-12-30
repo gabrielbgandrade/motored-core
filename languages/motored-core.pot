@@ -6974,6 +6974,18 @@ msgstr ""
 msgid "Size"
 msgstr ""
 
+#: src/Modules/Compatibility/Storefront.php
+msgid "Load & speed"
+msgstr ""
+
+#: src/Modules/Compatibility/Storefront.php
+msgid "Not specified"
+msgstr ""
+
+#: src/Modules/Compatibility/Storefront.php
+msgid "Tube"
+msgstr ""
+
 #: src/Modules/Backup/BackupAdmin.php
 msgid "Download"
 msgstr ""

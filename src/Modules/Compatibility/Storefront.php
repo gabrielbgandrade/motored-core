@@ -773,6 +773,8 @@ final class Storefront {
 		if ( ! Config::enabled() || ! $product instanceof \WC_Product ) {
 			return $rows;
 		}
+		// Shipping weight and box dimensions belong to checkout/freight, not the customer-facing technical sheet.
+		unset( $rows['weight'], $rows['dimensions'] );
 		$full = self::resolve_full_size_label( $product );
 		if ( '' === $full ) {
 			return $rows;
@@ -823,68 +825,7 @@ final class Storefront {
 			'value' => '<p>' . esc_html( $full ) . '</p>',
 		);
 
-		// 4 & 5. Kit contents + Front / Rear component breakdown (always complete, never assuming tubes included).
-		if ( $is_kit ) {
-			$tubes_flag = null !== $kit_spec ? (string) ( $kit_spec['tubes'] ?? '' ) : '';
-			if ( 'included' === $tubes_flag ) {
-				$contents_text = __( '2 tires (1 front + 1 rear) + 2 inner tubes', 'motored-core' );
-			} elseif ( 'none' === $tubes_flag ) {
-				$contents_text = __( '2 tires (1 front + 1 rear) · Inner tubes not included', 'motored-core' );
-			} else {
-				$contents_text = __( '2 tires (1 front + 1 rear) · Inner tubes not included unless stated in the description', 'motored-core' );
-			}
-			$out['motored_kit_contents'] = array(
-				'label' => __( 'Kit contents', 'motored-core' ),
-				'value' => '<p>' . esc_html( $contents_text ) . '</p>',
-			);
-
-			$brand_names = AttributeHooks::product_brand_names( $product->get_id() );
-			$brand_label = ! empty( $brand_names ) ? implode( ', ', $brand_names ) : '';
-			if ( null !== $kit_spec ) {
-				$out['motored_front_tire'] = array(
-					'label' => __( 'Front tire', 'motored-core' ),
-					'value' => self::axle_html( $kit_spec[ TireSpecs::POS_FRONT ], $brand_label ),
-				);
-				$out['motored_rear_tire']  = array(
-					'label' => __( 'Rear tire', 'motored-core' ),
-					'value' => self::axle_html( $kit_spec[ TireSpecs::POS_REAR ], $brand_label ),
-				);
-			} else {
-				$line_key  = 'attribute_pa_' . TireSpecs::ATTR_LINE;
-				$tube_key  = 'attribute_pa_' . TireSpecs::ATTR_TUBE;
-				$raw_line  = isset( $rows[ $line_key ]['value'] ) ? trim( self::plain_text( (string) $rows[ $line_key ]['value'] ) ) : '';
-				$raw_tube  = isset( $rows[ $tube_key ]['value'] ) ? trim( self::plain_text( (string) $rows[ $tube_key ]['value'] ) ) : '';
-				$tube_code = '' !== $raw_tube ? TireCard::tube_code( $raw_tube ) : '';
-				$tube_slug = 'TL/TT' === $tube_code || 'TT/TL' === $tube_code ? 'tl-tt' : strtolower( $tube_code );
-				foreach ( array(
-					TireSpecs::POS_FRONT => array( 'motored_front_tire', __( 'Front tire', 'motored-core' ), 'front_canonical', 'front_load', 'front_speed_rank' ),
-					TireSpecs::POS_REAR  => array( 'motored_rear_tire', __( 'Rear tire', 'motored-core' ), 'rear_canonical', 'rear_load', 'rear_speed_rank' ),
-				) as $axle_pos => $meta ) {
-					$canon  = (string) ( $fit[ $meta[2] ] ?? '' );
-					$parsed = '' !== $canon ? SizeParser::parse( $canon ) : null;
-					$const  = MatchEngine::axle_construction( $fit, $axle_pos );
-					$speed  = isset( $fit[ $meta[4] ] ) ? TireSpecs::speed_code_for_rank( (int) $fit[ $meta[4] ] ) : '';
-					$desig  = null !== $parsed ? SizeParser::format_full_size( $parsed, $const, $speed ) : $canon;
-					if ( '' === $desig ) {
-						continue;
-					}
-					$axle_data       = array(
-						'designation'  => $desig,
-						'line'         => $raw_line,
-						'load'         => isset( $fit[ $meta[3] ] ) ? (int) $fit[ $meta[3] ] : null,
-						'speed'        => $speed,
-						'construction' => $const,
-						'tube'         => $tube_slug,
-					);
-					$out[ $meta[0] ] = array(
-						'label' => $meta[1],
-						'value' => self::axle_html( $axle_data, $brand_label ),
-					);
-				}
-			}
-		}
-
-		// 6. Position (always localize label and fixed term value even if DB terms were seeded in English).
+		// 4. Position (always localize label and fixed term value even if DB terms were seeded in English).
 		$pos_key = 'attribute_pa_' . TireSpecs::ATTR_POSITION;
 		if ( isset( $rows[ $pos_key ] ) && is_array( $rows[ $pos_key ] ) ) {
 			$pos_row          = $rows[ $pos_key ];
@@ -900,7 +841,7 @@ final class Storefront {
 			$out[ $pos_key ] = $pos_row;
 		}
 
-		// 7. Combined Load & Speed Index (single tires only — e.g. "69H (up to 325 kg · 210 km/h)").
+		// 5. Combined Load & Speed Index (single tires only — e.g. "69H (up to 325 kg · 210 km/h)").
 		if ( ! $is_kit ) {
 			$load  = null;
 			$speed = '';
@@ -928,7 +869,7 @@ final class Storefront {
 			}
 		}
 
-		// 8-10. Tube type, Construction, Riding style (always omit Width, Aspect ratio, Rim diameter).
+		// 6-8. Tube type, Construction, Riding style (always omit Width, Aspect ratio, Rim diameter).
 		foreach ( array(
 			TireSpecs::ATTR_TUBE,
 			TireSpecs::ATTR_CONSTRUCTION,
@@ -949,7 +890,71 @@ final class Storefront {
 			}
 		}
 
-		// 11. Any extra non-tire attributes / WC weight & dimensions at the end.
+		// 9 & 10. Kit contents, then one front/rear comparison below the general rows.
+		if ( $is_kit ) {
+			$tubes_flag = null !== $kit_spec ? (string) ( $kit_spec['tubes'] ?? '' ) : '';
+			if ( 'included' === $tubes_flag ) {
+				$contents_text = __( '2 tires (1 front + 1 rear) + 2 inner tubes', 'motored-core' );
+			} elseif ( 'none' === $tubes_flag ) {
+				$contents_text = __( '2 tires (1 front + 1 rear) · Inner tubes not included', 'motored-core' );
+			} else {
+				$contents_text = __( '2 tires (1 front + 1 rear)', 'motored-core' );
+			}
+			$out['motored_kit_contents'] = array(
+				'label' => __( 'Kit contents', 'motored-core' ),
+				'value' => '<p>' . esc_html( $contents_text ) . '</p>',
+			);
+
+			$brand_names = AttributeHooks::product_brand_names( $product->get_id() );
+			$brand_label = ! empty( $brand_names ) ? implode( ', ', $brand_names ) : '';
+			$axles       = array();
+			if ( null !== $kit_spec ) {
+				$axles[ TireSpecs::POS_FRONT ] = $kit_spec[ TireSpecs::POS_FRONT ];
+				$axles[ TireSpecs::POS_REAR ]  = $kit_spec[ TireSpecs::POS_REAR ];
+			} else {
+				$line_key  = 'attribute_pa_' . TireSpecs::ATTR_LINE;
+				$tube_key  = 'attribute_pa_' . TireSpecs::ATTR_TUBE;
+				$raw_line  = isset( $rows[ $line_key ]['value'] ) ? trim( self::plain_text( (string) $rows[ $line_key ]['value'] ) ) : '';
+				$raw_tube  = isset( $rows[ $tube_key ]['value'] ) ? trim( self::plain_text( (string) $rows[ $tube_key ]['value'] ) ) : '';
+				$tube_code = '' !== $raw_tube ? TireCard::tube_code( $raw_tube ) : '';
+				$tube_slug = 'TL/TT' === $tube_code || 'TT/TL' === $tube_code ? 'tl-tt' : strtolower( $tube_code );
+				foreach ( array(
+					TireSpecs::POS_FRONT => array( 'front_canonical', 'front_load', 'front_speed_rank' ),
+					TireSpecs::POS_REAR  => array( 'rear_canonical', 'rear_load', 'rear_speed_rank' ),
+				) as $axle_pos => $meta ) {
+					$canon  = (string) ( $fit[ $meta[0] ] ?? '' );
+					$parsed = '' !== $canon ? SizeParser::parse( $canon ) : null;
+					$const  = MatchEngine::axle_construction( $fit, $axle_pos );
+					$speed  = isset( $fit[ $meta[2] ] ) ? TireSpecs::speed_code_for_rank( (int) $fit[ $meta[2] ] ) : '';
+					$desig  = null !== $parsed ? SizeParser::format_full_size( $parsed, $const, $speed ) : $canon;
+					if ( '' === $desig ) {
+						continue;
+					}
+					$axles[ $axle_pos ] = array(
+						'designation'  => $desig,
+						'line'         => $raw_line,
+						'load'         => isset( $fit[ $meta[1] ] ) ? (int) $fit[ $meta[1] ] : null,
+						'speed'        => $speed,
+						'construction' => $const,
+						'tube'         => $tube_slug,
+					);
+				}
+			}
+			if ( isset( $axles[ TireSpecs::POS_FRONT ] ) || isset( $axles[ TireSpecs::POS_REAR ] ) ) {
+				$front                         = $axles[ TireSpecs::POS_FRONT ] ?? array();
+				$rear                          = $axles[ TireSpecs::POS_REAR ] ?? array();
+				$out['motored_kit_comparison'] = array(
+					'label' => '',
+					'value' => self::kit_comparison_html(
+						is_array( $front ) ? $front : array(),
+						is_array( $rear ) ? $rear : array(),
+						$brand_label
+					),
+				);
+			}
+		}
+
+		// 11. Any extra non-tire product attributes at the end (shipping weight/dimensions already removed).
 		foreach ( $rows as $k => $v ) {
 			$key = (string) $k;
 			if ( ! isset( $managed[ $key ] ) && ! isset( $consumed[ $key ] ) ) {
@@ -986,14 +991,89 @@ final class Storefront {
 	}
 
 	/**
-	 * Keep the model, rating and construction aligned across both kit tires.
+	 * One comparison of the two kit tires. The combined full size is not repeated here.
+	 * Every row populates both axle columns so each tire can be scanned independently.
 	 *
-	 * @param array<string,mixed> $axle Kit sheet axle.
+	 * @param array<string,mixed> $front Front axle.
+	 * @param array<string,mixed> $rear  Rear axle.
 	 * @param string              $brand Brand name.
 	 */
-	private static function axle_html( array $axle, string $brand ): string {
-		$lines = self::axle_lines( $axle, $brand, true );
-		return '<p>' . implode( '<br>', array_map( 'esc_html', $lines ) ) . '</p>';
+	private static function kit_comparison_html( array $front, array $rear, string $brand ): string {
+		$missing = __( 'Not specified', 'motored-core' );
+		$labels  = array(
+			'size'         => _x( 'Size', 'kit comparison', 'motored-core' ),
+			'model'        => __( 'Model', 'motored-core' ),
+			'rating'       => __( 'Load & speed', 'motored-core' ),
+			'construction' => __( 'Construction', 'motored-core' ),
+			'tube'         => __( 'Tube', 'motored-core' ),
+		);
+		$left    = self::axle_cells( $front, $brand, $missing );
+		$right   = self::axle_cells( $rear, $brand, $missing );
+		$html    = '<table class="motored-kit-comparison"><thead><tr>'
+			. '<th scope="col">' . esc_html( _x( 'Feature', 'kit comparison', 'motored-core' ) ) . '</th>'
+			. '<th scope="col">' . esc_html( _x( 'Front', 'kit comparison', 'motored-core' ) ) . '</th>'
+			. '<th scope="col">' . esc_html( _x( 'Rear', 'kit comparison', 'motored-core' ) ) . '</th>'
+			. '</tr></thead><tbody>';
+		foreach ( $labels as $key => $label ) {
+			$html .= '<tr class="motored-kit-comparison__row--' . esc_attr( $key ) . '"><th scope="row">' . esc_html( $label ) . '</th>';
+			$html .= self::comparison_cell( $left[ $key ], $missing ) . self::comparison_cell( $right[ $key ], $missing );
+			$html .= '</tr>';
+		}
+		return $html . '</tbody></table>';
+	}
+
+	/**
+	 * Display cells for one kit tire. Each value stays on its own row, apart from the combined full size.
+	 *
+	 * @param array<string,mixed> $axle    Kit sheet axle.
+	 * @param string              $brand   Brand name.
+	 * @param string              $missing Text used when a value is absent.
+	 * @return array{size:string,model:string,rating:string,construction:string,tube:string}
+	 */
+	private static function axle_cells( array $axle, string $brand, string $missing ): array {
+		$fixed = AttributeInstaller::fixed_term_sets();
+		$line  = trim( (string) ( $axle['line'] ?? '' ) );
+		$brand = trim( $brand );
+		if ( '' !== $brand && '' !== $line && str_starts_with( strtolower( $line ), strtolower( $brand ) . ' ' ) ) {
+			$model = $line;
+		} else {
+			$model = trim( $brand . ' ' . $line );
+		}
+		$index = TireSpecs::format_load_speed(
+			null !== ( $axle['load'] ?? null ) ? (int) $axle['load'] : null,
+			(string) ( $axle['speed'] ?? '' )
+		);
+		$size  = trim( (string) ( $axle['designation'] ?? '' ) );
+		$build = '';
+		$slug  = (string) ( $axle['construction'] ?? '' );
+		if ( '' !== $slug && isset( $fixed[ TireSpecs::ATTR_CONSTRUCTION ][ $slug ] ) ) {
+			$build = (string) $fixed[ TireSpecs::ATTR_CONSTRUCTION ][ $slug ];
+		}
+		$tube = '';
+		$slug = (string) ( $axle['tube'] ?? '' );
+		if ( '' !== $slug && isset( $fixed[ TireSpecs::ATTR_TUBE ][ $slug ] ) ) {
+			$tube = (string) $fixed[ TireSpecs::ATTR_TUBE ][ $slug ];
+		}
+		return array(
+			'size'         => '' !== $size ? $size : $missing,
+			'model'        => '' !== $model ? $model : $missing,
+			'rating'       => '' !== $index ? $index : $missing,
+			'construction' => '' !== $build ? $build : $missing,
+			'tube'         => '' !== $tube ? $tube : $missing,
+		);
+	}
+
+	/**
+	 * One comparison cell. Missing values are marked so they stay visible without looking like a spec.
+	 *
+	 * @param string $value   Cell text.
+	 * @param string $missing Placeholder text when value is absent.
+	 * @param int    $colspan Optional column span.
+	 */
+	private static function comparison_cell( string $value, string $missing, int $colspan = 1 ): string {
+		$span  = 1 < $colspan ? ' colspan="' . (string) $colspan . '"' : '';
+		$class = $missing === $value ? ' class="is-muted"' : '';
+		return '<td' . $span . $class . '>' . esc_html( $value ) . '</td>';
 	}
 
 	/**
