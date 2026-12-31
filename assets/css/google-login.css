@@ -23,7 +23,10 @@
 	border-radius: var(--motored-radius-size, 8px);
 	background: var(--motored-google-bg);
 	color: var(--motored-google-ink);
-	font: 500 14px/20px Roboto, system-ui, sans-serif;
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 20px;
 	text-align: center;
 	text-decoration: none;
 	cursor: pointer;

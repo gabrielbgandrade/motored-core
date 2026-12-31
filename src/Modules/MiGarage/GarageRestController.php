@@ -74,6 +74,7 @@ final class GarageRestController {
 	 * Applies an authenticated garage update.
 	 *
 	 * @param \WP_REST_Request $request Request.
+	 * @throws \RuntimeException If the garage could not be saved.
 	 */
 	private function apply_post( \WP_REST_Request $request ): \WP_REST_Response {
 		$user_id = get_current_user_id();
@@ -102,8 +103,12 @@ final class GarageRestController {
 					);
 				}
 			}
+			$current = GarageRepository::get( $user_id );
+			if ( ! empty( $valid_guest ) ) {
+				$current = $this->strip_unavailable( $current );
+			}
 			$merged = GarageRepository::merge(
-				GarageRepository::get( $user_id ),
+				$current,
 				$valid_guest,
 				Config::max_garage_bikes(),
 				$prefer
@@ -114,18 +119,51 @@ final class GarageRestController {
 			return new \WP_REST_Response( $this->hydrate_garage_profiles( $merged ), 200 );
 		}
 
+		if ( 'clear_unavailable' === $action ) {
+			$raw   = GarageRepository::get( $user_id );
+			$clean = $this->strip_unavailable( $raw );
+			if ( $clean !== $raw && ! GarageRepository::save( $user_id, $clean ) ) {
+				throw new \RuntimeException( 'Could not persist the account garage.' );
+			}
+			return new \WP_REST_Response( $this->hydrate_garage_profiles( $clean ), 200 );
+		}
+
 		$slug = sanitize_title( (string) ( $params['slug'] ?? '' ) );
 		if ( 'set_active' === $action ) {
-			$garage = GarageRepository::set_active( $user_id, $slug );
-			return new \WP_REST_Response( $this->hydrate_garage_profiles( $garage ), 200 );
+			$raw   = GarageRepository::get( $user_id );
+			$clean = $this->strip_unavailable( $raw );
+			foreach ( $clean['bikes'] as $bike ) {
+				if ( $bike['slug'] === $slug ) {
+					$clean['active'] = $slug;
+					break;
+				}
+			}
+			if ( $clean !== $raw && ! GarageRepository::save( $user_id, $clean ) ) {
+				throw new \RuntimeException( 'Could not persist the account garage.' );
+			}
+			return new \WP_REST_Response( $this->hydrate_garage_profiles( $clean ), 200 );
 		}
 
 		$prof = MatchEngine::bike_profile( $slug );
 		if ( null === $prof ) {
 			return new \WP_REST_Response( array( 'error' => __( 'Motorcycle not found.', 'motored-core' ) ), 404 );
 		}
-		$garage = GarageRepository::add_bike( $user_id, $prof['slug'], $prof['label'], true );
-		return new \WP_REST_Response( $this->hydrate_garage_profiles( $garage ), 200 );
+		$current = $this->strip_unavailable( GarageRepository::get( $user_id ) );
+		$merged  = GarageRepository::merge(
+			$current,
+			array(
+				array(
+					'slug'  => $prof['slug'],
+					'label' => $prof['label'],
+				),
+			),
+			Config::max_garage_bikes(),
+			$prof['slug']
+		);
+		if ( ! GarageRepository::save( $user_id, $merged ) ) {
+			throw new \RuntimeException( 'Could not persist the account garage.' );
+		}
+		return new \WP_REST_Response( $this->hydrate_garage_profiles( $merged ), 200 );
 	}
 
 	/**
@@ -137,8 +175,24 @@ final class GarageRestController {
 		$slug = sanitize_title( (string) $request->get_param( 'slug' ) );
 		return self::with_account_lock(
 			function () use ( $slug ): \WP_REST_Response {
-				$garage = GarageRepository::remove_bike( get_current_user_id(), $slug );
-				return new \WP_REST_Response( $this->hydrate_garage_profiles( $garage ), 200 );
+				$user_id   = get_current_user_id();
+				$raw       = GarageRepository::get( $user_id );
+				$remaining = array();
+				foreach ( $raw['bikes'] as $bike ) {
+					if ( $bike['slug'] !== $slug ) {
+						$remaining[] = $bike;
+					}
+				}
+				$active       = $raw['active'] === $slug ? ( $remaining[0]['slug'] ?? '' ) : $raw['active'];
+				$after_delete = array(
+					'active' => $active,
+					'bikes'  => $remaining,
+				);
+				$clean        = $this->strip_unavailable( $after_delete );
+				if ( ! GarageRepository::save( $user_id, $clean ) ) {
+					throw new \RuntimeException( 'Could not persist the account garage.' );
+				}
+				return new \WP_REST_Response( $this->hydrate_garage_profiles( $clean ), 200 );
 			}
 		);
 	}
@@ -168,6 +222,21 @@ final class GarageRestController {
 	 */
 	private static function storage_error(): \WP_REST_Response {
 		return new \WP_REST_Response( array( 'error' => __( 'Action could not be completed.', 'motored-core' ) ), 503 );
+	}
+
+	/**
+	 * Removes bikes whose published profile no longer exists.
+	 *
+	 * @param array{active:string,bikes:list<array{slug:string,label:string,added_gmt:string}>} $garage Garage payload.
+	 * @return array{active:string,bikes:list<array{slug:string,label:string,added_gmt:string}>}
+	 */
+	private function strip_unavailable( array $garage ): array {
+		if ( empty( $garage['bikes'] ) ) {
+			return $garage;
+		}
+		$slugs  = array_values( array_map( static fn( array $b ): string => (string) $b['slug'], $garage['bikes'] ) );
+		$loaded = MatchEngine::bike_profile_many( $slugs );
+		return GarageRepository::filter_slugs( $garage, array_keys( $loaded ) );
 	}
 
 	/**

@@ -403,7 +403,14 @@
 			}
 		});
 		drawer.addEventListener('close', function () {
+			var dismissUnavailable = unavailableNotice && !pending && !G.rd().active;
 			commitPending();
+			if (dismissUnavailable) {
+				notice('');
+				if (c.loggedIn) {
+					G.api('POST', '/garage', { action: 'clear_unavailable' }).catch(function () {});
+				}
+			}
 			D.documentElement.classList.remove('motored-garage-drawer-open');
 			if (opener) {
 				opener.focus({ preventScroll: true });

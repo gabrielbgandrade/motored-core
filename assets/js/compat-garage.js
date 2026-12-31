@@ -387,6 +387,11 @@
 	function put(profile, add) {
 		var s = read();
 		var dropped = '';
+		// A newly selected motorcycle supersedes stale unavailable-bike notices.
+		if (add && unavailable.length) {
+			unavailable = [];
+			D.dispatchEvent(new CustomEvent('motored:garage-unavailable', { detail: [] }));
+		}
 		profile.ts = Date.now();
 		profile.shortLabel = profile.shortLabel || compactLabel(profile.label || profile.slug);
 		profile.style = cleanStyle(profile.style);
@@ -418,6 +423,10 @@
 			confirmedGarage = read();
 		}
 		next.active = slug;
+		if (unavailable.length) {
+			unavailable = [];
+			D.dispatchEvent(new CustomEvent('motored:garage-unavailable', { detail: [] }));
+		}
 		var request = ++activeRequest;
 		activePending = true;
 		write(next);

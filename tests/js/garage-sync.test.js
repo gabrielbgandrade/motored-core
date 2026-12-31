@@ -325,3 +325,70 @@ test('only an unresolved garage prompts for another bike across sync, undo and r
 	await fresh.refresh();
 	assert.equal(fresh.notice.textContent, 'Write failed');
 });
+
+test('closing the garage modal clears unavailable bikes and deleting last valid bike hides notice when server prunes stale entries', async () => {
+	const sessionStorage = storage();
+	const localStorage = storage();
+	const requests = [];
+	const bike = { slug: 'valid-bike', label: 'Valid bike', schema: 2, shortLabel: 'Valid', style: 'sport', oem: {} };
+	let payload = { active: '', bikes: [], profiles: {}, unavailable: ['Old unpublished bike'] };
+	sessionStorage.setItem('motored_garage_account_7_synced', '1');
+
+	const window = {
+		motoredCompatCfg: { accountId: 7, loggedIn: true, restBase: 'https://example.test/wp-json/motored/v1', nonce: 'n1' },
+		motoredGaragePageI18n: { bikeUnavailable: '%s missing', actionFailed: 'Write failed', undo: 'Undo', removeBike: 'Remove' },
+		location: { href: 'https://example.test/' }, localStorage, sessionStorage, addEventListener() {},
+	};
+	const document = new EventTarget();
+	document.documentElement = { classList: { add() {}, remove() {} } };
+	const drawer = new EventTarget();
+	drawer.id = 'motored-garage-drawer';
+	drawer.open = false;
+	drawer.showModal = () => { drawer.open = true; };
+	drawer.close = () => { drawer.open = false; drawer.dispatchEvent(new Event('close')); };
+	drawer.querySelector = sel => sel === '.motored-garage-drawer__close' ? { addEventListener() {} } : null;
+	drawer.querySelectorAll = () => [];
+	const notice = { hidden: true, textContent: '', append() {} };
+	const buttons = {};
+	const list = { closest: sel => sel === '.motored-garage-page--modal' ? list : null, appendChild() {} };
+	document.getElementById = id => id === 'motored-garage-drawer' ? drawer : null;
+	document.querySelector = () => null;
+	document.querySelectorAll = sel => ({
+		'.motored-garage-list': [list], '.motored-garage-notice': [notice],
+	}[sel] || []);
+	document.createElement = () => ({
+		dataset: {}, appendChild() {}, append() {}, setAttribute() {},
+		addEventListener(type, fn) { buttons[this.textContent] = fn; },
+	});
+	const fetch = async (url, options) => {
+		requests.push({ url, method: options.method, body: options.body ? JSON.parse(options.body) : null });
+		return { ok: true, json: async () => payload };
+	};
+	const context = { window, document, fetch, Event, CustomEvent, URL, setTimeout, clearTimeout };
+	vm.runInNewContext(source, context);
+	vm.runInNewContext(page, context);
+
+	await window.motoredGarageApi.api('GET', '/garage');
+	assert.equal(notice.hidden, false);
+	assert.equal(notice.textContent, 'Old unpublished bike missing');
+
+	// Closing the modal with the unavailable warning visible dismisses it server-side.
+	payload = { active: '', bikes: [], profiles: {}, unavailable: [] };
+	drawer.close();
+	await new Promise(resolve => setImmediate(resolve));
+	assert.equal(notice.hidden, true);
+	const clearReq = requests.find(r => r.method === 'POST' && r.body && r.body.action === 'clear_unavailable');
+	assert.ok(clearReq, 'expected POST /garage with action=clear_unavailable');
+
+	// Deleting the last valid bike when the server prunes stale entries keeps the notice hidden.
+	payload = { active: bike.slug, bikes: [bike], profiles: { 'valid-bike': bike }, unavailable: [] };
+	await window.motoredGarageApi.api('GET', '/garage');
+	assert.equal(window.Motored.garage.active().slug, 'valid-bike');
+	payload = { active: '', bikes: [], profiles: {}, unavailable: [] };
+	buttons.Remove();
+	drawer.close();
+	await new Promise(resolve => setImmediate(resolve));
+	assert.equal(notice.hidden, true);
+	assert.equal(window.Motored.garage.active(), null);
+	assert.ok(requests.some(r => r.method === 'DELETE' && r.url.endsWith('/garage/valid-bike')));
+});

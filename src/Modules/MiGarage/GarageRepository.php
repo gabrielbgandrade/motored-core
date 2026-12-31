@@ -135,6 +135,36 @@ final class GarageRepository {
 	}
 
 	/**
+	 * Filters a garage payload down to slugs present in $allowed_slugs, promoting active if needed.
+	 *
+	 * @param array<string,mixed> $garage        Garage structure.
+	 * @param array<int,string>   $allowed_slugs Valid bike slugs to retain.
+	 * @return array{active:string,bikes:list<array{slug:string,label:string,added_gmt:string}>}
+	 */
+	public static function filter_slugs( array $garage, array $allowed_slugs ): array {
+		$normalized = self::normalize( $garage );
+		$allowed    = array();
+		foreach ( $allowed_slugs as $slug ) {
+			$clean = sanitize_title( (string) $slug );
+			if ( '' !== $clean ) {
+				$allowed[ $clean ] = true;
+			}
+		}
+		$kept = array();
+		foreach ( $normalized['bikes'] as $bike ) {
+			if ( isset( $allowed[ $bike['slug'] ] ) ) {
+				$kept[] = $bike;
+			}
+		}
+		return self::normalize(
+			array(
+				'active' => $normalized['active'],
+				'bikes'  => $kept,
+			)
+		);
+	}
+
+	/**
 	 * Pure merge helper: merges guest localStorage bikes into existing server garage, deduplicates and enforces $max_bikes.
 	 *
 	 * @param array<string,mixed>       $server_garage Existing garage.

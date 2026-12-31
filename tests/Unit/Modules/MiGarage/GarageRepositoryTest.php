@@ -70,6 +70,24 @@ final class GarageRepositoryTest extends TestCase {
 		$this->assertArrayNotHasKey( 7, $this->user_meta );
 	}
 
+	public function test_filter_slugs_drops_unavailable_and_promotes_or_clears_active(): void {
+		$garage = array(
+			'active' => 'old-bike',
+			'bikes'  => array(
+				array( 'slug' => 'old-bike', 'label' => 'Old Bike', 'added_gmt' => '2026-01-01 00:00:00' ),
+				array( 'slug' => 'new-bike', 'label' => 'New Bike', 'added_gmt' => '2026-01-02 00:00:00' ),
+			),
+		);
+
+		$kept = GarageRepository::filter_slugs( $garage, array( 'new-bike' ) );
+		$this->assertSame( 'new-bike', $kept['active'] );
+		$this->assertSame( array( 'new-bike' ), array_column( $kept['bikes'], 'slug' ) );
+
+		$empty = GarageRepository::filter_slugs( $garage, array() );
+		$this->assertSame( '', $empty['active'] );
+		$this->assertSame( array(), $empty['bikes'] );
+	}
+
 	public function test_failed_save_does_not_return_an_unsaved_garage(): void {
 		Functions\when( 'update_user_meta' )->justReturn( false );
 		$this->expectException( \RuntimeException::class );
